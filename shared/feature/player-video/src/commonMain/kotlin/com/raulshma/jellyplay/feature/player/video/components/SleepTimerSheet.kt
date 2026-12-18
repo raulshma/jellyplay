@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.data.playback.SLEEP_TIMER_PRESET_MS
 import com.raulshma.jellyplay.core.data.playback.SleepTimerSheetPolicy
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmState
@@ -99,7 +104,7 @@ internal fun SleepTimerSheet(
             LazyColumn {
                 if (isActive) {
                     item {
-                        val cancelFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val cancelFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         val shape = ShapeCache.smooth8
                         Row(
                             modifier = Modifier
@@ -108,7 +113,7 @@ internal fun SleepTimerSheet(
                                 .tvFocusIndicator(cancelFocusState, shape)
                                 .clip(shape)
                                 .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f))
-                                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f), shape)
+                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f))), shape)
                                 .then(cancelFocusState.focusModifier)
                                 .focusRequester(focusRequester) // Focus the cancel option by default if active
                                 .clickable {

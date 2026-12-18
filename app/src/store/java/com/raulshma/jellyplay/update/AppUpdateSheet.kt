@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.update
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +48,7 @@ import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.model.parseWhatsNewEntries
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -103,40 +106,59 @@ fun AppUpdateSheet(
                 .padding(horizontal = 24.dp)
                 .padding(top = 16.dp, bottom = 32.dp),
         ) {
-            when (state) {
-                is UpdateState.Checking -> CheckingContent()
-                is UpdateState.NoUpdate -> NoUpdateContent(
-                    info = state.info,
-                    showNotes = showNotes,
-                    onToggleNotes = { showNotes = !showNotes },
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.UpdateAvailable -> UpdateAvailableContent(
-                    info = state.info,
-                    autoDownloadEnabled = autoDownloadEnabled,
-                    onAutoDownloadToggle = onAutoDownloadToggle,
-                    onDownload = { onDownload(state.info) },
-                    showNotes = showNotes,
-                    onToggleNotes = { showNotes = !showNotes },
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.Downloading -> DownloadingContent(
-                    fraction = state.fraction,
-                    bytesRead = state.bytesRead,
-                    total = state.total,
-                    onCancel = onCancel,
-                )
-                is UpdateState.Downloaded -> DownloadedContent(
-                    info = state.info,
-                    onInstall = { buildInstallIntent()?.let(onInstall) },
-                    onRedownload = onRedownload,
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.Error -> ErrorContent(
-                    message = state.message,
-                    onDismiss = onDismiss,
-                )
-                UpdateState.Idle -> Unit // handled above
+            // The swap must be a single-root child of this Column: AnimatedContent
+            // stacks its content instead of laying siblings out, so the branch
+            // ColumnScope/weight calls only mean anything inside a real Column
+            // per branch (same fix as SubtitleManagerSection). The height weight
+            // lives here, on the AnimatedContent itself, so the expanded-notes
+            // 90% sheet height reaches the branch Column below.
+            FadeThroughAnimatedContent(
+                targetState = state,
+                modifier = Modifier.then(if (showNotes) Modifier.weight(1f) else Modifier),
+                contentKey = { it::class },
+                label = "appUpdate",
+            ) { state ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (showNotes) Modifier.fillMaxHeight() else Modifier),
+                ) {
+                    when (state) {
+                        is UpdateState.Checking -> CheckingContent()
+                        is UpdateState.NoUpdate -> NoUpdateContent(
+                            info = state.info,
+                            showNotes = showNotes,
+                            onToggleNotes = { showNotes = !showNotes },
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.UpdateAvailable -> UpdateAvailableContent(
+                            info = state.info,
+                            autoDownloadEnabled = autoDownloadEnabled,
+                            onAutoDownloadToggle = onAutoDownloadToggle,
+                            onDownload = { onDownload(state.info) },
+                            showNotes = showNotes,
+                            onToggleNotes = { showNotes = !showNotes },
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.Downloading -> DownloadingContent(
+                            fraction = state.fraction,
+                            bytesRead = state.bytesRead,
+                            total = state.total,
+                            onCancel = onCancel,
+                        )
+                        is UpdateState.Downloaded -> DownloadedContent(
+                            info = state.info,
+                            onInstall = { buildInstallIntent()?.let(onInstall) },
+                            onRedownload = onRedownload,
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.Error -> ErrorContent(
+                            message = state.message,
+                            onDismiss = onDismiss,
+                        )
+                        UpdateState.Idle -> Unit // handled above
+                    }
+                }
             }
         }
     }
@@ -321,7 +343,7 @@ private fun AutoDownloadCompactToggle(
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalTvMode.current
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     Row(
         modifier = modifier
             .fillMaxWidth()

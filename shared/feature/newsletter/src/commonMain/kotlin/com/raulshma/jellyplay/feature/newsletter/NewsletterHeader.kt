@@ -15,6 +15,18 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
+/**
+ * True when [name] is an id fragment rather than a display name — a long
+ * all-hex token with at least one digit (Jellyfin's unconfigured-server
+ * default). Pure so the eyebrow gate is unit-testable.
+ */
+internal fun isServerIdLike(name: String): Boolean {
+    val trimmed = name.trim()
+    return trimmed.length >= 8 &&
+        trimmed.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } &&
+        trimmed.any { it.isDigit() }
+}
+
 @Composable
 fun NewsletterHeader(
     serverName: String,
@@ -27,7 +39,10 @@ fun NewsletterHeader(
     }
 
     Column(modifier = modifier.padding(vertical = 8.dp)) {
-        if (serverName.isNotBlank()) {
+        // Hash-like names stay hidden (V-60): an unconfigured server's name
+        // is its id fragment ("42d39629daa3"), which read as a stray
+        // lavender eyebrow above the greeting.
+        if (serverName.isNotBlank() && !isServerIdLike(serverName)) {
             Text(
                 text = serverName,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),

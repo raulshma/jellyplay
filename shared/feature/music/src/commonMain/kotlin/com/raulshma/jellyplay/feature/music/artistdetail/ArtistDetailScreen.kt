@@ -1,10 +1,10 @@
 package com.raulshma.jellyplay.feature.music.artistdetail
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -80,8 +80,11 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,13 +119,21 @@ fun ArtistDetailScreen(
             viewModel.refreshArtist(artistId)
         },
     ) {
-    when {
-        viewModel.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.artistName.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.artistName.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "artistDetail",
+) { extracted ->
+when (extracted) {
+        "loading" -> {
             ScreenLoadingState()
         }
-        viewModel.error != null -> {
+        "error" -> {
             ErrorScreen(
-                message = viewModel.error!!.asText(),
+                message = viewModel.error?.asText().orEmpty(),
                 onRetry = { viewModel.loadArtist(artistId) },
             )
         }
@@ -143,6 +154,7 @@ fun ArtistDetailScreen(
             }
         }
     }
+}
     }
 }
 
@@ -337,43 +349,15 @@ private fun AlbumCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = lessSpringySpec(),
         label = "albumScale",
     )
 
-    val isSynthwave = LocalIsSynthwave.current
-    val isSoothing = LocalIsSoothingTheme.current
-    val isAurora = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current ==
-        com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.AURORA
-    // Synthwave gradient-border brush rebuilt only when the palette changes, not
-    // on every card recomposition — keyed on BOTH accent colours so theme
-    // switches rebuild it.
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val synthwaveBorderBrush = remember(primaryColor, secondaryColor) {
-        Brush.linearGradient(colors = listOf(primaryColor, secondaryColor))
-    }
-    val borderModifier = when {
-        isSynthwave -> Modifier.border(
-            width = 1.5.dp,
-            brush = synthwaveBorderBrush,
-            shape = ShapeCache.smooth8
-        )
-        isSoothing -> Modifier.border(
-            width = 0.8.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-            shape = ShapeCache.smooth8
-        )
-        // Aurora: soft accent glow border matching the gradient background.
-        isAurora -> Modifier.border(
-            border = com.raulshma.jellyplay.core.designsystem.theme.auroraCardBorder(
-                MaterialTheme.colorScheme.primary
-            ),
-            shape = ShapeCache.smooth8
-        )
-        else -> Modifier
-    }
+    val detailBorder = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.rememberDetailCardBorder()
+    val borderModifier = detailBorder?.let {
+        Modifier.border(it, ShapeCache.smooth8)
+    } ?: Modifier
 
     Column(
         modifier = modifier
@@ -424,7 +408,7 @@ private fun InstantMixButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.04f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     Button(
         onClick = onClick,
         enabled = !isStartingMix,

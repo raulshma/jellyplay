@@ -81,5 +81,41 @@ val LocalReducedMotion: ProvidableCompositionLocal<Boolean> =
 internal fun motionSchemeFor(
     suppressAnimations: Boolean,
     reduceMotion: Boolean,
-): MotionScheme =
-    if (suppressAnimations || reduceMotion) ReducedMotionScheme else ExpressiveMotionScheme
+): MotionScheme = motionSchemeFor(
+    level = MotionLevel.RESTRAINED,
+    suppressAnimations = suppressAnimations,
+    reduceMotion = reduceMotion,
+)
+
+/**
+ * The variant-aware fold: the reduced scheme still wins first; then the
+ * row's [MotionLevel] decides (ADR-0025 decision 18) — EXPRESSIVE rows
+ * paint [ExpressiveLevelMotionScheme], INSTANT rows (Minimal) ride the
+ * [ReducedMotionScheme] by identity (a Minimal user cannot opt back into
+ * motion), and RESTRAINED rows keep [RestrainedMotionScheme].
+ */
+internal fun motionSchemeFor(
+    variant: ThemeVariant,
+    suppressAnimations: Boolean,
+    reduceMotion: Boolean,
+): MotionScheme = motionSchemeFor(
+    level = variant.appearance.motion.level,
+    suppressAnimations = suppressAnimations,
+    reduceMotion = reduceMotion,
+)
+
+/**
+ * The level-based fold behind [motionSchemeFor] — reads the APPLIED row's
+ * motion level, so a customization INSTANT/STANDARD/EXPRESSIVE override
+ * rides the same derivation (the applied row is what JellyPlayTheme folds).
+ */
+internal fun motionSchemeFor(
+    level: MotionLevel,
+    suppressAnimations: Boolean,
+    reduceMotion: Boolean,
+): MotionScheme = when {
+    suppressAnimations || reduceMotion -> ReducedMotionScheme
+    level == MotionLevel.EXPRESSIVE -> ExpressiveLevelMotionScheme
+    level == MotionLevel.INSTANT -> ReducedMotionScheme
+    else -> RestrainedMotionScheme
+}

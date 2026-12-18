@@ -41,6 +41,9 @@ sealed interface TmdbCompanionLanding {
     data class Similar(val items: List<SeerrSearchItem>) : TmdbCompanionLanding
 }
 
+/** The fetch legs a [TmdbCompanionRequest.onFailure] report can name. */
+enum class TmdbCompanionLeg { VIDEOS, RECOMMENDATIONS, SIMILAR }
+
 /**
  * The holder's single observable snapshot; individual flows stay private
  * ([SeerrRequestStateHolder] shape). Guard-sensitive consumers instead take
@@ -161,6 +164,19 @@ class TmdbCompanionRequest(
      * the snapshot omit it.
      */
     val onLanding: (TmdbCompanionLanding) -> Unit = {},
+    /**
+     * Failure seam for the Seerr-backed legs ([TmdbCompanionLeg.VIDEOS] on
+     * the connected fork only — the disconnected TMDB fallback is not a
+     * Seerr section — plus RECOMMENDATIONS and SIMILAR): invoked with the
+     * leg's throwable when that leg's fetch fails, guard-checked exactly
+     * like [onLanding] (a superseded flight path reports nothing). The
+     * tolerant empty landing still happens afterwards, so existing
+     * consumer behaviour is unchanged; this exists so a consumer can
+     * surface "the Seerr sections failed to load" instead of the sections
+     * silently vanishing. Reviews/ratings failures are never reported
+     * here (not Seerr sections; ratings keep their land-nothing rule).
+     */
+    val onFailure: (leg: TmdbCompanionLeg, error: Throwable) -> Unit = { _, _ -> },
 )
 
 /**
@@ -244,6 +260,11 @@ class TmdbCompanionStateHolder(
         } else {
             fetches.tmdbVideos(request.tmdbId, request.mediaType)
         }
+        // Only the connected (Seerr detail payload) fork is a Seerr section;
+        // a disconnected TMDB-videos failure stays silent as before.
+        if (request.connected) {
+            videos.exceptionOrNull()?.let { reportFailure(request, TmdbCompanionLeg.VIDEOS, it) }
+        }
         land(request, TmdbCompanionLanding.Videos(videos.getOrElse { emptyList() }))
     }
 
@@ -266,14 +287,16 @@ class TmdbCompanionStateHolder(
     }
 
     private suspend fun recommendationsLeg(request: TmdbCompanionRequest) {
-        val items = fetches.recommendations(request.tmdbId, request.mediaType)
-            .getOrElse { emptyList() }
+        val result = fetches.recommendations(request.tmdbId, request.mediaType)
+        result.exceptionOrNull()?.let { reportFailure(request, TmdbCompanionLeg.RECOMMENDATIONS, it) }
+        val items = result.getOrElse { emptyList() }
         land(request, TmdbCompanionLanding.Recommendations(items.takeUpTo(request.limits.recommendations)))
     }
 
     private suspend fun similarLeg(request: TmdbCompanionRequest) {
-        val items = fetches.similar(request.tmdbId, request.mediaType)
-            .getOrElse { emptyList() }
+        val result = fetches.similar(request.tmdbId, request.mediaType)
+        result.exceptionOrNull()?.let { reportFailure(request, TmdbCompanionLeg.SIMILAR, it) }
+        val items = result.getOrElse { emptyList() }
         land(request, TmdbCompanionLanding.Similar(items.takeUpTo(request.limits.similar)))
     }
 
@@ -287,6 +310,12 @@ class TmdbCompanionStateHolder(
         if (!request.isCurrent()) return
         _state.update { it.fold(landing) }
         request.onLanding(landing)
+    }
+
+    /** Guard-checked failure report — the same staleness rule as [land]. */
+    private fun reportFailure(request: TmdbCompanionRequest, leg: TmdbCompanionLeg, error: Throwable) {
+        if (!request.isCurrent()) return
+        request.onFailure(leg, error)
     }
 }
 

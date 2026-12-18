@@ -72,6 +72,7 @@ class TmdbCompanionStateHolderTest {
         limits: TmdbCompanionLimits = TmdbCompanionLimits(),
         isCurrent: () -> Boolean = { true },
         onLanding: (TmdbCompanionLanding) -> Unit = {},
+        onFailure: (TmdbCompanionLeg, Throwable) -> Unit = { _, _ -> },
     ) = TmdbCompanionRequest(
         tmdbId = tmdbId,
         mediaType = mediaType,
@@ -85,6 +86,7 @@ class TmdbCompanionStateHolderTest {
         limits = limits,
         isCurrent = isCurrent,
         onLanding = onLanding,
+        onFailure = onFailure,
     )
 
     // ── Videos fork ──────────────────────────────────────────────────────
@@ -276,6 +278,69 @@ class TmdbCompanionStateHolderTest {
         assertEquals(listOf(sim), holder.state.value.similar)
         assertEquals(listOf(trailer), holder.state.value.videos)
         assertEquals(listOf(review), holder.state.value.reviews)
+    }
+
+    // ── Failure seam (Seerr-section error surfacing) ─────────────────────
+
+    @Test
+    fun `failed seerr row legs report onFailure and still land empty`() = runTest {
+        val recorder = FetchRecorder(
+            recommendations = { _, _ -> Result.failure(IllegalStateException("rec boom")) },
+            similar = { _, _ -> Result.success(listOf(SeerrSearchItem(id = 2))) },
+        )
+        val holder = TmdbCompanionStateHolder(this, recorder.seams)
+        val failures = mutableListOf<Pair<TmdbCompanionLeg, String?>>()
+
+        holder.load(
+            request(
+                connected = true,
+                recommendationsEnabled = true,
+                loadRecommendations = true,
+                onFailure = { leg, error -> failures += leg to error.message },
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf<Pair<TmdbCompanionLeg, String?>>(TmdbCompanionLeg.RECOMMENDATIONS to "rec boom"), failures)
+        assertTrue(holder.state.value.recommendations.isEmpty())
+        assertEquals(1, holder.state.value.similar.size)
+    }
+
+    @Test
+    fun `connected videos failure reports but disconnected tmdb videos failure does not`() = runTest {
+        // Connected fork = the Seerr detail payload — a Seerr section.
+        val connectedRecorder = FetchRecorder(
+            movieDetails = { Result.failure(IllegalStateException("seerr boom")) },
+        )
+        val connectedHolder = TmdbCompanionStateHolder(this, connectedRecorder.seams)
+        val connectedFailures = mutableListOf<TmdbCompanionLeg>()
+        connectedHolder.load(
+            request(
+                connected = true,
+                loadVideos = true,
+                onFailure = { leg, _ -> connectedFailures += leg },
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(TmdbCompanionLeg.VIDEOS), connectedFailures)
+        assertTrue(connectedHolder.state.value.videos.isEmpty())
+
+        // Disconnected fork = straight TMDB fetch — not a Seerr section.
+        val tmdbRecorder = FetchRecorder(
+            tmdbVideos = { _, _ -> Result.failure(IllegalStateException("tmdb boom")) },
+        )
+        val tmdbHolder = TmdbCompanionStateHolder(this, tmdbRecorder.seams)
+        val tmdbFailures = mutableListOf<TmdbCompanionLeg>()
+        tmdbHolder.load(
+            request(
+                connected = false,
+                loadVideos = true,
+                onFailure = { leg, _ -> tmdbFailures += leg },
+            ),
+        )
+        advanceUntilIdle()
+        assertTrue(tmdbFailures.isEmpty())
+        assertTrue(tmdbHolder.state.value.videos.isEmpty())
     }
 
     // ── Take-limits ──────────────────────────────────────────────────────

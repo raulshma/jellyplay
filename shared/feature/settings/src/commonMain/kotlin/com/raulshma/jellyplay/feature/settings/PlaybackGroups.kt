@@ -85,6 +85,15 @@ internal fun PlaybackMediaSegmentsGroup(
                     // declaration (skip_prompt_duration never expanded).
                     initiallyExpanded = highlightSettingId == null || highlightSettingId in SettingsScreenGroups.playbackMediaSegments.itemIdSet,
                 ) {
+                    // Total = skip-on-seek + skip-prompt duration + Next Up
+                    // preroll + one row per segment type + the per-type delay
+                    // row each AUTO_SKIP type emits below.
+                    val segmentTypes = com.raulshma.jellyplay.core.model.MediaSegmentType.entries
+                    val mediaSegmentsTotal = 3 + segmentTypes.size + segmentTypes.count { type ->
+                        preferences.segmentBehaviors[type] ==
+                            com.raulshma.jellyplay.core.model.SegmentBehavior.AUTO_SKIP
+                    }
+                    SettingsItemList(total = mediaSegmentsTotal) {
                     val skipOnSeekOn = stringResource(Res.string.settings_skip_segments_on_seek_on)
                     val skipOnSeekOff = stringResource(Res.string.settings_skip_segments_on_seek_off)
                     SettingToggleItem(
@@ -148,8 +157,6 @@ internal fun PlaybackMediaSegmentsGroup(
                             )
                         },
                     )
-                    val segmentTypes = com.raulshma.jellyplay.core.model.MediaSegmentType.entries
-                    val totalTypes = segmentTypes.size
                     segmentTypes.forEachIndexed { index, type ->
                         val behavior = preferences.segmentBehaviors[type]
                             ?: com.raulshma.jellyplay.core.model.SegmentBehavior.IGNORE
@@ -165,7 +172,6 @@ internal fun PlaybackMediaSegmentsGroup(
                             title = typeTitle,
                             subtitle = type.localizedDescription(),
                             trailingText = behavior.localizedDisplayName(),
-                            index = index, count = totalTypes,
                             onClick = {
                                 activePicker.value = PickerState.List(
                                     title = typeTitle,
@@ -200,7 +206,6 @@ internal fun PlaybackMediaSegmentsGroup(
                                 title = delayTitle,
                                 subtitle = typeTitle,
                                 trailingText = currentDelayLabel,
-                                index = index, count = totalTypes,
                                 onClick = {
                                     activePicker.value = PickerState.List(
                                         title = delayTitle,
@@ -213,6 +218,7 @@ internal fun PlaybackMediaSegmentsGroup(
                             )
                         }
                     }
+                    } // SettingsItemList
                 }
 }
 

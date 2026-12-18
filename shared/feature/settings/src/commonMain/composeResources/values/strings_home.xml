@@ -45,6 +45,11 @@
     <string name="settings_home_hero_style_slideshow">Slideshow</string>
     <string name="settings_home_hero_style_detailed">Detailed</string>
     <string name="settings_home_hero_style_tv_slider">TV slider</string>
+    <string name="settings_home_hero_height">Hero Height</string>
+    <string name="settings_home_hero_height_subtitle">How tall the home hero banner is</string>
+    <string name="settings_home_hero_height_compact">Compact</string>
+    <string name="settings_home_hero_height_standard">Standard</string>
+    <string name="settings_home_hero_height_large">Large</string>
     <string name="settings_home_hero_slideshow_interval">Hero Slideshow Interval</string>
     <string name="settings_home_hero_slideshow_interval_subtitle">Seconds each slideshow hero stays on screen</string>
     <string name="settings_home_backdrop">Home Backdrop</string>

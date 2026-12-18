@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, kotlinx.coroutines.FlowPreview::class)
 package com.raulshma.jellyplay.feature.home
 
+import androidx.compose.material3.MaterialTheme
+
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -61,6 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.EnterExitState
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -76,6 +81,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_no_downloads
 import com.raulshma.jellyplay.feature.home.generated.resources.home_no_downloads_yet
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
@@ -95,6 +101,7 @@ import com.raulshma.jellyplay.core.ui.components.UndoableAction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.downloads.DeleteDownloadedEpisodesSheet
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -261,13 +268,22 @@ internal fun HomeScreen(
     // cards consume the map synchronously (zero per-card effects).
     val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
     val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
-    LaunchedEffect(state.sections) {
-        val keys = state.sections.flatMap { it.items }.mapNotNull { item ->
+    // Existing badges are already visible. Refresh after navigation settles
+    // without observing transition progress in the Home composition.
+    val transition = LocalAnimatedVisibilityScope.current?.transition
+    suspend fun awaitHomeVisible() {
+        if (transition != null && transition.currentState != EnterExitState.Visible) {
+            snapshotFlow { transition.currentState }.first { it == EnterExitState.Visible }
+        }
+    }
+    LaunchedEffect(state.sections, transition) {
+        awaitHomeVisible()
+        val keys = state.sections.asSequence().flatMap { it.items }.mapNotNull { item ->
             com.raulshma.jellyplay.core.model.arrProgressKey(
                 item.providerIds?.get("tmdb"),
                 item.providerIds?.get("tvdb"),
             )
-        }.take(48)
+        }.take(48).toList()
         arrProgressStore.refresh(keys)
     }
 
@@ -278,7 +294,8 @@ internal fun HomeScreen(
     val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
     val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
     val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
-    LaunchedEffect(state.sections) {
+    LaunchedEffect(state.sections, transition) {
+        awaitHomeVisible()
         mediaTagStore.refresh()
     }
     val mediaTagHostState = androidx.compose.runtime.remember(
@@ -499,7 +516,7 @@ private fun MainHomeContent(
         surpriseRequests.collect { heroController.toggleSurprise() }
     }
 
-    val headerHeight = rememberHeroHeight()
+    val headerHeight = rememberHeroHeight(state.homeHeroHeight)
 
     val bgState = rememberHomeBackgroundState(
         dynamicTheming = state.appearance.dynamicTheming,
@@ -732,8 +749,18 @@ private fun MainHomeContent(
             rowsAnimations = state.homeRowsAnimations,
         )
     }
-    val cardShapeOverride = remember(state.homeCardCornerRadius) {
-        homeCardShapeFor(state.homeCardCornerRadius)
+    // The home card-radius pref's override yields to an explicit Appearance
+    // corner customization (the scaffold also guards this; providing null
+    // here keeps the stale-remember case impossible). The appearance keys
+    // are remember inputs because ShapeCache shapes resolve against the
+    // active corner style at read time — a bundle flip must re-resolve.
+    val appearanceCorners = LocalThemeAppearance.current.corners
+    val cardShapeOverride = remember(
+        state.homeCardCornerRadius,
+        appearanceCorners.customized,
+        appearanceCorners.style,
+    ) {
+        if (appearanceCorners.customized) null else homeCardShapeFor(state.homeCardCornerRadius)
     }
     CompositionLocalProvider(
         LocalImageReloadEpoch provides state.imageReloadEpoch,
@@ -741,8 +768,21 @@ private fun MainHomeContent(
         LocalCardShape provides cardShapeOverride,
         LocalCardProgressStyle provides state.homeCwProgressStyle,
     ) {
+    // The artwork theming seed freezes at the first hero shown during this
+    // Home visit (V-13): the hero auto-rotates on its idle timer, and
+    // re-deriving the whole Home scheme per rotation made the accents churn
+    // (mint ↔ salmon) while the bottom nav — outside this wrapper — kept
+    // the app scheme. Leaving Home disposes this composition, so re-entry
+    // re-seeds from whatever hero is then featured.
+    // Seed synchronously on return so a cached palette applies before the
+    // feed is measured. A cold visit still waits for the first candidate.
+    var themedBackdropUrl by remember { mutableStateOf(heroController.backdropUrl) }
+    if (themedBackdropUrl.isNullOrBlank()) {
+        val firstBackdrop = heroController.backdropUrl
+        LaunchedEffect(firstBackdrop) { themedBackdropUrl = firstBackdrop }
+    }
     ArtworkThemeWrapper(
-        imageUrl = heroController.backdropUrl,
+        imageUrl = themedBackdropUrl,
         dynamicTheming = state.appearance.dynamicTheming,
         darkTheme = !isLightTheme,
         oledMode = state.appearance.oledMode,
@@ -983,7 +1023,12 @@ private fun HomeSurfaceContent(
     listState: LazyListState,
     density: Density,
 ) {
-    when (val s = surface) {
+    FadeThroughAnimatedContent(
+        targetState = surface,
+        contentKey = { it::class },
+        label = "homeSurface",
+    ) { s ->
+    when (s) {
         is HomeSurface.HardError -> {
             ErrorScreen(
                 message = stringResource(Res.string.home_error_load_content),
@@ -1171,6 +1216,7 @@ private fun HomeSurfaceContent(
                 activeStreams = viewModel.activeStreams,
             )
         }
+    }
     }
 }
 
@@ -1672,7 +1718,7 @@ private fun HomeTopDockScrim(
         val isHeaderVisible = scrollVisibility.visible
         animateFloatAsState(
             targetValue = if (isHeaderVisible) 0f else 1f,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "topHeaderHide",
         )
     } else {

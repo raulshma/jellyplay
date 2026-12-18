@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -68,7 +70,7 @@ internal fun TrickplayPeekOverlay(
     if (peek != null) rendered = peek
     val alphaState = animateFloatAsState(
         targetValue = if (peek != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "trickplayPeekFade",
     )
     val isVisible by remember { derivedStateOf { alphaState.value > 0f } }

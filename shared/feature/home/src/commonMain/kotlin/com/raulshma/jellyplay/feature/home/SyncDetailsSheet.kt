@@ -103,9 +103,10 @@ internal fun SyncDetailsSheet(
     val count = entries.size
     val isDraining = isOnline && count > 0
 
+    // No sheet `title=` (V-51 fallout): the in-content SheetHeader below is
+    // the header on both platforms now that the mobile sheet renders titles.
     TvSafeSheet(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.sync_details_title),
     ) {
         Column(
             modifier = Modifier

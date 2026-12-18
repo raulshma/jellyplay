@@ -54,4 +54,5 @@
     <string name="arrqueue_remove_only">仅移除</string>
     <string name="arrqueue_remove_search">移除并再次搜索</string>
     <string name="arrqueue_blocklist_search">黑名单并搜索</string>
-</resources>
+    <string name="arrqueue_row_options">队列项选项</string>
+    </resources>

@@ -22,6 +22,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -376,15 +377,16 @@ internal class DownloadLifecycleActions(
      * tombstone reads NOT armed: the series is deliberately stopped, and the
      * row offers the arm action again (the sheet's Never chip below says the
      * same thing). Keys on the RAW row mode, never the resolved mode — a
-     * FOLLOW_GLOBAL arm under a global NEVER is still armed. The series-type
-     * guard mirrors [armSeries]'s: only a SERIES session can be armed, so a
-     * movie session reads false even with arm rows present.
+     * FOLLOW_GLOBAL arm under a global NEVER is still armed. The guard
+     * mirrors [armSeries]'s: only a series-scoped session (SERIES itself, or
+     * a SEASON/EPISODE page resolving to its parent series) can be armed, so
+     * a movie session reads false even with arm rows present.
      */
     val seriesArmed: StateFlow<Boolean> =
         combine(session, policyStore.observeArmedSeries()) { session, arms ->
-            val item = session?.detail?.item
-            item != null && item.mediaType == MediaType.SERIES &&
-                arms.any { it.seriesId == item.id && it.mode != AutoDownloadMode.NEVER }
+            val seriesId = session?.detail?.item?.seriesIdForDetail
+            seriesId != null &&
+                arms.any { it.seriesId == seriesId && it.mode != AutoDownloadMode.NEVER }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
@@ -547,7 +549,11 @@ internal class DownloadLifecycleActions(
             return
         }
         val item = detail.item
-        if (item.mediaType != MediaType.SERIES) {
+        // Series-scoped resolution (SERIES itself, or a SEASON/EPISODE page's
+        // parent series): the sheet opened from a season page queues against
+        // the parent series id, never the season's own id.
+        val seriesId = item.seriesIdForDetail
+        if (seriesId == null) {
             scope.launch { messages.tryEmit(DetailMessage.SeriesDownload(queuedCount = 0, error = strings.get(Res.string.detail_error_not_a_series))) }
             return
         }
@@ -555,7 +561,7 @@ internal class DownloadLifecycleActions(
         scope.launch {
             runBusyAction(
                 start = { _state.update { it.copy(isDownloadingSeries = true) } },
-                action = { downloadIntake.startSeries(item.id, episodeIds, policyChoice) },
+                action = { downloadIntake.startSeries(seriesId, episodeIds, policyChoice) },
                 onSuccess = { downloadIds ->
                     messages.tryEmit(DetailMessage.SeriesDownload(queuedCount = downloadIds.size, error = null))
                 },
@@ -788,13 +794,16 @@ internal class DownloadLifecycleActions(
             return
         }
         val item = detail.item
-        if (item.mediaType != MediaType.SERIES) {
+        val seriesId = item.seriesIdForDetail
+        if (seriesId == null) {
             scope.launch { messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_error_not_a_series))) }
             return
         }
         scope.launch {
             try {
-                policyStore.manualArmSeries(item.id, item.name)
+                // The armed list's display name is the SERIES name — on a
+                // season page item.name is the season's own label.
+                policyStore.manualArmSeries(seriesId, item.seriesName ?: item.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

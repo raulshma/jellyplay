@@ -204,10 +204,11 @@ public interface JellyPlayHomeSectionSources {
  *    LATEST_MEDIA || RECENTLY_ADDED || MY_MEDIA (the tiles assemble the
  *    same folders read); pinned sections are fetched ALWAYS,
  *    regardless of [HomeSectionQuery.enabledSections].
- *  - The recommendations chain launches only AFTER Continue Watching and
- *    Next Up resolve (deliberate serialization, not an oversight — their
- *    items seed it) and overlaps the per-folder latest-media fan-out, so
- *    home-load wall clock is max(...) of the two chains.
+ *  - The recommendations chain waits only for Continue Watching and Next
+ *    Up (its seeds), and the latest-media fan-out waits only for folders;
+ *    both start immediately and overlap the remaining independent rows
+ *    (Continue Reading, Upcoming, pinned, discover, plugin), so home-load
+ *    wall clock is the slowest branch. Final emission order is unchanged.
  *  - The latest fan-out filters music folders, caps at 4 concurrent
  *    `/Items/Latest` calls and collects in folder order.
  *  - Custom discover rows of BOTH sources fetch in one path (see
@@ -518,26 +519,14 @@ public class HomeSectionsFetcher(
         // / unresolvable — the hero silently falls back to its local pool.
         val curatedHeroDeferred = async { fetchCuratedHero(force = force, identity = identity) }
 
-        val continueWatchingResult = continueWatchingDeferred.await()
-        val continueReadingResult = continueReadingDeferred.await()
-        val nextUpResult = nextUpDeferred.await()
-        val upcomingResult = upcomingDeferred.await()
-        val foldersResult = foldersDeferred.await()
-
-        // Launch the recommendations chain now: it depends only on the
-        // Continue Watching / Next Up seeds above (already resolved), not
-        // on the per-folder latest-media fan-out below — overlapping the
-        // two chains turns home-load wall clock from
-        // latestChain + recommendationsChain into max(...) while keeping
-        // section emission order unchanged (awaited at its original spot).
+        // Both downstream chains launch immediately and suspend only on their
+        // own inputs: recommendations on the Continue Watching + Next Up
+        // seeds, the latest-media fan-out on the folders read. Unrelated rows
+        // (Continue Reading, Upcoming) are awaited only by the final
+        // assembly, so they no longer hold these branches back. Results and
+        // emission order are unchanged.
         val recommendationsDeferred: Deferred<Result<RecommendationResult>>? =
             if (HomeSectionType.RECOMMENDATIONS in enabledSections) {
-                // Reuse the Continue Watching + Next Up lists already fetched
-                // above as recommendation seeds instead of re-hitting the
-                // /Items/Resume and /Shows/NextUp endpoints a second time.
-                val recommendationSeeds =
-                    continueWatchingResult.getOrDefault(emptyList()) +
-                        nextUpResult.getOrDefault(emptyList())
                 // Whether the seed rows were FETCHED at all: only a
                 // disabled source row justifies the fallback's own seed fetch
                 // — enabled-but-empty rows already proved there is nothing to
@@ -547,6 +536,12 @@ public class HomeSectionsFetcher(
                     HomeSectionType.CONTINUE_WATCHING !in enabledSections &&
                         HomeSectionType.NEXT_UP !in enabledSections
                 async {
+                    // Reuse the Continue Watching + Next Up lists fetched
+                    // above as recommendation seeds instead of re-hitting the
+                    // /Items/Resume and /Shows/NextUp endpoints a second time.
+                    val recommendationSeeds =
+                        continueWatchingDeferred.await().getOrDefault(emptyList()) +
+                            nextUpDeferred.await().getOrDefault(emptyList())
                     recommendations(
                         limit = 20,
                         seeds = recommendationSeeds,
@@ -564,12 +559,27 @@ public class HomeSectionsFetcher(
         // (the shared [latestFoldersFanOut] shape the RECENTLY_ADDED refresh
         // arm re-runs) — the fetch half stays here, the section-building
         // and ordering policy lives in the shared pure assembler.
-        var latestPerFolder: List<Pair<LibraryFolder, Result<List<MediaItem>>>> = emptyList()
-        if (HomeSectionType.LATEST_MEDIA in enabledSections || HomeSectionType.RECENTLY_ADDED in enabledSections) {
-            foldersResult.onSuccess { folders ->
-                latestPerFolder = latestFoldersFanOut(folders, query.classicRows, force, identity)
-            }
-        }
+        val latestPerFolderDeferred: Deferred<List<Pair<LibraryFolder, Result<List<MediaItem>>>>>? =
+            if (HomeSectionType.LATEST_MEDIA in enabledSections ||
+                HomeSectionType.RECENTLY_ADDED in enabledSections
+            ) {
+                async {
+                    foldersDeferred.await().fold(
+                        onSuccess = { folders ->
+                            latestFoldersFanOut(folders, query.classicRows, force, identity)
+                        },
+                        onFailure = { emptyList() },
+                    )
+                }
+            } else null
+
+        val continueWatchingResult = continueWatchingDeferred.await()
+        val continueReadingResult = continueReadingDeferred.await()
+        val nextUpResult = nextUpDeferred.await()
+        val upcomingResult = upcomingDeferred.await()
+        val foldersResult = foldersDeferred.await()
+
+        val latestPerFolder = latestPerFolderDeferred?.await().orEmpty()
 
         val recommendationsResult = recommendationsDeferred?.await()
         // Suggestions fallback fetched only when the shared predicate says the

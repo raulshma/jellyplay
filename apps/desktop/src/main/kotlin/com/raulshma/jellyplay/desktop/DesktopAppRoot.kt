@@ -28,6 +28,7 @@ import com.raulshma.jellyplay.core.data.remote.RemoteControlReceiver
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.RealtimeConnection
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.shell.LaunchPhase
 import com.raulshma.jellyplay.feature.shell.RealtimeSessionController
 import com.raulshma.jellyplay.feature.shell.SessionRestore
@@ -210,7 +211,11 @@ internal fun DesktopAppRoot(
     // The whole branch dispatch reads the shared launch phase — one value
     // for gate and destination (LaunchPhase), so no frame can show a
     // dropped splash with the branch still undecided.
-    when (phase) {
+    FadeThroughAnimatedContent(
+        targetState = phase,
+        label = "desktopPhase",
+    ) { face ->
+    when (face) {
         LaunchPhase.Restoring -> SessionRestoreSplash()
         // The signed-out gate is the SHARED SignedOutAuthHost
         // (shared/feature/shell). The desktop-only chrome
@@ -264,6 +269,7 @@ internal fun DesktopAppRoot(
             windowRef = windowRef,
             linkOpens = linkOpens,
         )
+    }
     }
 
     if (showAbout) {

@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.repository
 
 import androidx.paging.PagingData
 import com.raulshma.jellyplay.core.data.paging.JellyfinPagingSource
+import com.raulshma.jellyplay.core.data.paging.musicDedupeKey
 import com.raulshma.jellyplay.core.data.paging.pagedMediaPager
 import com.raulshma.jellyplay.core.data.paging.searchPagingSource
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
@@ -321,16 +322,23 @@ class MediaRepositoryImpl internal constructor(
         studioIds: List<String>?,
         kindFilter: com.raulshma.jellyplay.core.model.ItemKindFilter,
     ): Flow<PagingData<MediaItem>> = pagedMediaPager {
-        JellyfinPagingSource { startIndex, limit ->
-            libraryApiClient.getMediaItems(
-                parentId = parentId,
-                filters = filters,
-                studioIds = studioIds,
-                startIndex = startIndex,
-                limit = limit,
-                kindFilter = kindFilter,
-            )
-        }
+        JellyfinPagingSource(
+            fetch = { startIndex, limit ->
+                libraryApiClient.getMediaItems(
+                    parentId = parentId,
+                    filters = filters,
+                    studioIds = studioIds,
+                    startIndex = startIndex,
+                    limit = limit,
+                    kindFilter = kindFilter,
+                )
+            },
+            // Music artists/albums opt into within-page dedupe (V-41) keyed
+            // on verified provider identity — the server can repeat one
+            // artist/album under several ids; same-name distinct entries with
+            // missing or different ids stay separate cards.
+            dedupeKey = musicDedupeKey(filters.mediaTypes),
+        )
     }
 
     override fun searchPaged(

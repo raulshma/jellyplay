@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -134,6 +136,13 @@ internal data class DetailSectionRenderScope(
     val isLocalOrigin: Boolean,
     val bodyContentPad: Dp,
     val contentFocusRequester: FocusRequester?,
+    /**
+     * Tier-2 compact-phone header restructure (poster beside title, stream
+     * pills under the Play row, demoted external links): set only by the
+     * portrait body on compact non-TV widths; every other body/region reads
+     * the shipped layout. Default false keeps every other scope untouched.
+     */
+    val tier2Compact: Boolean = false,
 )
 
 /**
@@ -364,14 +373,11 @@ internal interface DetailCollectionStripRoles {
 
 /**
  * The ambient side-effect roles: the arms whose "fetch" is a trigger rather
- * than a state payload — the theme-music start, the Sonarr/ARR server resolve
+ * than a state payload — the Sonarr/ARR server resolve
  * that latches the canManageSeries flag, and the Seerr companion discovery
  * trigger. Default no-op/success like the other batch-3 roles.
  */
 internal interface DetailAmbientRoles {
-
-    /** The theme-music player's start ([DetailThemeMusic.playThemeFor]) — the themeMusic arm. Defaults to no-op. */
-    fun playThemeMusic(itemId: String) {}
 
     /** The ARR servers resolve ([ArrRepository.resolveServers]) — the arrServerResolve arm. */
     suspend fun resolveArrServers(): Result<ArrServiceSummary> = Result.success(ArrServiceSummary())
@@ -502,6 +508,8 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                                 externalSuppressedByPlugin = scope.state.core.externalRatingsSuppressedByPlugin,
                             )
                         ) {
+                            // Non-compact: these chips sit beside the plugin
+                            // TagChips above, whose height they keep.
                             RatingsRow(
                                 critics = scope.state.core.externalRatings.critics,
                                 audience = scope.state.core.externalRatings.audience,
@@ -511,6 +519,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                                 imdbUrl = scope.state.core.externalRatings.imdbUrl,
                                 tmdbUrl = scope.state.core.externalRatings.tmdbUrl,
                                 awards = scope.state.core.externalRatings.awards,
+                                compact = false,
                             )
                         }
                     }
@@ -602,7 +611,7 @@ private fun ReviewsSection(
             }
             split.allCount?.let { allCount ->
                 FadingItem {
-                    val allReviewsFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                    val allReviewsFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     Text(
                         text = stringResource(Res.string.detail_reviews_all, allCount),
                         style = MaterialTheme.typography.labelLarge,
@@ -1112,6 +1121,7 @@ internal object DetailSectionRegistry {
         SpecialFeaturesSectionModule,
         TmdbReviewsSectionModule,
         DownloadFooterSectionModule,
+        SeerrSectionErrorSectionModule,
     )
 
     /** The module owning [kind], or null for a hand-written section. */

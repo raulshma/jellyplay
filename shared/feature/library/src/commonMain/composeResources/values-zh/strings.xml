@@ -102,4 +102,5 @@
     <string name="random_picker_open">随机选择</string>
     <string name="random_picker_kind_collection">合集</string>
     <string name="random_picker_kind_playlist">播放列表</string>
+    <string name="random_picker_no_containers">暂无播放列表或合集</string>
 </resources>

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
@@ -88,6 +89,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCardLoadingState
@@ -425,7 +427,15 @@ internal fun HomeContentList(
         androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
     }
     val discoverRowWidth = discoverScreenWidth - state.contentPad * 2
-    val discoverSpacing = adaptiveInfo.itemSpacing(isTv)
+    // Expressive discover carousels use the design's gutter-md (12dp) gap
+    // on touch, matching the media-row metrics fold; Minimal uses its own
+    // gutter-md, so the gap stays flat across window classes.
+    val discoverSpacing = LocalThemeAppearance.current.spacing.itemSpacingOverride
+        ?.takeIf { !isTv }
+        ?: adaptiveInfo.itemSpacing(isTv)
+    // The compact pre-section rhythm is a composable-scope read (the lazy
+    // scope below is not one); captured here beside the spacing fold.
+    val compactBannerRhythm = LocalThemeAppearance.current.chromeExtras.compactBanner
     val discoverPattern = discoverPatternFor(state.core.discoverPattern, adaptiveInfo.windowSizeClass)
     // The nine SeerrDiscoverRow arguments the discover and *arr rows share,
     // bundled once so both call sites pass only what differs (DiscoverRowSlot).
@@ -472,12 +482,21 @@ internal fun HomeContentList(
         rowFocusRequesters = { rowFocusRequesters },
     )
 
-    if (sections.isEmpty()) {
-        if (state.feed.isLoading) {
+    FadeThroughAnimatedContent(
+        targetState = when {
+            sections.isEmpty() && state.feed.isLoading -> "loading"
+            sections.isEmpty() -> "empty"
+            else -> "content"
+        },
+        label = "homeContent",
+    ) { extracted ->
+    when (extracted) {
+        "loading" -> {
             // Initial online fetch with nothing to show yet — a real loading state
             // instead of a blank screen. Delayed so fast loads don't flicker.
             DelayedLoadingScreen(modifier = Modifier.padding(horizontal = state.contentPad))
-        } else {
+        }
+        "empty" -> {
             ScreenEmptyState(
                 icon = Tabler.Outline.Movie,
                 title = stringResource(Res.string.home_no_content_available),
@@ -487,7 +506,7 @@ internal fun HomeContentList(
                 modifier = Modifier.padding(horizontal = state.contentPad),
             )
         }
-    } else {
+        else -> {
         // De-duplicate the downloaded row against the online sections so a title
         // that already appears in Continue Watching / Latest / Recently Added
         // isn't shown twice. Reads the aggregate's (already mode-filtered)
@@ -540,10 +559,15 @@ internal fun HomeContentList(
         // SectionHeader.
         val headerModifier = if (state.core.homeBackdropEnabled) Modifier else flatBackgroundModifier
 
-        // One shared-scalar reveal for the whole feed on first data arrival
-        // (this branch only composes once sections exist). Cells composed
-        // later during scroll just read the settled 1f and render instantly.
-        val feedEntrance = rememberDetailEntrance()
+        // Reveal on first data arrival only. Replaying the feed translation
+        // on back would move the target underneath the returning artwork.
+        var feedShown by rememberSaveable { mutableStateOf(false) }
+        val revealFeed = remember { !feedShown }
+        val feedEntrance = if (revealFeed) {
+            LaunchedEffect(Unit) { feedShown = true }
+            val progress = rememberDetailEntrance()
+            Modifier.detailEntrance(progress = { progress.value })
+        } else Modifier
 
         // ONE derivedStateOf over the layout info checks whether the visible
         // item keys actually changed before allocating a new Set — avoiding a
@@ -581,7 +605,7 @@ internal fun HomeContentList(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .detailEntrance(progress = { feedEntrance.value })
+                .then(feedEntrance)
                 // Desktop: mouse drag scrolls the page (the wheel already does
                 // via the built-in scrollable; drag is touch-only there).
                 .mouseScroll(listState, Orientation.Vertical),
@@ -747,6 +771,18 @@ internal fun HomeContentList(
                 !showPresenceChips && !showStatsCard && !showGenreRail &&
                 !showStatusBanner && !showPartialLoadBanner && !showNewsletterBanner
 
+            // On compact-banner rows (Minimal), when a pre-section
+            // card/banner renders between hero and the first section, the
+            // first section takes the compact 8dp top pad
+            // (instead of the section-to-section 16dp): card bottom (6dp) +
+            // 8dp + the header's own 8dp top pad totals the same 22dp as the
+            // hero's 16dp bottom inset + the card's 6dp top pad above it, so
+            // the card sits in one consistent rhythm instead of a larger gap
+            // below than above.
+            val firstSectionFollowsPreSection = (showPresenceChips || showStatsCard || showGenreRail ||
+                showStatusBanner || showPartialLoadBanner || showNewsletterBanner) &&
+                compactBannerRhythm
+
             items(count = sections.size, key = { sections[it].id }, contentType = { "homeSection_${sections[it].type}" }) { index ->
                 val section = sections[index]
                 val isFirstAfterHero = index == 0 && firstSectionFollowsHero
@@ -796,7 +832,13 @@ internal fun HomeContentList(
                             else -> flatBackgroundModifier
                         }
                     )
-                    .padding(top = if (isFirstAfterHero) 0.dp else 16.dp)
+                    .padding(
+                        top = when {
+                            isFirstAfterHero -> 0.dp
+                            index == 0 && firstSectionFollowsPreSection -> 8.dp
+                            else -> 16.dp
+                        },
+                    )
                     .then(entranceModifier)
 
                 val seedItem = section.seedItem
@@ -918,6 +960,7 @@ internal fun HomeContentList(
                         targetSize = discoverPattern[rowIndex % discoverPattern.size],
                         rowWidth = discoverRowWidth,
                         args = discoverSlotArgs,
+                        sharedElementScope = "discover_$rowIndex",
                     )
                 }
             }
@@ -941,6 +984,7 @@ internal fun HomeContentList(
                         targetSize = discoverPattern[0],
                         rowWidth = discoverRowWidth,
                         args = discoverSlotArgs,
+                        sharedElementScope = "grabbed",
                     )
                 }
             }
@@ -962,6 +1006,8 @@ internal fun HomeContentList(
             }
         }
         } // end CompositionLocalProvider(LocalScrollIdle)
+        }
+    }
     }
 
     val askItem = askContinueItem
@@ -1158,6 +1204,7 @@ private fun HomeSectionSeerrRow(
             seerrPrefetch = renderInputs.seerrPrefetch,
             onSeerrItemClick = callbacks.onSeerrItemClick,
             onSeerrRequest = callbacks.onSeerrRequest,
+            sharedElementScope = "section_${ctx.section.id}",
         )
     }
 }
@@ -1190,6 +1237,7 @@ private fun HomeSectionJellyPlayRow(
         )
     }
     JellyPlayHomeRow(
+        sectionId = ctx.section.id,
         title = ctx.title,
         entries = ctx.section.jellyPlayRowEntries,
         // Artwork-backed lambdas are remembered ONCE per arm off the bundle's
@@ -1317,6 +1365,7 @@ private fun HomeSectionOfflinePosterRow(
         )
     }
     OfflineHomeMediaRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = offlineItems,
         onItemClick = rowItemClick,
@@ -1387,6 +1436,7 @@ private fun HomeSectionOfflineWideRow(
         )
     }
     ContinueWatchingRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = offlineItems,
         toMediaItem = { it.toMediaItem() },
@@ -1429,6 +1479,7 @@ private fun HomeSectionOnlineWideRow(
         )
     }
     ContinueWatchingRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = section.items,
         toMediaItem = { it },
@@ -1505,6 +1556,7 @@ private fun HomeSectionOnlinePosterRow(
         derivedStateOf { diceRowId != null && diceRowId in spinners.rollingDiscoverRowIds }
     }
     HomeMediaRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = section.items,
         imageUrlBuilder = rememberHomePosterUrl(renderInputs.artwork),

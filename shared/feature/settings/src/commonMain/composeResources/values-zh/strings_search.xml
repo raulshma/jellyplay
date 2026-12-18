@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">批准来自其他设备的 Quick Connect 代码</string>
     <string name="ss_remote_control_enabled_title">允许远程控制</string>
     <string name="ss_remote_control_enabled_subtitle">让其他会话在此设备上播放、暂停和跳转</string>
+    <string name="ss_deep_links_enabled_title">允许外部深层链接</string>
+    <string name="ss_deep_links_enabled_subtitle">其他应用/浏览器打开 JellyPlay 链接；关闭后小部件、通知和快捷方式仍可使用</string>
+    <string name="ss_external_web_deep_links_enabled_title">打开外部网页 URL</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">将 TMDB 及已配置的 Seerr 或 Jellyfin 网页链接路由到详情页面</string>
     <string name="ss_auto_lock_timer_title">自动锁定计时器</string>
     <string name="ss_auto_lock_timer_subtitle">离开后应用锁定前的时间</string>
     <string name="ss_backup_export_title">导出设置备份</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">对白增强程度</string>
     <string name="ss_reset_engine_defaults_subtitle">恢复 MPV、LibVLC 或 ExoPlayer 设置</string>
     <string name="ss_MEDIA_CARD_PEEK_title">长按预览</string>
-    <string name="ss_theme_style_subtitle">选择主题：Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura 或 Vector Pop</string>
+    <string name="ss_theme_style_subtitle">选择主题：Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop、Expressive 或 Minimal</string>
     <string name="ss_style_accent_title">主题样式强调色</string>
     <string name="ss_style_accent_subtitle">当前主题样式的强调色</string>
     <string name="ss_mpv_shader_pack_title">MPV 着色器包</string>

@@ -8,6 +8,27 @@ import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 
 /**
+ * The episode row's title line: the episode number prefix + display name,
+ * with the generic-name restatement removed (V-28). Servers name untitled
+ * episodes "Episode 24", so "<n>. <name>" read "24. Episode 24" — the number
+ * printed twice. When the name IS just "Episode <n>" (optionally punctuated)
+ * the bare name stands alone; when it merely starts with that prefix and
+ * carries a real title after it ("Episode 24 - The Turn"), the prefix drops
+ * and the number prefix takes its place. Everything else is untouched.
+ * Pure → directly unit-testable.
+ */
+internal fun episodeRowTitle(indexNumber: Int?, name: String): String {
+    val number = indexNumber ?: return name
+    val genericPrefix = Regex("""^episode\s+$number\b\s*[-–—.:]?\s*""", RegexOption.IGNORE_CASE)
+    val stripped = genericPrefix.replace(name, "").trim()
+    return when {
+        stripped.isEmpty() -> name
+        stripped != name -> "$number. $stripped"
+        else -> "$number. $name"
+    }
+}
+
+/**
  * The episode row's watch-state presentation — the decisions [EpisodeCard]
  * and `CompactEpisodeRow` used to hand-copy in parallel (the compact row
  * mirrors the card's semantics by contract). Both layouts now read this fold

@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_starring
 import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_tap_to_resume
@@ -62,9 +63,9 @@ private const val PAUSE_DETAILS_GENRE_LIMIT = 3
 
 // Constant inputs, so the scrim isn't re-allocated on every uiState recomposition.
 private val PauseDetailsScrimBrush = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.14f),
-    0.40f to Color.Black.copy(alpha = 0.25f),
-    1f to Color.Black.copy(alpha = 0.78f),
+    0f to Color.Black.copy(alpha = 0.28f),
+    0.40f to Color.Black.copy(alpha = 0.42f),
+    1f to Color.Black.copy(alpha = 0.86f),
 )
 
 private val StarAccentColor = Color(0xFFFFCA28)
@@ -74,8 +75,10 @@ private val CriticAccentColor = Color(0xFFEF5350)
  * The pause-details overlay (#13 parity): a quiet bottom-start
  * panel over the paused frame with ClearLogo / title fallback, optional disc
  * artwork, production year, board-aware colored parental rating pill, ratings,
- * genres, synopsis, top-billed cast ribbon, live playback progress bar + `%`
- * watched + **Ends at** (reusing [EndsAtLabel]), and optional tap-to-resume.
+ * genres, synopsis, top-billed cast ribbon, the live progress footer
+ * (`%` watched + **Ends at**, reusing [EndsAtLabel] — suppressed while the
+ * player chrome is up, where the real seekbar already shows both), and
+ * optional tap-to-resume.
  *
  * [currentPositionFlow] is leaf-collected inside the progress row so position
  * ticks never invalidate the player root.
@@ -97,6 +100,8 @@ internal fun PauseDetailsOverlay(
     currentPositionFlow: StateFlow<Long> = MutableStateFlow(0L),
     durationMs: Long = 0L,
     playbackSpeed: Float = 1f,
+    /** False while the player chrome/seekbar is up (no duplicate progress read). */
+    showProgressFooter: Boolean = true,
     tapToResume: Boolean = false,
     onResume: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -130,20 +135,32 @@ internal fun PauseDetailsOverlay(
         var logoFailed by remember(logoImageUrl) { mutableStateOf(false) }
         var discFailed by remember(discImageUrl) { mutableStateOf(false) }
 
+        // Full-player cover: the details column spans the whole frame width
+        // (bottom-anchored, clear of the seek cluster below) instead of the
+        // former bottom-start panel capped at 76% / 620dp, so the paused
+        // frame reads as a full details screen. Height WRAPS the content
+        // (bottom-anchored): a fillMaxSize column clipped the cast line and
+        // progress footer on short landscape frames, where logo + badges +
+        // synopsis + cast + footer exceed the padded height (device pass).
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .widthIn(max = 620.dp)
-                .fillMaxWidth(0.76f)
-                .padding(start = 48.dp, bottom = 128.dp, end = 24.dp),
+                .fillMaxWidth()
+                // Bottom clearance must clear the controls' metadata pill row
+                // + seek cluster (~160dp on device): at 112dp the progress
+                // footer slid behind the pills, leaving only specks of its
+                // text visible in the gaps between them (device pass).
+                .padding(start = 48.dp, end = 48.dp, bottom = 168.dp),
         ) {
+            val discRequest = rememberArtworkRequest(discImageUrl)
+            val logoRequest = rememberArtworkRequest(logoImageUrl)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!discImageUrl.isNullOrBlank() && !discFailed) {
                     AsyncImage(
-                        model = discImageUrl,
+                        model = discRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         onError = { discFailed = true },
@@ -155,19 +172,19 @@ internal fun PauseDetailsOverlay(
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     if (!logoImageUrl.isNullOrBlank() && !logoFailed) {
                         AsyncImage(
-                            model = logoImageUrl,
+                            model = logoRequest,
                             contentDescription = title,
                             contentScale = ContentScale.Fit,
                             alignment = Alignment.CenterStart,
                             onError = { logoFailed = true },
                             modifier = Modifier
-                                .heightIn(max = 54.dp)
+                                .heightIn(max = 44.dp)
                                 .widthIn(max = 300.dp),
                         )
                     } else if (title.isNotBlank()) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = playerOnScrim(),
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -257,9 +274,14 @@ internal fun PauseDetailsOverlay(
                     text = synopsis,
                     style = MaterialTheme.typography.bodyMedium,
                     color = playerOnScrim().copy(alpha = 0.84f),
-                    maxLines = 4,
+                    // 3 lines: at 4+ the stack (logo+badges+synopsis+cast+
+                    // footer ≈296dp) plus the 168dp bottom clearance exceeds
+                    // a short landscape frame (443dp) and the measured column
+                    // CLIPS its last children — the progress footer vanished
+                    // entirely (device pass).
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
@@ -271,12 +293,12 @@ internal fun PauseDetailsOverlay(
                     color = playerOnScrim().copy(alpha = 0.68f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
-            if (durationMs > 0L) {
-                Spacer(Modifier.height(14.dp))
+            if (durationMs > 0L && showProgressFooter) {
+                Spacer(Modifier.height(10.dp))
                 PauseDetailsProgressFooter(
                     currentPositionFlow = currentPositionFlow,
                     durationMs = durationMs,
@@ -328,16 +350,19 @@ private fun PauseDetailsProgressFooter(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(0.75f),
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        // Deliberately NOT seekbar-shaped: hairline height + scrim-muted
+        // fill (never the primary/accent the real seekbar uses) so the
+        // footer reads as a caption, not a second slider.
         LinearProgressIndicator(
             progress = { fraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(3.dp)
                 .clip(RoundedCornerShape(2.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = playerOnScrim().copy(alpha = 0.22f),
+            color = playerOnScrim().copy(alpha = 0.72f),
+            trackColor = playerOnScrim().copy(alpha = 0.16f),
             strokeCap = StrokeCap.Round,
             drawStopIndicator = {},
         )
@@ -347,7 +372,10 @@ private fun PauseDetailsProgressFooter(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.pause_details_watched_percent, percent),
+                // The percent sign rides a %2$s arg, not a literal %% in the
+                // template: CMP's replaceWithArgs only substitutes %N$d/%N$s,
+                // so %% rendered literally ("42%% watched").
+                text = stringResource(Res.string.pause_details_watched_percent, percent, "%"),
                 style = MaterialTheme.typography.labelSmall,
                 color = playerOnScrim().copy(alpha = 0.78f),
             )

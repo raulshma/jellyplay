@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
@@ -137,7 +139,7 @@ internal fun EpisodePickerSheet(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
 
-                        val seasonFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                        val seasonFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         val shape = ShapeCache.smoothPill
 
                         Surface(
@@ -247,7 +249,7 @@ private fun EpisodeRow(
 ) {
     val progress = episode.progressFraction() ?: 0f
 
-    val focusState = rememberTvFocusState(focusedScale = 1.01f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val shape = ShapeCache.smooth12
 
     Row(

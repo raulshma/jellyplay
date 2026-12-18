@@ -39,9 +39,67 @@ internal object SubtitleCueSearch {
      */
     fun normalize(text: String): String {
         if (text.isBlank()) return ""
+        if (isAscii(text)) return normalizeAscii(text)
         val decomposed = Normalizer.normalize(text, Normalizer.Form.NFKD)
         val noMarks = COMBINING_MARKS_REGEX.replace(decomposed, "")
         return NON_ALNUM_REGEX.replace(noMarks.lowercase(), " ").trim()
+    }
+
+    private fun isAscii(text: String): Boolean {
+        for (c in text) {
+            if (c.code > 0x7F) return false
+        }
+        return true
+    }
+
+    private fun normalizeAscii(text: String): String = buildString(text.length) {
+        var pendingSpace = false
+        for (c in text) {
+            val alnum = when {
+                c in 'A'..'Z' -> (c.code + 32).toChar()
+                c in 'a'..'z' || c in '0'..'9' -> c
+                else -> null
+            }
+            if (alnum != null) {
+                if (pendingSpace && isNotEmpty()) append(' ')
+                pendingSpace = false
+                append(alnum)
+            } else {
+                pendingSpace = true
+            }
+        }
+    }
+
+    /**
+     * Reusable normalized cue-text index. Normalized strings are materialized
+     * lazily on the first query with at least one normalized token, so blank
+     * sheet opens do not normalize the whole track.
+     */
+    class Index(private val cues: List<TimedCue>) {
+        private var normalizedTexts: Array<String>? = null
+
+        /**
+         * Multi-word AND search with the same normalization, original cue
+         * offsets, duplicate preservation and blank-query behavior as
+         * [SubtitleCueSearch.search].
+         */
+        fun search(query: String): List<IndexedCue> {
+            if (cues.isEmpty()) return emptyList()
+            val tokens = SubtitleCueSearch.normalize(query).split(' ').filter { it.isNotEmpty() }
+            if (tokens.isEmpty()) {
+                return cues.mapIndexed { idx, cue -> IndexedCue(idx, cue) }
+            }
+            val texts: Array<String> = normalizedTexts ?: Array<String>(cues.size) { idx ->
+                SubtitleCueSearch.normalize(cues[idx].text.toString())
+            }.also { normalizedTexts = it }
+            return buildList(cues.size.coerceAtMost(64)) {
+                cues.forEachIndexed { idx, cue ->
+                    if (tokens.all { token -> texts[idx].contains(token) }) {
+                        add(IndexedCue(idx, cue))
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -49,21 +107,8 @@ internal object SubtitleCueSearch {
      * [query] must occur in the cue's normalized text. A blank query returns
      * all cues in chronological order.
      */
-    fun search(cues: List<TimedCue>, query: String): List<IndexedCue> {
-        if (cues.isEmpty()) return emptyList()
-        val tokens = normalize(query).split(' ').filter { it.isNotEmpty() }
-        if (tokens.isEmpty()) {
-            return cues.mapIndexed { idx, cue -> IndexedCue(idx, cue) }
-        }
-        return buildList(cues.size.coerceAtMost(64)) {
-            cues.forEachIndexed { idx, cue ->
-                val haystack = normalize(cue.text.toString())
-                if (tokens.all { token -> haystack.contains(token) }) {
-                    add(IndexedCue(idx, cue))
-                }
-            }
-        }
-    }
+    fun search(cues: List<TimedCue>, query: String): List<IndexedCue> =
+        Index(cues).search(query)
 
     /**
      * Returns the index of the cue closest to the currently heard position

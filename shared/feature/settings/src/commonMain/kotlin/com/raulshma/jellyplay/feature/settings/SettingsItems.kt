@@ -1,8 +1,9 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -27,21 +28,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
+import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
+import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
+import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemCount
+import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemIndex
+import com.raulshma.jellyplay.core.ui.components.rememberSettingsItemIndex
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
@@ -91,14 +103,17 @@ internal fun SettingReorderableToggleItem(
     index: Int = 0,
     count: Int = 1,
     isDragging: Boolean = false,
+    anyDragActive: Boolean = false,
+    dragTranslationY: () -> Float = { 0f },
+    dragLiftProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)? = null,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
+    onDrag: (Float) -> Boolean,
     onDragEnd: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
     val iconColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary
@@ -107,7 +122,13 @@ internal fun SettingReorderableToggleItem(
         label = "reorderableToggleIconColor",
     )
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    // Inside a SettingsItemList the auto-index wins over the explicit
+    // [index]/[count] params (the canonical rows' precedence); outside one
+    // the explicit pair still slots the row (the hand-indexed groups).
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -145,36 +166,17 @@ internal fun SettingReorderableToggleItem(
                 Switch(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
+                    // The canonical OFF-state ink (one resolver, no re-fold).
+                    colors = settingsSwitchColors(),
                 )
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    onDragStart()
-                                },
-                                onDragEnd = {
-                                    onDragEnd()
-                                },
-                                onDragCancel = {
-                                    onDragEnd()
-                                },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                onDrag(dragAmount.y)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Tabler.Outline.GripVertical,
-                        contentDescription = stringResource(Res.string.settings_reorder_section),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.6f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                ReorderDragHandle(
+                    contentDescription = stringResource(Res.string.settings_reorder_section),
+                    isDragging = isDragging,
+                    onDragStart = onDragStart,
+                    onDrag = onDrag,
+                    onDragEnd = onDragEnd,
+                )
             }
         },
         colors = ListItemDefaults.colors(
@@ -185,16 +187,19 @@ internal fun SettingReorderableToggleItem(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                // While dragging the row dims to a flat 0.85f — press-dim must
-                // not compound with the drag dim, so the press alpha arm is
-                // neutralized (1f) and the drag layer below owns the dim.
-                pressedAlpha = if (isDragging) 1f else 0.7f,
+                pressedAlpha = 0.7f,
             )
-            .graphicsLayer {
-                alpha = if (isDragging) 0.85f else 1f
-            }
+            // The drag lift (finger-tracked translation, scale, shadow,
+            // sibling dim) — owned by the reorder holder, read in draw phase.
+            .reorderDragVisual(
+                isActive = isDragging,
+                anyActive = anyDragActive,
+                dragTranslationY = dragTranslationY,
+                dragLift = dragLiftProgress,
+                shadowShape = shape,
+            )
             .clip(shape)
             .lightModeHairlineBorder(shape)
             .then(tvFocusState.focusModifier)
@@ -220,14 +225,22 @@ internal fun SettingReorderableItem(
     index: Int = 0,
     count: Int = 1,
     isDragging: Boolean = false,
+    anyDragActive: Boolean = false,
+    dragTranslationY: () -> Float = { 0f },
+    dragLiftProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
+    onDrag: (Float) -> Boolean,
     onDragEnd: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    // SettingsItemList auto-index wins over the explicit pair (canonical
+    // precedence); outside a list the explicit pair still slots the row.
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -250,34 +263,13 @@ internal fun SettingReorderableItem(
             )
         },
         trailingContent = {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                onDragStart()
-                            },
-                            onDragEnd = {
-                                onDragEnd()
-                            },
-                            onDragCancel = {
-                                onDragEnd()
-                            },
-                        ) { change, dragAmount ->
-                            change.consume()
-                            onDrag(dragAmount.y)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Tabler.Outline.GripVertical,
-                    contentDescription = stringResource(Res.string.settings_reorder_section),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.6f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            ReorderDragHandle(
+                contentDescription = stringResource(Res.string.settings_reorder_section),
+                isDragging = isDragging,
+                onDragStart = onDragStart,
+                onDrag = onDrag,
+                onDragEnd = onDragEnd,
+            )
         },
         colors = ListItemDefaults.colors(
             containerColor = groupedItemContainerColor(),
@@ -287,16 +279,19 @@ internal fun SettingReorderableItem(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                // While dragging the row dims to a flat 0.85f — press-dim must
-                // not compound with the drag dim, so the press alpha arm is
-                // neutralized (1f) and the drag layer below owns the dim.
-                pressedAlpha = if (isDragging) 1f else 0.7f,
+                pressedAlpha = 0.7f,
             )
-            .graphicsLayer {
-                alpha = if (isDragging) 0.85f else 1f
-            }
+            // The drag lift (finger-tracked translation, scale, shadow,
+            // sibling dim) — owned by the reorder holder, read in draw phase.
+            .reorderDragVisual(
+                isActive = isDragging,
+                anyActive = anyDragActive,
+                dragTranslationY = dragTranslationY,
+                dragLift = dragLiftProgress,
+                shadowShape = shape,
+            )
             .clip(shape)
             .lightModeHairlineBorder(shape)
             .then(tvFocusState.focusModifier)
@@ -316,7 +311,12 @@ internal fun SettingInfoItem(
     copiedLabel: String = stringResource(CoreUiRes.string.core_copied_to_clipboard),
     modifier: Modifier = Modifier,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    // SettingsItemList auto-index wins over the explicit pair (canonical
+    // precedence); outside a list the explicit pair still slots the row.
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val bus = LocalUserMessageBus.current
 
@@ -351,7 +351,7 @@ internal fun SettingInfoItem(
         trailingContent = if (copyableValue != null) {
             {
                 val focusShape = androidx.compose.foundation.shape.CircleShape
-                val focusState = rememberTvFocusState(focusedScale = 1.08f)
+                val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
                 IconButton(
                     onClick = {
                         // Copy server address/version/name to the clipboard.
@@ -415,15 +415,16 @@ internal fun AdvancedSettingsToggleButton(
         state = rememberTooltipState(),
     ) {
         if (isTv) {
-            val focusState = rememberTvFocusState(focusedScale = 1.15f)
+            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
+            val toggleShape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth10)
             Box(
                 modifier = modifier
                     .size(36.dp)
                     .then(focusState.focusModifier)
-                    .tvFocusIndicator(focusState, ShapeCache.smooth10)
+                    .tvFocusIndicator(focusState, toggleShape)
                     .background(
                         color = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        shape = ShapeCache.smooth10
+                        shape = toggleShape
                     )
                     .clickable(onClick = onClickAction),
                 contentAlignment = Alignment.Center,
@@ -431,7 +432,9 @@ internal fun AdvancedSettingsToggleButton(
                 Icon(
                     imageVector = if (showAdvanced) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
                     contentDescription = tooltipText,
-                    tint = if (showAdvanced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Measured ink for the primaryContainer wash (neither
+                    // primary nor a fixed paired ink wins in every scheme).
+                    tint = if (showAdvanced) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -441,7 +444,7 @@ internal fun AdvancedSettingsToggleButton(
                 modifier = modifier,
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    contentColor = if (showAdvanced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    contentColor = if (showAdvanced) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
                 Icon(
@@ -459,11 +462,16 @@ internal fun HiddenSettingsHint(
     hiddenCount: Int,
     onShowAdvanced: () -> Unit,
 ) {
+    // A filled, button-roled affordance — previously bare caption text on the
+    // scaffold background, indistinguishable from footnote copy.
+    val hintShape = LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .focusIndicator(ShapeCache.smooth16)
-            .clip(ShapeCache.smooth16)
+            .focusIndicator(hintShape)
+            .clip(hintShape)
+            .background(groupedItemContainerColor())
+            .semantics { role = Role.Button }
             .clickable(onClick = onShowAdvanced)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,

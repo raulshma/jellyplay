@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +35,11 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Stack2
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -87,8 +93,17 @@ internal fun MergeVersionsSheet(
 
         Spacer(Modifier.height(12.dp))
 
-        when {
-            isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading -> "loading"
+        candidates.isEmpty() -> "empty"
+        else -> "content"
+    },
+    modifier = Modifier.then(if (!isLoading && candidates.isNotEmpty()) Modifier.weight(1f) else Modifier),
+    label = "mergeVersions",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Text(
                     text = stringResource(Res.string.detail_merge_searching),
                     style = MaterialTheme.typography.bodyMedium,
@@ -96,7 +111,7 @@ internal fun MergeVersionsSheet(
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
-            candidates.isEmpty() -> {
+            "empty" -> {
                 Text(
                     text = stringResource(Res.string.detail_merge_no_candidates),
                     style = MaterialTheme.typography.bodyMedium,
@@ -106,12 +121,12 @@ internal fun MergeVersionsSheet(
             }
             else -> {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f).tvFocusGroupRestorer(),
+                    modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(candidates, key = { it.id }, contentType = { "mergeCandidate" }) { candidate ->
                         val isSelected = candidate.id in selectedIds
-                        val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -160,6 +175,7 @@ internal fun MergeVersionsSheet(
                 }
             }
         }
+}
 
         Spacer(Modifier.height(16.dp))
 
@@ -185,14 +201,14 @@ internal fun MergeVersionsSheet(
             }
             TextButton(
                 onClick = onDismiss,
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             ) {
                 Text(stringResource(Res.string.detail_cancel))
             }
             Button(
                 onClick = { onMerge(selectedIds) },
                 enabled = canConfirm,
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = Tabler.Outline.Stack2,

@@ -21,8 +21,8 @@ import androidx.compose.ui.graphics.Color
  * `onSurface` + `surface` halo shadow, which is already theme-correct both ways.
  *
  * Pure so it can be unit-tested without a composition
- * ([HomeHeroLegibilityTest]); the dark branch reproduces the shipped inline
- * values exactly, so dark mode is unchanged.
+ * ([HomeHeroLegibilityTest]); the dark branch deepens the shipped inline
+ * container alphas (V-11) so the frosted chips survive bright artwork.
  */
 internal data class HeroLegibilityColors(
     /** Year/runtime InfoChips and the ★ rating box. */
@@ -79,24 +79,26 @@ internal fun heroLegibilityColors(
             overviewText = onSurface.copy(alpha = 0.8f),
         )
     } else {
-        // The shipped inline values (HomeHero.kt), verbatim.
+        // The shipped inline values (HomeHero.kt), with the chip containers
+        // deepened (V-11): at 0.1–0.2 alpha the frosted chips washed out
+        // over bright artwork and their pale borders vanished with them.
         HeroLegibilityColors(
-            badgeContainer = onSurface.copy(alpha = 0.1f),
-            badgeBorder = onSurface.copy(alpha = 0.15f),
-            badgeText = onSurface.copy(alpha = 0.9f),
-            accentContainer = colorScheme.primaryContainer.copy(alpha = 0.2f),
-            accentBorder = colorScheme.primary.copy(alpha = 0.4f),
+            badgeContainer = onSurface.copy(alpha = 0.18f),
+            badgeBorder = onSurface.copy(alpha = 0.28f),
+            badgeText = onSurface.copy(alpha = 0.95f),
+            accentContainer = colorScheme.primaryContainer.copy(alpha = 0.34f),
+            accentBorder = colorScheme.primary.copy(alpha = 0.6f),
             accentText = colorScheme.primary,
-            genreContainer = onSurface.copy(alpha = 0.12f),
-            genreBorder = onSurface.copy(alpha = 0.08f),
-            genreText = onSurface.copy(alpha = 0.85f),
-            pillContainer = onSurface.copy(alpha = 0.1f),
-            pillBorder = colorScheme.outline.copy(alpha = 0.15f),
+            genreContainer = onSurface.copy(alpha = 0.18f),
+            genreBorder = onSurface.copy(alpha = 0.16f),
+            genreText = onSurface.copy(alpha = 0.92f),
+            pillContainer = onSurface.copy(alpha = 0.16f),
+            pillBorder = colorScheme.outline.copy(alpha = 0.3f),
             pillText = onSurface,
-            pauseContainer = onSurface.copy(alpha = 0.35f),
+            pauseContainer = onSurface.copy(alpha = 0.4f),
             pauseContent = onSurface,
-            kickerText = onSurface.copy(alpha = 0.85f),
-            overviewText = onSurface.copy(alpha = 0.7f),
+            kickerText = onSurface.copy(alpha = 0.9f),
+            overviewText = onSurface.copy(alpha = 0.82f),
         )
     }
 }
@@ -113,7 +115,11 @@ internal fun heroLegibilityColors(
  *    that replaces the ambient backdrop in light mode. The artwork's own DstIn
  *    dissolve only starts at ~0.55, so the wash compounds with the melt below
  *    that point and carries the top of the text zone on its own.
- *  - **Dark + backdrop pref on** — the shipped top-only scrim, verbatim.
+ *  - **Dark + backdrop pref on** — the shipped top scrim, plus a mid-band
+ *    black wash (V-11): the metadata leg (title/chips/overview, ≈ 50–75% of
+ *    the hero height) previously sat on raw artwork, so a white title over
+ *    bright art (white hair/jacket) was illegible. The wash peaks at 0.72
+ *    and eases back to transparent at the dissolve edge.
  *  - **Dark + backdrop pref off** — the shipped black→transparent→background
  *    fade. The shipped call built this as an evenly-spaced `colors` list with
  *    `endY = POSITIVE_INFINITY`; expressed as stops (0, ⅓, ⅔, 1) it renders
@@ -138,7 +144,8 @@ internal fun heroScrimColorStops(
     homeBackdropEnabled -> listOf(
         0.0f to Color.Black.copy(alpha = 0.45f),
         0.3f to Color.Transparent,
-        0.6f to Color.Transparent,
+        0.5f to Color.Black.copy(alpha = 0.32f),
+        0.72f to Color.Black.copy(alpha = 0.52f),
         1.0f to Color.Transparent,
     )
 

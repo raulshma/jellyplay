@@ -261,6 +261,8 @@ data class SettingsScreenPreferences(
     val dynamicTheming: Boolean = true,
     val oledMode: Boolean = false,
     val contrastLevel: ContrastLevel = ContrastLevel.DEFAULT,
+    /** The stored theme variant id — the landing-page Appearance summary leads with it off-Standard. */
+    val themeVariant: String = "standard",
     val performanceMode: Boolean = false,
     // The performance posture clump — names + set pinned by [PerformancePosture]
     // (the one declaration; performanceMode stays the derived legacy boolean):
@@ -417,6 +419,8 @@ data class MainPreferences(
     val dailyThemeRotationEnabled: Boolean = false,
     /** The scoped icon style for tags / badges / detail chips / activity icons. */
     val iconStyle: IconStyle = IconStyle.LUCIDE,
+    /** Advanced customization bundle (ADR-0024 amendment), applied over the variant row at the theme root. */
+    val appearanceCustomization: AppearanceCustomization = AppearanceCustomization(),
 ) : PerformancePosture
 
 /** Convenience helper mirroring the legacy `UserPreferences.isExperimentalEnabled`. */

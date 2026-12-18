@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.CircleCheck
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import org.jetbrains.compose.resources.stringResource
@@ -200,7 +202,7 @@ private fun ProbeBanner(
         colors = CardDefaults.cardColors(
             containerColor = color.copy(alpha = 0.08f),
         ),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.2f)),
+        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, color.copy(alpha = 0.2f))),
     ) {
         Row(
             modifier = Modifier

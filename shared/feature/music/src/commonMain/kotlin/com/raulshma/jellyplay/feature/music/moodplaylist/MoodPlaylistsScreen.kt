@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.moodplaylist
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -151,7 +153,7 @@ private fun MoodCard(
         )
     }
 
-    val interaction = rememberJellyFocusableInteraction(focusedScale = 1.05f)
+    val interaction = rememberJellyFocusableInteraction(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     Box(
         modifier = modifier

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,9 @@ import com.raulshma.jellyplay.core.model.ActivityKind
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.composables.icons.tabler.outline.Clock
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.CenteredBringIntoView
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -55,6 +59,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.activity_day_earl
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_day_today
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_day_yesterday
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_empty
+import com.raulshma.jellyplay.feature.home.generated.resources.activity_empty_title
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_favorited_message
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_reviewed_message
 import com.raulshma.jellyplay.feature.home.generated.resources.activity_title
@@ -102,11 +107,15 @@ fun ActivityFeedScreen(
             ) {
                 if (state.sections.isEmpty() && !state.loading) {
                     item(key = "activity-empty") {
-                        Text(
-                            text = stringResource(Res.string.activity_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp),
+                        // Centered empty state (V-10): the former bare
+                        // top-left line left a near-total void below it.
+                        ScreenEmptyState(
+                            icon = Tabler.Outline.Clock,
+                            title = stringResource(Res.string.activity_empty_title),
+                            description = stringResource(Res.string.activity_empty),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
                         )
                     }
                 }
@@ -144,7 +153,7 @@ private fun ActivityRow(
     entry: ActivityEntry,
     onClick: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val author = entry.userName.takeIf { it.isNotBlank() } ?: entry.userId
     val (icon, color) = when (entry.kind) {
         ActivityKind.WATCHED -> Tabler.Outline.PlayerPlay to MaterialTheme.colorScheme.primary

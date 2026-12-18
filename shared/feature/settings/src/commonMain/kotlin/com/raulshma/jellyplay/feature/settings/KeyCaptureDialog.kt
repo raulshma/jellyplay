@@ -40,6 +40,8 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Keyboard
 import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.InputPattern
 import com.raulshma.jellyplay.core.model.isSeekFamilyKey
@@ -198,7 +200,10 @@ internal fun KeyCaptureDialog(
                             )
                         }
                     }
-                    AnimatedVisibility(visible = unsupported || seekFamily) {
+                    AnimatedVisibility(visible = unsupported || seekFamily,
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+                    ) {
                         Text(
                             text = stringResource(
                                 if (unsupported) Res.string.settings_input_bindings_capture_unsupported

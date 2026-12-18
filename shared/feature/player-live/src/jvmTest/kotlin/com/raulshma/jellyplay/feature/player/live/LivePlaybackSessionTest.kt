@@ -5,9 +5,11 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClient
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackSlice
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
+import com.raulshma.jellyplay.core.model.LiveStreamOption
 import com.raulshma.jellyplay.core.model.LiveTvChannel
 import com.raulshma.jellyplay.core.model.PlayMethod
 import com.raulshma.jellyplay.core.model.PlaybackResolution
+import com.raulshma.jellyplay.core.model.PlaybackResolveRequest
 import com.raulshma.jellyplay.core.model.ResolvedPlayback
 import com.raulshma.jellyplay.feature.player.live.data.LastChannelStore
 import com.raulshma.jellyplay.feature.player.live.data.LiveChannelListCache
@@ -24,8 +26,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -199,6 +203,140 @@ class LivePlaybackSessionTest {
         assertTrue(capturedRequests.isEmpty(), "no load without a resolved URL")
     }
 
+    // ── Rapid-tune cancellation ──────────────────────────────────────────────
+
+    private fun resolved(
+        url: String,
+        method: PlayMethod = PlayMethod.DIRECT_STREAM,
+    ) = PlaybackResolution.Resolved(
+        ResolvedPlayback(
+            mediaSourceId = "src",
+            streamUrl = url,
+            playMethod = method,
+            playSessionId = "psid",
+            maxStreamingBitrate = null,
+        ),
+    )
+
+    @Test
+    fun `rapid channel switches cancel the obsolete tune and load only the latest channel`() = runTest(scheduler) {
+        stubChannels(3)
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstCancelled = CompletableDeferred<Unit>()
+        val seenRequests = mutableListOf<PlaybackResolveRequest>()
+        coEvery { playbackRepo.resolvePlayable(any()) } coAnswers {
+            val request = firstArg<PlaybackResolveRequest>()
+            seenRequests += request
+            when (request.itemId) {
+                "ch-0" -> {
+                    firstStarted.complete(Unit)
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        firstCancelled.complete(Unit)
+                        throw e
+                    }
+                }
+                "ch-1" -> resolved("https://srv/ch-1")
+                else -> PlaybackResolution.Unplayable
+            }
+        }
+        val session = createSession()
+
+        session.initialize("ch-0", audioStreamIndex = 2, subtitleStreamIndex = 5)
+        assertTrue(firstStarted.isCompleted)
+        assertTrue(capturedRequests.isEmpty(), "the obsolete tune must not load before switching")
+
+        session.channelUp(audioStreamIndex = 3, subtitleStreamIndex = 6)
+        scheduler.runCurrent()
+
+        assertTrue(firstCancelled.isCompleted, "the superseded resolve must be cancelled")
+        assertEquals(listOf("Channel 1"), capturedRequests.map { it.title })
+        assertEquals(listOf("ch-0", "ch-1"), seenRequests.map { it.itemId })
+        assertEquals(2, seenRequests[0].audioStreamIndex)
+        assertEquals(5, seenRequests[0].subtitleStreamIndex)
+        assertEquals(3, seenRequests[1].audioStreamIndex)
+        assertEquals(6, seenRequests[1].subtitleStreamIndex)
+        assertTrue(received.none { it is LivePlaybackEvent.TuneFailed })
+        val tuneStarted = received.filterIsInstance<LivePlaybackEvent.TuneStarted>().single()
+        assertEquals("ch-1", tuneStarted.channel.id)
+        coVerify(exactly = 1) { lastChannelStore.setLastChannelId("ch-1") }
+        coVerify(exactly = 0) { lastChannelStore.setLastChannelId("ch-0") }
+    }
+
+    @Test
+    fun `a channel switch cancels an in-flight transcode fallback`() = runTest(scheduler) {
+        stubChannels(2)
+        val fallbackStarted = CompletableDeferred<Unit>()
+        val fallbackCancelled = CompletableDeferred<Unit>()
+        coEvery { playbackRepo.resolvePlayable(any()) } coAnswers {
+            val request = firstArg<PlaybackResolveRequest>()
+            when {
+                request.liveStreamOption == LiveStreamOption.TRANSCODE && request.itemId == "ch-0" -> {
+                    fallbackStarted.complete(Unit)
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        fallbackCancelled.complete(Unit)
+                        throw e
+                    }
+                }
+                request.itemId == "ch-0" -> resolved("https://srv/ch-0")
+                request.itemId == "ch-1" -> resolved("https://srv/ch-1")
+                else -> PlaybackResolution.Unplayable
+            }
+        }
+        val session = createSession()
+        session.initialize("ch-0", null, null)
+        assertEquals(1, capturedRequests.size)
+        assertEquals("Channel 0", capturedRequests[0].title)
+
+        onTranscodeFallback!!.invoke()
+        assertTrue(fallbackStarted.isCompleted)
+        assertEquals(1, capturedRequests.size, "fallback must wait for its TRANSCODE resolve")
+
+        session.channelUp()
+        scheduler.runCurrent()
+
+        assertTrue(fallbackCancelled.isCompleted, "the superseded fallback resolve must be cancelled")
+        assertEquals(listOf("Channel 0", "Channel 1"), capturedRequests.map { it.title })
+        assertTrue(capturedRequests.none { it.playMethod == LivePlayMethod.TRANSCODE })
+        assertTrue(
+            received.none {
+                it is LivePlaybackEvent.PlayMethodChanged && it.method == LivePlayMethod.TRANSCODE
+            },
+        )
+        val lastMethod = received.filterIsInstance<LivePlaybackEvent.PlayMethodChanged>().last()
+        assertEquals(LivePlayMethod.DIRECT_STREAM, lastMethod.method)
+    }
+
+    @Test
+    fun `release cancels an in-flight tune resolve so no engine load follows teardown`() = runTest(scheduler) {
+        stubChannels(1)
+        val resolveStarted = CompletableDeferred<Unit>()
+        val resolveCancelled = CompletableDeferred<Unit>()
+        coEvery { playbackRepo.resolvePlayable(any()) } coAnswers {
+            resolveStarted.complete(Unit)
+            try {
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                resolveCancelled.complete(Unit)
+                throw e
+            }
+        }
+        val session = createSession()
+
+        session.initialize("ch-0", null, null)
+        assertTrue(resolveStarted.isCompleted)
+
+        session.release()
+        scheduler.runCurrent()
+
+        assertTrue(resolveCancelled.isCompleted, "release must cancel the in-flight tune")
+        assertTrue(capturedRequests.isEmpty(), "no engine load may follow release")
+        assertTrue(received.none { it is LivePlaybackEvent.TuneStarted || it is LivePlaybackEvent.TuneFailed })
+    }
+
     // ── Deferred-zap machine (the moved verbatim block) ──────────────────────
 
     @Test
@@ -274,7 +412,7 @@ class LivePlaybackSessionTest {
     }
 
     @Test
-    fun `release drops a pending zap - the stale load commits without replaying it`() = runTest(scheduler) {
+    fun `release drops a pending zap and prevents the stale channel list from tuning`() = runTest(scheduler) {
         val loadGate = CompletableDeferred<Unit>()
         stubChannels(3, gate = loadGate)
         stubResolve()
@@ -285,11 +423,10 @@ class LivePlaybackSessionTest {
         session.release()
         loadGate.complete(Unit)
 
-        // The stale load's coroutine was never release()'s to cancel — it
-        // still commits, but tunes the ROUTE channel: the queued up-zap is
-        // gone (its single-flight belonged to the released session).
-        assertEquals(1, capturedRequests.size)
-        assertEquals("Channel 0", capturedRequests[0].title)
+        assertTrue(capturedRequests.isEmpty())
+        assertTrue(received.none { it is LivePlaybackEvent.ChannelsCommitted })
+        session.initialize("ch-2", null, null)
+        assertEquals("Channel 2", capturedRequests.single().title)
     }
 
     // ── Channel-list TTL memo ─────────────────────────────────────────────────

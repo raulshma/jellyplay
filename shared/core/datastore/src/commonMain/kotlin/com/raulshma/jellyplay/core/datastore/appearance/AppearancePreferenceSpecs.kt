@@ -4,7 +4,18 @@ import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
+import com.raulshma.jellyplay.core.model.AppearanceCustomization
 import com.raulshma.jellyplay.core.model.AppFontScale
+import com.raulshma.jellyplay.core.model.BorderStylePreference
+import com.raulshma.jellyplay.core.model.ChipSelectionPreference
+import com.raulshma.jellyplay.core.model.CornerRadiusPreference
+import com.raulshma.jellyplay.core.model.ElevationPreference
+import com.raulshma.jellyplay.core.model.MonoValuesPreference
+import com.raulshma.jellyplay.core.model.MotionStylePreference
+import com.raulshma.jellyplay.core.model.PanelStylePreference
+import com.raulshma.jellyplay.core.model.PrimaryFillPreference
+import com.raulshma.jellyplay.core.model.SpacingScalePreference
+import com.raulshma.jellyplay.core.model.TitleWeightPreference
 import com.raulshma.jellyplay.core.model.BackdropDimLevel
 import com.raulshma.jellyplay.core.model.ColorBlindMode
 import com.raulshma.jellyplay.core.model.ColorStyle
@@ -514,7 +525,7 @@ object AppearancePreferenceSpecs {
             id = "theme_style",
             subtitleKey = "ss_theme_style_subtitle",
             categoryKey = "ss_cat_appearance",
-            keywords = listOf("theme", "style", "variant", "synthwave", "soothing", "monochrome", "vivid", "aurora", "sakura", "vector", "pop", "pastel", "neon", "retro", "look"),
+            keywords = listOf("theme", "style", "variant", "synthwave", "soothing", "monochrome", "vivid", "aurora", "sakura", "vector", "pop", "expressive", "minimal", "flat", "pastel", "neon", "retro", "look"),
             routeKind = ROUTE_THEME_SETTINGS,
         ),
     )
@@ -1071,6 +1082,162 @@ object AppearancePreferenceSpecs {
         ),
     )
 
+    // ── Advanced appearance customization (ADR-0024 amendment): the ten
+    // bundle-level characteristics the user restyles over the active
+    // variant row. Every row defaults to its VARIANT_DEFAULT (the shipped
+    // variant design); the rows are advanced-gated search entries on the
+    // Theme & display leaf.
+
+    val APPEARANCE_CORNER_RADIUS: PreferenceSpec<CornerRadiusPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_corner_radius",
+        default = CornerRadiusPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_corner_radius",
+            titleKey = "ss_appearance_corner_radius_title",
+            subtitleKey = "ss_appearance_corner_radius_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("corner", "radius", "rounded", "square", "curved"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_BORDER_STYLE: PreferenceSpec<BorderStylePreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_border_style",
+        default = BorderStylePreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_border_style",
+            titleKey = "ss_appearance_border_style_title",
+            subtitleKey = "ss_appearance_border_style_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("border", "outline", "stroke", "hairline", "edge"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_PANEL_STYLE: PreferenceSpec<PanelStylePreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_panel_style",
+        default = PanelStylePreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_panel_style",
+            titleKey = "ss_appearance_panel_style_title",
+            subtitleKey = "ss_appearance_panel_style_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("panel", "flat", "hairline", "chrome", "surface"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_SPACING_SCALE: PreferenceSpec<SpacingScalePreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_spacing_scale",
+        default = SpacingScalePreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_spacing_scale",
+            titleKey = "ss_appearance_spacing_scale_title",
+            subtitleKey = "ss_appearance_spacing_scale_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("spacing", "padding", "density", "margins", "roomy", "compact"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_ELEVATION: PreferenceSpec<ElevationPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_elevation",
+        default = ElevationPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_elevation",
+            titleKey = "ss_appearance_elevation_title",
+            subtitleKey = "ss_appearance_elevation_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("elevation", "shadow", "depth", "flat", "raised"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_CHIP_SELECTION: PreferenceSpec<ChipSelectionPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_chip_selection",
+        default = ChipSelectionPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_chip_selection",
+            titleKey = "ss_appearance_chip_selection_title",
+            subtitleKey = "ss_appearance_chip_selection_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("chip", "selection", "selected", "filter", "pill"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_MOTION_STYLE: PreferenceSpec<MotionStylePreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_motion_style",
+        default = MotionStylePreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_motion_style",
+            titleKey = "ss_appearance_motion_style_title",
+            subtitleKey = "ss_appearance_motion_style_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("motion", "animation", "instant", "transition"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_MONO_VALUES: PreferenceSpec<MonoValuesPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_mono_values",
+        default = MonoValuesPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_mono_values",
+            titleKey = "ss_appearance_mono_values_title",
+            subtitleKey = "ss_appearance_mono_values_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("mono", "monospace", "numbers", "values", "font"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_TITLE_WEIGHT: PreferenceSpec<TitleWeightPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_title_weight",
+        default = TitleWeightPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_title_weight",
+            titleKey = "ss_appearance_title_weight_title",
+            subtitleKey = "ss_appearance_title_weight_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("title", "weight", "bold", "heading", "font"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    val APPEARANCE_PRIMARY_FILL: PreferenceSpec<PrimaryFillPreference> = PreferenceSpec.enumRow(
+        keyName = "appearance_primary_fill",
+        default = PrimaryFillPreference.VARIANT_DEFAULT,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "appearance_primary_fill",
+            titleKey = "ss_appearance_primary_fill_title",
+            subtitleKey = "ss_appearance_primary_fill_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("primary", "play", "button", "fill", "accent"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
     /** The scrollable containers' overscroll effect. Default = platform. */
     val APP_OVERSCROLL_STYLE: PreferenceSpec<OverscrollStyle> = PreferenceSpec.enumRow(
         keyName = "app_overscroll_style",
@@ -1176,6 +1343,16 @@ object AppearancePreferenceSpecs {
         APP_PRESS_EFFECT,
         APP_FLAT_CARDS,
         APP_OVERSCROLL_STYLE,
+        APPEARANCE_CORNER_RADIUS,
+        APPEARANCE_BORDER_STYLE,
+        APPEARANCE_PANEL_STYLE,
+        APPEARANCE_SPACING_SCALE,
+        APPEARANCE_ELEVATION,
+        APPEARANCE_CHIP_SELECTION,
+        APPEARANCE_MOTION_STYLE,
+        APPEARANCE_MONO_VALUES,
+        APPEARANCE_TITLE_WEIGHT,
+        APPEARANCE_PRIMARY_FILL,
     )
 
     /**
@@ -1250,6 +1427,16 @@ object AppearancePreferenceSpecs {
         APP_PRESS_EFFECT.searchEntry(),
         APP_FLAT_CARDS.searchEntry(),
         APP_OVERSCROLL_STYLE.searchEntry(),
+        APPEARANCE_CORNER_RADIUS.searchEntry(),
+        APPEARANCE_BORDER_STYLE.searchEntry(),
+        APPEARANCE_PANEL_STYLE.searchEntry(),
+        APPEARANCE_SPACING_SCALE.searchEntry(),
+        APPEARANCE_ELEVATION.searchEntry(),
+        APPEARANCE_CHIP_SELECTION.searchEntry(),
+        APPEARANCE_MOTION_STYLE.searchEntry(),
+        APPEARANCE_MONO_VALUES.searchEntry(),
+        APPEARANCE_TITLE_WEIGHT.searchEntry(),
+        APPEARANCE_PRIMARY_FILL.searchEntry(),
     )
 
     /** The projection hook for [searchEntries]: a row's declared search entry. */

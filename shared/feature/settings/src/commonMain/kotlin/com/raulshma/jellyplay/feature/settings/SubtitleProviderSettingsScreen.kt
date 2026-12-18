@@ -35,6 +35,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bolt
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderCredentials
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
@@ -210,6 +211,7 @@ private fun ProviderSection(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
                 modifier = Modifier.focusIndicator(),
+                colors = settingsSwitchColors(),
             )
         }
         Spacer(Modifier.height(8.dp))

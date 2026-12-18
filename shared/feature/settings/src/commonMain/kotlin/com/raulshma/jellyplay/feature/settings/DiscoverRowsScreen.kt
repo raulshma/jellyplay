@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
@@ -129,8 +135,8 @@ private fun DiscoverRowListEntry(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     ListItem(
         headlineContent = {
@@ -159,14 +165,14 @@ private fun DiscoverRowListEntry(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = position.toString(),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = primaryContainerContentColor(base = groupedItemContainerColor()),
                 )
             }
         },
@@ -175,6 +181,7 @@ private fun DiscoverRowListEntry(
                 Switch(
                     checked = row.enabled,
                     onCheckedChange = onToggle,
+                    colors = settingsSwitchColors(),
                 )
                 Spacer(Modifier.width(4.dp))
                 DiscoverRowIconButton(
@@ -205,7 +212,7 @@ private fun DiscoverRowListEntry(
             }
         },
         colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = groupedItemContainerColor(),
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -269,8 +276,8 @@ private fun DiscoverRowTemplatesPresentation(
     )
     Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         templates.forEachIndexed { index, (icon, template) ->
-            val shape = expressiveListShape(index, templates.size, innerRadius = 0.dp)
-            val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+            val shape = LocalThemeAppearance.current.groupedShape(index, templates.size, innerRadius = 0.dp)
+            val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             // Resolved once per composition: the visible label and the title
             // baked into the created config stay identical, whichever locale
             // is active.
@@ -320,8 +327,8 @@ private fun AddDiscoverRowRow(
     highlighted: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,7 +364,7 @@ private fun DiscoverRowIconButton(
     onClick: () -> Unit,
     isDestructive: Boolean = false,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.12f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
         isDestructive -> MaterialTheme.colorScheme.error

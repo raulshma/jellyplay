@@ -49,6 +49,9 @@ import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Star
 import com.composables.icons.tabler.outline.Users
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.seerr.SeerrEpisode
@@ -107,10 +110,11 @@ internal fun SeasonsSection(
         ) { season ->
                 val isSelected = selectedSeasonNumber == season.seasonNumber
                 val borderModifier = if (isSelected) {
-                    Modifier.border(
-                        width = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = ShapeCache.smooth8
+                    Modifier.appearanceBorder(
+                        LocalThemeAppearance.current.bundleBorder(
+                            androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                        ),
+                        ShapeCache.smooth8,
                     )
                 } else Modifier
 

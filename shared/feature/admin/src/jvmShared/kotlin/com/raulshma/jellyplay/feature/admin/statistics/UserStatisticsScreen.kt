@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,11 +57,14 @@ import com.composables.icons.tabler.outline.ArrowsUpDown
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.FileDownload
 import com.composables.icons.tabler.outline.InfoCircle
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PlaybackReportingStatus
 import com.raulshma.jellyplay.core.model.UserStatistics
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -163,9 +167,17 @@ fun UserStatisticsScreen(
             }
         },
     ) { paddingValues ->
-        when {
-            state.isLoading -> ScreenLoadingState()
-            state.error != null -> ErrorScreen(
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        else -> "content"
+    },
+    label = "userStatistics",
+) { extracted ->
+when (extracted) {
+            "loading" -> ScreenLoadingState()
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_failed_load_statistics),
                 onRetry = { viewModel.loadStatistics() },
             )
@@ -237,6 +249,7 @@ fun UserStatisticsScreen(
                 }
             }
         }
+}
     }
 }
 
@@ -308,7 +321,7 @@ private fun UserStatisticsCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "userCardScale",
     )
@@ -380,9 +393,13 @@ private fun UserStatisticsCard(
                             )
                         }
                     }
-                    if (!user.lastSeen.isNullOrBlank()) {
+                    val lastSeen = user.lastSeen
+                    if (!lastSeen.isNullOrBlank()) {
                         Text(
-                            "Last seen: ${user.lastSeen}",
+                            // Formatted (V-59): the server's raw ISO-8601
+                            // with nanoseconds ("2026-12-10T17:03:28.126…")
+                            // rendered verbatim.
+                            "Last seen: ${formatLastSeen(lastSeen)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -392,16 +409,20 @@ private fun UserStatisticsCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // The count pills render the ViewModel's cached per-user counts —
-            // a row whose counts are still pending shows the zero render
-            // (identical to a zero-play row), and the fetched values fill in
-            // when the row's lazy fetch lands.
+            // Zero counts render nothing (V-59): "0 Episodes" pills on
+            // every inactive user read as broken data, not as a pending
+            // fetch (the fetched values fill in when the row's lazy
+            // fetch lands, same as the songs/watch-time pills below).
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StatPill("${user.moviePlayCount} " + stringResource(Res.string.admin_stat_movies))
-                StatPill("${user.episodePlayCount} " + stringResource(Res.string.admin_stat_episodes))
+                if (user.moviePlayCount > 0) {
+                    StatPill("${user.moviePlayCount} " + stringResource(Res.string.admin_stat_movies))
+                }
+                if (user.episodePlayCount > 0) {
+                    StatPill("${user.episodePlayCount} " + stringResource(Res.string.admin_stat_episodes))
+                }
                 if (user.songPlayCount > 0) StatPill("${user.songPlayCount} " + stringResource(Res.string.admin_stat_songs))
                 if (pluginStatus == PlaybackReportingStatus.AVAILABLE && user.totalWatchTimeSec > 0) {
                     StatPill(formatDuration(user.totalWatchTimeSec))
@@ -410,22 +431,39 @@ private fun UserStatisticsCard(
 
             if (user.completionRate > 0f) {
                 Spacer(Modifier.height(12.dp))
+                // Plain determinate bar + percent (V-59): the wavy
+                // indicator's transparent track + end stop-dot rendered as
+                // a short segment and a stray dot floating at the card's
+                // right edge, with the value itself nowhere to be seen.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         stringResource(Res.string.admin_completion),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(0.2f),
                     )
-                    JellyPlayLinearProgressIndicator(
-                        progress = { user.completionRate },
+                    Box(
                         modifier = Modifier
-                            .weight(0.8f)
-                            .height(4.dp)
-                            .clip(ShapeCache.smooth4),
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(ShapeCache.smooth4)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(user.completionRate.coerceIn(0f, 1f))
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                    Text(
+                        "${(user.completionRate.coerceIn(0f, 1f) * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -451,3 +489,18 @@ private fun StatPill(text: String) {
 
 private fun formatDuration(seconds: Long): String =
     com.raulshma.jellyplay.core.ui.components.formatDurationApproxSeconds(seconds)
+
+/**
+ * The card's "Last seen" face (V-59): server ISO-8601 (offset or naive,
+ * nanosecond precision) → "Dec 10, 2026 · 5:03 PM" in the default locale.
+ * Unparseable values fall back to the raw string — a garbled timestamp
+ * beats a crash on an admin screen.
+ */
+private fun formatLastSeen(iso: String): String {
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", java.util.Locale.getDefault())
+    val parsed = runCatching { java.time.OffsetDateTime.parse(iso) }.getOrNull()
+        ?.toLocalDateTime()
+        ?: runCatching { java.time.LocalDateTime.parse(iso) }.getOrNull()
+        ?: return iso
+    return formatter.format(parsed)
+}

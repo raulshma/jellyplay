@@ -54,3 +54,12 @@ internal actual val vectorPopFontFamily: FontFamily
 
 internal actual val vividFontFamily: FontFamily
     @Composable get() = ThemeFontRegistry.overrideFor(FamilyKey.VIVID) ?: googleFont("Outfit")
+
+internal actual val expressiveDisplayFontFamily: FontFamily
+    @Composable get() = ThemeFontRegistry.overrideFor(FamilyKey.EXPRESSIVE_DISPLAY) ?: googleFont("Radio Canada Big")
+
+internal actual val expressiveBodyFontFamily: FontFamily
+    @Composable get() = ThemeFontRegistry.overrideFor(FamilyKey.EXPRESSIVE_BODY) ?: googleFont("Plus Jakarta Sans")
+
+internal actual val expressiveMonoFontFamily: FontFamily
+    @Composable get() = ThemeFontRegistry.overrideFor(FamilyKey.EXPRESSIVE_MONO) ?: googleFont("Fira Code")

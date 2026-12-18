@@ -23,7 +23,7 @@
     <string name="shortcuts_item_requests_description">Demandez des films et des séries TV.</string>
     <string name="shortcuts_item_newsletters_title">Newsletters</string>
     <string name="shortcuts_item_newsletters_description">Dernières newsletters et mises à jour.</string>
-    <string name="shortcuts_item_seerr_description">Configurer l'intégration Seerr.</string>
+    <string name="shortcuts_item_seerr_description">Serveur, demandes et paramètres média Seerr.</string>
     <string name="shortcuts_item_activity_queue_title">File d'activité</string>
     <string name="shortcuts_item_activity_queue_description">File de téléchargement combinée Radarr/Sonarr et gestion.</string>
     <string name="shortcuts_item_upcoming_title">À venir</string>

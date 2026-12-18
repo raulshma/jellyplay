@@ -1,15 +1,18 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -21,6 +24,8 @@ import com.raulshma.jellyplay.core.model.SettingsScreenPreferences
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.model.labelResource
 import com.raulshma.jellyplay.core.ui.navigation.Route
@@ -29,6 +34,7 @@ import com.raulshma.jellyplay.core.ui.tv.input.onDpadKeyEvent
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -82,11 +88,20 @@ internal fun SettingsBrowsePane(
     onSignOut: (fromServer: Boolean) -> Unit,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
-        CompositionLocalProvider(LocalAnimateSettingsEntrance provides animateEntrance) {
+        val entranceProgress = rememberDetailEntrance(start = animateEntrance)
+        CompositionLocalProvider(LocalSettingsEntranceProgress provides entranceProgress) {
+            // Capped to the adaptive detail-body width (840dp Expanded / 680dp
+            // Medium; Infinity on Compact/TV — a no-op there) so rows don't
+            // stretch edge-to-edge on tablet/desktop, and trailing values stay
+            // near their titles. The centered Box keeps the cap centered.
+            Box(
+                modifier = Modifier.fillMaxSize().imePadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             LazyColumn(
                 modifier = Modifier
+                    .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                     .fillMaxSize()
-                    .imePadding()
                     .then(Modifier
                         .tvFocusGroupRestorer()
                         .focusRequester(listFocusRequester)
@@ -441,6 +456,7 @@ internal fun SettingsBrowsePane(
                     )
                 }
             }
+            }
         }
 
 }
@@ -477,16 +493,29 @@ internal sealed interface SettingsSummaryPart {
 }
 
 /**
- * Appearance row subtitle parts: theme mode first (Title-cased enum name),
- * then the Dynamic / OLED / contrast / Performance tokens for the enabled
- * prefs. The contrast token suffixes the Title-cased enum name (`Medium
- * contrast`, `High contrast`) and only appears off-DEFAULT.
+ * Appearance row subtitle parts: the variant first off-Standard (its stored
+ * theme mode/dynamic prefs are inert there), else the theme mode (Title-cased
+ * enum name) + Dynamic; then the OLED token only where OLED actually applies
+ * for the variant, the contrast token only off-DEFAULT on variants that
+ * support the level, and the Performance token off-STANDARD. The contrast
+ * token suffixes the Title-cased enum name (`Medium contrast`, `High
+ * contrast`).
  */
 internal fun appearanceSummaryParts(preferences: SettingsScreenPreferences): List<SettingsSummaryPart> = buildList {
-    add(SettingsSummaryPart.Literal(preferences.themeMode.name.lowercase().replaceFirstChar { it.uppercase() }))
-    if (preferences.dynamicTheming) add(SettingsSummaryPart.Token(Res.string.settings_dynamic_token))
-    if (preferences.oledMode) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
-    if (preferences.contrastLevel != ContrastLevel.DEFAULT) add(
+    // The variant leads off-Standard (the stored theme mode is inert under a
+    // dark-locked variant, and Dynamic only applies to Standard) — mirroring
+    // the Theme leaf's group summary so the hub never claims a mode/accent
+    // the variant ignores.
+    val variant = ThemeVariant.fromId(preferences.themeVariant)
+    val variantName = variant.offStandardName()
+    if (variantName != null) {
+        add(SettingsSummaryPart.Literal(variantName))
+    } else {
+        add(SettingsSummaryPart.Literal(preferences.themeMode.name.lowercase().replaceFirstChar { it.uppercase() }))
+        if (preferences.dynamicTheming) add(SettingsSummaryPart.Token(Res.string.settings_dynamic_token))
+    }
+    if (variant.oledApplied(preferences.oledMode)) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
+    if (preferences.contrastLevel != ContrastLevel.DEFAULT && variant.supportsContrastLevel) add(
         SettingsSummaryPart.Formatted(
             Res.string.settings_contrast_suffix,
             preferences.contrastLevel.name.lowercase().replaceFirstChar { it.uppercase() },
@@ -513,6 +542,14 @@ internal fun experimentalSummaryParts(preferences: SettingsScreenPreferences): L
         else SettingsSummaryPart.Plural(Res.plurals.settings_features_enabled, count),
     )
 }
+
+/**
+ * The variant's display name when it is off Standard, else null. Every
+ * appearance summary that leads with a variant resolves the check here, so the
+ * rule cannot drift between the root hub, the Appearance hub and the leaf.
+ */
+internal fun ThemeVariant.offStandardName(): String? =
+    if (this == ThemeVariant.STANDARD) null else displayName
 
 /** Joins rendered summary tokens with the summary separator policy (", "). */
 internal fun joinSummaryTokens(rendered: List<String>): String = rendered.joinToString(", ")

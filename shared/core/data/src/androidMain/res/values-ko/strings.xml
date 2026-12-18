@@ -52,10 +52,10 @@
     <string name="data_download_started">다운로드가 시작되었습니다</string>
     <string name="data_download_start_failed">다운로드를 시작할 수 없습니다</string>
     <string name="data_series_download_queued">에피소드가 다운로드 대기열에 추가되었습니다</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <plurals name="data_auto_download_suggestions">
-            <item quantity="one">%1$d new episode ready to download</item>
-            <item quantity="other">%1$d new episodes ready to download</item>
+            <item quantity="one">%1$d개의 새 에피소드를 다운로드할 수 있습니다</item>
+            <item quantity="other">%1$d개의 새 에피소드를 다운로드할 수 있습니다</item>
         </plurals>
-    <string name="data_auto_download_suggestions_text">Auto-download is set to ask before downloading. Tap to review.</string>
+    <string name="data_auto_download_suggestions_text">자동 다운로드가 다운로드 전에 묻도록 설정되어 있습니다. 확인하려면 탭하세요.</string>
 </resources>

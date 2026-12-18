@@ -676,6 +676,22 @@ class LiveTvPlayerViewModelGapsTest {
     }
 
     @Test
+    fun `a delayed stream option write cannot reload over a newer zap`() = runTest {
+        val vm = tune(channelCount = 2)
+        val write = CompletableDeferred<Unit>()
+        coEvery { playbackStore.setLiveStreamOption(any()) } coAnswers { write.await() }
+        vm.onEvent(LiveTvPlayerUiEvent.SetLiveStreamOption(LiveStreamOption.TRANSCODE))
+        scheduler.runCurrent()
+        vm.onEvent(LiveTvPlayerUiEvent.ChannelUp())
+        scheduler.runCurrent()
+        write.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals("ch-1", vm.state.value.currentChannel?.id)
+        assertEquals(listOf("Channel 0", "Channel 1"), capturedRequests.map { it.title })
+    }
+
+    @Test
     fun `setLiveStreamOption without an active channel is a no-op`() = runTest {
         val vm = createVm()
         vm.onEvent(LiveTvPlayerUiEvent.SetLiveStreamOption(LiveStreamOption.DIRECT_STREAM))

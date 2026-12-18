@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">Rein schwarze Hintergründe für AMOLED-Displays</string>
     <string name="settings_contrast">Kontrast</string>
     <string name="settings_contrast_standard">Standardkontrast</string>
+    <string name="settings_contrast_unavailable">Für diesen Theme-Stil nicht verfügbar</string>
     <string name="settings_contrast_medium">Mittlerer Kontrast</string>
     <string name="settings_contrast_high">Hoher Kontrast</string>
     <string name="settings_oled_token">OLED</string>
@@ -152,7 +153,7 @@
     <string name="settings_nav_item_shortcuts">Verkuerzungen</string>
     <string name="settings_nav_item_shortcuts_subtitle">Schnellzugriff-Verkuerzungen</string>
     <string name="settings_theme_style">Designstil</string>
-    <string name="settings_theme_style_subtitle">Vollständigen Look wählen — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura oder Vector Pop</string>
+    <string name="settings_theme_style_subtitle">Vollständigen Look wählen — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive oder Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">Überschrieben durch %1$s</string>
     <string name="settings_confirm_library_reset">Zurücksetzen der Bibliothek bestätigen</string>

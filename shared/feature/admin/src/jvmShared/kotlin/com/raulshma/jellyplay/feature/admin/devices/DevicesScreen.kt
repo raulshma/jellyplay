@@ -56,10 +56,13 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.DeviceInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
@@ -175,7 +178,12 @@ fun DevicesScreen(
         // Loaded → Refreshing → Loaded transitions. Failed keeps its stale
         // payload unrendered beneath the error face (the former stranded
         // error outranking the content).
-        when (val phase = state.loadPhase) {
+        FadeThroughAnimatedContent(
+            targetState = state.loadPhase,
+            contentKey = { it::class },
+            label = "devices",
+        ) { phase ->
+        when (phase) {
             DevicesLoadPhase.Loading -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
@@ -204,6 +212,7 @@ fun DevicesScreen(
                 listFocusRequester = listFocusRequester,
                 bottomPadding = adaptiveInfo.bottomPadding(isTv),
             )
+        }
         }
     }
 }
@@ -327,7 +336,7 @@ private fun DeviceItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "deviceScale",
     )

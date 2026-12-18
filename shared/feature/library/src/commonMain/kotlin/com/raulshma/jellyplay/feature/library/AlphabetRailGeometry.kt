@@ -98,6 +98,16 @@ internal fun libraryRailFirstVisibleItemIndex(
  * letters' display order; [nameOf] keeps the fold generic over the item type
  * (the screen passes the paged snapshot, tests pass plain strings).
  */
+/**
+ * The rail's DISPLAY order for a [jumpIndexByLetter] map: strict A–Z with
+ * `#` first, independent of the list's current sort. The map keeps
+ * first-appearance (insertion) order — the active-letter derivation walks
+ * it by index — but under a non-name sort (e.g. Newest) insertion order
+ * scrambles the rail letters (Y T W S A…), which reads as broken.
+ */
+internal fun railDisplayLetters(jumpIndex: Map<Char, Int>): List<Char> =
+    jumpIndex.keys.sorted()
+
 internal fun <T> jumpIndexByLetter(items: List<T>, nameOf: (T) -> String?): Map<Char, Int> {
     val map = LinkedHashMap<Char, Int>()
     for (i in items.indices) {

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.model.CatchUpDeckFilters
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
@@ -110,7 +111,12 @@ fun CatchUpScreen(
                 }
 
                 val currentState = state
-                when (currentState) {
+                FadeThroughAnimatedContent(
+                    targetState = currentState,
+                    contentKey = { it::class },
+                    label = "catchUp",
+                ) { face ->
+                when (face) {
                     CatchUpUiState.Loading -> Text(
                         text = stringResource(Res.string.catchup_reload),
                         style = MaterialTheme.typography.bodyMedium,
@@ -127,9 +133,10 @@ fun CatchUpScreen(
                     }
 
                     is CatchUpUiState.Deck -> {
-                        val item = currentState.current
+                        val item = face.current
                         if (item != null) {
                             var dragX by remember(item.id) { mutableFloatStateOf(0f) }
+                            FadeThroughAnimatedContent(targetState = item, label = "catchUpCard") { animatedItem ->
                             Box(
                                 modifier = Modifier
                                     .width(if (isTv) 320.dp else 280.dp)
@@ -141,12 +148,12 @@ fun CatchUpScreen(
                                             Key.DirectionRight -> { viewModel.onWatched(); true }
                                             Key.DirectionLeft -> { viewModel.onDismissed(); true }
                                             Key.DirectionUp -> { viewModel.onWatchlisted(); true }
-                                            Key.DirectionDown -> { onOpenItem(item.id); true }
+                                            Key.DirectionDown -> { onOpenItem(animatedItem.id); true }
                                             Key.Backspace -> { viewModel.onUndo(); true }
                                             else -> false
                                         }
                                     }
-                                    .pointerInput(item.id) {
+                                    .pointerInput(animatedItem.id) {
                                         detectHorizontalDragGestures(
                                             onDragEnd = {
                                                 val threshold = 240.dp.toPx()
@@ -164,12 +171,14 @@ fun CatchUpScreen(
                                     },
                             ) {
                                 PosterCard(
-                                    item = item,
-                                    imageUrl = artwork.poster(item),
-                                    fallbackUrls = remember(item.id) { listOf(artwork.backdrop(item)) },
-                                    onClick = { onOpenItem(item.id) },
+                                    item = animatedItem,
+                                    sharedElementKey = "poster_${animatedItem.id}",
+                                    imageUrl = artwork.poster(animatedItem),
+                                    fallbackUrls = remember(animatedItem.id) { listOf(artwork.backdrop(animatedItem)) },
+                                    onClick = { onOpenItem(animatedItem.id) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
                             }
 
                             Row(
@@ -195,12 +204,13 @@ fun CatchUpScreen(
                                 }
                             }
                             Text(
-                                text = "${currentState.items.size}",
+                                text = "${face.items.size}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                }
                 }
             }
         }

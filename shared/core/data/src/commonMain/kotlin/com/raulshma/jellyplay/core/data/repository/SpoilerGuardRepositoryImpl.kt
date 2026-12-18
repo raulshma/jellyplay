@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.network.api.JellyPlaySpoilerGuardRoutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 
 /**
@@ -58,7 +59,14 @@ class SpoilerGuardRepositoryImpl(
         serializer = SpoilerGuardSnapshot.serializer(),
         json = json,
         initial = SpoilerGuardSnapshot(),
-        onHydrate = { prefs -> _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L },
+        // Merge-max, never overwrite: a snooze armed before the first
+        // DataStore emission must survive hydration (the persisted read
+        // can land after the optimistic set — the CI flake this fixes).
+        onHydrate = { prefs ->
+            prefs[KEY_SNOOZED_UNTIL]?.let { persisted ->
+                _snoozedUntil.update { current -> maxOf(current, persisted) }
+            }
+        },
     )
 
     override val snapshot: StateFlow<SpoilerGuardSnapshot> = mirror.value

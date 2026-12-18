@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,8 +100,9 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import org.koin.compose.viewmodel.koinViewModel
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.composables.icons.tabler.Tabler
@@ -159,6 +163,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -198,6 +203,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     LocalNetworkRationaleBanner(
                         onAllow = {
@@ -216,6 +222,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     DiscoverySection(
                         uiState = uiState,
@@ -235,6 +242,7 @@ fun AddServerScreen(
                 AnimatedVisibility(
                     visible = contentVisible,
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -267,6 +275,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     ManualEntrySection(
                         uiState = uiState,
@@ -462,11 +471,11 @@ private fun ServerCountRow(
                         server = server,
                         onClick = { onServerSelected(server) },
                         isConnecting = isConnecting,
-                        shape = expressiveListShape(
+                        shape = LocalThemeAppearance.current.groupedShape(
                             index = index,
                             count = servers.size,
                             outerRadius = 16.dp,
-                            innerRadius = 10.dp,
+                            innerRadius = 0.dp,
                         ),
                     )
                 }
@@ -658,7 +667,7 @@ private fun ManualEntrySection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val connectFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val connectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         Button(
             onClick = onConnect,
             enabled = !connecting && uiState.manualAddress.isNotBlank() && isAddressValid,
@@ -722,7 +731,7 @@ private fun LocalNetworkRationaleBanner(onAllow: () -> Unit) {
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            val allowFocusState = rememberTvFocusState(focusedScale = 1.04f)
+            val allowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
             Button(
                 onClick = onAllow,
                 modifier = Modifier

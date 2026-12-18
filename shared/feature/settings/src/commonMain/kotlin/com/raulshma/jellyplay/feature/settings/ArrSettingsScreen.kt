@@ -49,6 +49,7 @@ import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.model.arr.ArrDiscoveryError
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -183,6 +184,7 @@ fun ArrSettingsScreen(
                             checked = preferences.useSeerrDiscovery,
                             onCheckedChange = { viewModel.setUseSeerrDiscovery(it) },
                             modifier = Modifier.focusIndicator(),
+                            colors = settingsSwitchColors(),
                         )
                     }
                 }

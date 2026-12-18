@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
 import com.raulshma.jellyplay.core.model.BitmapSubtitleScaleMode
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 import com.raulshma.jellyplay.core.model.HdrFormatPreference
 import com.raulshma.jellyplay.core.model.LiveStreamOption
@@ -36,6 +37,9 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_hdr_
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_hdr_format_hdr10_only
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_hdr_format_prefer_dv
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_hdr_format_sdr_only
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_height_compact
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_height_large
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_height_standard
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_style_detailed
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_style_carousel
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_style_slideshow
@@ -223,6 +227,12 @@ internal fun homeHeroStyleLabelRes(style: HomeHeroStyle): StringResource = when 
     HomeHeroStyle.SLIDESHOW -> Res.string.settings_home_hero_style_slideshow
     HomeHeroStyle.DETAILED -> Res.string.settings_home_hero_style_detailed
     HomeHeroStyle.TV_SLIDER -> Res.string.settings_home_hero_style_tv_slider
+}
+
+internal fun homeHeroHeightLabelRes(height: HomeHeroHeight): StringResource = when (height) {
+    HomeHeroHeight.COMPACT -> Res.string.settings_home_hero_height_compact
+    HomeHeroHeight.STANDARD -> Res.string.settings_home_hero_height_standard
+    HomeHeroHeight.LARGE -> Res.string.settings_home_hero_height_large
 }
 
 // The playback performance-profile faces (issue #186 §5.10): the ceiling

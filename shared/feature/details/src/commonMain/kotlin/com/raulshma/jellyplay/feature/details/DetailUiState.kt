@@ -210,6 +210,14 @@ data class DetailUiState(
     // Seerr discovery (recommendations / similar / videos / TMDB reviews)
     val seerrRecommendations: List<SeerrSearchItem> = emptyList(),
     val seerrSimilar: List<SeerrSearchItem> = emptyList(),
+    /**
+     * The first Seerr companion-leg failure of the current load (its
+     * user-facing message), or null when no Seerr section failed. Set by
+     * the companion load's failure seam (connected fork only) and rendered
+     * by the bottom Seerr-error section instead of the sections silently
+     * vanishing; reset with the lists at every companion load start.
+     */
+    val seerrSectionError: String? = null,
     val relatedVideos: List<SeerrRelatedVideo> = emptyList(),
     /**
      * The merged trailer list — server-hosted local trailers wrapped as
@@ -263,6 +271,12 @@ data class DetailUiState(
     // Live *arr download progress for the current item, folded
     // from the hoisted ArrProgressStore in the VM's combine; null = not downloading.
     val arrProgressFraction: Float? = null,
+    /**
+     * The direct-queue row's remaining-time text for the current item
+     * (server-span string, e.g. "00:12:34"); null when no direct row is
+     * downloading. Rides beside [arrProgressFraction] in the chip row.
+     */
+    val arrProgressTimeLeft: String? = null,
     /** Import-pickup successor for the current item — the screen redirects to it. */
     val arrSuccessorItemId: String? = null,
     // Book-only extras (BOOK media type, null otherwise): the resolved format,

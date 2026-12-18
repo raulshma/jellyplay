@@ -9,6 +9,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_failed_load_config
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugin_settings_title
@@ -115,8 +118,17 @@ fun PluginConfigScreen(
             }
         },
     ) {
-        when {
-            state.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        state.configPageHtml != null -> "content"
+        else -> "blank"
+    },
+    label = "pluginConfig",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -124,7 +136,7 @@ fun PluginConfigScreen(
                     CircularProgressIndicator()
                 }
             }
-            state.error != null -> {
+            "error" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -135,10 +147,11 @@ fun PluginConfigScreen(
                     )
                 }
             }
-            state.configPageHtml != null -> {
+            "content" -> {
+                val html = state.configPageHtml ?: return@FadeThroughAnimatedContent
                 Box(modifier = Modifier.fillMaxSize()) {
                     PicoWebView(
-                        htmlContent = state.configPageHtml,
+                        htmlContent = html,
                         bridgeScript = state.bridgeScript,
                         serverAddress = state.serverAddress,
                         accessToken = state.accessToken,
@@ -148,7 +161,10 @@ fun PluginConfigScreen(
                         jsBridge = jsBridge,
                     )
                     // Native loading overlay driven by Dashboard.show/hideLoadingMsg().
-                    AnimatedVisibility(visible = jsBridge.isLoadingOverlay) {
+                    AnimatedVisibility(visible = jsBridge.isLoadingOverlay,
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+                    ) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -159,6 +175,7 @@ fun PluginConfigScreen(
                 }
             }
         }
+}
     }
 }
 

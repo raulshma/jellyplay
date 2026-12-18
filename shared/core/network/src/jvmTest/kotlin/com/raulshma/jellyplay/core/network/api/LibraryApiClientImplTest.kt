@@ -121,7 +121,12 @@ class LibraryApiClientImplTest {
             "Played":false,"Key":"k","ItemId":"$FAVORITE_ITEM_ID"}
         """.trimIndent(),
         private val bodiesByPath: Map<String, String> = emptyMap(),
+        /** Bodies consumed in request order before [bodiesByPath] — for flows
+         *  hitting one endpoint twice with different payloads (the boxset
+         *  enumerate → membership-probe pair). */
+        private val sequentialBodies: List<String> = emptyList(),
     ) : org.jellyfin.sdk.api.client.ApiClient() {
+        private val sequentialBodyQueue = ArrayDeque(sequentialBodies)
         val requests = mutableListOf<String>()
 
         /** The raw query-parameter maps each request carried (for the isMissing param mapping). */
@@ -157,7 +162,9 @@ class LibraryApiClientImplTest {
             // extensions hand these over as UUIDs/typed values.
             pathParams += pathParameters.mapValues { (_, v) -> v?.toString() }
             requestBodies += requestBody
-            val body = bodiesByPath[pathTemplate] ?: responseBody
+            val body = sequentialBodyQueue.removeFirstOrNull()
+                ?: bodiesByPath[pathTemplate]
+                ?: responseBody
             return org.jellyfin.sdk.api.client.RawResponse(body.toByteArray(), 200, emptyMap())
         }
     }
@@ -491,9 +498,17 @@ class LibraryApiClientImplTest {
         // summaries-only.
         val boxSetId = "9a9a9a9a-1111-4999-8999-999999999999"
         val api = RecordingApiClient(
-            responseBody = """
+            sequentialBodies = listOf(
+                // Enumerate: the one boxset.
+                """
                 {"Items":[{"Id":"$boxSetId","Name":"Franchise","Type":"BoxSet","ChildCount":4,"ImageTags":{"Primary":"tag-1"}}],"TotalRecordCount":1,"StartIndex":0}
-            """.trimIndent(),
+                """.trimIndent(),
+                // Probe: the server returns the probed item itself — the
+                // membership verdict keys on the item's own id coming back.
+                """
+                {"Items":[{"Id":"$FAVORITE_ITEM_ID","Name":"Favorite","Type":"Movie"}],"TotalRecordCount":1,"StartIndex":0}
+                """.trimIndent(),
+            ),
         )
         engine.updateApi(api)
 
@@ -513,15 +528,49 @@ class LibraryApiClientImplTest {
             "the enumeration queries the user's boxsets",
         )
         assertEquals(
-            FAVORITE_ITEM_ID,
+            "",
             queryParam(api.queries[1], "ids"),
-            "the probe filters the boxset's children to the item",
+            "the probe must NOT send ids: the server ignores the parent filter when ids is present " +
+                "(measured live — every boxset then 'contains' every item)",
         )
         assertEquals(
             boxSetId,
             queryParam(api.queries[1], "parentId"),
-            "the probe runs under the boxset parent",
+            "the probe scans the boxset's members under its parent id",
         )
+        assertEquals(
+            "true",
+            queryParam(api.queries[1], "recursive"),
+            "the probe rides the recursive membership shape (getCollectionItems parity)",
+        )
+    }
+
+    @Test
+    fun `getBoxSetsContaining drops a boxset whose members don't include the item`() = runTest {
+        // Regression: the probe formerly trusted ANY non-empty answer (and an
+        // ids-filtered query the server answers ignoring the parent), so a
+        // boxset whose first child is a different movie marked every boxset
+        // as containing the item — the same unrelated collection row showed
+        // on every detail page (device-verified: "More in 28 Days…" on an
+        // anime series). Membership now requires the item among the scanned
+        // members.
+        val boxSetId = "9a9a9a9a-1111-4999-8999-999999999999"
+        val otherItemId = "8b8b8b8b-2222-4888-8888-888888888888"
+        val api = RecordingApiClient(
+            sequentialBodies = listOf(
+                """
+                {"Items":[{"Id":"$boxSetId","Name":"Franchise","Type":"BoxSet","ChildCount":4,"ImageTags":{"Primary":"tag-1"}}],"TotalRecordCount":1,"StartIndex":0}
+                """.trimIndent(),
+                """
+                {"Items":[{"Id":"$otherItemId","Name":"Someone else","Type":"Movie"}],"TotalRecordCount":1,"StartIndex":0}
+                """.trimIndent(),
+            ),
+        )
+        engine.updateApi(api)
+
+        val sets = client.getBoxSetsContaining(FAVORITE_ITEM_ID).getOrThrow()
+
+        assertEquals(emptyList(), sets, "a probe returning a different item is not membership")
     }
 
     @Test

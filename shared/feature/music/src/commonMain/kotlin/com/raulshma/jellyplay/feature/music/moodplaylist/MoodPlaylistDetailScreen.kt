@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.moodplaylist
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.smoothCornerShape
 import com.raulshma.jellyplay.core.model.MoodPlaylist
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_mood_playlist
 import com.raulshma.jellyplay.feature.music.generated.resources.music_no_tracks_mood
@@ -97,19 +100,28 @@ fun MoodPlaylistDetailScreen(
         onBack = onBack,
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                viewModel.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.generatedItems.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.generatedItems.isEmpty() -> "error"
+        viewModel.generatedItems.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "moodPlaylist",
+) { extracted ->
+when (extracted) {
+                "loading" -> {
                     ScreenLoadingState()
                 }
-                viewModel.error != null -> {
+                "error" -> {
                     ErrorScreen(
-                        message = viewModel.error!!,
+                        message = viewModel.error.orEmpty(),
                         onRetry = {
                             if (playlist != null) viewModel.generatePlaylist(playlist)
                         },
                     )
                 }
-                viewModel.generatedItems.isEmpty() && !viewModel.isLoading -> {
+                "empty" -> {
                     ScreenEmptyState(
                         icon = Tabler.Outline.Music,
                         title = stringResource(Res.string.music_no_tracks_mood),
@@ -162,10 +174,11 @@ fun MoodPlaylistDetailScreen(
                     }
                 }
             }
+}
 
             val firstTrack = viewModel.generatedItems.firstOrNull()
             if (firstTrack != null && !viewModel.isLoading) {
-                val playAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val playAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 ExtendedFloatingActionButton(
                     onClick = { viewModel.playAll() },
                     icon = { Icon(Tabler.Outline.PlayerPlay, contentDescription = null) },

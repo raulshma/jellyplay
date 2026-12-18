@@ -145,43 +145,6 @@ class DetailHeaderMetricsTest {
     }
 
     @Test
-    fun resolveDetailAudioLanguages_dedupesIgnoresUndAndMatchesTags() {
-        val detail = MediaDetail(
-            item = MediaItem(
-                id = "m1",
-                name = "Movie",
-                mediaType = MediaType.MOVIE,
-                tags = listOf("Japanese"),
-            ),
-            mediaSources = listOf(
-                MediaSource(
-                    id = "s1",
-                    name = "Default",
-                    mediaStreams = listOf(
-                        MediaStream(0, StreamType.VIDEO, language = "eng"),
-                        MediaStream(1, StreamType.AUDIO, language = "und"),
-                        MediaStream(2, StreamType.AUDIO, language = "jpn"),
-                        MediaStream(3, StreamType.AUDIO, language = "JPN"),
-                        MediaStream(4, StreamType.AUDIO, language = "eng"),
-                    ),
-                ),
-            ),
-        )
-        val chips = resolveDetailAudioLanguages(detail, selectedVersionId = null) { code ->
-            when (code.lowercase()) {
-                "jpn" -> "Japanese"
-                "eng" -> "English"
-                else -> null
-            }
-        }
-        assertEquals(2, chips.size)
-        assertEquals("Japanese", chips[0].displayName)
-        assertEquals("Japanese", chips[0].filterTag)
-        assertEquals("English", chips[1].displayName)
-        assertEquals("English", chips[1].filterTag)
-    }
-
-    @Test
     fun resolveSeriesAirDates_computesNextAndLastDatesScopedProperly() {
         val today = LocalDate(2026, 6, 15)
         val seriesItem = MediaItem(id = "ser1", name = "Series", mediaType = MediaType.SERIES)

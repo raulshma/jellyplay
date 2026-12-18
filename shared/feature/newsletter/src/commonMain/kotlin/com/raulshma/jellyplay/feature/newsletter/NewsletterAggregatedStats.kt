@@ -117,16 +117,12 @@ private fun StatCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
 ) {
-    val containerColor = if (highlight) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val countColor = if (highlight) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    // Uniform tiles (V-60): the highlight arm painted a few tiles purple
+    // (lavender count on primaryContainer) against black siblings with no
+    // readable rule. [highlight] is retained for call-site compatibility
+    // but no longer restyles the tile.
+    val containerColor = MaterialTheme.colorScheme.surfaceContainer
+    val countColor = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -138,11 +134,7 @@ private fun StatCard(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = formatCount(count),
-                style = if (highlight) {
-                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                } else {
-                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                },
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = countColor,
             )
             Text(

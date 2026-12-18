@@ -2,8 +2,14 @@ package com.raulshma.jellyplay.deeplink
 
 import android.content.Intent
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
+import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
+import com.raulshma.jellyplay.core.model.deeplink.activeServerExternalUrlConfig
+import com.raulshma.jellyplay.core.notification.dispatcher.createInternalDeepLinkProof
 import com.raulshma.jellyplay.core.ui.navigation.Route
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -141,6 +147,129 @@ class DeepLinkHandlerTest {
         assertEquals(Route.Settings, parse("https://raulshma.github.io/jellyplay/settings"))
         assertEquals(Route.Downloads, parse("https://raulshma.github.io/jellyplay/downloads"))
         assertEquals(Route.Library, parse("https://raulshma.github.io/jellyplay/library"))
+    }
+
+    @Test
+    fun `web seerr link resolves to SeerrDetail`() {
+        assertEquals(
+            Route.SeerrDetail(tmdbId = 42, mediaType = "tv"),
+            parse("https://raulshma.github.io/jellyplay/seerr/42/tv"),
+        )
+    }
+
+    @Test
+    fun `search link with query resolves Search route and prefill query`() = runTest {
+        val res = handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=dune%20part%202")))
+        assertEquals(DeepLinkResolution(Route.Search, "dune part 2"), res)
+
+        val webRes = handler.resolve(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://raulshma.github.io/jellyplay/search?q=inception")),
+        )
+        assertEquals(DeepLinkResolution(Route.Search, "inception"), webRes)
+    }
+
+    @Test
+    fun `play link parses item id and ticks or seconds`() {
+        assertEquals(
+            Route.VideoPlayer("item-1", startPositionTicks = 900_000_000L),
+            parse("jellyplay://play/item-1?t=90"),
+        )
+    }
+
+    @Test
+    fun `disabled deep links reject external links and forged watch next while keeping internal proof working`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val gatedHandler = DeepLinkHandler(
+            internalPackageName = context.packageName,
+            isDeepLinksEnabled = { false },
+            isExternalWebDeepLinksEnabled = { false },
+        )
+
+        assertNull(gatedHandler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://media/abc123"))))
+
+        val widgetIntent = Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://media/abc123"))
+            .putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, createInternalDeepLinkProof(context))
+        assertEquals(DeepLinkResolution(Route.MediaDetail("abc123")), gatedHandler.resolve(widgetIntent))
+
+        // The WatchNext action string alone is NOT internal proof: any app can
+        // set it on an explicit intent, so a forged WatchNext intent must be
+        // rejected while deep links are disabled (real TV WatchNext taps are
+        // gated the same way; they resolve again when deep links are enabled).
+        val watchNextIntent = Intent(DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT, Uri.parse("jellyplay://media/ep-9"))
+        assertNull(gatedHandler.resolve(watchNextIntent))
+    }
+
+    @Test
+    fun `watch next action resolves when deep links are enabled`() = runTest {
+        val watchNextIntent = Intent(DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT, Uri.parse("jellyplay://media/ep-9"))
+        assertEquals(DeepLinkResolution(Route.MediaDetail("ep-9")), handler.resolve(watchNextIntent))
+    }
+
+    @Test
+    fun `external web URLs resolve only when externalWebDeepLinksEnabled is true`() = runTest {
+        val tmdbIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.themoviedb.org/movie/550-fight-club"))
+        val seerrIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://seerr.example.com/tv/1399"))
+        val config = ExternalUrlConfig(allowTmdb = true, seerrBaseUrls = listOf("https://seerr.example.com"))
+
+        val offHandler = DeepLinkHandler(
+            isDeepLinksEnabled = { true },
+            isExternalWebDeepLinksEnabled = { false },
+            externalUrlConfig = { config },
+        )
+        assertNull(offHandler.resolve(tmdbIntent))
+        assertNull(offHandler.resolve(seerrIntent))
+
+        val onHandler = DeepLinkHandler(
+            isDeepLinksEnabled = { true },
+            isExternalWebDeepLinksEnabled = { true },
+            externalUrlConfig = { config },
+        )
+        assertEquals(DeepLinkResolution(Route.SeerrDetail(550, "movie")), onHandler.resolve(tmdbIntent))
+        assertEquals(DeepLinkResolution(Route.SeerrDetail(1399, "tv")), onHandler.resolve(seerrIntent))
+    }
+
+    @Test
+    fun `jellyfin web links resolve only for the active server`() = runTest {
+        val active = ServerInfo(
+            id = "active",
+            name = "Active",
+            address = "https://jf-active.example.com",
+            alternateAddresses = listOf("https://jf-lan.example.com:8096"),
+        )
+        val handler = DeepLinkHandler(
+            isDeepLinksEnabled = { true },
+            isExternalWebDeepLinksEnabled = { true },
+            externalUrlConfig = {
+                activeServerExternalUrlConfig(activeServer = active, seerrServerUrl = null)
+            },
+        )
+
+        assertEquals(
+            DeepLinkResolution(Route.MediaDetail("item-a")),
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-active.example.com/web/#/details?id=item-a"),
+                ),
+            ),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.MediaDetail("item-lan")),
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-lan.example.com:8096/web/#/details?id=item-lan"),
+                ),
+            ),
+        )
+        assertNull(
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-inactive.example.com/web/#/details?id=item-b"),
+                ),
+            ),
+        )
     }
 
     @Test

@@ -9,6 +9,7 @@
     <string name="arrqueue_retry">Retry</string>
     <string name="arrqueue_cancel">Cancel</string>
     <string name="arrqueue_delete">Delete</string>
+    <string name="arrqueue_row_options">Queue item options</string>
     <string name="arrqueue_grab">Grab</string>
     <string name="arrqueue_import">Import</string>
 

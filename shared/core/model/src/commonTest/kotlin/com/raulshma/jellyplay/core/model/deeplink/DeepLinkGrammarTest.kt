@@ -16,6 +16,17 @@ import kotlin.test.assertTrue
  */
 class DeepLinkGrammarTest {
 
+    @Test
+    fun compactMediaAndPlaybackLinksMatchSdkItemIds() {
+        val compact = "D27F3684C285863AC935D847F16548D1"
+        val id = "d27f3684-c285-863a-c935-d847f16548d1"
+        for (base in listOf("jellyplay://", "https://raulshma.github.io/jellyplay/")) {
+            assertEquals(DeepLinkTarget.MediaDetail(id), parseLink("${base}media/$compact"))
+            assertEquals(DeepLinkTarget.VideoPlayer(id, 55L), parseLink("${base}play/$compact?ticks=55"))
+            assertEquals(DeepLinkTarget.MediaDetail("MixedCase"), parseLink("${base}media/MixedCase"))
+        }
+    }
+
     // --- builder literals (relocation, not format change) ---
 
     @Test
@@ -25,6 +36,11 @@ class DeepLinkGrammarTest {
             "https://raulshma.github.io/jellyplay/media/abc123",
             DeepLinkGrammar.webMediaLink("abc123"),
         )
+        assertEquals("jellyplay://play/abc123", DeepLinkGrammar.playLink("abc123"))
+        assertEquals("jellyplay://play/abc123?ticks=50000000", DeepLinkGrammar.playLink("abc123", 50_000_000L))
+        assertEquals("jellyplay://audio/track-1", DeepLinkGrammar.audioLink("track-1"))
+        assertEquals("jellyplay://person/person-1", DeepLinkGrammar.personLink("person-1"))
+        assertEquals("jellyplay://collection/col-1", DeepLinkGrammar.collectionLink("col-1"))
         assertEquals(
             "jellyplay://newsletter/WEEKLY",
             DeepLinkGrammar.newsletterSectionLink("WEEKLY"),
@@ -34,10 +50,26 @@ class DeepLinkGrammarTest {
             DeepLinkGrammar.continueWatchingLink(),
         )
         assertEquals("jellyplay://seerr/42/tv", DeepLinkGrammar.seerrLink(42, "tv"))
+        assertEquals(
+            "https://raulshma.github.io/jellyplay/seerr/42/tv",
+            DeepLinkGrammar.webSeerrLink(42, "tv"),
+        )
+        assertEquals("jellyplay://seerr/discover/tv", DeepLinkGrammar.seerrDiscoverLink("tv"))
         assertEquals("jellyplay://search", DeepLinkGrammar.searchLink())
+        assertEquals("jellyplay://search?q=dune%20part%202", DeepLinkGrammar.searchLink("dune part 2"))
+        assertEquals("https://raulshma.github.io/jellyplay/search", DeepLinkGrammar.webSearchLink())
+        assertEquals(
+            "https://raulshma.github.io/jellyplay/search?q=dune%20part%202",
+            DeepLinkGrammar.webSearchLink("dune part 2"),
+        )
         assertEquals("jellyplay://settings", DeepLinkGrammar.settingsLink())
         assertEquals("jellyplay://downloads", DeepLinkGrammar.downloadsLink())
         assertEquals("jellyplay://library", DeepLinkGrammar.libraryLink())
+        assertEquals("jellyplay://requests", DeepLinkGrammar.requestsLink())
+        assertEquals("jellyplay://upcoming", DeepLinkGrammar.upcomingLink())
+        assertEquals("jellyplay://favorites", DeepLinkGrammar.favoritesLink())
+        assertEquals("jellyplay://livetv", DeepLinkGrammar.liveTvLink())
+        assertEquals("jellyplay://channel/ch-9", DeepLinkGrammar.channelLink("ch-9"))
         assertEquals(
             "jellyplay://syncplay/abc-def-123",
             DeepLinkGrammar.syncPlayJoinLink("abc-def-123"),
@@ -57,6 +89,40 @@ class DeepLinkGrammarTest {
     @Test
     fun customMediaWithoutItemIdIsRejected() {
         assertNull(DeepLinkGrammar.parseCustom("media", emptyList()))
+        assertNull(DeepLinkGrammar.parseCustom("media", listOf("")))
+    }
+
+    @Test
+    fun customPlayParsesTicksOrSeconds() {
+        assertEquals(
+            DeepLinkTarget.VideoPlayer("abc123", 0L),
+            DeepLinkGrammar.parseCustom("play", listOf("abc123")),
+        )
+        assertEquals(
+            DeepLinkTarget.VideoPlayer("abc123", 123_456L),
+            DeepLinkGrammar.parseCustom("play", listOf("abc123"), mapOf("ticks" to "123456")),
+        )
+        assertEquals(
+            DeepLinkTarget.VideoPlayer("abc123", 900_000_000L),
+            DeepLinkGrammar.parseCustom("play", listOf("abc123"), mapOf("t" to "90")),
+        )
+        assertEquals(
+            DeepLinkTarget.VideoPlayer("abc123", 0L),
+            DeepLinkGrammar.parseCustom("play", listOf("abc123"), mapOf("t" to "-10")),
+        )
+        assertNull(DeepLinkGrammar.parseCustom("play", emptyList()))
+    }
+
+    @Test
+    fun customAudioPersonCollectionChannelRequireIds() {
+        assertEquals(DeepLinkTarget.AudioPlayer("a1"), DeepLinkGrammar.parseCustom("audio", listOf("a1")))
+        assertNull(DeepLinkGrammar.parseCustom("audio", emptyList()))
+        assertEquals(DeepLinkTarget.PersonDetail("p1"), DeepLinkGrammar.parseCustom("person", listOf("p1")))
+        assertNull(DeepLinkGrammar.parseCustom("person", emptyList()))
+        assertEquals(DeepLinkTarget.CollectionDetail("c1"), DeepLinkGrammar.parseCustom("collection", listOf("c1")))
+        assertNull(DeepLinkGrammar.parseCustom("collection", emptyList()))
+        assertEquals(DeepLinkTarget.ChannelDetail("ch1"), DeepLinkGrammar.parseCustom("channel", listOf("ch1")))
+        assertNull(DeepLinkGrammar.parseCustom("channel", emptyList()))
     }
 
     @Test
@@ -72,6 +138,22 @@ class DeepLinkGrammarTest {
         assertEquals(
             DeepLinkTarget.SeerrDetail(42, "tv"),
             DeepLinkGrammar.parseCustom("seerr", listOf("42", "tv")),
+        )
+    }
+
+    @Test
+    fun seerrDiscoverParsesPathOrQuery() {
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("movie"),
+            DeepLinkGrammar.parseCustom("seerr", listOf("discover")),
+        )
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("tv"),
+            DeepLinkGrammar.parseCustom("seerr", listOf("discover", "tv")),
+        )
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("tv"),
+            DeepLinkGrammar.parseCustom("seerr", listOf("discover"), mapOf("type" to "tv")),
         )
     }
 
@@ -108,8 +190,10 @@ class DeepLinkGrammarTest {
     }
 
     @Test
-    fun seerrNonNumericIdIsRejected() {
+    fun seerrNonNumericOrNonPositiveIdIsRejected() {
         assertNull(DeepLinkGrammar.parseCustom("seerr", listOf("notanumber", "tv")))
+        assertNull(DeepLinkGrammar.parseCustom("seerr", listOf("0", "movie")))
+        assertNull(DeepLinkGrammar.parseCustom("seerr", listOf("-5", "movie")))
     }
 
     @Test
@@ -118,11 +202,25 @@ class DeepLinkGrammarTest {
     }
 
     @Test
+    fun searchParsesQueryParameterOrNull() {
+        assertEquals(Search(null), DeepLinkGrammar.parseCustom("search", emptyList()))
+        assertEquals(Search(null), DeepLinkGrammar.parseCustom("search", emptyList(), mapOf("q" to "   ")))
+        assertEquals(Search("interstellar"), DeepLinkGrammar.parseCustom("search", emptyList(), mapOf("q" to "interstellar")))
+        assertEquals(Search("dune"), DeepLinkGrammar.parseCustom("search", emptyList(), mapOf("query" to "dune")))
+        assertEquals(Search("primary"), DeepLinkGrammar.parseCustom("search", emptyList(), mapOf("q" to "primary", "query" to "alt")))
+    }
+
+    @Test
     fun argumentLessHostsParseToObjects() {
-        assertEquals(Search, DeepLinkGrammar.parseCustom("search", emptyList()))
+        assertEquals(Search(null), DeepLinkGrammar.parseCustom("search", emptyList()))
         assertEquals(Settings, DeepLinkGrammar.parseCustom("settings", emptyList()))
         assertEquals(DeepLinkTarget.Downloads, DeepLinkGrammar.parseCustom("downloads", emptyList()))
         assertEquals(Library, DeepLinkGrammar.parseCustom("library", emptyList()))
+        assertEquals(DeepLinkTarget.Requests, DeepLinkGrammar.parseCustom("requests", emptyList()))
+        assertEquals(DeepLinkTarget.UpcomingCalendar, DeepLinkGrammar.parseCustom("upcoming", emptyList()))
+        assertEquals(DeepLinkTarget.UpcomingCalendar, DeepLinkGrammar.parseCustom("calendar", emptyList()))
+        assertEquals(DeepLinkTarget.Favorites, DeepLinkGrammar.parseCustom("favorites", emptyList()))
+        assertEquals(DeepLinkTarget.LiveTv, DeepLinkGrammar.parseCustom("livetv", emptyList()))
     }
 
     @Test
@@ -142,6 +240,31 @@ class DeepLinkGrammarTest {
     }
 
     @Test
+    fun webSeerrParsesDetailAndDiscover() {
+        assertEquals(
+            DeepLinkTarget.SeerrDetail(42, "tv"),
+            DeepLinkGrammar.parseWeb(listOf("jellyplay", "seerr", "42", "tv")),
+        )
+        assertEquals(
+            DeepLinkTarget.SeerrDetail(42, "movie"),
+            DeepLinkGrammar.parseWeb(listOf("jellyplay", "seerr", "42")),
+        )
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("tv"),
+            DeepLinkGrammar.parseWeb(listOf("jellyplay", "seerr", "discover", "tv")),
+        )
+        assertNull(DeepLinkGrammar.parseWeb(listOf("jellyplay", "seerr")))
+    }
+
+    @Test
+    fun webSearchParsesQueryParameter() {
+        assertEquals(
+            Search("inception"),
+            DeepLinkGrammar.parseWeb(listOf("jellyplay", "search"), mapOf("q" to "inception")),
+        )
+    }
+
+    @Test
     fun webNewsletterParsesSection() {
         assertEquals(
             DeepLinkTarget.NewsletterSection("CONTINUE_WATCHING"),
@@ -151,11 +274,15 @@ class DeepLinkGrammarTest {
 
     @Test
     fun webArgumentLessDestinationsIgnoreTrailingSegment() {
-        assertEquals(Search, DeepLinkGrammar.parseWeb(listOf("jellyplay", "search")))
-        assertEquals(Search, DeepLinkGrammar.parseWeb(listOf("jellyplay", "search", "x")))
+        assertEquals(Search(null), DeepLinkGrammar.parseWeb(listOf("jellyplay", "search")))
+        assertEquals(Search(null), DeepLinkGrammar.parseWeb(listOf("jellyplay", "search", "x")))
         assertEquals(Settings, DeepLinkGrammar.parseWeb(listOf("jellyplay", "settings")))
         assertEquals(DeepLinkTarget.Downloads, DeepLinkGrammar.parseWeb(listOf("jellyplay", "downloads")))
         assertEquals(Library, DeepLinkGrammar.parseWeb(listOf("jellyplay", "library")))
+        assertEquals(DeepLinkTarget.Requests, DeepLinkGrammar.parseWeb(listOf("jellyplay", "requests")))
+        assertEquals(DeepLinkTarget.UpcomingCalendar, DeepLinkGrammar.parseWeb(listOf("jellyplay", "upcoming")))
+        assertEquals(DeepLinkTarget.Favorites, DeepLinkGrammar.parseWeb(listOf("jellyplay", "favorites")))
+        assertEquals(DeepLinkTarget.LiveTv, DeepLinkGrammar.parseWeb(listOf("jellyplay", "livetv")))
     }
 
     @Test
@@ -186,6 +313,11 @@ class DeepLinkGrammarTest {
     fun everyBuilderRoundTripsToItsTarget() {
         assertEquals(DeepLinkTarget.MediaDetail("xyz"), parseLink(DeepLinkGrammar.mediaLink("xyz")))
         assertEquals(DeepLinkTarget.MediaDetail("xyz"), parseLink(DeepLinkGrammar.webMediaLink("xyz")))
+        assertEquals(DeepLinkTarget.VideoPlayer("xyz", 0L), parseLink(DeepLinkGrammar.playLink("xyz")))
+        assertEquals(DeepLinkTarget.VideoPlayer("xyz", 55L), parseLink(DeepLinkGrammar.playLink("xyz", 55L)))
+        assertEquals(DeepLinkTarget.AudioPlayer("a1"), parseLink(DeepLinkGrammar.audioLink("a1")))
+        assertEquals(DeepLinkTarget.PersonDetail("p1"), parseLink(DeepLinkGrammar.personLink("p1")))
+        assertEquals(DeepLinkTarget.CollectionDetail("c1"), parseLink(DeepLinkGrammar.collectionLink("c1")))
         assertEquals(
             DeepLinkTarget.NewsletterSection("CONTINUE_WATCHING"),
             parseLink(DeepLinkGrammar.continueWatchingLink()),
@@ -194,10 +326,26 @@ class DeepLinkGrammarTest {
             DeepLinkTarget.SeerrDetail(7, "tv"),
             parseLink(DeepLinkGrammar.seerrLink(7, "tv")),
         )
-        assertEquals(Search, parseLink(DeepLinkGrammar.searchLink()))
+        assertEquals(
+            DeepLinkTarget.SeerrDetail(7, "tv"),
+            parseLink(DeepLinkGrammar.webSeerrLink(7, "tv")),
+        )
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("tv"),
+            parseLink(DeepLinkGrammar.seerrDiscoverLink("tv")),
+        )
+        assertEquals(Search(null), parseLink(DeepLinkGrammar.searchLink()))
+        assertEquals(Search("dune part 2"), parseLink(DeepLinkGrammar.searchLink("dune part 2")))
+        assertEquals(Search(null), parseLink(DeepLinkGrammar.webSearchLink()))
+        assertEquals(Search("dune part 2"), parseLink(DeepLinkGrammar.webSearchLink("dune part 2")))
         assertEquals(Settings, parseLink(DeepLinkGrammar.settingsLink()))
         assertEquals(DeepLinkTarget.Downloads, parseLink(DeepLinkGrammar.downloadsLink()))
         assertEquals(Library, parseLink(DeepLinkGrammar.libraryLink()))
+        assertEquals(DeepLinkTarget.Requests, parseLink(DeepLinkGrammar.requestsLink()))
+        assertEquals(DeepLinkTarget.UpcomingCalendar, parseLink(DeepLinkGrammar.upcomingLink()))
+        assertEquals(DeepLinkTarget.Favorites, parseLink(DeepLinkGrammar.favoritesLink()))
+        assertEquals(DeepLinkTarget.LiveTv, parseLink(DeepLinkGrammar.liveTvLink()))
+        assertEquals(DeepLinkTarget.ChannelDetail("ch-9"), parseLink(DeepLinkGrammar.channelLink("ch-9")))
     }
 
     @Test
@@ -222,9 +370,7 @@ class DeepLinkGrammarTest {
         assertNull(parseLink("otherapp://media/abc123"))
     }
 
-    // --- test-local splitter: minimal stand-in for android.net.Uri on the
-    // simple hierarchical URIs the builders emit (no empty path segments, no
-    // percent encoding) ---
+    // --- test-local splitter: minimal stand-in for android.net.Uri ---
 
     private data class Parts(
         val scheme: String,
@@ -238,19 +384,41 @@ class DeepLinkGrammarTest {
         assertTrue(schemeEnd > 0, "not an absolute hierarchical URI: $link")
         val scheme = link.take(schemeEnd)
         val afterScheme = link.substring(schemeEnd + 3)
-        val authority = afterScheme.substringBefore('/')
-        val afterAuthority = afterScheme.removePrefix(authority)
-        val path = afterAuthority.substringBefore('?')
-        val queryPart = if ('?' in afterAuthority) afterAuthority.substringAfter('?') else ""
+        val beforeQuery = afterScheme.substringBefore('?')
+        val authority = beforeQuery.substringBefore('/')
+        val path = beforeQuery.removePrefix(authority)
+        val queryPart = if ('?' in afterScheme) afterScheme.substringAfter('?') else ""
         val query = queryPart.split('&')
             .filter { it.isNotEmpty() }
-            .associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            .associate {
+                it.substringBefore('=') to decodePercent(it.substringAfter('=', ""))
+            }
         val segments = if (path.isEmpty() || path == "/") {
             emptyList()
         } else {
             path.removePrefix("/").split('/')
         }
         return Parts(scheme, authority, segments, query)
+    }
+
+    private fun decodePercent(raw: String): String {
+        if ('%' !in raw) return raw
+        val out = ArrayList<Byte>(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            if (raw[i] == '%' && i + 2 < raw.length) {
+                val hi = raw[i + 1].digitToIntOrNull(16)
+                val lo = raw[i + 2].digitToIntOrNull(16)
+                if (hi != null && lo != null) {
+                    out.add(((hi shl 4) or lo).toByte())
+                    i += 3
+                    continue
+                }
+            }
+            for (b in raw[i].toString().encodeToByteArray()) out.add(b)
+            i++
+        }
+        return out.toByteArray().decodeToString()
     }
 
     private fun parseLink(link: String): DeepLinkTarget? {
@@ -263,7 +431,7 @@ class DeepLinkGrammarTest {
             )
             DeepLinkGrammar.SCHEME_HTTPS -> {
                 if (parts.host != DeepLinkGrammar.HOST_WEB) return null
-                DeepLinkGrammar.parseWeb(parts.pathSegments)
+                DeepLinkGrammar.parseWeb(parts.pathSegments, parts.queryParameters)
             }
             else -> null
         }

@@ -1,6 +1,12 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,8 +113,8 @@ internal fun ElsewhereSection(
         }
     }
 
-    val regionFocusState = rememberTvFocusState(focusedScale = 1.04f)
-    val linkFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val regionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val linkFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     Column(
         modifier = Modifier
@@ -190,7 +196,10 @@ internal fun ElsewhereSection(
             }
         }
 
-        AnimatedVisibility(visible = countryPickerExpanded) {
+        AnimatedVisibility(visible = countryPickerExpanded,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,7 +221,7 @@ internal fun ElsewhereSection(
                 ) {
                     filteredCountryCodes.forEach { code ->
                         val isSelected = code == selectedRegion
-                        val chipFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                        val chipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         val flag = getFlagEmoji(code)
                         val label = if (flag != null) "$flag $code" else code
                         Box(

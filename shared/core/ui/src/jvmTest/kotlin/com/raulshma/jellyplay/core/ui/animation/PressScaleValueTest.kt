@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.animation
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import kotlin.test.assertEquals
 import kotlin.test.Test
 

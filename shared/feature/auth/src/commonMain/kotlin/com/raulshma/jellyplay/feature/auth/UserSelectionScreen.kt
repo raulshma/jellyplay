@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -29,8 +31,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberAuthCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -82,6 +85,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)@Composable
 fun UserSelectionScreen(
@@ -142,7 +148,12 @@ fun UserSelectionScreen(
         val spacing = adaptiveInfo.itemSpacing(isTv)
 
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            when (val state = loadState) {
+            FadeThroughAnimatedContent(
+                targetState = loadState,
+                contentKey = { it::class },
+                label = "userSelection",
+            ) { state ->
+            when (state) {
                 is JellyPlayViewModel.LoadingState.Loading -> {
                     ScreenLoadingState(message = stringResource(Res.string.auth_loading_users))
                 }
@@ -161,6 +172,7 @@ fun UserSelectionScreen(
                         LaunchedEffect(Unit) {
                             if (isTv) firstItemFocusRequester.tryRequestFocus("user_first")
                         }
+                        val entrance = rememberDetailEntrance()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().tvFocusGroupRestorer(),
                             contentPadding = PaddingValues(
@@ -172,17 +184,7 @@ fun UserSelectionScreen(
                             verticalArrangement = Arrangement.spacedBy(spacing),
                         ) {
                             itemsIndexed(users, key = { _, it -> it.id }, contentType = { _, _ -> "user" }) { index, user ->
-                                val visible = remember { mutableStateOf(false) }
-                                LaunchedEffect(Unit) { visible.value = true }
-                                AnimatedVisibility(
-                                    visible = visible.value,
-                                    enter = fadeIn(
-                                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                                    ) + slideInVertically(
-                                        initialOffsetY = { it / 10 },
-                                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                    ),
-                                ) {
+                                Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                     UserCard(
                                         user = user,
                                         firstFocusModifier = if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier,
@@ -231,9 +233,10 @@ fun UserSelectionScreen(
                 // sealed interface demands the arm for exhaustiveness.
                 is JellyPlayViewModel.LoadingState.Idle -> Unit
             }
+            }
 
             if (!isTv) {
-                val fabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val fabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 // Presence-gated nav clearance — see ServerListScreen's FAB for
                 // the full rationale (signed-out host paints no floating nav;
                 // the Scaffold consumes the navigationBars inset, hence
@@ -264,26 +267,7 @@ private fun UserCard(
     var showRemoveConfirm by remember { mutableStateOf(false) }
     val isSynthwave = LocalIsSynthwave.current
     val isSoothing = LocalIsSoothingTheme.current
-    val border = when {
-        isSynthwave -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 1.5.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-        }
-        isSoothing -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-            )
-        }
-        else -> null
-    }
+    val border = LocalThemeAppearance.current.rememberAuthCardBorder()
 
     // ShapeCache tokens already flatten to sharp corners while the synthwave
     // variant is active (the flag branch in ShapeCache), so only soothing's larger

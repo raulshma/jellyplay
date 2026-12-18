@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +37,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.size.Size
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.BellOff
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -164,8 +168,8 @@ private fun SeriesNotificationRow(
     posterUrl: String,
     onRemove: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val item = row.item
     // A not-yet-hydrated (or vanished) series still shows and still removes
     // by id — the NextUpExcludedScreen "unknown" fallback.
@@ -207,7 +211,7 @@ private fun SeriesNotificationRow(
             }
         },
         trailingContent = {
-            val removeFocusState = rememberTvFocusState(focusedScale = 1.12f)
+            val removeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -229,7 +233,7 @@ private fun SeriesNotificationRow(
             }
         },
         colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = groupedItemContainerColor(),
         ),
         modifier = Modifier
             .fillMaxWidth()

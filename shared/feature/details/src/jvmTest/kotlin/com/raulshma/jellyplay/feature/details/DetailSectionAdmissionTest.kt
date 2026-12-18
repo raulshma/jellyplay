@@ -7,8 +7,11 @@ import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaSource
+import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.RemoteConnectivity
+import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,12 +91,33 @@ class DetailSectionAdmissionTest {
         hasPluginSimilar: Boolean = false,
         suppressStockSimilar: Boolean = false,
         hasAttachedDownload: Boolean = false,
+        hasMediaSource: Boolean = true,
+        hasMediaStreams: Boolean = true,
+        customMediaStreams: List<MediaStream>? = null,
     ): DetailContentState {
         val item = MediaItem(id = "i1", name = "Item", mediaType = mediaType)
         val detail = MediaDetail(
             item = item,
             chapters = if (hasChapters) {
                 listOf(ChapterInfo(name = "Intro", startPositionTicks = 0L))
+            } else {
+                emptyList()
+            },
+            mediaSources = if (hasMediaSource) {
+                listOf(
+                    MediaSource(
+                        id = "src1",
+                        name = "Source",
+                        mediaStreams = customMediaStreams ?: if (hasMediaStreams) {
+                            listOf(
+                                MediaStream(index = 0, type = StreamType.VIDEO),
+                                MediaStream(index = 1, type = StreamType.AUDIO),
+                            )
+                        } else {
+                            emptyList()
+                        },
+                    ),
+                )
             } else {
                 emptyList()
             },
@@ -245,6 +269,39 @@ class DetailSectionAdmissionTest {
         val movieDetail = moduleDetail(movie)
         assertTrue(MediaInfoSectionModule.isAdmitted(movie, movieDetail, showMediaInfo = true))
         assertFalse(MediaInfoSectionModule.isAdmitted(movie, movieDetail, showMediaInfo = false))
+    }
+
+    @Test
+    fun seriesWithoutMediaSource_mediaInfoNotAdmitted() {
+        // A SERIES carries no media source of its own (its episodes do):
+        // the slot must drop out entirely instead of reserving its section
+        // pad as a dead band under the action row.
+        val series = moduleState(MediaType.SERIES, hasMediaSource = false)
+        assertFalse(MediaInfoSectionModule.isAdmitted(series, moduleDetail(series), showMediaInfo = true))
+        assertFalse(
+            DetailSectionRegistry.admittedSections(state = series, detail = moduleDetail(series))
+                .contains(DetailSectionKind.MEDIA_INFO),
+        )
+    }
+
+    @Test
+    fun sourceWithoutStreams_mediaInfoNotAdmitted() {
+        // A present-but-empty source renders no pills either
+        // (MediaInfoSection's own silent-absence gate) — same dead-slot rule.
+        val movie = moduleState(MediaType.MOVIE, hasMediaStreams = false)
+        assertFalse(MediaInfoSectionModule.isAdmitted(movie, moduleDetail(movie), showMediaInfo = true))
+    }
+
+    @Test
+    fun imageOnlySource_mediaInfoNotAdmitted() {
+        // An EMBEDDED_IMAGE-only source passes MediaInfoSection's isNotEmpty
+        // gate but renders no pills (its gate needs VIDEO/AUDIO/SUBTITLE) —
+        // admission must mirror the render gate, not mere stream presence.
+        val movie = moduleState(
+            MediaType.MOVIE,
+            customMediaStreams = listOf(MediaStream(index = 0, type = StreamType.EMBEDDED_IMAGE)),
+        )
+        assertFalse(MediaInfoSectionModule.isAdmitted(movie, moduleDetail(movie), showMediaInfo = true))
     }
 
     @Test
@@ -566,6 +623,7 @@ class DetailSectionAdmissionTest {
             DetailSectionKind.SPECIAL_FEATURES to 13,
             DetailSectionKind.TMDB_REVIEWS to 14,
             DetailSectionKind.DOWNLOAD_FOOTER to 15,
+            DetailSectionKind.SEERR_SECTION_ERROR to 15,
         )
         assertEquals(expected.size, DetailSectionKind.entries.size, "unmapped DetailSectionKind entry")
         DetailSectionKind.entries.forEach { kind ->

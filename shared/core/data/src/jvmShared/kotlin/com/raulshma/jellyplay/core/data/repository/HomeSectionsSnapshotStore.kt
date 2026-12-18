@@ -226,12 +226,20 @@ class HomeSectionsSnapshotStore(
         // and guarantees the current value, so the SWR read never misses due
         // to an observe ordering race.
         val identity = homeSession.currentIdentity() ?: return null
-        val entity = homeSectionCacheDao.get(identity.serverId, identity.userId, query.cacheKey()) ?: return null
         // SWR staleness ceiling (HomeFreshness): a snapshot older than 24h
         // must not instant-paint — return null so a cold open shows the
         // spinner instead of ancient content, then the normal refresh
-        // proceeds and upserts a fresh row.
-        if (!HomeFreshness.isRoomSnapshotFresh(entity.fetchedAt, timeSource.nowEpochMillis())) {
+        // proceeds and upserts a fresh row. The ceiling is filtered in the
+        // query itself so an expired row's large payloadJson column is never
+        // loaded; the helper re-check keeps the boundary policy in one place.
+        val now = timeSource.nowEpochMillis()
+        val entity = homeSectionCacheDao.getFresh(
+            identity.serverId,
+            identity.userId,
+            query.cacheKey(),
+            now - HomeFreshness.ROOM_SWR_STALE_MS,
+        ) ?: return null
+        if (!HomeFreshness.isRoomSnapshotFresh(entity.fetchedAt, now)) {
             return null
         }
         // Decode the payload off the caller's (Main) dispatcher — this is the

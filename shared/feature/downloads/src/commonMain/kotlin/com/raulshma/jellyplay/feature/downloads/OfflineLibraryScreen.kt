@@ -59,6 +59,7 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.GlassBadge
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
@@ -170,14 +171,25 @@ fun OfflineLibraryScreen(
             }
         },
     ) {
-        if (isLoading) {
+        FadeThroughAnimatedContent(
+            targetState = when {
+                isLoading -> "loading"
+                items.isEmpty() && query.isBlank() -> "empty"
+                else -> "content"
+            },
+            label = "offlineLibrary",
+        ) { face ->
+        when (face) {
+            "loading" -> {
             ScreenLoadingState()
-        } else if (items.isEmpty() && query.isBlank()) {
+            }
+            "empty" -> {
             ScreenEmptyState(
                 icon = Tabler.Outline.Download,
                 title = stringResource(Res.string.downloads_no_downloaded_content),
             )
-        } else {
+            }
+            else -> {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -195,8 +207,8 @@ fun OfflineLibraryScreen(
                 // Expandable search field.
                 AnimatedVisibility(
                     visible = searchOpen,
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     OutlinedTextField(
                         value = query,
@@ -260,6 +272,7 @@ fun OfflineLibraryScreen(
                         CompositionLocalProvider(LocalMediaQuickActionController provides quickActionIntake.controller) {
                             OfflineMediaCard(
                                 item = item,
+                                sharedElementKey = "poster_${item.id}",
                                 onClick = {
                                     if (item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES) {
                                         onSeriesClick(item.id)
@@ -299,6 +312,8 @@ fun OfflineLibraryScreen(
                     }
                 }
             }
+        }
+        }
         }
     }
     // Quick-action sheet + remove-download confirm — the shared intake hosts

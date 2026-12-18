@@ -48,6 +48,15 @@ internal expect val vectorPopFontFamily: FontFamily
 internal expect val vividFontFamily: FontFamily
     @Composable get
 
+// Expressive variant families (Radio Canada Big / Plus Jakarta Sans /
+// Fira Code). The mono slot has no MD3 role — it backs ExpressiveMonoStyle.
+internal expect val expressiveDisplayFontFamily: FontFamily
+    @Composable get
+internal expect val expressiveBodyFontFamily: FontFamily
+    @Composable get
+internal expect val expressiveMonoFontFamily: FontFamily
+    @Composable get
+
 
 
 /**

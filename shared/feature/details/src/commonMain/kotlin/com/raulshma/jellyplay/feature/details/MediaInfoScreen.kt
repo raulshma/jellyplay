@@ -25,6 +25,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.FileDescription
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -70,7 +71,12 @@ fun MediaInfoScreen(
     ) { innerPadding ->
         val scrollState = rememberScrollState()
 
-        when (val state = uiState) {
+        FadeThroughAnimatedContent(
+            targetState = uiState,
+            contentKey = { it::class },
+            label = "mediaInfo",
+        ) { state ->
+        when (state) {
             MediaInfoUiState.Loading -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -130,6 +136,7 @@ fun MediaInfoScreen(
                     }
                 }
             }
+        }
         }
     }
 }

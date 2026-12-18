@@ -47,7 +47,7 @@
     <string name="ss_theme_scheduler_subtitle">Automatically switch between light and dark theme by time of day</string>
     <string name="ss_theme_mode_title">Theme Mode</string>
     <string name="ss_theme_mode_subtitle">Follow system setting, light mode, or dark mode</string>
-    <string name="ss_theme_style_subtitle">Pick a themed look: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, or Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Pick a themed look: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, or Minimal</string>
     <string name="ss_style_accent_title">Theme Style Accent</string>
     <string name="ss_style_accent_subtitle">Accent color for the active theme style</string>
     <string name="ss_dynamic_theming_title">Dynamic Theming</string>
@@ -548,6 +548,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Approve Quick Connect codes from other devices</string>
     <string name="ss_remote_control_enabled_title">Allow Remote Control</string>
     <string name="ss_remote_control_enabled_subtitle">Let other sessions play, pause and seek on this device</string>
+    <string name="ss_deep_links_enabled_title">Allow External Deep Links</string>
+    <string name="ss_deep_links_enabled_subtitle">Other apps/browsers opening JellyPlay links; off still allows widgets, notifications and home shortcuts</string>
+    <string name="ss_external_web_deep_links_enabled_title">Open External Web URLs</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">Route TMDB and configured Seerr or Jellyfin web links to detail screens</string>
     <string name="ss_auto_lock_timer_title">Auto-Lock Timer</string>
     <string name="ss_auto_lock_timer_subtitle">Time before app locks after leaving</string>
     <string name="ss_backup_export_title">Export Settings Backup</string>
@@ -624,6 +628,8 @@
     <string name="ss_awards_badges_subtitle">Award badges on details pages</string>
     <string name="ss_home_hero_style_title">Home Hero Style</string>
     <string name="ss_home_hero_style_subtitle">Carousel, slideshow, detailed or TV slider hero</string>
+    <string name="ss_home_hero_height_title">Home Hero Height</string>
+    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
     <string name="ss_home_hero_slideshow_interval_title">Hero Slideshow Interval</string>
     <string name="ss_home_hero_slideshow_interval_subtitle">Seconds each slideshow hero stays on screen</string>
     <string name="ss_home_backdrop_title">Home Backdrop</string>
@@ -779,4 +785,26 @@
     <string name="ss_daily_theme_rotation_today">On — today’s theme: %1$s</string>
     <string name="ss_icon_style_title">Icon Style</string>
     <string name="ss_icon_style_subtitle">Glyph set for tags, badges, detail chips and activity icons</string>
+
+    <!-- Advanced appearance customization search faces (ADR-0024 amendment). -->
+    <string name="ss_appearance_corner_radius_title">Corner radius</string>
+    <string name="ss_appearance_corner_radius_subtitle">Square to roomy corners over the variant</string>
+    <string name="ss_appearance_border_style_title">Borders</string>
+    <string name="ss_appearance_border_style_subtitle">Card and panel outline strength</string>
+    <string name="ss_appearance_panel_style_title">Panel style</string>
+    <string name="ss_appearance_panel_style_subtitle">Flat hairline panels or legacy chrome</string>
+    <string name="ss_appearance_spacing_scale_title">Spacing</string>
+    <string name="ss_appearance_spacing_scale_subtitle">Scale every padding and rhythm token</string>
+    <string name="ss_appearance_elevation_title">Elevation</string>
+    <string name="ss_appearance_elevation_subtitle">Shadow and tonal depth of cards and chrome</string>
+    <string name="ss_appearance_chip_selection_title">Chip selection</string>
+    <string name="ss_appearance_chip_selection_subtitle">Accent fill or quiet surface step</string>
+    <string name="ss_appearance_motion_style_title">Motion</string>
+    <string name="ss_appearance_motion_style_subtitle">Instant panels or standard transitions</string>
+    <string name="ss_appearance_mono_values_title">Number font</string>
+    <string name="ss_appearance_mono_values_subtitle">Monospace for values and timestamps</string>
+    <string name="ss_appearance_title_weight_title">Title weight</string>
+    <string name="ss_appearance_title_weight_subtitle">Screen and section heading weight</string>
+    <string name="ss_appearance_primary_fill_title">Play button fill</string>
+    <string name="ss_appearance_primary_fill_subtitle">Accent, neutral, or flat panel</string>
 </resources>

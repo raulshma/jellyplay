@@ -45,7 +45,7 @@
     <string name="shortcuts_item_newsletters_title">Newsletters</string>
     <string name="shortcuts_item_newsletters_description">Latest newsletters and updates.</string>
     <string name="shortcuts_item_seerr_title" translatable="false">Seerr</string>
-    <string name="shortcuts_item_seerr_description">Configure Seerr integration.</string>
+    <string name="shortcuts_item_seerr_description">Seerr server, request, and media settings.</string>
     <string name="shortcuts_item_activity_queue_title">Activity Queue</string>
     <string name="shortcuts_item_activity_queue_description">Combined Radarr/Sonarr download queue and management.</string>
     <string name="shortcuts_item_upcoming_title">Upcoming</string>

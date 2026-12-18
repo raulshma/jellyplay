@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
-import com.raulshma.jellyplay.core.designsystem.theme.BrandColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DetailOrigin
@@ -49,6 +49,7 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_percent
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_time_left
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_open_in
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_chip
@@ -81,32 +82,91 @@ internal fun DetailExternalLinksRow(
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     /** Live *arr download fraction; null renders no chip. */
     downloadProgressFraction: Float? = null,
+    /** The direct queue row's remaining-time text; rides beside the percent. */
+    downloadTimeLeft: String? = null,
+    /**
+     * Tier-2 compact detail: render the links as a quiet muted text row
+     * (·-separated, still tappable) instead of pill chips, so the row stops
+     * competing with the genre chips above it. The download fraction, when
+     * present, becomes a leading muted text segment. Default false keeps
+     * the chip row every other surface renders.
+     */
+    demoteToText: Boolean = false,
 ) {
     if (links.isEmpty() && downloadProgressFraction == null) return
     val uriHandler = LocalUriHandler.current
+    // %% renders literally under CMP formatting — the percent sign rides the
+    // %2$s arg instead. One fold for both render branches below.
+    val downloadingPercent = downloadProgressFraction
+        ?.let { (it.coerceIn(0f, 1f) * 100).toInt() }
+    val downloadingLabel = downloadingPercent?.let { percent ->
+        buildString {
+            append(stringResource(Res.string.detail_arr_downloading_percent, percent, "%"))
+            downloadTimeLeft?.takeIf { it.isNotBlank() }?.let { timeLeft ->
+                append(" · ")
+                append(stringResource(Res.string.detail_arr_downloading_time_left, timeLeft))
+            }
+        }
+    }
+
+    if (demoteToText) {
+        FlowRow(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            downloadingLabel?.let { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
+            links.forEachIndexed { index, link ->
+                if (index > 0 || downloadProgressFraction != null) {
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                Text(
+                    text = link.name.ifBlank { externalLinkHost(link.url) ?: link.url },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .focusIndicator(ShapeCache.smooth8)
+                        .clickable { uriHandler.openUri(link.url) }
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                )
+            }
+        }
+        return
+    }
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = arrangement,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        downloadProgressFraction?.let { fraction ->
+        downloadingLabel?.let { label ->
             SuggestionChip(
                 onClick = {},
                 enabled = false,
                 label = {
                     Text(
-                        text = stringResource(
-                            Res.string.detail_arr_downloading_percent,
-                            (fraction.coerceIn(0f, 1f) * 100).toInt(),
-                        ),
+                        text = label,
                         fontWeight = FontWeight.Bold,
                     )
                 },
             )
         }
         links.forEach { link ->
-            val brandColor = externalLinkBrandColor(link.url)
             SuggestionChip(
                 onClick = { uriHandler.openUri(link.url) },
                 label = {
@@ -116,31 +176,17 @@ internal fun DetailExternalLinksRow(
                     )
                 },
                 modifier = Modifier.focusIndicator(ShapeCache.smoothPill),
+                // Neutral chrome for every host (V-25): the site identity
+                // rides the chip NAME; per-brand saturated fills turned the
+                // row into a garish rainbow against the muted theme.
                 colors = SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = (brandColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
-                        .copy(alpha = 0.2f),
-                    labelColor = brandColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    labelColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 border = null
             )
         }
     }
-}
-
-/**
- * The brand accent for a link chip, read off the url host: the three hosts the
- * detail surfaces carry dedicated [BrandColors] entries; every other host (the
- * server's official-site / social links) renders the neutral fallback. Host
- * containment (not equality) matches how [resolveTmdbId] / [resolveImdbId]
- * recognize the same sites.
- */
-private fun externalLinkBrandColor(url: String): Color? = when {
-    url.contains("themoviedb.org") -> BrandColors.tmdb
-    url.contains("imdb.com") -> BrandColors.imdb
-    url.contains("thetvdb.com") -> BrandColors.tvdb
-    url.contains("letterboxd.com") -> BrandColors.letterboxd
-    url.contains("simkl.com") -> BrandColors.simkl
-    else -> null
 }
 
 /**

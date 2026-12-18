@@ -62,9 +62,9 @@
     <!-- auto-localized: previously translatable="false" (2) -->
     <string name="search_request_via_seerr">Seerr 経由でリクエスト</string>
     <string name="search_seerr_search_failed">Seerr 検索に失敗しました</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="search_seerr_only">Seerr only</string>
-    <string name="search_seerr_collections">Collections</string>
-    <string name="search_seerr_collection_requested">Requested %1$d of %2$d movies</string>
-    <string name="search_seerr_collection_quota_stopped"> — stopped: quota reached</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="search_seerr_only">Seerr のみ</string>
+    <string name="search_seerr_collections">コレクション</string>
+    <string name="search_seerr_collection_requested">%1$d / %2$d 本の映画をリクエスト済み</string>
+    <string name="search_seerr_collection_quota_stopped">— 停止中：上限に達しました</string>
 </resources>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagChip
 import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.MediaTagDensity
@@ -43,6 +45,7 @@ import com.raulshma.jellyplay.core.model.localMediaTagEntry
 import com.raulshma.jellyplay.core.model.mediaTagChips
 import com.raulshma.jellyplay.core.model.mediaTagKey
 import com.raulshma.jellyplay.core.model.wallNowMillis
+import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.ui.components.GlassBadge
 import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
 import com.raulshma.jellyplay.core.ui.components.rememberDominantColor
@@ -67,11 +70,17 @@ fun MediaTagOverlay(
     modifier: Modifier = Modifier,
     surface: MediaCardSurface = MediaCardSurface.GRID,
     imageUrl: String? = null,
+    /**
+     * True on hosts whose card chrome already renders the community rating
+     * (the ★ pill on poster/wide cards): the tag list then drops its
+     * duplicate plain-number score chip (V-01).
+     */
+    dedupeCommunityRating: Boolean = false,
 ) {
     val host = LocalMediaTags.current
     val entry = host.entryFor(item)
-    val chips = remember(item.id, entry?.revision, host.config, host.transcodeVerdicts, surface) {
-        host.chipsFor(item, surface)
+    val chips = remember(item.id, entry?.revision, host.config, host.transcodeVerdicts, surface, dedupeCommunityRating) {
+        host.chipsFor(item, surface, dedupeCommunityRating)
     }
     if (chips.isEmpty()) return
 
@@ -87,7 +96,10 @@ fun MediaTagOverlay(
                 verticalArrangement = Arrangement.spacedBy(spacingDp(config.spacing)),
                 modifier = modifier,
             ) {
-                chips.forEach { chip -> MediaTagChipView(chip, config.density) }
+                // Bounded corner tower (V-02): the priority-ordered head of
+                // the list wins; the tail (status/custom chips) yields before
+                // the stack buries faces and poster logos.
+                chips.take(CORNERS_CHIP_CAP).forEach { chip -> MediaTagChipView(chip, config.density) }
             }
 
             MediaTagLayout.BANDS -> {
@@ -114,11 +126,12 @@ fun MediaTagOverlay(
 
             MediaTagLayout.CAPTION -> {
                 val tint = artworkTint(item, entry, config, imageUrl)
+                val captionBg = if (tint != null && !isLightColor(tint)) tint else Color.Black.copy(alpha = 0.62f)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(spacingDp(config.spacing)),
                     modifier = modifier
                         .fillMaxWidth()
-                        .background(tint ?: Color.Black.copy(alpha = 0.62f))
+                        .background(captionBg)
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
@@ -158,7 +171,11 @@ fun MediaTagOverlay(
 }
 
 /** The chip list one card renders (server entry wins; local fallback otherwise). */
-fun MediaTagHostState.chipsFor(item: MediaItem, surface: MediaCardSurface): List<MediaTagChip> {
+fun MediaTagHostState.chipsFor(
+    item: MediaItem,
+    surface: MediaCardSurface,
+    dedupeCommunityRating: Boolean = false,
+): List<MediaTagChip> {
     val entry = entryFor(item) ?: localMediaTagEntry(item)
     return mediaTagChips(
         entry = entry,
@@ -167,6 +184,7 @@ fun MediaTagHostState.chipsFor(item: MediaItem, surface: MediaCardSurface): List
         surface = surface,
         nowMs = wallNowMillis(),
         transcodeWonPlay = transcodeVerdicts[mediaTagKey(item.id)],
+        dedupeCommunityRating = dedupeCommunityRating,
     )
 }
 
@@ -187,10 +205,12 @@ fun mediaTagLayoutFor(
 
 @Immutable
 private object MediaTagOverlayTokens {
-    const val BAND_CHIP_CAP = 6
+    const val BAND_CHIP_CAP = 4
+    const val CORNERS_CHIP_CAP = 4
 }
 
 private const val BAND_CHIP_CAP = MediaTagOverlayTokens.BAND_CHIP_CAP
+private const val CORNERS_CHIP_CAP = MediaTagOverlayTokens.CORNERS_CHIP_CAP
 
 @Composable
 private fun MediaTagBand(
@@ -200,13 +220,19 @@ private fun MediaTagBand(
     modifier: Modifier = Modifier,
     top: Boolean,
 ) {
-    val brush = Brush.verticalGradient(
-        colors = if (top) {
-            listOf((tint ?: Color.Black).copy(alpha = 0.72f), Color.Transparent)
-        } else {
-            listOf(Color.Transparent, (tint ?: Color.Black).copy(alpha = 0.72f))
-        },
-    )
+    // A light artwork tint would wash the band near-white and strand the
+    // white chip text (V-03) — bright tints fall back to the neutral black
+    // scrim so every band reads dark.
+    val bandColor = if (tint != null && !isLightColor(tint)) tint else Color.Black
+    val brush = remember(bandColor, top) {
+        Brush.verticalGradient(
+            colors = if (top) {
+                listOf(bandColor.copy(alpha = 0.72f), Color.Transparent)
+            } else {
+                listOf(Color.Transparent, bandColor.copy(alpha = 0.72f))
+            },
+        )
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
@@ -254,7 +280,9 @@ private fun chipBackground(chip: MediaTagChip): Color {
         MediaTagTone.NEUTRAL -> if (chip.group == MediaTagGroup.AGE_RATING) {
             ParentalRatingPalette.colorsFor(chip.label).container
         } else {
-            Color.Black.copy(alpha = 0.45f)
+            // Dark enough for white text over bright artwork (V-03): a 45%
+            // wash over a white cover renders light-grey-on-white.
+            Color.Black.copy(alpha = 0.68f)
         }
     }
 }
@@ -308,6 +336,40 @@ private fun parseHexColor(hex: String): Color? {
         6 -> Color(0xFF000000L or value)
         8 -> Color(value)
         else -> null
+    }
+}
+
+/**
+ * The placement modifier for a card's [MediaTagOverlay] when it does NOT
+ * ride the top-left stack (the CORNERS/TOP_START case, which callers mount
+ * inside their badge column instead): BANDS fills the card, CAPTION hugs
+ * the bottom edge, every other layout anchors per the config's nine-anchor
+ * choice with the edge-spacing inset. The ONE placement fold shared by
+ * [com.raulshma.jellyplay.core.ui.components.PosterCard],
+ * [com.raulshma.jellyplay.core.ui.components.WideMediaCard] and the settings
+ * live preview, so the three hosts can never drift apart.
+ */
+fun BoxScope.mediaTagOverlayPlacement(config: MediaTagConfig, layout: MediaTagLayout): Modifier {
+    val edgePad = when (config.edgeSpacing) {
+        MediaTagSpacing.TIGHT -> 4.dp
+        MediaTagSpacing.DEFAULT -> 6.dp
+        MediaTagSpacing.ROOMY -> 10.dp
+    }
+    val anchorAlignment = when (config.anchor) {
+        MediaTagAnchor.TOP_START -> Alignment.TopStart
+        MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
+        MediaTagAnchor.TOP_END -> Alignment.TopEnd
+        MediaTagAnchor.CENTER_START -> Alignment.CenterStart
+        MediaTagAnchor.CENTER -> Alignment.Center
+        MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
+        MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
+        MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+        MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
+    }
+    return when (layout) {
+        MediaTagLayout.BANDS -> Modifier.matchParentSize()
+        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
+        else -> Modifier.align(anchorAlignment).padding(edgePad)
     }
 }
 

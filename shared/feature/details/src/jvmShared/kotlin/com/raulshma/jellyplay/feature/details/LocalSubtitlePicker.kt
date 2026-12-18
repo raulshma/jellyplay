@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Subtitles
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -73,11 +74,12 @@ internal fun LocalSubtitlePicker(
     val offLabel = stringResource(Res.string.detail_local_subtitle_off)
     val label = current?.displayLabel() ?: offLabel
 
+    // Always tappable (the empty-list case returns above), so no forced
+    // resting tint — the actionable fill marks it as a picker.
     QuickInfoPill(
         icon = Tabler.Outline.Subtitles,
         text = label,
         onClick = { sheetOpen = true },
-        containerColor = restingPillContainerColor(),
         modifier = modifier.fillMaxWidth(),
     )
 
@@ -129,7 +131,7 @@ internal fun LocalSubtitleOptionRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focusState = rememberTvFocusState(focusedScale = 1.03f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCompact)
     val forcedLabel = stringResource(Res.string.detail_local_subtitle_forced_badge)
     val defaultLabel = stringResource(Res.string.detail_local_subtitle_default_badge)
     Row(
@@ -142,7 +144,7 @@ internal fun LocalSubtitleOptionRow(
             )
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastEffectsSpec(),
             )
             .then(focusState.focusModifier)

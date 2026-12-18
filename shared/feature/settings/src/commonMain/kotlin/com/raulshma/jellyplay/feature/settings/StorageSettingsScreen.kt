@@ -35,7 +35,6 @@ import com.raulshma.jellyplay.core.model.CACHE_SIZE_DISABLED
 import com.raulshma.jellyplay.core.designsystem.theme.smoothCornerShape
 import com.raulshma.jellyplay.core.model.StreamingQuality
 import com.raulshma.jellyplay.core.model.formatBytes
-import com.raulshma.jellyplay.core.ui.components.ConsumeSettingsItemIndex
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
@@ -244,17 +243,13 @@ fun StorageSettingsScreen(
                     val storageTotal =
                         rowTotalFor(SettingsScreenGroups.storageCache, RowAdmissionFlags(showAdvanced = showAdvanced)) + 1
                     SettingsItemList(total = storageTotal) {
-                        // Screen-local info row: SettingInfoItem takes
-                        // explicit index/count (it does not consume the list's
-                        // auto-index), so slot it at 0 and advance the counter
-                        // for the rows after it.
+                        // Screen-local info row: SettingInfoItem consumes its
+                        // own SettingsItemList slot like the canonical rows.
                         SettingInfoItem(
                             icon = Tabler.Outline.Database,
                             title = stringResource(Res.string.settings_cache_used),
                             subtitle = "${viewModel.cacheSizeMb} MB",
-                            index = 0, count = storageTotal,
                         )
-                        ConsumeSettingsItemIndex()
                         SettingListItem(
                             icon = Tabler.Outline.Trash,
                             title = rowTitle(StorageRows.ClearCache),

@@ -30,6 +30,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
@@ -133,15 +134,26 @@ fun ChannelDetailScreen(
             )
         }
 
-        when {
-            state.isLoading && state.programs.isEmpty() && state.currentProgram == null -> {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(64.dp),
-                )
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading && state.programs.isEmpty() && state.currentProgram == null -> "loading"
+        state.error != null && state.programs.isEmpty() && state.currentProgram == null -> "error"
+        else -> "content"
+    },
+    label = "channelDetail",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.padding(64.dp),
+                    )
+                }
             }
-            state.error != null && state.programs.isEmpty() && state.currentProgram == null -> {
+            "error" -> {
                 ErrorScreen(
                     message = state.error?.asText() ?: stringResource(Res.string.livetv_channel_load_failed),
                     onRetry = { viewModel.loadChannel(channelId, channelName) },
@@ -168,6 +180,7 @@ fun ChannelDetailScreen(
                 )
             }
         }
+}
     }
 }
 

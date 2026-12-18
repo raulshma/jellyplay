@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
@@ -21,7 +23,7 @@ internal fun MuteButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     FilledTonalIconButton(
         onClick = onClick,
         modifier = modifier

@@ -299,6 +299,9 @@ jobs:
           echo "Derived $count androidHostTest modules:$host_test_tasks"
           echo "tasks=$host_test_tasks" >> "$GITHUB_OUTPUT"
 
+      - name: Check Android beta tag selection and version codes
+        run: bash .github/scripts/test-android-beta-version.sh
+
       - name: App unit tests + compose-resources guard
         # Run in CI, not just as local gate runs (baseline:
         # 94 phone / 98 tv tests).
@@ -318,7 +321,7 @@ jobs:
         # with the test compiles and saves a full configuration phase. The
         # full R8 fdroid RELEASE smoke build lives in the fdroid-smoke job
         # below (deferred off PRs).
-        run: ./gradlew :app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest ${{ steps.android-host-tests.outputs.tasks }} :app:verifyPhoneStoreDebugComposeResources --stacktrace --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" "-Pkotlin.daemon.jvmargs=-Xmx5g -XX:+UseParallelGC"
+        run: ./gradlew :app:verifyAndroidVersionCodes :app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest ${{ steps.android-host-tests.outputs.tasks }} :app:verifyPhoneStoreDebugComposeResources --stacktrace --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" "-Pkotlin.daemon.jvmargs=-Xmx5g -XX:+UseParallelGC"
 
       - name: AboutLibraries fdroid asset drift check
         # The fdroid lane ships a COMMITTED aboutlibraries.json

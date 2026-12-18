@@ -16,7 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipBadgeColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_filters
@@ -42,12 +48,18 @@ fun FilterOptionChip(
 ) {
     val isActive = selectedCount > 0 || highlight
     val isLight = LocalIsLightTheme.current
-    val bgColor = when {
-        isActive -> MaterialTheme.colorScheme.primary
-        else -> if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f)
-    }
-    val contentColor = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val badgeColor = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val appearance = LocalThemeAppearance.current
+    // Selection fill is the row's chip token (see GlassFilterChip); the
+    // count badge follows the same quiet ink on surface-step rows.
+    val bgColor = appearance.chipContainerColor(
+        selected = isActive,
+        legacyUnselected = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+    )
+    val contentColor = appearance.chipContentColor(isActive)
+    val badgeColor = appearance.chipBadgeColor(
+        selected = isActive,
+        legacyInactive = MaterialTheme.colorScheme.primary,
+    )
 
     ExpressiveChipContainer(
         onClick = onClick,
@@ -59,7 +71,7 @@ fun FilterOptionChip(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
-            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (isActive && appearance.chips.emphasizeSelectedWithBold) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
         )
         if (selectedCount > 0) {
@@ -69,7 +81,7 @@ fun FilterOptionChip(
                 color = badgeColor,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, CircleShape))
                     .background(badgeColor.copy(alpha = 0.18f))
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )

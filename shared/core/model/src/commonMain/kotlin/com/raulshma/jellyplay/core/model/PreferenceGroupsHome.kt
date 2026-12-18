@@ -19,6 +19,8 @@ data class HomeScreenPreferences(
     val homeHeroEnabled: Boolean = true,
     /** The hero block's presentation: carousel, slideshow, detailed spotlight or TV slider. Default CAROUSEL. */
     val homeHeroStyle: HomeHeroStyle = HomeHeroStyle.CAROUSEL,
+    /** The hero's height scale over the adaptive base. Default COMPACT (the decreased height). */
+    val homeHeroHeight: HomeHeroHeight = HomeHeroHeight.COMPACT,
     /** The slideshow hero's auto-advance pacing in seconds (3–60). Default 8. */
     val homeHeroSlideshowIntervalSec: Int = 8,
     /** Video hero billboard (touch/default form factors). Default off. */

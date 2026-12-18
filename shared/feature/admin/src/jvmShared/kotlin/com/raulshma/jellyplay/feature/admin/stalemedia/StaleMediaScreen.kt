@@ -72,6 +72,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_music
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_series
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_use_date_added
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun StaleMediaScreen(
@@ -362,7 +364,7 @@ private fun ConfigurationTab(
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
             val scale by animateFloatAsState(
-                targetValue = if (isPressed) 0.93f else 1f,
+                targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.SmallControlPressScale),
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "scanBtnScale",
             )

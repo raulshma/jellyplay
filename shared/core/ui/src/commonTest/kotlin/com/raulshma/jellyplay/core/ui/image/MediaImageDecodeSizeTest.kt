@@ -17,9 +17,8 @@ import kotlin.test.assertTrue
 
 /**
  * Pins [mediaImageDecodeSize]'s decode policy — the ONE clamp definition the
- * display path, the list→detail handoff key and the hero rotation prefetch
- * all share (a size mismatch between any two produces a cache-key miss or a
- * re-decode). The compatibility contract: the AUTO folds reproduce the
+ * display path and hero rotation prefetch share to avoid re-decoding.
+ * The compatibility contract: the AUTO folds reproduce the
  * legacy `performanceMode` boolean's decode behavior exactly (OFF = no
  * clamp, ON = the tiered 768²/256² clamp), while the explicit
  * [ImageDecodeCap] rows and UNLIMITED add the new semantics without touching
@@ -148,22 +147,10 @@ class MediaImageDecodeSizeTest {
         assertEquals(Size(520, 292), wideCardDecodeSize(compact, isTv = false))
         assertEquals(Size(768, 432), wideCardDecodeSize(tv, isTv = true))
 
-        val perf = resolved(level = PerformanceLevel.PERFORMANCE)
         val wideUrl = "https://server/Items/abc/Images/Backdrop?maxWidth=960&tag=t1"
-        val wideKey = mediaImageMemoryCacheKey(
-            url = wideUrl,
-            size = wideCardDecodeSize(compact, isTv = false),
-            perfConfig = perf,
-            qualityCap = 75,
-        )
-        val expected = mediaImageMemoryCacheKey(
-            url = wideUrl,
-            size = wideCardDecodeSize(compact, isTv = false),
-            perfConfig = perf,
-            qualityCap = 75,
-        )
-        assertEquals(expected, wideKey)
+        val wideKey = mediaImageMemoryCacheKey(wideUrl, qualityCap = 75)
         assertEquals("$wideUrl&quality=75", wideKey?.key)
-        assertEquals(Size(256, 256).toString(), wideKey?.extras?.get("coil#size"))
+        assertEquals(emptyMap(), wideKey?.extras)
+        assertEquals("/offline/cover.jpg", mediaImageMemoryCacheKey("/offline/cover.jpg", 75)?.key)
     }
 }

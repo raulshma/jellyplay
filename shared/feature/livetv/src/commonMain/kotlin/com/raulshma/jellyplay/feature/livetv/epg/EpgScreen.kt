@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.LiveTvProgram
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -79,6 +84,8 @@ import com.raulshma.jellyplay.feature.livetv.isAiringAt
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.livetv.components.RecordDialog
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
@@ -137,14 +144,26 @@ fun EpgScreen(
             )
         },
     ) {
-        when {
-            viewModel.error != null && viewModel.channels.isEmpty() -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.channels.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.channels.isEmpty() -> "error"
+        viewModel.channels.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "epg",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
+                ScreenLoadingState()
+            }
+            "error" -> {
                 ErrorScreen(
-                    message = viewModel.error!!.asText(),
+                    message = viewModel.error?.asText().orEmpty(),
                     onRetry = { viewModel.loadGuide() },
                 )
             }
-            viewModel.channels.isEmpty() && !viewModel.isLoading -> {
+            "empty" -> {
                 ScreenEmptyState(
                     icon = Tabler.Outline.Calendar,
                     title = stringResource(Res.string.livetv_no_guide_available),
@@ -174,6 +193,7 @@ fun EpgScreen(
                 }
             }
         }
+}
     }
 
     viewModel.recordDialog?.let { state ->
@@ -586,6 +606,7 @@ private fun ProgramCell(
     modifier: Modifier = Modifier,
 ) {
     val focusState = rememberTvFocusState()
+    val recordLabel = stringResource(Res.string.livetv_record_once)
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
     } else {
@@ -609,7 +630,7 @@ private fun ProgramCell(
                 .tvFocusIndicator(focusState, ShapeCache.smooth8)
                 .clip(ShapeCache.smooth8)
                 .background(containerColor)
-                .border(width = 1.dp, color = borderColor, shape = ShapeCache.smooth8)
+                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, borderColor)), ShapeCache.smooth8)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -647,19 +668,24 @@ private fun ProgramCell(
             }
             if (onRecordClick != null) {
                 Spacer(Modifier.height(2.dp))
+                // Filled record dot (V-20): the bare outline circle read as
+                // an empty radio/loading placeholder in every cell.
                 Row(
                     modifier = Modifier
                         .focusIndicator(CircleShape)
                         .clip(CircleShape)
                         .clickable(onClick = onRecordClick)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .semantics {
+                            contentDescription = recordLabel
+                        }
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Tabler.Outline.Circle,
-                        contentDescription = stringResource(Res.string.livetv_record_once),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error),
                     )
                 }
             }

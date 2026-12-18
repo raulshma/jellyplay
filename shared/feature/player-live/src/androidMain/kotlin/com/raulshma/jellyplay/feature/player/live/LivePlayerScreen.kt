@@ -514,6 +514,7 @@ fun LivePlayerScreen(
                 val durationMs by viewModel.durationMs.collectAsStateWithLifecycle()
                 val canSeek = durationMs > 0L && !state.isAtLiveEdge
                 LivePlayerBottomBar(
+                    showTimeline = state.errorMessage == null,
                     isPlaying = state.isPlaying,
                     canSeek = canSeek,
                     isAtLiveEdge = state.isAtLiveEdge,

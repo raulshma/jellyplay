@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.downloads.sheets
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -210,7 +212,7 @@ internal fun ForceResyncSheet(
                             selectedIds.size == candidates.size -> ToggleableState.On
                             else -> ToggleableState.Indeterminate
                         }
-                        val selectAllFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                        val selectAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -317,7 +319,7 @@ private fun ForceResyncItemRow(
     checked: Boolean,
     onToggle: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.01f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -409,7 +411,7 @@ private fun ForceResyncDataRow(
     checked: Boolean,
     onToggle: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.01f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.player
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -10,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
+import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
@@ -27,8 +30,13 @@ fun PlayerIconButton(
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
-    val effectiveTint = if (tint != Color.Unspecified) tint else MaterialTheme.colorScheme.onSurface
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+    // Scrim-paired disc (V-37): the shipped playerOnScrim@0.1 fill was a
+    // near-invisible ghost over bright frames. The disc is now the scrim
+    // color at 0.45 (dark disc in dark mode, light in light mode) with the
+    // inverse on-scrim ink — readable over any frame; an explicit tint
+    // (active-state accents) still wins the ink.
+    val effectiveTint = if (tint != Color.Unspecified) tint else playerOnScrim()
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
@@ -37,8 +45,10 @@ fun PlayerIconButton(
             .tvFocusIndicator(tvFocusState, IconButtonDefaults.smallRoundShape),
         shape = IconButtonDefaults.smallRoundShape,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = playerOnScrim().copy(alpha = 0.1f),
+            containerColor = playerScrimColor().copy(alpha = 0.45f),
             contentColor = effectiveTint,
+            disabledContainerColor = playerScrimColor().copy(alpha = 0.3f),
+            disabledContentColor = effectiveTint.copy(alpha = 0.55f),
         ),
     ) {
         Icon(

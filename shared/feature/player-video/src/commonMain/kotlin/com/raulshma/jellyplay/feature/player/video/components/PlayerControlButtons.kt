@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
@@ -29,7 +31,7 @@ internal fun PlayerSpeedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val isActive = speed != 1.0f
     FilledTonalIconButton(
         onClick = onClick,
@@ -63,7 +65,7 @@ internal fun PlayerQualityButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val isActive = quality != StreamingQuality.AUTO
     Surface(
         onClick = onClick,

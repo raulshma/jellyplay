@@ -128,11 +128,28 @@ class IncomingIntentRequestTest {
             IncomingIntentDisposition.DeepLink,
             classify(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://media/abc123"))),
         )
+        assertEquals(
+            IncomingIntentDisposition.DeepLink,
+            classify(Intent("com.raulshma.jellyplay.internal.WATCH_NEXT", Uri.parse("jellyplay://media/abc123"))),
+        )
     }
 
     @Test
     fun `action view without data classifies as none`() {
         assertEquals(IncomingIntentDisposition.None, classify(Intent(Intent.ACTION_VIEW)))
+    }
+
+    @Test
+    fun `launch intent dispatches only on a fresh launch, never on a restore`() {
+        // Android redelivers the original launch intent to onCreate when the
+        // activity is recreated (locale `recreate()`) or restored after
+        // process death — dispatching it again re-opens the deep-linked
+        // media on every relaunch. The dispatch gate therefore admits only
+        // the fresh launch (`savedInstanceState == null`); the restore leg
+        // still classifies the intent (for the explicit-destination fact)
+        // but must not re-dispatch it. See shouldDispatchLaunchIntent.
+        assertTrue(shouldDispatchLaunchIntent(restored = false))
+        assertFalse(shouldDispatchLaunchIntent(restored = true))
     }
 
     // ── shared text ───────────────────────────────────────────────────────

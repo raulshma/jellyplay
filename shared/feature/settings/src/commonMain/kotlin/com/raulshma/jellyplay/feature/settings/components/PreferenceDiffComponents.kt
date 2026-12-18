@@ -46,7 +46,9 @@ import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Rocket
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.feature.settings.PreferenceCategoryView
 import com.raulshma.jellyplay.feature.settings.PreferenceField
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
@@ -54,6 +56,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_fact
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_changed_count
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_integrations_note
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_up_to_date
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_expand
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -182,14 +186,17 @@ fun PreferenceDiffCategoryItem(
     val headerColor by animateColorAsState(
         targetValue = if (changedCount > 0) MaterialTheme.colorScheme.surfaceContainerLow
         else MaterialTheme.colorScheme.surfaceContainerLowest,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "catHeaderColor",
     )
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "catChevron",
     )
     val interactionSource = remember { MutableInteractionSource() }
     val headerPressed by interactionSource.collectIsPressedAsState()
+    val headerPressTarget = pressScaleTarget(isPressed = headerPressed, defaultScale = AnimationTokens.MicroPressScale)
 
     Column(
         modifier = Modifier
@@ -201,8 +208,9 @@ fun PreferenceDiffCategoryItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = if (headerPressed) 0.99f else 1f
-                    scaleY = if (headerPressed) 0.99f else 1f
+                    val headerScale = headerPressTarget
+                    scaleX = headerScale
+                    scaleY = headerScale
                 }
                 .clickable(
                     interactionSource = interactionSource,
@@ -239,14 +247,16 @@ fun PreferenceDiffCategoryItem(
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (changedCount > 0) MaterialTheme.colorScheme.primary
+                    // onSurface (not primary) for the changed count: primary
+                    // bodySmall ink measured under AA in light schemes.
+                    color = if (changedCount > 0) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (changedCount > 0) {
                 Icon(
                     imageVector = Tabler.Outline.ChevronDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    contentDescription = stringResource(if (expanded) com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_collapse else com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_expand),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
@@ -257,8 +267,8 @@ fun PreferenceDiffCategoryItem(
 
         AnimatedVisibility(
             visible = expanded && changedCount > 0,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
             Column(
                 modifier = Modifier

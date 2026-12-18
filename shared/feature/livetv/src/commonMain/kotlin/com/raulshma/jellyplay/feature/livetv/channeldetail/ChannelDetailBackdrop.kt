@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.livetv.channeldetail
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +44,12 @@ internal fun ChannelDetailBackdrop(
             .fillMaxWidth()
             .height(backdropHeightDp),
     ) {
+        val enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val exitSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         AnimatedContent(
             targetState = backdropUrl,
             transitionSpec = {
-                fadeIn() togetherWith fadeOut()
+                fadeIn(enterSpec) togetherWith fadeOut(exitSpec)
             },
             label = "channelBackdrop",
         ) { url ->

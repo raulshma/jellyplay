@@ -2,7 +2,7 @@
  * JellyPlay website theming — 1:1 port of the app's design system
  * (shared/core/designsystem/.../theme/{Theme,ColorGenerator,*Theme}.kt).
  *
- * Owns: color scheme resolution for all 8 theme variants, light/dark/OLED,
+ * Owns: color scheme resolution for all 9 theme variants, light/dark/OLED,
  * contrast levels, accent seeds, per-variant fonts/shapes/borders/gradients.
  * Writes Material 3 role values as CSS custom properties on <html>.
  */
@@ -403,6 +403,67 @@
     };
   }
 
+  // Fixed Expressive palettes (ExpressiveTheme.kt) — role-for-role, both modes.
+  function getExpressiveColorScheme(isDark) {
+    if (isDark) {
+      return {
+        primary: 0xb6dfff, onPrimary: 0x00344d, primaryContainer: 0x8ec4ec, onPrimaryContainer: 0x0e5274,
+        secondary: 0xb5c9db, onSecondary: 0x1f3240, secondaryContainer: 0x384b5a, onSecondaryContainer: 0xa7bbcc,
+        tertiary: 0xe1d4f7, onTertiary: 0x342c46, tertiaryContainer: 0xc4b9da, onTertiaryContainer: 0x514864,
+        error: 0xffb4ab, onError: 0x690005, errorContainer: 0x93000a, onErrorContainer: 0xffdad6,
+        background: 0x121314, onBackground: 0xe3e2e3,
+        surface: 0x121314, onSurface: 0xe3e2e3,
+        surfaceVariant: 0x41484e, onSurfaceVariant: 0xc1c7ce,
+        outline: 0x8b9198, outlineVariant: 0x41484e,
+        surfaceContainerLowest: 0x0d0e0f, surfaceContainerLow: 0x1b1c1d, surfaceContainer: 0x1f2021,
+        surfaceContainerHigh: 0x292a2b, surfaceContainerHighest: 0x343536,
+      };
+    }
+    return {
+      primary: 0x296487, onPrimary: 0xffffff, primaryContainer: 0x8ec4ec, onPrimaryContainer: 0x0e5274,
+      secondary: 0x4d6170, onSecondary: 0xffffff, secondaryContainer: 0xcee2f4, onSecondaryContainer: 0x526574,
+      tertiary: 0x635a77, onTertiary: 0xffffff, tertiaryContainer: 0xc4b9da, onTertiaryContainer: 0x514864,
+      error: 0xba1a1a, onError: 0xffffff, errorContainer: 0xffdad6, onErrorContainer: 0x93000a,
+      background: 0xfaf9fa, onBackground: 0x1b1c1d,
+      surface: 0xfaf9fa, onSurface: 0x1b1c1d,
+      surfaceVariant: 0xdde3eb, onSurfaceVariant: 0x41484e,
+      outline: 0x6e747a, outlineVariant: 0xc1c7ce,
+      surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xf5f3f4, surfaceContainer: 0xefedee,
+      surfaceContainerHigh: 0xe9e8e9, surfaceContainerHighest: 0xe3e2e3,
+    };
+  }
+
+  // Fixed Minimal palettes (MinimalTheme.kt) — T3 Code's unthemed neutral
+  // default in both appearances, role-for-role. NOT the pink `t3-chat` built-in.
+  function getMinimalColorScheme(isDark) {
+    if (isDark) {
+      return {
+        primary: 0x346bf1, onPrimary: 0xffffff, primaryContainer: 0x121b34, onPrimaryContainer: 0x51a2ff,
+        secondary: 0xa3a3a3, onSecondary: 0x000000, secondaryContainer: 0x141414, onSecondaryContainer: 0xf5f5f5,
+        tertiary: 0xa3a3a3, onTertiary: 0x000000, tertiaryContainer: 0x141414, onTertiaryContainer: 0xf5f5f5,
+        error: 0xfb414a, onError: 0xffffff, errorContainer: 0x301214, onErrorContainer: 0xff6467,
+        background: 0x000000, onBackground: 0xf5f5f5,
+        surface: 0x111111, onSurface: 0xf5f5f5,
+        surfaceVariant: 0x1e1e1e, onSurfaceVariant: 0x818181,
+        outline: 0x191919, outlineVariant: 0x141414,
+        surfaceContainerLowest: 0x000000, surfaceContainerLow: 0x0a0a0a, surfaceContainer: 0x111111,
+        surfaceContainerHigh: 0x141414, surfaceContainerHighest: 0x1e1e1e,
+      };
+    }
+    return {
+      primary: 0x1b4ed8, onPrimary: 0xffffff, primaryContainer: 0xe0e6f7, onPrimaryContainer: 0x1b4ed8,
+      secondary: 0x71717b, onSecondary: 0xffffff, secondaryContainer: 0xf4f4f5, onSecondaryContainer: 0x18181b,
+      tertiary: 0x71717b, onTertiary: 0xffffff, tertiaryContainer: 0xf4f4f5, onTertiaryContainer: 0x18181b,
+      error: 0xfb2c36, onError: 0xffffff, errorContainer: 0xfcebec, onErrorContainer: 0xc10007,
+      background: 0xfcfcfc, onBackground: 0x27272a,
+      surface: 0xffffff, onSurface: 0x27272a,
+      surfaceVariant: 0xf4f4f5, onSurfaceVariant: 0x71717b,
+      outline: 0xe4e4e7, outlineVariant: 0xe4e4e7,
+      surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xfafafa, surfaceContainer: 0xf4f4f5,
+      surfaceContainerHigh: 0xebebed, surfaceContainerHighest: 0xd4d4d8,
+    };
+  }
+
   const AURORA_SURFACES = {
     background: 0x040a18, onBackground: 0xe2ecf5,
     surface: 0x081426, onSurface: 0xe2ecf5,
@@ -580,6 +641,34 @@
         s = Object.assign({}, s, { outline: dark ? 0xd6d6d0 : 0x141414 });
         if (state.oled && dark) s = withOledSurfaces(s);
         return s;
+      },
+    },
+    expressive: {
+      label: 'Expressive',
+      darkLocked: false,
+      allowsOled: false,
+      hasContrast: false,
+      fonts: { display: "'Radio Canada Big'", body: "'Plus Jakarta Sans'" },
+      shapes: { xs: 8, sm: 12, md: 16, lg: 24, xl: 28 },
+      border: { width: 1, formula: 'outline40' },
+      resolve(state, dark) { return getExpressiveColorScheme(dark); },
+    },
+    minimal: {
+      label: 'Minimal',
+      darkLocked: false,
+      allowsOled: true,
+      hasContrast: false,
+      // The app's Minimal variant uses the platform sans (FontFamily.Default);
+      // T3 Code itself renders Inter with a system-ui fallback.
+      fonts: { display: 'system-ui', body: 'system-ui' },
+      // T3 Code's own radius scale (--radius: .5rem → sm 4 / md 6 / lg 8 /
+      // xl 12 / 2xl 16).
+      shapes: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16 },
+      // Solid hairline: the scheme's `outline` already IS T3's border colour.
+      border: { width: 1, formula: 'outline100' },
+      resolve(state, dark) {
+        const s = getMinimalColorScheme(dark);
+        return state.oled && dark ? withOledSurfaces(s) : s;
       },
     },
   };

@@ -15,7 +15,9 @@
     <string name="calendar_filter_series">시리즈</string>
 
     <!-- Day header -->
-    <string name="calendar_releases_count">출시 %1$d건</string>
+    <plurals name="calendar_releases_count">
+        <item quantity="other">출시 %1$d건</item>
+    </plurals>
 
     <!-- Empty / error -->
     <string name="calendar_empty_title">예정된 항목 없음</string>

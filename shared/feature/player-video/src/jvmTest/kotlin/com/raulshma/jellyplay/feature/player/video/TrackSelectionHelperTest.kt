@@ -1014,6 +1014,28 @@ class TrackSelectionHelperTest {
     }
 
     @Test
+    fun localPickReplacesHeldSubtitleWithoutPersistingItsEngineIndex() {
+        val embedded = mediaTrack(1, "English", "eng", TrackType.SUBTITLE, isSelected = true)
+        availableTracks.value = listOf(embedded)
+        helper.updateTracksFromEngine()
+        helper.selectSubtitleTrack(helper.state.value.subtitleTracks.first { it.index == 1 })
+        io.mockk.clearMocks(engineStore, answers = false)
+
+        val id = localSubtitleTrackId(42)
+        helper.requestSubtitleSelection(ReadySubtitleHint(trackId = id))
+        availableTracks.value = listOf(
+            embedded.copy(isSelected = false),
+            mediaTrack(3, "Picked", null, TrackType.SUBTITLE, isSelected = true, id = id),
+        )
+        helper.updateTracksFromEngine()
+        helper.updateTracksFromEngine()
+
+        assertEquals(id, helper.state.value.subtitleTracks.single { it.isSelected }.id)
+        verify { engine.selectTrack(TrackType.SUBTITLE, 3) }
+        coVerify(exactly = 0) { engineStore.setMediaStreamSelection(any(), any(), any()) }
+    }
+
+    @Test
     fun requestSubtitleSelection_defersUntilTrackSurfaces() {
         availableTracks.value = emptyList()
         helper.updateTracksFromEngine()

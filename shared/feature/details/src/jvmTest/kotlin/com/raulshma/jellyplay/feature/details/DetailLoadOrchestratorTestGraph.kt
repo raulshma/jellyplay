@@ -133,8 +133,6 @@ internal class DetailLoadOrchestratorTestGraph(
 
     init {
         // ── Default stubs copied from DetailViewModelTest's setUp ──────────
-        val themeMusicPlayer = mockk<DetailThemeMusic>(relaxed = true)
-        every { themeMusicPlayer.isPlaying } returns MutableStateFlow(false)
         every { seerrRepository.preferences } returns MutableStateFlow(SeerrPreferences())
         // Default: online. Prevents the Seerr Local-skip from falsely firing
         // on a REMOTE snapshot's discovery launch.
@@ -206,7 +204,6 @@ internal class DetailLoadOrchestratorTestGraph(
             pluginArms = DetailPluginArms(),
             tmdbApiClient = null,
             appearanceStore = null,
-            themeMusicPlayer = themeMusicPlayer,
             bookArms = bookArms,
             // Smart-play resolution rides the test scheduler so the
             // post-resolution write is ordered with the rest of the graph.

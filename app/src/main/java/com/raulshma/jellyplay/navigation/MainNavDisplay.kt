@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,11 +18,15 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
 import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
 import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.currentNavAnimatedContentScope
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.toNavRouteClass
 import com.raulshma.jellyplay.feature.player.live.navigation.livePlayerSection
@@ -38,6 +43,8 @@ import com.raulshma.jellyplay.feature.subtitle.tester.navigation.subtitleTesterS
  */
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition(
     motionScheme: MotionScheme,
+    level: MotionLevel,
+    temperFast: Boolean,
     reducedMotion: Boolean,
     direction: NavDirection,
 ): ContentTransform {
@@ -50,7 +57,7 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition
         isReducedMotion = reducedMotion,
     )
     val kind = DefaultNavTransitionPolicy.kind(context)
-    val transition = kind.toTransition(motionScheme)
+    val transition = kind.toTransition(motionScheme, level, temperFast)
     return transition.enter togetherWith transition.exit
 }
 
@@ -59,15 +66,41 @@ internal fun MainNavDisplay(
     shellParams: ShellNavParams,
     innerPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
+    // TV tempers nav execution to the fast tokens (ADR-0025 decision 15);
+    // only the TvContent call site passes true.
+    isTv: Boolean = false,
 ) {
     val navigationState = shellParams.navigationState
     val navigator = shellParams.navigator
     val saveableStateHolder = shellParams.saveableStateHolder
-    val entryDecorator = shellParams.entryDecorator
+    val entryDecorators = shellParams.entryDecorators
     val playOn = shellParams.playOn
     val shellHost = shellParams.shellHost
 
     val currentBackStack = navigationState.backStacks[navigationState.topLevelRoute.value] ?: return
+
+    // Shared-element scope for EVERY entry (ADR-0025 decision 6): the
+    // NavDisplay AnimatedContentScope bridged into
+    // [LocalAnimatedVisibilityScope] once, here, instead of per-entry
+    // providers — the per-entry shape (audio/book entries) is exactly how
+    // the MediaDetail destination ended up with a null scope and a silently
+    // dead poster morph (found in on-device QA, 2026-12-14). Card/detail
+    // shared elements register under this scope;
+    // entries that also provide it locally (audio player, book reader) read
+    // the same value, so the double provision is harmless. TV is unaffected:
+    // MainContent nulls the SharedTransitionLayout scope there, and every
+    // shared-element site checks that first.
+    val sharedElementScopeDecorator = remember {
+        NavEntryDecorator<NavKey>(
+            decorate = { entry ->
+                CompositionLocalProvider(
+                    LocalAnimatedVisibilityScope provides currentNavAnimatedContentScope(),
+                ) {
+                    entry.Content()
+                }
+            }
+        )
+    }
 
     val paddingDecorator = remember(innerPadding) {
         NavEntryDecorator<NavKey>(
@@ -100,6 +133,7 @@ internal fun MainNavDisplay(
     // Read @Composable values ONCE in the composable body — the transition
     // spec lambdas below are NOT composable scopes and cannot call these.
     val motionScheme = MaterialTheme.motionScheme
+    val motionLevel = LocalThemeAppearance.current.motion.level
     // The instant-transitions fold the policy consumes: reduced motion
     // (resolved posture's animation suppression OR the accessibility flag —
     // `isReducedMotion()` reads the provided fold) OR the resolved
@@ -140,15 +174,19 @@ internal fun MainNavDisplay(
     NavDisplay(
         backStack = currentBackStack,
         onBack = { navigator.goBack() },
-        entryDecorators = listOf(entryDecorator, paddingDecorator),
+        entryDecorators = entryDecorators + listOf(paddingDecorator, sharedElementScopeDecorator),
         transitionSpec = {
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.FORWARD)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.FORWARD)
         },
         popTransitionSpec = {
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.POP)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.POP)
         },
+        // Nav3 scrubs the returned transform by gesture progress (the
+        // progress Int is deliberately unused — its own default predictive
+        // spec does the same); commit/cancel fall out of the platform
+        // mechanism (ADR-0025 decision 5).
         predictivePopTransitionSpec = { _ ->
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.PREDICTIVE_POP)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.PREDICTIVE_POP)
         },
         entryProvider = shellSections.entryProvider,
         modifier = modifier,

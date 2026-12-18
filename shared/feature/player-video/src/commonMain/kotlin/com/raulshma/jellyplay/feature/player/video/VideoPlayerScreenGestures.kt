@@ -882,8 +882,8 @@ internal fun PlayerGestureOverlayTier(
 
     AnimatedVisibility(
         visible = isHoldSpeedActive,
-        enter = fadeIn(tween(100)),
-        exit = fadeOut(tween(150)),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
     ) {
         Box(
             modifier = Modifier

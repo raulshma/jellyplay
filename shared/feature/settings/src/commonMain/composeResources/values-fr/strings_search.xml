@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Approuver les codes Quick Connect d'autres appareils</string>
     <string name="ss_remote_control_enabled_title">Autoriser le contrôle à distance</string>
     <string name="ss_remote_control_enabled_subtitle">Laisser d'autres sessions lire, mettre en pause et chercher sur cet appareil</string>
+    <string name="ss_deep_links_enabled_title">Autoriser les liens profonds externes</string>
+    <string name="ss_deep_links_enabled_subtitle">Ouverture de liens JellyPlay depuis d’autres apps/navigateurs ; désactivé, widgets, notifications et raccourcis fonctionnent toujours</string>
+    <string name="ss_external_web_deep_links_enabled_title">Ouvrir les URL web externes</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">Rediriger les liens web TMDB et Seerr ou Jellyfin configurés vers les écrans de détails</string>
     <string name="ss_auto_lock_timer_title">Minuteur de verrouillage auto</string>
     <string name="ss_auto_lock_timer_subtitle">Délai avant le verrouillage de l'application après l'avoir quittée</string>
     <string name="ss_backup_export_title">Exporter la sauvegarde des paramètres</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">Niveau d'amplification des dialogues</string>
     <string name="ss_reset_engine_defaults_subtitle">Restaurer les paramètres MPV, LibVLC ou ExoPlayer</string>
     <string name="ss_MEDIA_CARD_PEEK_title">Aperçu appui-maintien</string>
-    <string name="ss_theme_style_subtitle">Choisissez un thème : Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura ou Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Choisissez un thème : Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive ou Minimal</string>
     <string name="ss_style_accent_title">Accent du style de thème</string>
     <string name="ss_style_accent_subtitle">Couleur d'accent du style de thème actif</string>
     <string name="ss_mpv_shader_pack_title">Pack de shaders MPV</string>

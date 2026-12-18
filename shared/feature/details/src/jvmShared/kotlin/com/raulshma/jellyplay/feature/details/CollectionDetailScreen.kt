@@ -2,7 +2,9 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,7 @@ import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.DeferredRefreshEffect
 import com.raulshma.jellyplay.core.model.progressFraction
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
 import com.raulshma.jellyplay.core.ui.components.QuickActionAdapter
@@ -145,7 +148,12 @@ fun CollectionDetailScreen(
             onBack = onBack,
             topBarStyle = TopBarStyle.Collapsing,
         ) { padding ->
-        when (state) {
+        FadeThroughAnimatedContent(
+            targetState = state,
+            contentKey = { it::class },
+            label = "collectionDetail",
+        ) { face ->
+        when (face) {
             CollectionDetailUiState.Loading -> {
                 DelayedLoadingScreen(modifier = Modifier.padding(padding))
             }
@@ -170,6 +178,7 @@ fun CollectionDetailScreen(
                                 initialOffsetY = { -it / 6 },
                                 animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
                             ),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { -it / 6 })
                         ) {
                             Box(
                                 modifier = Modifier
@@ -202,6 +211,7 @@ fun CollectionDetailScreen(
                         enter = fadeIn(
                             MaterialTheme.motionScheme.defaultEffectsSpec()
                         ),
+                        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                     ) {
                         val adaptiveInfo = LocalAdaptiveInfo.current
                         val isTv = LocalTvMode.current
@@ -259,7 +269,7 @@ fun CollectionDetailScreen(
                                 // composed later during scroll render at the
                                 // settled 1f immediately.
                                 modifier = Modifier
-                                    .detailEntrance(progress = { gridEntrance.value })
+                                    .detailEntrance(progress = { gridEntrance.value }, itemIndex = index)
                                     .then(focusModifier),
                                 showProgress = itemProgress != null && itemProgress > 0f,
                                 progressPercent = itemProgress ?: 0f,
@@ -270,6 +280,7 @@ fun CollectionDetailScreen(
                     }
                 }
             }
+        }
         }
         } // close scaffold content lambda
         } // close CompositionLocalProvider

@@ -5,8 +5,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_preview_new_forma
 import com.raulshma.jellyplay.core.ui.generated.resources.core_preview_release_to_close
 import com.raulshma.jellyplay.core.ui.generated.resources.core_preview_series
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,16 +103,20 @@ fun MediaPreviewOverlay(
     // `current != null`, animates progress 0→1 on open and 1→0 on dismiss, and
     // is only removed once progress settles back to 0 (so the close plays fully).
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    // One symmetric morph spec for open and close, captured in composable
+    // scope (the effect lambda is not): the scheme's slow spatial slot —
+    // dial-correct and suppression-collapsing by construction.
+    val peekSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     var current by remember { mutableStateOf<MediaPreview?>(null) }
     LaunchedEffect(preview) {
         if (preview != null) {
             // Open: adopt the target immediately and spring open.
             current = preview
             progress.snapTo(0f)
-            progress.animateTo(1f, animationSpec = peekSpring())
+            progress.animateTo(1f, animationSpec = peekSpec)
         } else if (current != null) {
             // Dismiss: spring closed, THEN drop the content so the morph plays fully.
-            progress.animateTo(0f, animationSpec = peekSpring())
+            progress.animateTo(0f, animationSpec = peekSpec)
             current = null
             lastPreview = null
         }
@@ -158,12 +160,6 @@ fun MediaPreviewOverlay(
         )
     }
 }
-
-/** The spring used for both the open and close morph — symmetric on purpose. */
-private fun peekSpring() = spring<Float>(
-    dampingRatio = Spring.DampingRatioLowBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-)
 
 /** Scrim opacity tracks progress so the backdrop dims in sync with the card. */
 private fun scrimAlpha(progress: Float) = smoothstep(0f, 0.6f, progress)

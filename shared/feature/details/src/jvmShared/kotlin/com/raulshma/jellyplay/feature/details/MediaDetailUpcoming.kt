@@ -38,11 +38,13 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -106,20 +108,13 @@ internal fun UpcomingEpisodeCard(
         val cardInteractionSource = remember { MutableInteractionSource() }
         val isCardPressed by cardInteractionSource.collectIsPressedAsState()
         val cardScale by animateFloatAsState(
-            targetValue = if (isCardPressed) 0.98f else 1f,
+            targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "upcomingCardScale",
         )
 
-        val themeVariant = LocalThemeVariant.current
-        val primaryColor = MaterialTheme.colorScheme.primary
-        val secondaryColor = MaterialTheme.colorScheme.secondary
-        val outlineColor = MaterialTheme.colorScheme.outline
-        val borderModifier = remember(themeVariant, primaryColor, secondaryColor, outlineColor) {
-            themeVariant.detailCardBorder(primaryColor, secondaryColor, outlineColor, includeAurora = false)
-                ?.let { Modifier.border(it, ShapeCache.smooth16) }
-                ?: Modifier
-        }
+        val detailBorder = LocalThemeAppearance.current.rememberDetailCardBorder(includeAurora = false)
+        val borderModifier = detailBorder?.let { Modifier.border(it, ShapeCache.smooth16) } ?: Modifier
 
         Row(
             modifier = modifier
@@ -356,7 +351,7 @@ internal fun UpcomingEpisodeNotifyBell(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.12f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val confirmHaptic = rememberConfirmHaptic()
     Box(
         modifier = Modifier

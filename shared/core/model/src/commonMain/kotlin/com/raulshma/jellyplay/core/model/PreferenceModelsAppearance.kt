@@ -23,7 +23,10 @@ enum class ThemeMode {
 enum class ColorStyle(val displayName: String) {
     TONAL_SPOT("Tonal Spot"),
     VIBRANT("Vibrant"),
-    EXPRESSIVE("Expressive"),
+    // "Expressive accents", not bare "Expressive" (V-56): the Theme Style
+    // picker carries its own "Expressive" variant — identical labels for
+    // two different axes collided on the same screen.
+    EXPRESSIVE("Expressive accents"),
     MUTED("Muted"),
     MONOCHROME("Monochrome"),
 }

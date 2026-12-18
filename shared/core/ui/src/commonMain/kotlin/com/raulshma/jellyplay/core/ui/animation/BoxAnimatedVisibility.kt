@@ -16,8 +16,8 @@ fun BoxAnimatedVisibility(
     modifier: Modifier = Modifier,
     enter: androidx.compose.animation.EnterTransition = fadeIn(
         MaterialTheme.motionScheme.defaultEffectsSpec()
-    ) + expandIn(),
-    exit: androidx.compose.animation.ExitTransition = shrinkOut() + fadeOut(
+    ) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+    exit: androidx.compose.animation.ExitTransition = shrinkOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(
         MaterialTheme.motionScheme.fastEffectsSpec()
     ),
     label: String = "AnimatedVisibility",

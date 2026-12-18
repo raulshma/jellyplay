@@ -151,6 +151,7 @@ fun LivePlayerTopBar(
  */
 @Composable
 fun LivePlayerBottomBar(
+    showTimeline: Boolean,
     isPlaying: Boolean,
     canSeek: Boolean,
     isAtLiveEdge: Boolean,
@@ -176,29 +177,32 @@ fun LivePlayerBottomBar(
             .padding(start = 12.dp, end = 12.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (durationMs > 0L) {
-            LiveSeekBar(
-                positionMs = positionMs,
-                durationMs = durationMs,
-                isAtLiveEdge = isAtLiveEdge,
-                onSeek = onSeek,
-                onSeekToLiveEdge = onSeekToLiveEdge,
-            )
-        } else if (!isAtLiveEdge) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                androidx.compose.material3.Button(onClick = onSeekToLiveEdge) {
-                    Text(stringResource(Res.string.live_go_to_live))
+        // Leave room for error recovery actions while keeping channel switching available.
+        if (showTimeline) {
+            if (durationMs > 0L) {
+                LiveSeekBar(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    isAtLiveEdge = isAtLiveEdge,
+                    onSeek = onSeek,
+                    onSeekToLiveEdge = onSeekToLiveEdge,
+                )
+            } else if (!isAtLiveEdge) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    androidx.compose.material3.Button(onClick = onSeekToLiveEdge) {
+                        Text(stringResource(Res.string.live_go_to_live))
+                    }
                 }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                LiveBadge()
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    LiveBadge()
+                }
             }
         }
 

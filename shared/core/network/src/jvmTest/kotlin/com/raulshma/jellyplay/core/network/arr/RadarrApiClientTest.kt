@@ -264,7 +264,7 @@ class RadarrApiClientTest {
     @Test
     fun `postCommand returns queued command`() = runBlocking {
         val json = """
-            { "id": 99, "name": "SearchMovie", "status": "queued", "message": null, "queued": "2026-07-06" }
+            { "id": 99, "name": "MoviesSearch", "status": "queued", "message": null, "queued": "2026-07-06" }
         """.trimIndent()
         mockWebServer.enqueue(MockResponse().setBody(json).setResponseCode(200))
         val result = apiClient.postCommand(
@@ -274,15 +274,17 @@ class RadarrApiClientTest {
         assertTrue(result.isSuccess)
         val cmd = result.getOrThrow()
         assertEquals(99, cmd.id)
-        assertEquals("SearchMovie", cmd.name)
+        assertEquals("MoviesSearch", cmd.name)
         assertEquals("queued", cmd.status)
 
         val recorded = mockWebServer.takeRequest()
         assertEquals("POST", recorded.method)
         assertTrue(recorded.path!!.startsWith("/api/v3/command"))
-        // The body must carry the SearchMovie serial name (not MoviesSearch).
+        // The body must carry the MoviesSearch serial name — Radarr's
+        // MoviesSearchCommand is the only search command type; the former
+        // "SearchMovie" spelling 500'd its by-name lookup.
         val body = recorded.body.readUtf8()
-        assertTrue(body.contains("\"name\":\"SearchMovie\""), "expected SearchMovie in body, got: $body")
+        assertTrue(body.contains("\"name\":\"MoviesSearch\""), "expected MoviesSearch in body, got: $body")
     }
 
     @Test

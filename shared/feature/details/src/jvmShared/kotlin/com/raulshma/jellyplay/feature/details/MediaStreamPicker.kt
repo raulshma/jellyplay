@@ -1,12 +1,16 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,12 +50,19 @@ import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.WaveSine
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.SelectionFillKind
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.isLanguageMatch
-import com.raulshma.jellyplay.core.model.mediaSpecChips
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -78,11 +89,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_subtitl
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_subtitle_track_format
 import org.jetbrains.compose.resources.stringResource
 
-// Per-index delay subtracted from the shared entrance progress. The driver
-// (rememberDetailEntranceProgress) animates to 1f + DETAIL_MAX_STAGGER_INDEX *
-// DETAIL_STAGGER_STEP so that the stagger only offsets each section's *start* —
-// every section still settles at exactly alpha 1. If this max is bumped, the
-// driver target must cover it too, otherwise high-index sections are left dim.
+// The shipped stagger step (the DEFAULT DetailStaggerStyle's step, mirrored
+// here as the outside-provider default). The shared driver is designsystem's
+// rememberDetailEntrance; the capped expressive stagger remaps the same
+// scalar per delayIndex (decision 9), so every section settles at alpha 1.
 internal const val DETAIL_STAGGER_STEP = 0.045f
 // Highest delayIndex the body uses: content sections run 0–14, the download
 // info footer (moved to the end of the body) is 15.
@@ -103,11 +113,15 @@ internal fun mediaQualityLabel(video: MediaStream?): String =
     com.raulshma.jellyplay.core.model.mediaQualityLabel(video)
 
 /**
- * Compact audio pill label ("<LANG> - <CHANNELS>") for the selected/default
+ * Compact audio pill label ("<LANG> · <CHANNELS>") for the selected/default
  * audio stream. [channelsFormat] is the resource template for uncommon channel
  * counts (hoisted by callers since `stringResource` is composable-only). Returns
  * "AUTO" when there is no audio stream. Extracted from [MediaInfoSection] for
  * reuse by the offline [LocalStreamBadges].
+ *
+ * The separator and the 1ch/2ch words are abbreviated (V-26): "UND - STEREO"
+ * ellipsized mid-word inside its third-of-row pill ("UND - …"); "UND · 2.0"
+ * fits whole at the same weight.
  */
 internal fun mediaAudioLabel(audio: MediaStream?, channelsFormat: String): String = buildString {
     append(
@@ -117,11 +131,11 @@ internal fun mediaAudioLabel(audio: MediaStream?, channelsFormat: String): Strin
             ?: "AUTO"
     )
     audio?.channels?.let { channels ->
-        append(" - ")
+        append(" · ")
         append(
             when (channels) {
-                1 -> "MONO"
-                2 -> "STEREO"
+                1 -> "1.0"
+                2 -> "2.0"
                 6 -> "5.1"
                 8 -> "7.1"
                 else -> channelsFormat.format(channels)
@@ -138,20 +152,60 @@ internal fun StaggeredDetailSection(
 ) {
     if (!visible) return
     // Stagger the entrance of each section against the single shared
-    // [LocalDetailEntrance] progress so the detail body reveals top-to-bottom
-    // rather than all at once. The stagger is a pure arithmetic offset (no
-    // per-section coroutine / animateFloatAsState), collapsing ~13 coroutines
-    // into the one driving the shared progress. The per-index step is the
-    // preference-scaled [LocalDetailStaggerStep] (the same value the driver's
-    // target covers — see MediaDetailBody).
-    val progress = LocalDetailEntrance.current
+    // entrance scalar so the detail body reveals top-to-bottom rather than
+    // all at once — Modifier.detailEntrance remaps the scalar per
+    // delayIndex (expressive dial only; restrained is synchronous, and the
+    // stagger-style preference rides as the fold's step input).
+    val entrance = LocalDetailEntranceProgress.current
     val staggerStep = LocalDetailStaggerStep.current
-    val sectionProgress = (progress - delayIndex * staggerStep).coerceIn(0f, 1f)
-    Box(modifier = Modifier.graphicsLayer {
-        alpha = sectionProgress
-        translationY = (1f - sectionProgress) * 24f
-    }) {
-        content()
+    // A section that mounts AFTER the shared cascade has finished is a late
+    // enrichment landing (trailers/reviews/similar/…): the shared progress is
+    // already 1, so without its own enter it would cut in at full alpha and
+    // shove everything below it down in one frame. In the eager landscape
+    // column ([LocalDetailSeamlessSectionExpand]) it instead fades and
+    // EXPANDS into place, sliding the sections below smoothly; the flattened
+    // portrait list rides `animateItem` placement for the same arrival (see
+    // DetailBodyItems), so the expand stays off there.
+    val landedLate = remember { entrance == null || entrance.value >= 1f }
+    val seamlessExpand = LocalDetailSeamlessSectionExpand.current
+    val seamlessEnter = landedLate && seamlessExpand
+    val enter = if (seamlessEnter) {
+        androidx.compose.animation.fadeIn(
+            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+        ) + androidx.compose.animation.expandVertically(
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        ) + androidx.compose.animation.slideInVertically(
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            initialOffsetY = { it / 4 },
+        )
+    } else {
+        androidx.compose.animation.EnterTransition.None
+    }
+    // Drive the enter with a real false→true flip: AnimatedVisibility mounted
+    // already-visible does not reliably run its enter transition, so a late
+    // section starts hidden this frame and flips visible next frame, playing
+    // the fade+expand for certain. Non-late sections start visible (the
+    // shared cascade above owns their entrance; enter is None there anyway).
+    var entered by remember { mutableStateOf(!seamlessEnter) }
+    LaunchedEffect(Unit) { entered = true }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = entered,
+        enter = enter,
+        exit = androidx.compose.animation.ExitTransition.None,
+    ) {
+        Box(
+            modifier = if (entrance != null) {
+                Modifier.detailEntrance(
+                    progress = { entrance.value },
+                    itemIndex = delayIndex,
+                    stepFraction = staggerStep,
+                )
+            } else {
+                Modifier
+            },
+        ) {
+            content()
+        }
     }
 }
 
@@ -271,8 +325,9 @@ internal fun MediaInfoSection(
         val canPickAudio = audioOptions.size > 1
         val canPickSubtitle = subtitleOptions.size > 1
 
-        // The pills and their spec caption share a tighter rhythm than the
-        // section's own 12dp.
+        // The pills share a tighter rhythm than the section's own 12dp. (No
+        // spec-caption row follows them any more: resolution/codec/container
+        // duplicated the pills above and live in ⋮ → Technical Info.)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -285,7 +340,7 @@ internal fun MediaInfoSection(
 
                 val qualityLabel = remember(videoStream) { mediaQualityLabel(videoStream) }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(0.9f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.BadgeHd,
                         text = qualityLabel,
@@ -303,7 +358,15 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                // The subtitle pill carries the widest label (full display
+                // titles like "Amharic") — it takes the row's largest share
+                // so it never ellipsizes mid-word; the audio label is the
+                // compact "ENG · 5.1" form.
+                FadingItem(modifier = Modifier.weight(1.1f)) {
+                    // No forced resting tint: a tappable pill takes the
+                    // actionable primary fill (see QuickInfoPill), so the
+                    // row reads at a glance — vivid = pickable, muted = info
+                    // only (the quality pill beside it).
                     QuickInfoPill(
                         icon = Tabler.Outline.WaveSine,
                         text = audioLabel,
@@ -313,12 +376,21 @@ internal fun MediaInfoSection(
                 }
 
                 val subtitleLabel = remember(selectedSubtitle, subtitleOff) {
-                    selectedSubtitle
-                        ?.displayTitle
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { if (it.length > 10) it.take(10) + "…" else it }
-                        ?: selectedSubtitle?.language?.uppercase()?.take(3)
-                        ?: subtitleOff
+                    // No hard 10-char cut (which rendered "Am…" on device).
+                    // Long display titles ("American English", "Amharic
+                    // (srt)") collapse to their first word so the pill never
+                    // ellipsizes mid-word; the picker sheet shows the full
+                    // title. Single-word long titles fall back to the
+                    // language code.
+                    val title = selectedSubtitle?.displayTitle?.takeIf { it.isNotBlank() }
+                    when {
+                        title == null -> selectedSubtitle?.language?.uppercase()?.take(3) ?: subtitleOff
+                        title.length <= 12 -> title
+                        else -> title.substringBefore(' ')
+                            .takeIf { it.length >= 3 }
+                            ?: selectedSubtitle?.language?.uppercase()?.take(3)
+                            ?: title.take(12)
+                    }
                 }
 
                 val subtitleOnClick: (() -> Unit)? =
@@ -328,7 +400,8 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(1.3f)) {
+                    // No forced resting tint (see the audio pill above).
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
@@ -338,7 +411,6 @@ internal fun MediaInfoSection(
                 }
             }
 
-            SpecCaption(videoStream = videoStream, audioStream = selectedAudio, container = container)
         }
 
         if (picker != null) {
@@ -395,7 +467,7 @@ internal fun MediaInfoSection(
                             val isSelected = option.isSelected
                             val isTarget = isSelected || (options.none { it.isSelected } && index == 0)
                             val optionInteractionSource = remember { MutableInteractionSource() }
-                            val optionFocusState = rememberTvFocusState(focusedScale = 1.03f)
+                            val optionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCompact)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -406,7 +478,7 @@ internal fun MediaInfoSection(
                                     )
                                     .pressScale(
                                         interactionSource = optionInteractionSource,
-                                        defaultScale = 0.97f,
+                                        defaultScale = AnimationTokens.RowPressScale,
                                         spec = MaterialTheme.motionScheme.fastEffectsSpec(),
                                     )
                                     .then(optionFocusState.focusModifier)
@@ -492,31 +564,6 @@ internal fun MediaInfoSection(
 }
 
 /**
- * The picked version's spec caption — fine print of the pills above it. It
- * carries only what the page doesn't already show: no size or bitrate (the
- * header's) and no audio channels (the audio pill's). The one home for the
- * caption both media-info sections render; renders nothing when the picked
- * version has no spec to show.
- */
-@Composable
-private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, container: String?) {
-    val caption = remember(videoStream, audioStream, container) {
-        mediaSpecChips(videoStream, audioStream, container).joinToString(" · ")
-    }
-    if (caption.isNotEmpty()) {
-        // Rides the page's entrance fade one step behind its pills.
-        FadingItem(delayIndex = 1) {
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-    }
-}
-
-/**
  * Offline (local) media-info section: a single row of read-only quality + audio
  * badges (probed from the downloaded file) followed by the interactive local
  * subtitle pill, mirroring the remote [MediaInfoSection] badge row so the two
@@ -527,8 +574,7 @@ private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, co
  * the audio pill has no picker. The subtitle pill opens the manifest-backed
  * local subtitle sheet (reusing [LocalSubtitleOptionRow]). Like the remote
  * section's pill it always renders; with no local subtitles it shows the OFF
- * label without a chevron or click handling. The row is followed by the picked
- * version's spec caption, as on the remote section.
+ * label without a chevron or click handling.
  * Gated by `capabilities.localStreamInfo` at the call site.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -584,14 +630,14 @@ internal fun LocalMediaInfoSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (hasStreamBadges) {
-                    FadingItem(modifier = Modifier.weight(1f)) {
+                    FadingItem(modifier = Modifier.weight(0.9f)) {
                         QuickInfoPill(
                             icon = Tabler.Outline.BadgeHd,
                             text = qualityLabel,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    FadingItem(modifier = Modifier.weight(1f)) {
+                    FadingItem(modifier = Modifier.weight(1.1f)) {
                         QuickInfoPill(
                             icon = Tabler.Outline.WaveSine,
                             text = audioLabel,
@@ -606,18 +652,19 @@ internal fun LocalMediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(1.3f)) {
+                    // No forced resting tint (see the remote section above):
+                    // tappable only when local subtitles exist, and the pill
+                    // fills vivid exactly then.
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
                         onClick = subtitleOnClick,
-                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
-            SpecCaption(videoStream = videoStream, audioStream = defaultAudio, container = container)
         }
 
         if (subtitleSheetOpen) {
@@ -805,17 +852,31 @@ internal fun buildDetailStreamPickerOptions(
 /**
  * Resting tint of an info pill that only reports a value — the look of the
  * read-only quality pill. The tint [QuickInfoPill] takes when it has no
- * [QuickInfoPill.onClick]; call sites that keep an interactive pill quiet
- * (the offline rows) pass it as `containerColor`.
+ * [QuickInfoPill.onClick].
+ *
+ * Deliberately MUTED (a translucent neutral surface with variant ink): the
+ * quality/audio/subtitle row must read at a glance — vivid primary fill =
+ * tappable picker, washed neutral = information only. The former shared
+ * 0.85-alpha surface made the two indistinguishable apart from the chevron.
  */
 @Composable
 internal fun restingPillContainerColor(): Color =
-    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    if (LocalThemeAppearance.current.chips.selectionFill == SelectionFillKind.SURFACE_STEP) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    }
 
 /** Tint of an info pill that opens a picker. */
 @Composable
 private fun actionablePillContainerColor(): Color =
-    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+    if (LocalThemeAppearance.current.chips.selectionFill == SelectionFillKind.SURFACE_STEP) {
+        // Surface-step rows keep the vivid fill for Play alone; a picker
+        // pill takes the lighter step (its chevron + hairline carry "tappable").
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+    }
 
 /**
  * Media-info pill. An actionable pill ([onClick] set) draws the chevron and
@@ -831,46 +892,64 @@ internal fun QuickInfoPill(
     onClick: (() -> Unit)? = null,
     containerColor: Color? = null,
 ) {
-    val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val pillFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val resolvedContainerColor = containerColor
         ?: if (onClick != null) actionablePillContainerColor() else restingPillContainerColor()
+    // Foreground pairs with the container: the vivid primary fill takes
+    // onPrimary; a caller-overridden container keeps onSurface; a static
+    // (non-tappable) pill drops to onSurfaceVariant so it never reads as a
+    // control next to its tappable siblings.
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    val contentColor = when {
+        flatPanels && onClick == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        flatPanels -> MaterialTheme.colorScheme.onSurface
+        onClick != null && containerColor == null -> MaterialTheme.colorScheme.onPrimary
+        onClick == null && containerColor == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val pillShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth14)
+    val panelStroke = appearance.panelHairline()
 
     Row(
         modifier = modifier
-            .clip(ShapeCache.smooth14)
+            .clip(pillShape)
             .background(resolvedContainerColor)
+            .appearanceBorder(panelStroke, pillShape)
             .then(
                 if (onClick != null) {
                     Modifier
                         .then(pillFocusState.focusModifier)
-                        .then(Modifier.tvFocusIndicator(pillFocusState, ShapeCache.smooth14))
+                        .then(Modifier.tvFocusIndicator(pillFocusState, pillShape))
                         .clickable { onClick() }
                 } else Modifier
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        // Centered as a group: the pill rows stretch pills to fixed shares
+        // regardless of label length, so start-aligned content left a dead
+        // tail inside short-label pills ("OFF" in the widest share).
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(18.dp),
+            tint = contentColor,
+            modifier = Modifier.size(15.dp),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
         )
         if (onClick != null) {
             Icon(
                 imageVector = Tabler.Outline.ChevronDown,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                modifier = Modifier.size(16.dp),
+                tint = contentColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(12.dp),
             )
         }
     }

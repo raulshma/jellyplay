@@ -29,7 +29,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.BorderStroke
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 
@@ -67,6 +74,7 @@ fun TvSafeSheet(
         MobileBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = modifier,
+            title = title,
             sheetState = sheetState,
             showDragHandle = showDragHandle,
             scrollable = scrollable,
@@ -101,13 +109,15 @@ private fun TvSheetDialog(
             colorScheme = colorScheme,
             typography = typography,
         ) {
+            val appearance = LocalThemeAppearance.current
             Surface(
                 modifier = modifier
                     .fillMaxSize()
                     .padding(horizontal = 48.dp, vertical = 48.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shape = ShapeCache.smooth20,
-                tonalElevation = 6.dp,
+                shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth20),
+                border = appearance.panelHairline(),
+                tonalElevation = if (appearance.flatPanels) 0.dp else 6.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -163,6 +173,7 @@ private fun TvSheetDialog(
 private fun MobileBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
     sheetState: SheetState = rememberModalBottomSheetState(),
     showDragHandle: Boolean = true,
     scrollable: Boolean = false,
@@ -185,11 +196,12 @@ private fun MobileBottomSheet(
             rememberModalBottomSheetState(skipPartiallyExpanded = true)
         }
 
+    val appearance = LocalThemeAppearance.current
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = effectiveSheetState,
-        shape = ShapeCache.smoothTop28,
+        shape = appearance.topSheetShape(ShapeCache.smoothTop28),
         // surface (not surfaceContainer) so the sheet matches the app/screen
         // background in every mode — pure #000 in OLED, identical to Library /
         // MediaDetail, instead of the slightly-lifted surfaceContainer #111.
@@ -218,6 +230,19 @@ private fun MobileBottomSheet(
                     .navigationBarsPadding()
                     .imePadding(),
             ) {
+                // The title the TV branch renders (V-51): the mobile branch
+                // used to drop it silently, so titled sheets opened
+                // title-less on phones while showing the title on TV.
+                // Callers that render their own in-content header pass no
+                // title and are unaffected.
+                if (title != null) {
+                    androidx.compose.material3.Text(
+                        text = title,
+                        style = typography.headlineSmall,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 8.dp),
+                    )
+                }
                 content()
             }
         }

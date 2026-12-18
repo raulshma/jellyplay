@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,13 +43,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.settingssearch.ResolvedSettingsItem
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -82,21 +94,31 @@ private fun SearchResultsColumn(
     onBack: () -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .tvFocusGroupRestorer()
-            .then(Modifier.onDpadKeyEvent(
-                onBack = { e ->
-                    if (e.isKeyUp) { onBack() }
-                    true
-                },
-            )),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        content = content,
-    )
+    // Adaptive horizontal padding + the shared detail-body width cap, matching
+    // the browse pane and the search header — the previous hardcoded 16dp
+    // made results jump sideways on TV/tablet when search opened.
+    val adaptiveInfo = LocalAdaptiveInfo.current
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = adaptiveInfo.detailBodyMaxWidth(LocalTvMode.current))
+                .fillMaxSize()
+                .padding(vertical = 8.dp)
+                .tvFocusGroupRestorer()
+                .then(Modifier.onDpadKeyEvent(
+                    onBack = { e ->
+                        if (e.isKeyUp) { onBack() }
+                        true
+                    },
+                )),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(horizontal = adaptiveInfo.contentPadding(LocalTvMode.current)),
+            content = content,
+        )
+    }
 }
 
 private fun highlightText(
@@ -137,8 +159,8 @@ private fun SettingsSearchResultRow(
     query: String = "",
     onClick: () -> Unit,
 ) {
-    val shape = com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape(index, count, innerRadius = 0.dp)
-    val itemTvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val itemTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     ListItem(
         headlineContent = {
             Text(
@@ -149,68 +171,75 @@ private fun SettingsSearchResultRow(
             )
         },
         supportingContent = {
-            Text(
-                text = highlightText(item.subtitle, query, MaterialTheme.colorScheme.primary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // Pills live under the subtitle (V-61), not in trailingContent:
+            // beside the title they squeezed the text column until titles
+            // wrapped awkwardly ("Hidden from Next / Up") and subtitles ran
+            // to three lines. Trailing keeps only the chevron.
+            Column {
+                Text(
+                    text = highlightText(item.subtitle, query, MaterialTheme.colorScheme.primary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = item.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (item.isAdvanced) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = advancedBadgeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
         },
         leadingContent = {
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(ShapeCache.smooth8)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                    .clip(LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = item.icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = primaryContainerContentColor(base = groupedItemContainerColor()),
                     modifier = Modifier.size(18.dp),
                 )
             }
         },
         trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = item.category,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                if (item.isAdvanced) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.tertiaryContainer)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = advancedBadgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = Tabler.Outline.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            Icon(
+                imageVector = Tabler.Outline.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         },
         colors = ListItemDefaults.colors(
             containerColor = groupedItemContainerColor(),
@@ -232,16 +261,19 @@ private fun SettingsCategoryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else groupedItemContainerColor(darkAlpha = 0.4f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else hairlineBorderColor(),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else groupedItemContainerColor(),
+        border = LocalThemeAppearance.current.bundleBorder(
+            BorderStroke(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else hairlineBorderColor(),
+            ),
         ),
         modifier = modifier
+            .semantics { this.selected = selected }
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, CircleShape),
     ) {
@@ -249,7 +281,9 @@ private fun SettingsCategoryChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            // Measured ink for the primaryContainer wash (see
+            // primaryContainerContentColor in designsystem).
+            color = if (selected) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
@@ -320,20 +354,21 @@ private fun SettingsQuickCategoriesGrid(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowPair.forEach { cat ->
-                    val catFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                    val catFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
+                    val catShape = LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16)
                     Surface(
                         onClick = {
                             onDismissSearch()
                             onNavigate(cat.route)
                         },
-                        shape = ShapeCache.smooth16,
-                        color = groupedItemContainerColor(darkAlpha = 0.45f),
-                        border = BorderStroke(1.dp, hairlineBorderColor().copy(alpha = 0.6f)),
+                        shape = catShape,
+                        color = groupedItemContainerColor(),
+                        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, hairlineBorderColor().copy(alpha = 0.6f))),
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
                             .then(catFocusState.focusModifier)
-                            .tvFocusIndicator(catFocusState, ShapeCache.smooth16)
+                            .tvFocusIndicator(catFocusState, catShape)
                     ) {
                         Row(
                             modifier = Modifier
@@ -344,14 +379,14 @@ private fun SettingsQuickCategoriesGrid(
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(ShapeCache.smooth10)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth10))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = cat.icon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = primaryContainerContentColor(base = groupedItemContainerColor()),
                                     modifier = Modifier.size(17.dp),
                                 )
                             }
@@ -397,8 +432,13 @@ internal fun SettingsSearchResultsPane(
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
         if (availableCategories.isNotEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             LazyRow(
                 modifier = Modifier
+                    .widthIn(max = adaptiveInfo.detailBodyMaxWidth(LocalTvMode.current))
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
                     .tvFocusGroupRestorer(),
@@ -421,14 +461,17 @@ internal fun SettingsSearchResultsPane(
                     )
                 }
             }
+            }
         }
 
         Box(
             // The Column-scope weight(1f) arrives via [modifier] from the call
-            // site (the pane itself is not a ColumnScope).
+            // site (the pane itself is not a ColumnScope). TopCenter so the
+            // width-capped columns below center under the capped header.
             modifier = Modifier
                 .fillMaxWidth()
-                .then(modifier)
+                .then(modifier),
+            contentAlignment = Alignment.TopCenter,
         ) {
             when {
                 searchPanel.searchQuery.isNotBlank() && displayItems.isNotEmpty() -> {
@@ -450,6 +493,7 @@ internal fun SettingsSearchResultsPane(
                 searchPanel.searchQuery.isNotBlank() && displayItems.isEmpty() -> {
                     LazyColumn(
                         modifier = Modifier
+                            .widthIn(max = adaptiveInfo.detailBodyMaxWidth(LocalTvMode.current))
                             .fillMaxSize()
                             .padding(horizontal = adaptiveInfo.contentPadding(LocalTvMode.current))
                             .tvFocusGroupRestorer(),
@@ -574,6 +618,7 @@ internal fun SettingsSearchResultsPane(
                 else -> {
                     LazyColumn(
                         modifier = Modifier
+                            .widthIn(max = adaptiveInfo.detailBodyMaxWidth(LocalTvMode.current))
                             .fillMaxSize()
                             .padding(horizontal = adaptiveInfo.contentPadding(LocalTvMode.current))
                             .tvFocusGroupRestorer(),
@@ -607,7 +652,7 @@ internal fun SettingsSearchResultsPane(
                                 Text(
                                     text = stringResource(Res.string.settings_search_hint),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
                             }

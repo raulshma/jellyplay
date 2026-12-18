@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +166,7 @@ private fun AmbientScreenContent(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val prevFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val prevFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
                 IconButton(
                     onClick = onSkipPrevious,
                     modifier = Modifier
@@ -180,7 +182,7 @@ private fun AmbientScreenContent(
                     )
                 }
                 Spacer(Modifier.width(16.dp))
-                val playPauseFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val playPauseFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
                 IconButton(
                     onClick = onPlayPause,
                     modifier = Modifier
@@ -197,7 +199,7 @@ private fun AmbientScreenContent(
                     )
                 }
                 Spacer(Modifier.width(16.dp))
-                val nextFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val nextFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
                 IconButton(
                     onClick = onSkipNext,
                     modifier = Modifier

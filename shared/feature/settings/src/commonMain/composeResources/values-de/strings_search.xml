@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Quick-Connect-Codes von anderen Geräten genehmigen</string>
     <string name="ss_remote_control_enabled_title">Fernsteuerung erlauben</string>
     <string name="ss_remote_control_enabled_subtitle">Anderen Sitzungen erlauben, auf diesem Gerät abzuspielen, zu pausieren und zu spulen</string>
+    <string name="ss_deep_links_enabled_title">Externe Deep-Links erlauben</string>
+    <string name="ss_deep_links_enabled_subtitle">JellyPlay-Links aus anderen Apps/Browsern öffnen; im deaktivierten Zustand funktionieren Widgets, Benachrichtigungen und Verknüpfungen weiterhin</string>
+    <string name="ss_external_web_deep_links_enabled_title">Externe Web-URLs öffnen</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">TMDB- sowie konfigurierte Seerr- oder Jellyfin-Weblinks zu Detailansichten leiten</string>
     <string name="ss_auto_lock_timer_title">Auto-Sperr-Timer</string>
     <string name="ss_auto_lock_timer_subtitle">Zeit, bis die App nach dem Verlassen sperrt</string>
     <string name="ss_backup_export_title">Einstellungs-Backup exportieren</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">Stärke der Dialog-Verstärkung</string>
     <string name="ss_reset_engine_defaults_subtitle">MPV-, LibVLC- oder ExoPlayer-Einstellungen wiederherstellen</string>
     <string name="ss_MEDIA_CARD_PEEK_title">Drück-Halte-Vorschau</string>
-    <string name="ss_theme_style_subtitle">Design-Look wählen: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura oder Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Design-Look wählen: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive oder Minimal</string>
     <string name="ss_style_accent_title">Designstil-Akzent</string>
     <string name="ss_style_accent_subtitle">Akzentfarbe für den aktiven Designstil</string>
     <string name="ss_mpv_shader_pack_title">MPV-Shaderpaket</string>

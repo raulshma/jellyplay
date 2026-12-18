@@ -53,7 +53,7 @@ data class IncomingIntentRequest(
                 armsRandomPickOnLaunch = action == AppShortcutManager.ACTION_RANDOM_PICK,
             )
         }
-        if (action == Intent.ACTION_VIEW && data != null) {
+        if ((action == Intent.ACTION_VIEW || action == DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT) && data != null) {
             return IncomingIntentDisposition.DeepLink
         }
         if (action == Intent.ACTION_SEND && type == "text/plain") {
@@ -162,3 +162,25 @@ sealed interface IncomingIntentDisposition {
     /** No arm matched (or the matched arm's payload was missing/blank). */
     data object None : IncomingIntentDisposition
 }
+
+/**
+ * The launch-intent consume-once gate: `true` only for a FRESH launch
+ * ([restored] — `savedInstanceState != null` in `onCreate` — is false).
+ *
+ * Android redelivers the intent that originally launched an activity to
+ * `onCreate` on every recreation — a locale `recreate()`, "Don't keep
+ * activities", or a process-death restore of a retained task — so an
+ * unguarded dispatch re-opens the same deep link (or re-arms the same
+ * shortcut / shared text / search) on every relaunch: the TMDB deep link
+ * the user opened once keeps reopening after they back out, swipe the task
+ * away, and relaunch. `MainActivity.onCreate` therefore dispatches its
+ * launch intent only through this gate (new deliveries while the activity
+ * lives arrive via `onNewIntent`, ungated), and `handleIncomingIntent`
+ * additionally replaces the delivered intent with an empty one
+ * (`setIntent(Intent())`, which classifies to [IncomingIntentDisposition.None])
+ * so a same-process recreation cannot re-dispatch it either. Classification
+ * itself is NOT gated: a restored launch still reports its disposition, so
+ * the explicit-destination fact the cold-start session restoration reads
+ * keeps its shipped meaning on restore launches.
+ */
+fun shouldDispatchLaunchIntent(restored: Boolean): Boolean = !restored

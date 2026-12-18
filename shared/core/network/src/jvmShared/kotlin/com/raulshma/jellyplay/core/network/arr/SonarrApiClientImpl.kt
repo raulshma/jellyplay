@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
+import com.raulshma.jellyplay.core.model.arr.SonarrReleaseIdentity
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.arr.ArrWantedItem
@@ -176,14 +177,12 @@ class SonarrApiClientImpl(
     override suspend fun grabRelease(
         server: ArrServerConfig,
         release: ArrRelease,
-        seriesId: Int?,
-        episodeIds: List<Int>,
+        identity: SonarrReleaseIdentity,
         shouldOverride: Boolean,
-    ): Result<Unit> = engine.postJson(
+    ): Result<Unit> = engine.postReleaseGrab(
         server,
-        "/release",
         engine.json.encodeToString(
-            releaseGrabBody(release, shouldOverride, seriesId = seriesId, episodeIds = episodeIds),
+            releaseGrabBody(release, shouldOverride, identity = identity),
         ),
     )
 

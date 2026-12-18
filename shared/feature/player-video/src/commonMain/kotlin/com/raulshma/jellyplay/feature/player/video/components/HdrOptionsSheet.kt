@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,9 @@ import com.composables.icons.tabler.outline.Contrast2
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.SunHigh
 import com.composables.icons.tabler.outline.Video
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.ExoHdrToneMappingMode
@@ -285,7 +289,7 @@ private fun HdrStatusCard(
             .padding(horizontal = 16.dp)
             .clip(ShapeCache.smooth12)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f))
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), ShapeCache.smooth12)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))), ShapeCache.smooth12)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

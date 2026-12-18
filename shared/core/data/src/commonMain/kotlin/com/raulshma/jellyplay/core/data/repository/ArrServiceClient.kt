@@ -107,7 +107,7 @@ internal interface ArrServiceClient {
     /** Re-mark the item monitored (`PUT /movie|episode/monitor`); success flag only. */
     suspend fun monitor(id: Int): Boolean
 
-    /** Queue the item's search command (`SearchMovie` / `EpisodeSearch`); success flag only. */
+    /** Queue the item's search command (`MoviesSearch` / `EpisodeSearch`); success flag only. */
     suspend fun search(id: Int): Boolean
 }
 

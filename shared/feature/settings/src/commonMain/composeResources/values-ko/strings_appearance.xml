@@ -28,6 +28,7 @@
     <string name="settings_oled_mode">OLED 모드</string>
     <string name="settings_oled_mode_subtitle">AMOLED 디스플레이를 위한 순수 검정 배경</string>
     <string name="settings_contrast">대비</string>
+    <string name="settings_contrast_unavailable">이 테마 스타일에서는 사용할 수 없습니다</string>
     <string name="settings_contrast_standard">표준 대비</string>
     <string name="settings_contrast_medium">중간 대비</string>
     <string name="settings_contrast_high">높은 대비</string>
@@ -152,7 +153,7 @@
     <string name="settings_nav_item_shortcuts">바로가기</string>
     <string name="settings_nav_item_shortcuts_subtitle">빠른 접근 바로가기</string>
     <string name="settings_theme_style">테마 스타일</string>
-    <string name="settings_theme_style_subtitle">전체 테마 룩 선택 — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop</string>
+    <string name="settings_theme_style_subtitle">전체 테마 룩 선택 — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">%1$s에 의해 재정의됨</string>
     <string name="settings_confirm_library_reset">라이브러리 초기화 확인</string>

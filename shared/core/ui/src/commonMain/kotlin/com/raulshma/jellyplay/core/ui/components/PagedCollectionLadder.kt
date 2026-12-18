@@ -59,6 +59,15 @@ fun pagedCollectionRung(refresh: PagedRefreshPhase, itemCount: Int): PagedCollec
     else -> PagedCollectionRung.Content
 }
 
+/** Keep the outgoing error available while a retry fades in the next rung. */
+data class PagedRefreshSnapshot(val rung: PagedCollectionRung, val error: Throwable?)
+
+fun LoadState.refreshSnapshot(itemCount: Int): PagedRefreshSnapshot =
+    PagedRefreshSnapshot(
+        pagedCollectionRung(toPagedRefreshPhase(), itemCount),
+        (this as? LoadState.Error)?.error,
+    )
+
 /**
  * The list-sourced twin of [pagedCollectionRung] — the same rung vocabulary
  * over plain list collection state (a `List` plus loading/error flags, e.g.

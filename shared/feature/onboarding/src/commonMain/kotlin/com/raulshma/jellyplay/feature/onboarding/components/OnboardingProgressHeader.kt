@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
@@ -68,8 +70,8 @@ fun OnboardingProgressHeader(
     val canGoBack = currentPage > 0
     val reducedMotion = LocalReducedMotion.current
     val chapter = OnboardingStep.chapterAt(currentPage)
-    val backFocusState = rememberTvFocusState(focusedScale = 1.04f)
-    val skipFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val backFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val skipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     Column(
         modifier = modifier

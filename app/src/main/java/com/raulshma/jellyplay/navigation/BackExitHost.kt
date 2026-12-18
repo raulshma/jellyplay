@@ -35,7 +35,12 @@ internal fun BackExitHost(
         when (val decision = backExitConfirmation.onBack(
             nowMs = System.currentTimeMillis(),
             lastAtMs = lastBackPressTime,
-            atExitPoint = navigator.isAtTabRoot(),
+            // The exit point is the START tab's root only (V-42): back at
+            // another tab's root (e.g. MusicBrowse reached from Shortcuts
+            // in video mode, where it tab-switches in) must return to the
+            // start tab via goBack — not dead-end into the exit prompt.
+            atExitPoint = navigator.isAtTabRoot() &&
+                navigator.currentRoute() == navigator.state.startRoute,
         )) {
             BackExitConfirmation.Decision.Pop -> navigator.goBack()
             is BackExitConfirmation.Decision.Prompt -> {

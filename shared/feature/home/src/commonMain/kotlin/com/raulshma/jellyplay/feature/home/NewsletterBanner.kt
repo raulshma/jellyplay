@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,13 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Mail
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.home.generated.resources.home_newsletter_subtitle
 import com.raulshma.jellyplay.feature.home.generated.resources.home_newsletter_ready
@@ -48,63 +55,108 @@ fun NewsletterBanner(
             colors = listOf(primaryContainer, tertiaryContainer)
         )
     }
+    val appearance = LocalThemeAppearance.current
+    val accentBanner = appearance.chromeExtras.accentBanner
+    val compactBanner = appearance.chromeExtras.compactBanner
+    val bannerShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20)
+    val ink = if (accentBanner) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val panelStroke = appearance.panelHairline()
 
+    // On compact-banner rows the outer vertical padding is symmetric and compact (6dp): with the hero's
+    // 16dp bottom inset above and the first section's 8dp top pad + 8dp
+    // header top pad below (HomeContentSections), the gaps around the card
+    // both total 22dp — the same rhythm at the top and the bottom. Legacy
+    // rows keep the shipped 8dp outer pad and 20dp/16dp inner pad instead.
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = if (compactBanner) 6.dp else 8.dp)
             // Indicator sits before the clip (unclipped glow), so its shape must match the clip.
-            .focusIndicator(ShapeCache.smooth20)
-            .clip(ShapeCache.smooth20)
-            .background(bannerBrush)
+            .focusIndicator(bannerShape)
+            .clip(bannerShape)
+            .then(
+                if (accentBanner) {
+                    Modifier.background(bannerBrush)
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
+                },
+            )
+            .appearanceBorder(panelStroke, bannerShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(
+                horizontal = if (compactBanner) 16.dp else 20.dp,
+                vertical = if (compactBanner) 12.dp else 16.dp,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactBanner) 10.dp else 12.dp),
         ) {
+            val (tileBg, tileTint) = appearance.selectionTileColors(
+                active = true,
+                legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                legacyInactiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                legacyActiveTint = MaterialTheme.colorScheme.primary,
+                legacyInactiveTint = MaterialTheme.colorScheme.primary,
+            )
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(ShapeCache.smooth12)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                    .size(if (compactBanner) 36.dp else 40.dp)
+                    .clip(appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
+                    .background(tileBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Tabler.Outline.Mail,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
+                    tint = tileTint,
+                    modifier = Modifier.size(if (compactBanner) 20.dp else 22.dp),
                 )
             }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(Res.string.home_newsletter_ready),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = appearance.typography.screenTitleWeight,
+                    ),
+                    color = ink,
                 )
                 Text(
                     text = stringResource(Res.string.home_newsletter_subtitle),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    color = if (accentBanner) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
 
+            val dismissShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .focusIndicator(ShapeCache.smooth8)
-                    .clip(ShapeCache.smooth8)
-                    .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f))
+                    .focusIndicator(dismissShape)
+                    .clip(dismissShape)
+                    .background(
+                        if (accentBanner) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                    )
                     .clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Tabler.Outline.X,
                     contentDescription = stringResource(Res.string.home_dismiss),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = ink,
                     modifier = Modifier.size(16.dp),
                 )
             }

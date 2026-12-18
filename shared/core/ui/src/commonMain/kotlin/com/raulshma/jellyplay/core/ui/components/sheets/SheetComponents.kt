@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
@@ -52,6 +59,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 /** 40×4dp pill drag handle, identical on player and standard sheets. */
 @Composable
 fun SheetDragHandle(modifier: Modifier = Modifier) {
+    val appearance = LocalThemeAppearance.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -61,7 +69,12 @@ fun SheetDragHandle(modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(width = 40.dp, height = 4.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clip(
+                    appearance.shape(
+                        AppearanceShape.EXTRA_SMALL,
+                        fallback = androidx.compose.foundation.shape.CircleShape,
+                    ),
+                )
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
         )
     }
@@ -89,24 +102,40 @@ fun SheetHeader(
     onClose: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
+            .padding(
+                start = appearance.spacing.sheetHeaderInset ?: 24.dp,
+                end = 8.dp,
+                top = 4.dp,
+                bottom = 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
+            val iconShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12)
+            val (tileBg, tileTint) = appearance.selectionTileColors(
+                active = true,
+                legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                legacyInactiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                legacyActiveTint = MaterialTheme.colorScheme.primary,
+                legacyInactiveTint = MaterialTheme.colorScheme.primary,
+            )
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(ShapeCache.smooth12)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                    .clip(iconShape)
+                    .background(tileBg)
+                    .appearanceBorder(panelStroke, iconShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = tileTint,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -116,18 +145,20 @@ fun SheetHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = appearance.typography.sectionTitleWeight,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
             if (!subtitle.isNullOrBlank()) {
+                // Two lines (V-53): at one line the subtitle ellipsized
+                // behind the close button on long copy.
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -143,7 +174,7 @@ fun SheetHeader(
                 modifier = Modifier
                     .size(40.dp)
                     .tvFocusIndicator(rememberTvFocusState())
-                    .clip(ShapeCache.smooth12)
+                    .clip(appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
             ) {
                 Icon(
@@ -218,27 +249,41 @@ fun SheetSection(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val sectionShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth24)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(ShapeCache.smooth24)
+            .clip(sectionShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .appearanceBorder(panelStroke, sectionShape)
+            .padding(
+                horizontal = appearance.spacing.groupPaddingHorizontal ?: 16.dp,
+                vertical = appearance.spacing.groupPaddingVertical ?: 14.dp,
+            ),
     ) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
+                    val (tileBg, tileTint) = appearance.selectionTileColors(
+                        active = true,
+                        legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        legacyInactiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        legacyActiveTint = MaterialTheme.colorScheme.primary,
+                        legacyInactiveTint = MaterialTheme.colorScheme.primary,
+                    )
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .clip(ShapeCache.smooth12)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                            .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12))
+                            .background(tileBg),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = tileTint,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -247,7 +292,7 @@ fun SheetSection(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = appearance.typography.sectionTitleWeight,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

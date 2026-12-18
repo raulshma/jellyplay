@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -326,7 +328,7 @@ private fun PlaylistDownloadRow(
     onToggle: (itemId: String) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val container = when {
         isDownloaded -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
         isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)

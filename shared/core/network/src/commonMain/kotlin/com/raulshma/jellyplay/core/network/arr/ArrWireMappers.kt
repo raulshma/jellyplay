@@ -15,7 +15,9 @@ import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrQueueMessage
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
+import com.raulshma.jellyplay.core.model.arr.ArrReleaseLanguage
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
+import com.raulshma.jellyplay.core.model.arr.SonarrReleaseIdentity
 import com.raulshma.jellyplay.core.model.arr.ArrWantedItem
 
 /**
@@ -152,36 +154,45 @@ internal fun RadarrHistoryRecord.toArrDownloadEvent(): ArrDownloadEvent = ArrDow
  * twin like the decode. Same fallbacks as the queue mappers' list walks
  * (`mapNotNull { it.name }`, blank-filtered).
  */
-internal fun ArrReleaseResource.toArrRelease(): ArrRelease = ArrRelease(
-    guid = guid,
-    indexerId = indexerId,
-    indexer = indexer,
-    title = title,
-    quality = quality?.name,
-    qualityId = quality?.quality?.id,
-    languages = languages.mapNotNull { it.name }.filter { it.isNotBlank() },
-    size = size?.toLong(),
-    ageHours = ageHours,
-    seeders = seeders,
-    leechers = leechers,
-    protocol = protocol,
-    releaseGroup = releaseGroup,
-    customFormats = customFormats.mapNotNull { it.name }.filter { it.isNotBlank() },
-    customFormatScore = customFormatScore,
-    approved = approved,
-    temporarilyRejected = temporarilyRejected,
-    rejections = rejections,
-    publishDate = publishDate,
-    downloadUrl = downloadUrl,
-    magnetUrl = magnetUrl,
-    infoUrl = infoUrl,
-    edition = edition,
-    fullSeason = fullSeason,
-    seasonNumber = seasonNumber,
-    episodeNumbers = episodeNumbers,
-    mappedEpisodeInfo = mappedEpisodeInfo,
-    movieTitles = movieTitles,
-)
+internal fun ArrReleaseResource.toArrRelease(): ArrRelease {
+    // One filtered walk; each entry keeps its own id (null only when the
+    // row carried none) for the override grab's echo.
+    val namedLanguages = languages.mapNotNull { lang ->
+        lang.name?.takeIf { it.isNotBlank() }?.let { name ->
+            ArrReleaseLanguage(name = name, id = lang.id)
+        }
+    }
+    return ArrRelease(
+        guid = guid,
+        indexerId = indexerId,
+        indexer = indexer,
+        title = title,
+        quality = quality?.name,
+        qualityId = quality?.quality?.id,
+        languages = namedLanguages,
+        size = size?.toLong(),
+        ageHours = ageHours,
+        seeders = seeders,
+        leechers = leechers,
+        protocol = protocol,
+        releaseGroup = releaseGroup,
+        customFormats = customFormats.mapNotNull { it.name }.filter { it.isNotBlank() },
+        customFormatScore = customFormatScore,
+        approved = approved,
+        temporarilyRejected = temporarilyRejected,
+        rejections = rejections,
+        publishDate = publishDate,
+        downloadUrl = downloadUrl,
+        magnetUrl = magnetUrl,
+        infoUrl = infoUrl,
+        edition = edition,
+        fullSeason = fullSeason,
+        seasonNumber = seasonNumber,
+        episodeNumbers = episodeNumbers,
+        mappedEpisodeInfo = mappedEpisodeInfo,
+        movieTitles = movieTitles,
+    )
+}
 
 // ── Sonarr ──────────────────────────────────────────────────────────────────
 
@@ -408,28 +419,43 @@ internal fun filterSeriesByTvdb(rows: List<SonarrSeriesResource>, tvdbId: Int): 
 
 /**
  * The shared `/release` grab body both Radarr's and Sonarr's
- * `grabRelease` post: the release's guid/indexer, the override arm's
- * prefilled quality (the services key the override off the numeric quality
- * id), and the shouldOverride flag. The per-service identity fields
+ * `grabRelease` post: the release's guid/indexer plus the shouldOverride
+ * flag. The override arm additionally REQUIRES the server-side
+ * `Ensure(...)` trio — identity ids, a non-null quality, and a non-null
+ * languages list (upstream `ReleaseController.DownloadRelease` on both
+ * services) — so [shouldOverride] prefills quality (name + numeric id;
+ * the services key the override off the id) and languages (name/id pairs
+ * re-paired from the release row, explicit empty list when the row carried
+ * none). The plain arm sends only identity + flag and lets the server's
+ * cached decision carry the rest. The per-service identity fields
  * ([ArrReleaseGrabBody.movieId] / [ArrReleaseGrabBody.seriesId] +
- * [ArrReleaseGrabBody.episodeIds]) are the caller's arguments.
+ * [ArrReleaseGrabBody.episodeIds] / [ArrReleaseGrabBody.episodeId]) are the
+ * caller's arguments.
  */
 internal fun releaseGrabBody(
     release: ArrRelease,
     shouldOverride: Boolean,
     movieId: Int? = null,
-    seriesId: Int? = null,
-    episodeIds: List<Int> = emptyList(),
+    identity: SonarrReleaseIdentity = SonarrReleaseIdentity(),
 ): ArrReleaseGrabBody = ArrReleaseGrabBody(
     guid = release.guid,
     indexerId = release.indexerId,
-    quality = if (shouldOverride) {
-        release.qualityId?.let { id -> ArrQuality(quality = ArrQualityName(release.quality, id)) }
+    // Name-only when the row carried no numeric id: the server's Ensure
+    // only demands non-null, and its Id then defaults to 0/Unknown — the
+    // grab proceeds (the override's purpose) at a coarser quality key.
+    quality = if (shouldOverride && (release.qualityId != null || release.quality != null)) {
+        ArrQuality(quality = ArrQualityName(release.quality, release.qualityId))
+    } else {
+        null
+    },
+    languages = if (shouldOverride) {
+        release.languages.map { entry -> ArrLanguage(name = entry.name, id = entry.id) }
     } else {
         null
     },
     movieId = movieId,
-    seriesId = seriesId,
-    episodeIds = episodeIds.takeIf { it.isNotEmpty() },
+    seriesId = identity.seriesId,
+    episodeIds = identity.episodeIds.takeIf { it.isNotEmpty() },
+    episodeId = identity.episodeId,
     shouldOverride = shouldOverride.takeIf { it },
 )

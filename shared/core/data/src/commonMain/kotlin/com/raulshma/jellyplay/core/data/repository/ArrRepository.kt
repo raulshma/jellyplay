@@ -188,9 +188,9 @@ interface ArrRepository {
 
     /**
      * Triggers a search for [tmdbId] across the relevant servers. Movies →
-     * Radarr `SearchMovie` (resolving tmdbId → Radarr internal id first, with
+     * Radarr `MoviesSearch` (resolving tmdbId → Radarr internal id first, with
      * a global `MissingMoviesSearch` fallback when the movie isn't tracked);
-     * series → Sonarr `MissingEpisodesSearch` (a tmdb→seriesId lookup is a
+     * series → Sonarr `MissingEpisodeSearch` (a tmdb→seriesId lookup is a
      * future enhancement). Returns the queued commands (one per matching
      * server) so the UI can show "search started." Empty list when no server
      * is configured.
@@ -210,7 +210,7 @@ interface ArrRepository {
      *    there's no file. A hard failure here aborts the flow.
      * 2. **VERIFY_DELETED** — re-query, assert `hasFile == false`.
      * 3. **MONITOR** — re-monitor only when not already monitored (idempotent).
-     * 4. **SEARCH** — `EpisodeSearch` / `SearchMovie`.
+     * 4. **SEARCH** — `EpisodeSearch` / `MoviesSearch`.
      *
      * Returns [ArrRedownloadResult] with one [com.raulshma.jellyplay.core.model.arr.ArrRedownloadStepResult]
      * per step, in order. Fans out across resolved servers; the first server to
@@ -436,7 +436,7 @@ interface RadarrMovieOperations {
     /** Queues a `RescanMovie` (disk scan for the movie file). */
     suspend fun rescanRadarrMovie(tmdbId: Int): Result<Unit>
 
-    /** Queues a `SearchMovie` (auto-search the monitored movie). */
+    /** Queues a `MoviesSearch` (auto-search the monitored movie). */
     suspend fun searchRadarrMovie(tmdbId: Int): Result<Unit>
 }
 

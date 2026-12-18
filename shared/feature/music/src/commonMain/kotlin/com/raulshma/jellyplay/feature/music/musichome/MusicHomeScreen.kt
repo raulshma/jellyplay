@@ -41,6 +41,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Bundles the navigation actions passed into [MusicHomeScreen].
@@ -93,9 +94,6 @@ fun MusicHomeScreen(
     val onAmbientClick = navActions.onAmbientClick
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val sections = uiState.sections
-    val isLoading = uiState.isLoading
-    val error = uiState.error
 
     DeferredRefreshEffect(viewModel.deferredRefresher)
     val backgroundColorState = rememberScreenBackgroundColorState()
@@ -128,12 +126,12 @@ fun MusicHomeScreen(
 
     TvGrabInitialFocus(
         focusRequester = initialFocusRequester,
-        itemCount = sections.size,
+        itemCount = uiState.sections.size,
         tag = "music_home_init"
     )
 
     PullToRefreshBox(
-        isRefreshing = isLoading && sections.isNotEmpty(),
+        isRefreshing = uiState.isLoading && uiState.sections.isNotEmpty(),
         onRefresh = {
             viewModel.refresh()
         },
@@ -142,20 +140,24 @@ fun MusicHomeScreen(
             .drawBehind { drawRect(backgroundColorState.value) }
             .statusBarsPadding(),
     ) {
-        when {
-            error != null && sections.isEmpty() -> {
-                ErrorScreen(message = error, onRetry = { scope.launch { viewModel.loadSections() } })
-            }
-            else -> {
-                if (isLoading && sections.isEmpty()) {
-                    ScreenLoadingState(message = stringResource(Res.string.music_loading_music))
-                } else if (sections.isEmpty()) {
-                    ScreenEmptyState(
-                        icon = Tabler.Outline.Music,
-                        title = stringResource(Res.string.music_no_music_available),
-                        description = stringResource(Res.string.music_check_jellyfin_libraries),
-                    )
-                } else {
+        FadeThroughAnimatedContent(
+            targetState = uiState,
+            contentKey = { it.phase },
+            label = "musicHome",
+        ) { state ->
+            when (state.phase) {
+                MusicHomePhase.Error -> ErrorScreen(
+                    message = state.error.orEmpty(),
+                    onRetry = { scope.launch { viewModel.loadSections() } },
+                )
+                MusicHomePhase.Loading -> ScreenLoadingState(message = stringResource(Res.string.music_loading_music))
+                MusicHomePhase.Empty -> ScreenEmptyState(
+                    icon = Tabler.Outline.Music,
+                    title = stringResource(Res.string.music_no_music_available),
+                    description = stringResource(Res.string.music_check_jellyfin_libraries),
+                )
+                MusicHomePhase.Content -> {
+                    val sections = state.sections
                     // Look up each section by typed identity (exhaustive over MusicHomeSectionType),
                     // so a renamed label can never silently hide a section.
                     fun section(type: MusicHomeSectionType): MusicHomeSection? =
@@ -433,3 +435,13 @@ fun MusicHomeScreen(
         }
     }
 }
+
+private enum class MusicHomePhase { Error, Loading, Empty, Content }
+
+private val MusicHomeUiState.phase: MusicHomePhase
+    get() = when {
+        sections.isNotEmpty() -> MusicHomePhase.Content
+        error != null -> MusicHomePhase.Error
+        isLoading -> MusicHomePhase.Loading
+        else -> MusicHomePhase.Empty
+    }

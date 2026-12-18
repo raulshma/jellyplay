@@ -259,13 +259,6 @@ private val OledColorScheme = darkColorScheme(
     surfaceContainerHighest = oled_theme_surfaceContainerHighest,
 )
 
-private val DefaultShapes = Shapes(
-    extraSmall = AbsoluteSmoothCornerShape(12.dp, 60),
-    small = AbsoluteSmoothCornerShape(14.dp, 60),
-    medium = AbsoluteSmoothCornerShape(20.dp, 60),
-    large = AbsoluteSmoothCornerShape(28.dp, 60),
-    extraLarge = AbsoluteSmoothCornerShape(36.dp, 60),
-)
 
 val LocalJellyPlayColorScheme = staticCompositionLocalOf<ColorScheme> { error("No ColorScheme provided") }
 val LocalJellyPlayTypography = staticCompositionLocalOf<androidx.compose.material3.Typography> { error("No Typography provided") }
@@ -293,16 +286,23 @@ fun JellyPlayTheme(
     sakuraAccent: String = "rose",
     vectorPopAccent: String = "cobalt",
     appFontScale: AppFontScale = AppFontScale.DEFAULT,
+    appearanceCustomization: com.raulshma.jellyplay.core.model.AppearanceCustomization =
+        com.raulshma.jellyplay.core.model.AppearanceCustomization(),
     content: @Composable () -> Unit,
 ) {
     val variant = ThemeVariant.fromId(themeVariant)
+    // The registry row with the user's advanced customization folded over it
+    // (ADR-0024 amendment); identity when the customization is all-default.
+    val appearance = remember(variant, appearanceCustomization) {
+        variant.appearance.applyCustomization(appearanceCustomization)
+    }
     val synthwaveMode = variant == ThemeVariant.SYNTHWAVE
     val soothingMode = variant == ThemeVariant.SOOTHING
     val monochromeMode = variant == ThemeVariant.MONOCHROME
     val effectiveDarkTheme = darkTheme || isTv || variant.isDarkLocked
-    val effectiveOledMode = (oledMode || monochromeMode) && effectiveDarkTheme && variant.allowsOled
+    val effectiveOledMode = (oledMode || appearance.facts.forcesOled) && effectiveDarkTheme && variant.allowsOled
 
-    // Bridge the Compose-visible synthwave flag to the snapshot state that the
+    // Bridge the Compose-visible corner style to the snapshot state that the
     // ShapeCache accessors and `expressiveListShape` consult when handing out
     // shapes. Composition observes reads of that state, so a flip recomposes
     // the readers and they resolve to a different shape instance — the changed
@@ -312,7 +312,7 @@ fun JellyPlayTheme(
     // compositions don't flicker the global state. The CompositionLocal itself
     // remains the source of truth for any composable consumer; this SideEffect
     // only mirrors it for the Shape resolution path.
-    androidx.compose.runtime.SideEffect { _isSynthwaveActive.value = synthwaveMode }
+    androidx.compose.runtime.SideEffect { _activeCornerStyle.value = appearance.corners.style }
 
     // Material You dynamic color is a platform seam: null on desktop means
     // the branch falls through to the brand/contrast schemes below.
@@ -331,23 +331,23 @@ fun JellyPlayTheme(
                 sakuraAccent, vectorPopAccent, effectiveDarkTheme, effectiveOledMode, contrastLevel,
             ) {
                 // OLED surfaces apply only where they don't fight the variant's own
-                // background treatment (gradient fills, tinted inks). High Contrast
-                // takes precedence over OLED — same rule as the standard cascade
-                // below — because the high-contrast ramps need their lighter
-                // surfaces to stay legible.
-                val applyOled = effectiveOledMode && contrastLevel != ContrastLevel.HIGH
-                fun withOled(build: () -> ColorScheme): ColorScheme =
-                    if (applyOled) build().withOledSurfaces() else build()
-                when (variant) {
-                    ThemeVariant.SYNTHWAVE -> getSynthwaveColorScheme(synthwaveAccent)
-                    ThemeVariant.SOOTHING -> getSoothingColorScheme(soothingAccent, effectiveDarkTheme)
-                    ThemeVariant.MONOCHROME -> getMonochromeColorScheme(effectiveDarkTheme)
-                    ThemeVariant.VIVID -> withOled { getVividColorScheme(vividAccent, effectiveDarkTheme) }
-                    ThemeVariant.AURORA -> getAuroraColorScheme(auroraAccent)
-                    ThemeVariant.SAKURA -> withOled { getSakuraColorScheme(sakuraAccent, effectiveDarkTheme) }
-                    ThemeVariant.VECTOR_POP -> withOled { getVectorPopColorScheme(vectorPopAccent, effectiveDarkTheme) }
-                    ThemeVariant.STANDARD -> error("handled by the standard cascade below")
+                // background treatment (gradient fills, tinted inks) — the row's
+                // `oledEligible` declares it. High Contrast takes precedence over
+                // OLED — same rule as the standard cascade below — because the
+                // high-contrast ramps need their lighter surfaces to stay legible.
+                val applyOled = effectiveOledMode && contrastLevel != ContrastLevel.HIGH &&
+                    appearance.oledEligible
+                val accentId = when (variant) {
+                    ThemeVariant.SYNTHWAVE -> synthwaveAccent
+                    ThemeVariant.SOOTHING -> soothingAccent
+                    ThemeVariant.VIVID -> vividAccent
+                    ThemeVariant.AURORA -> auroraAccent
+                    ThemeVariant.SAKURA -> sakuraAccent
+                    ThemeVariant.VECTOR_POP -> vectorPopAccent
+                    else -> ""
                 }
+                val built = appearance.colorSchemeBuilder!!(effectiveDarkTheme, accentId, contrastLevel)
+                if (applyOled) built.withOledSurfaces() else built
             }
         }
         platformDynamic != null -> {
@@ -396,75 +396,8 @@ fun JellyPlayTheme(
         }
     }
 
-    val shapes = remember(variant) {
-        when (variant) {
-            ThemeVariant.SYNTHWAVE -> {
-                Shapes(
-                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                    small = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                    medium = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                    large = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                )
-            }
-            ThemeVariant.AURORA -> {
-                Shapes(
-                    extraSmall = AbsoluteSmoothCornerShape(12.dp, 60),
-                    small = AbsoluteSmoothCornerShape(16.dp, 60),
-                    medium = AbsoluteSmoothCornerShape(22.dp, 60),
-                    large = AbsoluteSmoothCornerShape(30.dp, 60),
-                    extraLarge = AbsoluteSmoothCornerShape(38.dp, 60),
-                )
-            }
-            ThemeVariant.SOOTHING -> {
-                Shapes(
-                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                    large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                )
-            }
-            ThemeVariant.SAKURA -> {
-                Shapes(
-                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-                )
-            }
-            ThemeVariant.MONOCHROME -> {
-                Shapes(
-                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-                )
-            }
-            ThemeVariant.VECTOR_POP -> {
-                Shapes(
-                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-                    small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                    medium = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                    large = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                )
-            }
-            ThemeVariant.VIVID -> {
-                Shapes(
-                    extraSmall = AbsoluteSmoothCornerShape(14.dp, 60),
-                    small = AbsoluteSmoothCornerShape(18.dp, 60),
-                    medium = AbsoluteSmoothCornerShape(24.dp, 60),
-                    large = AbsoluteSmoothCornerShape(30.dp, 60),
-                    extraLarge = AbsoluteSmoothCornerShape(36.dp, 60),
-                )
-            }
-            ThemeVariant.STANDARD -> {
-                DefaultShapes
-            }
-        }
+    val shapes = remember(appearance) {
+        appearance.corners.materialShapes()
     }
 
     // The variant pick is a @Composable val read (stays in composition); the
@@ -472,16 +405,8 @@ fun JellyPlayTheme(
     // Typography.copy chain rebuilt 15 TextStyle objects per theme-body
     // recomposition. Keyed on the base identity + the scale, so a variant
     // flip still lands the new base.
-    val baseTypography = when (variant) {
-        ThemeVariant.SYNTHWAVE -> SynthwaveTypography
-        ThemeVariant.SOOTHING -> SoothingTypography
-        ThemeVariant.MONOCHROME -> MonochromeTypography
-        ThemeVariant.VIVID -> VividTypography
-        ThemeVariant.AURORA -> AuroraTypography
-        ThemeVariant.SAKURA -> SakuraTypography
-        ThemeVariant.VECTOR_POP -> VectorPopTypography
-        ThemeVariant.STANDARD -> if (isTv) TvTypography else JellyPlayTypography
-    }
+    val baseTypography = appearance.typographyBuilder?.invoke()
+        ?: if (isTv) TvTypography else JellyPlayTypography
     val typography = remember(baseTypography, appFontScale) {
         if (appFontScale != AppFontScale.DEFAULT) {
             baseTypography.copy(
@@ -518,8 +443,9 @@ fun JellyPlayTheme(
     // also flips the scheme.
     val suppressAnimations = LocalPerformanceConfig.current.suppressAnimations
     val reduceMotion = LocalReduceMotionEnabled.current
-    val motionScheme = remember(suppressAnimations, reduceMotion) {
+    val motionScheme = remember(appearance.motion.level, suppressAnimations, reduceMotion) {
         motionSchemeFor(
+            level = appearance.motion.level,
             suppressAnimations = suppressAnimations,
             reduceMotion = reduceMotion,
         )
@@ -535,6 +461,7 @@ fun JellyPlayTheme(
         LocalIsSoothingTheme provides soothingMode,
         LocalIsMonochromeTheme provides monochromeMode,
         LocalThemeVariant provides variant,
+        LocalThemeAppearance provides appearance,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
@@ -578,7 +505,15 @@ private fun ColorScheme.withOledSurfaces(): ColorScheme = copy(
 @Composable
 fun PlayerDarkTheme(content: @Composable () -> Unit) {
     val ambient = MaterialTheme.colorScheme
-    val darkScheme = remember(ambient.primary, ambient.secondary, ambient.tertiary) {
+    // Rows with a fixed dark scheme (Expressive, Minimal) paint the player's
+    // dark chrome from their own fixed palette in both ambient modes — the
+    // carried-accent build below would lose the container roles the transport
+    // and badges read, and a light-ambient session would lose the variant's
+    // dark canvas/accent.
+    val appearance = LocalThemeAppearance.current
+    val darkScheme = appearance.fixedDarkScheme?.let { fixed ->
+        remember { fixed() }
+    } ?: remember(ambient.primary, ambient.secondary, ambient.tertiary) {
         darkColorScheme(
             primary = ambient.primary,
             onPrimary = ambient.onPrimary,

@@ -40,6 +40,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsDay
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsTopItem
 import com.raulshma.jellyplay.core.network.api.JellyPlayMyAnalytics
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.formatDurationApproxSeconds
@@ -112,10 +113,17 @@ fun JellyPlayYourWatchingScreen(
         backgroundColorState = backgroundColorState,
     ) { contentPadding ->
         val analytics = state.analytics
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        !state.isLoading && analytics == null -> "unavailable"
+        else -> "content"
+    },
+    label = "yourWatching",
+) { extracted ->
+when (extracted) {
             // Quiet degrade: the route 404'd (old plugin / analytics key
             // absent) or the gate degraded — never an error banner.
-            !state.isLoading && analytics == null -> Text(
+            "unavailable" -> Text(
                 text = stringResource(Res.string.settings_jellyplay_yw_unavailable),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -181,6 +189,7 @@ fun JellyPlayYourWatchingScreen(
                 }
             }
         }
+}
     }
 }
 

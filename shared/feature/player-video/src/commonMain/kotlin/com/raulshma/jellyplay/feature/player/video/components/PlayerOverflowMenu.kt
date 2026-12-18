@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -87,6 +88,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_video_filters_on
 
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.EffectStrength
@@ -400,11 +402,26 @@ internal fun BoxScope.PlayerOverflowMenu(
             .align(Alignment.TopEnd)
             .padding(top = 56.dp)
             .then(if (isTv) Modifier.fillMaxWidth(fraction = 0.5f) else Modifier)
-            .widthIn(max = 320.dp),
+            // Bounded panel (V-38): the shipped 320dp width stretched every
+            // row to a wide empty panel, and with no height cap the last
+            // item (Channel Mixing) rendered half-clipped at the screen
+            // edge. The column already scrolls internally — cap both axes
+            // so the panel stays a menu on any window height.
+            .widthIn(max = 288.dp)
+            .heightIn(max = 600.dp),
     ) {
+        // Hoisted so the fading edges read the same scroll position the column
+        // scrolls with (the detail ⋮ menu's technique): the top/bottom edges
+        // fade only while more items remain beyond them, so the panel reads
+        // as scrollable instead of ending abruptly at the height cap.
+        val overflowScrollState = rememberScrollState()
         Column(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                // Fading OUTSIDE the scroll modifier (the detail-menu order):
+                // inside it, the layer measures the full content height and
+                // the bottom fade lands past the viewport.
+                .verticalFadingEdges(overflowScrollState, length = 44.dp)
+                .verticalScroll(overflowScrollState)
                 // Keep Up/Down inside the panel: cycling at the edges beats
                 // letting focus escape onto chrome hidden behind it.
                 .verticalWrapAround()
@@ -504,7 +521,9 @@ internal fun BoxScope.PlayerOverflowMenu(
                     }
                 } else {
                     OverflowMenuItem(
-                        icon = Tabler.Outline.Music,
+                        // WaveSine, not Music (V-38): the music-note glyph was
+                        // shared with Channel Mixing below.
+                        icon = Tabler.Outline.WaveSine,
                         label = if (dialogueBoostEnabled) stringResource(Res.string.player_video_dialogue_boost_on, dialogueBoostStrength.displayName) else stringResource(Res.string.player_video_dialogue_boost),
                         onClick = { expandedSubmenu = OverflowSubmenu.DialogueBoost },
                         tint = if (dialogueBoostEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -549,7 +568,9 @@ internal fun BoxScope.PlayerOverflowMenu(
                     }
                 } else {
                     OverflowMenuItem(
-                        icon = Tabler.Outline.DotsVertical,
+                        // Moon, not the ⋮ glyph (V-38): the dots icon read
+                        // as "more options" inside the options menu itself.
+                        icon = Tabler.Outline.Moon,
                         label = if (nightModeEnabled) stringResource(Res.string.player_video_night_mode_on, nightModeStrength.displayName) else stringResource(Res.string.player_video_night_mode),
                         onClick = { expandedSubmenu = OverflowSubmenu.NightMode },
                         tint = if (nightModeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -661,7 +682,9 @@ internal fun BoxScope.PlayerOverflowMenu(
                     }
                 } else {
                     OverflowMenuItem(
-                        icon = Tabler.Outline.Music,
+                        // Split-arrows for channel splitting (V-38) — the
+                        // music note is Dialogue Boost's glyph above.
+                        icon = Tabler.Outline.ArrowsSplit,
                         label = if (channelMixEnabled) stringResource(Res.string.player_video_channel_mix_on, channelMixMode.displayName) else stringResource(Res.string.player_video_channel_mixing),
                         onClick = { expandedSubmenu = OverflowSubmenu.ChannelMix },
                         tint = if (channelMixEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,

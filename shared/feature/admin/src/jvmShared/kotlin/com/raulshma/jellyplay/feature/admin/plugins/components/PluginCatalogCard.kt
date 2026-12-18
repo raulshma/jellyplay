@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.plugins.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,7 +63,7 @@ fun PluginCatalogCard(
     modifier: Modifier = Modifier,
 ) {
     val focusState = rememberTvFocusState()
-    val installFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val installFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     var showTrustDialog by remember { mutableStateOf(false) }
 
     val latestVer = packageInfo.latestVersion

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -24,7 +27,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.TransportKind
+import com.raulshma.jellyplay.core.designsystem.theme.transportShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +82,7 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_back
@@ -444,7 +451,7 @@ internal fun PlayerControls(
     val tvMetadataFocusRequester = remember { FocusRequester() }
     // The ⋮ button: restored when the overflow panel is dismissed.
     val tvMoreOptionsFocusRequester = remember { FocusRequester() }
-    val tvBackFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvBackFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
     LaunchedEffect(bottomLeftScrollState) {
         snapshotFlow { bottomLeftScrollState.isScrollInProgress }
@@ -511,7 +518,12 @@ internal fun PlayerControls(
                     )
                     .playerTopScrim()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    // Player chrome inset is a spacing token: Expressive at
+                    // gutter-xl (24dp), Minimal at T3's 16dp, legacy 8dp else.
+                    .padding(
+                        horizontal = LocalThemeAppearance.current.spacing.playerInset ?: 8.dp,
+                        vertical = 8.dp,
+                    ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
@@ -524,7 +536,10 @@ internal fun PlayerControls(
                         Icon(
                             Tabler.Outline.ArrowLeft,
                             stringResource(Res.string.player_video_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            // On-scrim ink (V-34): theme onSurface is paired
+                            // with the light scrim in light mode but washed
+                            // out over bright frames in dark mode.
+                            tint = playerOnScrim(),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -533,7 +548,7 @@ internal fun PlayerControls(
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = playerOnScrim(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -546,7 +561,7 @@ internal fun PlayerControls(
                                     Text(
                                         subtitle,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = playerOnScrim().copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false),
@@ -585,7 +600,15 @@ internal fun PlayerControls(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(end = 12.dp)
+                            // Start gap only when the engine badge precedes this
+                            // cluster: the badge carries its own leading spacer,
+                            // but nothing separated it from the clock/"ends at"
+                            // readout (the cluster's end padding never applied
+                            // at its start edge).
+                            modifier = Modifier.padding(
+                                start = if (showEngineBadge && engineBadgeLabel.isNotBlank()) 8.dp else 0.dp,
+                                end = 12.dp,
+                            )
                         ) {
                             if (showClock) {
                                 Row(
@@ -595,13 +618,13 @@ internal fun PlayerControls(
                                     Icon(
                                         imageVector = Tabler.Outline.Clock,
                                         contentDescription = stringResource(Res.string.player_video_current_time),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        tint = playerOnScrim().copy(alpha = 0.9f),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = rememberWallClockTimeString(),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        color = playerOnScrim().copy(alpha = 0.9f),
                                     )
                                 }
                             }
@@ -609,7 +632,7 @@ internal fun PlayerControls(
                                 Text(
                                     text = "•",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    color = playerOnScrim().copy(alpha = 0.55f),
                                 )
                             }
                             if (showEndsAt) {
@@ -678,9 +701,9 @@ internal fun PlayerControls(
                 // still carries the verbs); the play button always renders.
                 // The control-layout pref's SWAPPED_SEEK arm mirrors the row
                 // (next | play | prev); DEFAULT keeps prev | play | next.
-                val tvPreviousEpisodeFocusState = rememberTvFocusState(focusedScale = 1.08f)
-                val tvPlayPauseFocusState = rememberTvFocusState(focusedScale = 1.08f)
-                val tvNextEpisodeFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val tvPreviousEpisodeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+                val tvPlayPauseFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+                val tvNextEpisodeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
                 val previousEpisodeButton: @Composable () -> Unit = {
                     if (showPrevNextButtons) {
@@ -695,6 +718,12 @@ internal fun PlayerControls(
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
+                                // Disabled stays READABLE (V-35): the default
+                                // disabled tonal wash vanished over bright
+                                // frames, so the previous-episode button at
+                                // episode 1 read as a missing/broken control.
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             ),
                         ) {
                             Icon(
@@ -706,23 +735,39 @@ internal fun PlayerControls(
                 }
 
                 val playPauseButton: @Composable () -> Unit = {
+                    // Transport shape/fill/glyph are player tokens:
+                    // Expressive morphs the paused state to a squircle on
+                    // primaryContainer; Minimal takes T3's primary button
+                    // (accent fill, variant 2xl radius); legacy circle else.
+                    val appearance = LocalThemeAppearance.current
+                    val expressiveTransport =
+                        appearance.player.transportKind == TransportKind.PRIMARY_CONTAINER_MORPH
+                    val transportShape = appearance.transportShape(transport.isPlaying)
                     FilledIconButton(
                         onClick = transport.onPlayPause,
                         modifier = Modifier
                             .size(80.dp)
                             .then(tvPlayPauseFocusState.focusModifier)
-                            .tvFocusIndicator(tvPlayPauseFocusState, CircleShape)
+                            .tvFocusIndicator(tvPlayPauseFocusState, transportShape)
                             .ifElse(isTv, Modifier.focusRequester(tvPlayPauseFocusRequester)),
-                        shape = CircleShape,
+                        shape = transportShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = if (expressiveTransport) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            contentColor = if (expressiveTransport) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimary
+                            },
                         ),
                     ) {
                         Icon(
                             if (transport.isPlaying) Tabler.Outline.PlayerPause else Tabler.Outline.PlayerPlay,
                             if (transport.isPlaying) stringResource(Res.string.player_video_pause) else stringResource(Res.string.player_video_play),
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(appearance.player.transportIconSize ?: 40.dp),
                         )
                     }
                 }
@@ -740,6 +785,10 @@ internal fun PlayerControls(
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
+                                // Disabled stays READABLE (V-35) — see the
+                                // previous-episode button above.
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             ),
                         ) {
                             Icon(
@@ -773,7 +822,11 @@ internal fun PlayerControls(
                     .fillMaxWidth()
                     .playerBottomScrim()
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 16.dp),
+                    .padding(
+                        start = LocalThemeAppearance.current.spacing.playerInset ?: 12.dp,
+                        end = LocalThemeAppearance.current.spacing.playerInset ?: 12.dp,
+                        top = 16.dp,
+                    ),
             ) {
                 if (tracks.showPlaybackMetadata) {
                     PlaybackMetadataRow(

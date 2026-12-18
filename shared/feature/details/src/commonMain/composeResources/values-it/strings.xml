@@ -581,7 +581,6 @@
     <string name="detail_header_release_physical">Fisico · %1$s</string>
     <string name="detail_header_air_next">Prossima messa in onda · %1$s</string>
     <string name="detail_header_air_last">Ultima messa in onda · %1$s</string>
-    <string name="detail_header_audio_language_format">Audio · %1$s</string>
     <string name="detail_elsewhere_title">Dove guardare</string>
     <string name="detail_elsewhere_search_country">Cerca codice paese (es. IT, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">Vedi su TMDB</string>
@@ -683,7 +682,7 @@
     <string name="detail_household_body_hint">Condividi la tua opinione (facoltativo)</string>
     <string name="detail_household_save">Salva</string>
     <string name="detail_household_cancel">Annulla</string>
-    <string name="detail_arr_downloading_percent">Download %1$d%%</string>
+    <string name="detail_arr_downloading_percent">Download %1$d%2$s</string>
     <string name="detail_content_warnings_title">Avvisi sui contenuti</string>
     <string name="detail_dtdd_track_triggers">Traccia i trigger</string>
     <string name="detail_dtdd_not_reported">%1$s: non segnalato</string>
@@ -693,13 +692,29 @@
     <string name="detail_ribbon_certified_fresh">RT Certified Fresh</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d</string>
     <string name="detail_person_awards_title">Premi</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Più vecchi prima</string>
+    <string name="detail_cd_sort_newest_first_label">Più recenti prima</string>
+    <string name="detail_cd_layout_list_label">Elenco</string>
+    <string name="detail_cd_layout_cards_label">Schede</string>
+    <string name="detail_hide">Nascondi</string>
+    <string name="detail_option_visibility">Visibilità</string>
+    <string name="video_bookmarks_empty_title">Nessun segnalibro ancora</string>
+    <string name="detail_rating_cd_rt_critics">Valutazione della critica Rotten Tomatoes %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Valutazione del pubblico Rotten Tomatoes %1$s</string>
+    <string name="detail_rating_cd_imdb">Valutazione IMDb %1$s</string>
+    <string name="detail_rating_cd_tmdb">Valutazione TMDB %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">Recensioni AniList</string>
     <string name="detail_reviews_translate">Traduci</string>
     <string name="detail_reviews_show_original">Mostra originale</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">Tieni (ferma rimozione)</string>
     <string name="detail_option_leaving_postpone">Rimanda rimozione di 30 giorni</string>
     <string name="detail_option_leaving_mark">Segna per rimozione</string>
     <string name="detail_option_leaving_request_removal">Richiedi rimozione</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Impossibile scaricare questa versione. Riprova.</string>
+    <string name="detail_arr_grab_cache_expired">Quei risultati di ricerca sono scaduti sul server. Cerca di nuovo, poi scarica.</string>
+    <string name="detail_arr_downloading_time_left">Mancano %1$s</string>
+    <string name="detail_download_series_armed_short">Attivata</string>
+    <string name="detail_seerr_section_error_title">Impossibile caricare le sezioni Seerr</string>
 </resources>

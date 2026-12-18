@@ -39,10 +39,14 @@ kotlin {
             // The navigation entry uses entry<Route> from the nav3 runtime/ui
             // artifacts only (syncplay/arrqueue precedent: the legacy
             // lifecycle-viewmodel-navigation3 edge is gone).
+            implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.coil.compose)
         }
         // (kotlin("test") comes from the convention plugin.)
         getByName("jvmTest").dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+            implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
             implementation(libs.mockk)
             // The shared FakeUserDataMutator double (test-scoped only — see

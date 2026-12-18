@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.player.video.components
 
 import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
 import com.raulshma.jellyplay.feature.player.video.asPlatformImageBitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +19,9 @@ import androidx.compose.foundation.layout.width
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_trickplay_thumbnail
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -65,10 +69,9 @@ fun TrickplayOverlay(
         modifier = modifier
             .width(240.dp)
             .shadow(20.dp, shape = ShapeCache.smooth20)
-            .border(
-                width = 0.5.dp,
-                color = playerOnScrim().copy(alpha = 0.1f),
-                shape = ShapeCache.smooth20,
+            .appearanceBorder(
+                LocalThemeAppearance.current.bundleBorder(BorderStroke(0.5.dp, playerOnScrim().copy(alpha = 0.1f))),
+                ShapeCache.smooth20,
             ),
         shape = ShapeCache.smooth20,
         color = playerScrimColor().copy(alpha = 0.6f),

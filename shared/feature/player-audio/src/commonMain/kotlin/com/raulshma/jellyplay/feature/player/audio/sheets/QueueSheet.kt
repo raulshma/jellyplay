@@ -6,8 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,9 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -53,18 +51,27 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
-import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.List
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
+import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
 import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
+import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_queue_move_down
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_queue_move_up
@@ -92,7 +99,9 @@ internal fun QueueSheet(
 ) {
     PlayerModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(),
+        // Fully expanded on open (V-46): the half-expanded stop left the
+        // player's top-bar icons sliced behind the sheet's top edge.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             modifier = Modifier
@@ -174,6 +183,7 @@ private fun QueueRows(
     // drag the mirror order runs ahead of the engine's.
     val playingItemId = queue.getOrNull(currentIndex)?.id
     val mirrorCurrentIndex = reorder.items.indexOfFirst { it.id == playingItemId }
+    val placementSpec = lazyItemPlacementSpec()
 
     LazyColumn(
         modifier = Modifier.tvFocusGroupRestorer(),
@@ -184,11 +194,20 @@ private fun QueueRows(
             key = { _, item -> item.id },
             contentType = { _, _ -> QUEUE_ITEM_CONTENT_TYPE },
         ) { index, item ->
+            val isDragged = reorder.draggingItem == item
             AnimatedQueueItem(
+                // Neighbours glide into the vacated slot (ADR-0025 decision 9);
+                // the dragged row itself is exempt — its holder translation
+                // already compensates the slot change 1:1, and a placement
+                // animation on top would double-move it.
+                modifier = if (isDragged) Modifier else Modifier.animateItem(placementSpec = placementSpec),
                 index = index,
                 currentIndex = if (mirrorCurrentIndex >= 0) mirrorCurrentIndex else currentIndex,
                 item = item,
-                isDragging = dragStart?.first == item,
+                isDragging = isDragged,
+                anyDragActive = reorder.draggingItem != null,
+                dragTranslationY = { reorder.dragTranslation.value },
+                dragLiftProgress = { reorder.dragLift.value },
                 canMoveUp = index > 0,
                 canMoveDown = index < reorder.items.lastIndex,
                 onSelect = { onSelect(index) },
@@ -227,15 +246,19 @@ internal fun AnimatedQueueItem(
     currentIndex: Int,
     item: AudioQueueItem,
     isDragging: Boolean,
+    anyDragActive: Boolean = false,
+    dragTranslationY: () -> Float = { 0f },
+    dragLiftProgress: () -> Float = { 0f },
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    modifier: Modifier = Modifier,
     onSelect: () -> Unit,
     onRemove: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onMeasure: (heightPx: Int) -> Unit,
     onDragStart: () -> Unit,
-    onDrag: (deltaY: Float) -> Unit,
+    onDrag: (deltaY: Float) -> Boolean,
     onDragEnd: () -> Unit,
 ) {
     val moveUpLabel = stringResource(Res.string.audio_queue_move_up)
@@ -258,25 +281,28 @@ internal fun AnimatedQueueItem(
     )
 
     SwipeToDismissBox(
+        modifier = modifier,
         state = dismissState,
         backgroundContent = {
             val isError = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
                 dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        if (isError) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.surface,
+            // Only while a swipe is actually exposing this layer (V-46):
+            // the row foreground is transparent, so an always-composed
+            // background bled a pink trash icon through every row at rest.
+            if (isError) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(
+                        imageVector = Tabler.Outline.Trash,
+                        contentDescription = stringResource(Res.string.audio_queue_remove),
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                     )
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    imageVector = Tabler.Outline.Trash,
-                    contentDescription = stringResource(Res.string.audio_queue_remove),
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                }
             }
         },
         enableDismissFromStartToEnd = false,
@@ -284,8 +310,18 @@ internal fun AnimatedQueueItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // End inset so the drag grip never sits flush against (and
+                // visually clips at) the sheet edge (V-46).
+                .padding(end = 8.dp)
                 .onSizeChanged { onMeasure(it.height) }
-                .graphicsLayer { alpha = if (isDragging) 0.85f else 1f }
+                // The drag lift: finger-tracked translation + sibling dim
+                // (no shadow — this row is shadowless transparent chrome).
+                .reorderDragVisual(
+                    isActive = isDragging,
+                    anyActive = anyDragActive,
+                    dragTranslationY = dragTranslationY,
+                    dragLift = dragLiftProgress,
+                )
                 .semantics {
                     customActions = buildList {
                         if (canMoveUp) {
@@ -311,8 +347,8 @@ internal fun AnimatedQueueItem(
             // handle below — the buttons stay out of the way otherwise).
             AnimatedVisibility(
                 visible = rowHasFocus,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 Row {
                     QueueMoveButton(
@@ -329,46 +365,14 @@ internal fun AnimatedQueueItem(
                     )
                 }
             }
-            QueueDragHandle(
+            ReorderDragHandle(
+                contentDescription = stringResource(Res.string.audio_queue_reorder_handle),
                 isDragging = isDragging,
                 onDragStart = onDragStart,
                 onDrag = onDrag,
                 onDragEnd = onDragEnd,
             )
         }
-    }
-}
-
-/** The long-press drag handle (touch reorder), reusing the settings gesture. */
-@Composable
-private fun QueueDragHandle(
-    isDragging: Boolean,
-    onDragStart: () -> Unit,
-    onDrag: (deltaY: Float) -> Unit,
-    onDragEnd: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .pointerInput(Unit) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragStart() },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() },
-                ) { change, dragAmount ->
-                    change.consume()
-                    onDrag(dragAmount.y)
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Tabler.Outline.GripVertical,
-            contentDescription = stringResource(Res.string.audio_queue_reorder_handle),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                .copy(alpha = if (isDragging) 0.9f else 0.6f),
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 
@@ -383,7 +387,7 @@ private fun QueueMoveButton(
     Box(
         modifier = Modifier
             .size(32.dp)
-            .clip(ShapeCache.smoothPill)
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smoothPill))
             .background(
                 if (enabled) MaterialTheme.colorScheme.surfaceVariant
                 else MaterialTheme.colorScheme.surface,
@@ -416,7 +420,7 @@ private fun QueueItemContent(
         modifier = modifier
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )
@@ -466,10 +470,20 @@ private fun QueueItemContent(
  */
 @Composable
 private fun RadioChip(onStopRadio: () -> Unit) {
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    val radioShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)
     Row(
         modifier = Modifier
-            .clip(ShapeCache.smoothPill)
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clip(radioShape)
+            .background(
+                if (flatPanels) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+            )
+            .appearanceBorder(appearance.panelHairline(), radioShape)
             .clickable(onClick = onStopRadio)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -478,13 +492,21 @@ private fun RadioChip(onStopRadio: () -> Unit) {
         Icon(
             imageVector = Tabler.Outline.Radio,
             contentDescription = stringResource(Res.string.audio_queue_radio_stop),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = if (flatPanels) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
             modifier = Modifier.size(14.dp),
         )
         Text(
             stringResource(Res.string.audio_queue_radio),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = if (flatPanels) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
         )
     }
 }

@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.music.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -43,11 +47,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.User
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun ArtistCard(
@@ -59,13 +66,13 @@ fun ArtistCard(
 ) {
     val isTv = LocalTvMode.current
     val reducedMotion = LocalReducedMotion.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     // Expressive spring-based scale animation
     val baseScale by animateFloatAsState(
-        targetValue = if (isPressed) AnimationTokens.CardPressScale else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "artistCardScale",
     )
@@ -82,7 +89,7 @@ fun ArtistCard(
 
     // Shape morphing animation for the ring
     val ringMorphScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.05f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.PressExpandScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ringMorph"
     )
@@ -111,7 +118,7 @@ fun ArtistCard(
             initialValue = 0f,
             targetValue = if (isPressed) 360f else 0f,
             animationSpec = infiniteRepeatable(
-                animation = tween(6000, easing = LinearEasing),
+                animation = loopTweenSpec(LoopMotionTokens.ARTIST_CARD_DRIFT_MILLIS, LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "rotation"
@@ -120,7 +127,7 @@ fun ArtistCard(
             initialValue = 2.dp.value,
             targetValue = 3.5.dp.value,
             animationSpec = infiniteRepeatable(
-                animation = tween(2000, easing = FancyTransitionEasing),
+                animation = loopTweenSpec(LoopMotionTokens.ARTIST_CARD_PULSE_MILLIS, FancyTransitionEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "pulse"
@@ -193,11 +200,12 @@ fun ArtistCard(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 MediaImage(
                     url = imageUrl,
                     contentDescription = name,
                     blurHash = blurHash,
+                    placeholderIcon = Tabler.Outline.User,
                     size = rowCardDecodeSize(width = 360, aspectRatio = 1f),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

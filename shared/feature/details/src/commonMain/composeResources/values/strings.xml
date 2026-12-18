@@ -87,6 +87,11 @@
     <string name="detail_cd_expand">Expand</string>
     <string name="detail_cd_sort_oldest_first">Sort oldest first</string>
     <string name="detail_cd_sort_newest_first">Sort newest first</string>
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
     <string name="detail_cd_hide_up_next">Hide Up Next section</string>
 
     <!-- ── Episode / season card labels ─────────────────────────────────── -->
@@ -118,6 +123,8 @@
     <string name="detail_download_series_arm_hint">Arm this series without downloading episodes. New episodes follow your auto-download setting.</string>
     <string name="detail_download_series_arm_action">Arm</string>
     <string name="detail_download_series_armed">Series armed — new episodes will follow your auto-download setting.</string>
+    <string name="detail_download_series_armed_short">Armed</string>
+    <string name="detail_seerr_section_error_title">Seerr sections could not be loaded</string>
     <string name="detail_option_hide_from_next_up">Hide from Next Up</string>
     <string name="detail_option_hide_from_continue_watching">Hide from Continue Watching</string>
     <string name="detail_option_show_in_next_up">Show in Next Up</string>
@@ -385,6 +392,14 @@
     <string name="detail_link_imdb" translatable="false">IMDb</string>
     <string name="detail_link_tvdb" translatable="false">TVDB</string>
 
+    <!-- External-rating chip content descriptions: the chips are icon-only
+         (source glyph + score), so the source name + score rides the
+         screen-reader label. %1$s is the rendered score ("18%", "6.5"). -->
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes critics %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes audience %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb rating %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB rating %1$s</string>
+
     <!-- ── Release-type icons (TalkBack) ───────────────────────────────── -->
     <string name="detail_cd_release_theatrical">Theatrical Release</string>
     <string name="detail_cd_release_digital">Digital Release</string>
@@ -638,7 +653,6 @@
     <string name="detail_header_release_physical">Physical · %1$s</string>
     <string name="detail_header_air_next">Next air · %1$s</string>
     <string name="detail_header_air_last">Last air · %1$s</string>
-    <string name="detail_header_audio_language_format">Audio · %1$s</string>
     <string name="detail_elsewhere_title">Where to Watch</string>
     <string name="detail_elsewhere_search_country">Search country code (e.g. US, GB, DE)</string>
     <string name="detail_elsewhere_open_justwatch">View on TMDB</string>
@@ -651,6 +665,8 @@
     <string name="detail_option_search_releases">Search releases…</string>
     <string name="detail_season_search_releases">Search releases…</string>
     <string name="detail_arr_grab_sent">Grab sent for \"%1$s\"</string>
+    <string name="detail_arr_grab_failed">Couldn\'t grab that release. Try again.</string>
+    <string name="detail_arr_grab_cache_expired">Those search results expired on the server. Search again, then grab.</string>
     <string name="detail_arr_added">Added \"%1$s\" to %2$s</string>
     <string name="detail_arr_add_failed">Couldn\'t add to *arr.</string>
     <string name="detail_arr_no_servers">No *arr server configured.</string>
@@ -697,6 +713,7 @@
     <string name="detail_option_spoiler_guard_pending">Spoiler Guard (pending)</string>
     <string name="detail_option_hide_everywhere">Hide everywhere</string>
     <string name="detail_option_unhide_everywhere">Unhide everywhere</string>
+    <string name="detail_option_visibility">Visibility</string>
     <string name="detail_msg_hidden_everywhere">Hidden everywhere</string>
     <string name="detail_msg_unhidden_everywhere">Visible again</string>
     <string name="detail_hidden_confirm_title">Hide this title?</string>
@@ -705,6 +722,7 @@
     <string name="detail_option_video_bookmarks">Video bookmarks</string>
     <string name="video_bookmarks_title">Video bookmarks</string>
     <string name="video_bookmarks_empty">No bookmarks yet. Add one from the player overflow menu while watching.</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
     <string name="video_bookmarks_search_hint">Search bookmarks</string>
     <string name="video_bookmarks_tab_movies">Movies</string>
     <string name="video_bookmarks_tab_series">Series</string>
@@ -735,7 +753,8 @@
     <string name="detail_household_body_hint">Share what you thought (optional)</string>
     <string name="detail_household_save">Save</string>
     <string name="detail_household_cancel">Cancel</string>
-    <string name="detail_arr_downloading_percent">Downloading %1$d%%</string>
+    <string name="detail_arr_downloading_percent">Downloading %1$d%2$s</string>
+    <string name="detail_arr_downloading_time_left">%1$s left</string>
     <string name="detail_content_warnings_title">Content warnings</string>
     <string name="detail_dtdd_track_triggers">Track triggers</string>
     <string name="detail_dtdd_not_reported">%1$s: not reported</string>

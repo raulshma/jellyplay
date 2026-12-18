@@ -19,17 +19,82 @@ import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagLayout
-import com.raulshma.jellyplay.core.model.MediaTagSpacing
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.effectiveFor
 import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.image.wideCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
+
+/**
+ * Picks the URL that [WideMediaCard] actually displays (and caches in Coil's
+ * memory cache) for the tap-time [SharedArtworkHandoff]:
+ * - Local file paths and items with a server backdrop tag load [backdropUrl].
+ * - Online items without a backdrop tag (e.g. Jellyfin episodes, whose
+ *   `/Backdrop` URL 404s and falls back to the episode's 16:9 Primary still)
+ *   land on [imageUrl], so the handoff matches the cached fallback bitmap.
+ */
+internal fun wideCardHandoffUrl(
+    item: MediaItem,
+    backdropUrl: String,
+    imageUrl: String,
+): String = when {
+    backdropUrl.isBlank() -> imageUrl
+    item.imageTags.backdrop != null -> backdropUrl
+    !backdropUrl.startsWith("http", ignoreCase = true) || imageUrl.isBlank() -> backdropUrl
+    else -> imageUrl
+}
+
+/**
+ * Fallback chain for the card's primary request when the card displays
+ * [wideCardHandoffUrl] directly: the image fallback only rides along when
+ * the primary is still the backdrop URL (tagged items keep today's
+ * backdrop→primary chain). Untagged remote items (episodes) display their
+ * Primary still, so the backdrop URL — a guaranteed 404 whose error hop
+ * delayed the bitmap on the pop journey's fresh recomposition — never
+ * enters the chain.
+ */
+internal fun wideCardFallbackUrls(
+    backdropUrl: String,
+    imageUrl: String,
+    handoffUrl: String,
+): List<String> = when {
+    handoffUrl != backdropUrl -> emptyList()
+    imageUrl.isNotBlank() -> listOf(imageUrl)
+    else -> emptyList()
+}
+
+/**
+ * Returns `true` when [WideMediaCard] and Media Detail's [DetailBackdrop]
+ * display the same unblurred artwork so the tap-time [SharedArtworkHandoff]
+ * cache entry can warm the detail hero's first frame safely:
+ * - Books render a blurred or portrait-crop cover in detail.
+ * - Local file backdrops (`backdropUrl` non-blank and non-HTTP) match
+ *   `DetailAssets.backdropPath` verbatim.
+ * - Online items match only when the item does not defer its detail backdrop
+ *   to a parent series (`EPISODE`/`SEASON` with a `seriesId`) AND carries its
+ *   own backdrop tag (`imageTags.backdrop != null`).
+ */
+internal fun wideCardMatchesDetailBackdrop(
+    item: MediaItem,
+    backdropUrl: String,
+): Boolean {
+    if (item.mediaType == MediaType.BOOK) return false
+    if (backdropUrl.isBlank()) return false
+    val isLocalFile = !backdropUrl.startsWith("http", ignoreCase = true)
+    if (isLocalFile) return true
+    val usesParentSeriesBackdrop =
+        (item.mediaType == MediaType.EPISODE || item.mediaType == MediaType.SEASON) &&
+            !item.seriesId.isNullOrBlank()
+    if (usesParentSeriesBackdrop) return false
+    return item.imageTags.backdrop != null
+}
 
 /**
  * Wide (16:9 landscape) media card for Home continue-watching / next-up rows.
@@ -66,6 +131,7 @@ fun WideMediaCard(
     clipToShape: Boolean = false,
     bookProgressFractionOverride: Float? = null,
     trickplayPeek: TrickplayPeekTile? = null,
+    sharedElementKey: String = "backdrop_${item.id}",
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -118,8 +184,26 @@ fun WideMediaCard(
         remember(item, controller) { { controller.show(item) } }
     }
 
+    val wideDecodeSize = wideCardDecodeSize(adaptiveInfo, isTv)
+    val handoffUrl = remember(item.imageTags.backdrop, backdropUrl, imageUrl) {
+        wideCardHandoffUrl(item = item, backdropUrl = backdropUrl, imageUrl = imageUrl)
+    }
+
+    val fallbackUrls = remember(backdropUrl, imageUrl, handoffUrl) {
+        wideCardFallbackUrls(backdropUrl, imageUrl, handoffUrl)
+    }
+    val key = sharedElementKey.takeIf { artworkTransitionsEnabled() }
+    val artwork = rememberCardArtwork(item.id, key, handoffUrl, fallbackUrls)
     MediaCardScaffold(
-        onClick = onClick,
+        onClick = {
+            artwork.handOff(
+                wideDecodeSize, item, SharedArtworkHandoff.Target.BACKDROP,
+                matchesBackdrop = wideCardMatchesDetailBackdrop(item, backdropUrl),
+            )
+            onClick()
+        },
+        sharedElementKey = artwork.activeKey(),
+        crossfadeSharedArtwork = true,
         image = { imageModifier ->
             // One render pipeline for online and offline cards alike: the
             // backdrop fills the 16:9 frame (Crop) and falls back to the
@@ -132,18 +216,22 @@ fun WideMediaCard(
             // a fitted image instead of the online full-bleed — removed for
             // offline/online parity.)
             MediaImage(
-                url = backdropUrl,
-                fallbackUrls = remember(imageUrl) { if (imageUrl.isNotBlank()) listOf(imageUrl) else emptyList() },
+                // Display the handoff URL directly (see wideCardHandoffUrl):
+                // untagged episodes load their Primary still as the PRIMARY
+                // request instead of error-hopping through the 404 backdrop
+                // URL — the hop left the BlurHash stretched across the
+                // full-width morph rect for the pop journey's first frames,
+                // after Home's fresh recomposition reset this painter.
+                url = handoffUrl,
+                fallbackUrls = fallbackUrls,
                 contentDescription = item.name,
                 blurHash = item.blurHashes.backdrop,
+                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,
-                // Aspect-correct decode bounds shared with DetailBackdrop's
-                // placeholderMemoryCacheKey handoff (wideCardDecodeSize, ~2×
-                // density of the tier's base wide-card width): without a
-                // shared key the detail backdrop drops to blurHash on tap.
-                size = wideCardDecodeSize(adaptiveInfo, isTv),
+                size = wideDecodeSize,
             )
         },
         title = title,
@@ -192,35 +280,16 @@ fun WideMediaCard(
                 }
                 QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
                 if (mediaTagsInTopLeftStack) {
-                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = backdropUrl)
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = backdropUrl, dedupeCommunityRating = true)
                 }
             }
             if (mediaTagsActive && !mediaTagsInTopLeftStack) {
-                val edgePad = when (mediaTagConfig.edgeSpacing) {
-                    MediaTagSpacing.TIGHT -> 4.dp
-                    MediaTagSpacing.DEFAULT -> 6.dp
-                    MediaTagSpacing.ROOMY -> 10.dp
-                }
-                val anchorAlignment = when (mediaTagConfig.anchor) {
-                    MediaTagAnchor.TOP_START -> Alignment.TopStart
-                    MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
-                    MediaTagAnchor.TOP_END -> Alignment.TopEnd
-                    MediaTagAnchor.CENTER_START -> Alignment.CenterStart
-                    MediaTagAnchor.CENTER -> Alignment.Center
-                    MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
-                    MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
-                    MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
-                    MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
-                }
                 MediaTagOverlay(
                     item = item,
                     surface = MediaCardSurface.GRID,
                     imageUrl = backdropUrl,
-                    modifier = when (mediaTagLayout) {
-                        MediaTagLayout.BANDS -> Modifier.matchParentSize()
-                        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
-                        else -> Modifier.align(anchorAlignment).padding(edgePad)
-                    },
+                    dedupeCommunityRating = true,
+                    modifier = mediaTagOverlayPlacement(mediaTagConfig, mediaTagLayout),
                 )
             }
         },

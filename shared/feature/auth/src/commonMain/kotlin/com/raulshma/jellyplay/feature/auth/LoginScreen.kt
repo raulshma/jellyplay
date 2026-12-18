@@ -1,9 +1,14 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -183,6 +188,7 @@ fun LoginScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // Branding splash: the configured splash image
@@ -257,6 +263,7 @@ fun LoginScreen(
                     expandFrom = Alignment.Top,
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top)
             ) {
                 Surface(
                     shape = ShapeCache.smooth16,
@@ -292,6 +299,7 @@ fun LoginScreen(
                     expandFrom = Alignment.Top,
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top)
             ) {
                 PublicUserStrip(
                     serverAddress = serverAddress,
@@ -309,6 +317,7 @@ fun LoginScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
                 OutlinedTextField(
                     value = username,
@@ -335,6 +344,7 @@ fun LoginScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
                 PasswordTextField(
                     value = password,
@@ -358,6 +368,7 @@ fun LoginScreen(
                 AnimatedVisibility(
                     visible = error != null,
                     enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -381,8 +392,9 @@ fun LoginScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
-                val signInFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                val signInFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 Button(
                     onClick = { submit() },
                     enabled = !isLoggingIn,
@@ -408,8 +420,9 @@ fun LoginScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
-                val quickConnectFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                val quickConnectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 OutlinedButton(
                     onClick = onQuickConnect,
                     enabled = !isLoggingIn,

@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.admin.catchup
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,10 +158,16 @@ fun AdminCatchUpScreen(
             }
             if (state.entries.isEmpty()) {
                 item(key = "cu-empty") {
-                    Text(
-                        text = stringResource(Res.string.admin_catchup_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.admin_catchup_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
             items(state.entries, key = { "ce-${it.id}" }) { entry ->

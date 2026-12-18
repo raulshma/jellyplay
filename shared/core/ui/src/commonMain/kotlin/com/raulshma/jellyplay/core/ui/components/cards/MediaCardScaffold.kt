@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,11 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,12 +38,14 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_play
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
-import com.raulshma.jellyplay.core.designsystem.theme.rememberThemeCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
+import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
-import com.raulshma.jellyplay.core.ui.animation.hoverScale
+import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 
@@ -94,10 +97,30 @@ data class CardScrim(
 internal val DefaultCardScrimHeight = 60.dp
 
 /**
+ * The one poster-corner resolver shared by the card scaffold and the detail
+ * destinations (portrait hero poster, landscape rail poster): customized
+ * corners drive the bundle's medium slot / card fallback everywhere;
+ * uncustomized rows keep the (possibly home-pref-overridden) card shape.
+ * Both sides of the card → detail morph must clip with the SAME shape or
+ * the corner radius snaps at landing (the morph interpolates bounds, not
+ * the clip shape) — device pass 2026-12-14 finding 1's polish list.
+ */
+@Composable
+fun rememberCardPosterShape(): Shape {
+    val appearance = LocalThemeAppearance.current
+    return if (appearance.corners.customized) {
+        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    } else {
+        LocalCardShape.current
+            ?: appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    }
+}
+
+/**
  * The deep module behind the media-card family.
  *
  * Owns the card scaffold that every poster/wide card re-implemented by hand:
- * the [Card] container, the themed border ([ThemeVariant.cardBorder]), the
+ * the [Card] container, the themed border ([cardBorder]), the
  * bottom scrim, the shared-element transition wiring, the play affordance,
  * the progress bar, and the Column layout (image + title + footer). The
  * interaction chrome itself — focus + press feedback, combined click, the
@@ -140,6 +163,7 @@ fun MediaCardScaffold(
     cardWidth: Dp? = null,
     play: PlayAffordance? = null,
     sharedElementKey: String? = null,
+    crossfadeSharedArtwork: Boolean = false,
     scrim: CardScrim? = null,
     border: AnimatedCardBorder? = null,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -155,10 +179,18 @@ fun MediaCardScaffold(
     // the shared layer; this scaffold is one of its layouts.
     val chrome = rememberCardChrome(previewFactory = previewFactory)
     val focusScale = chrome.focus.scale
-    val themeVariant = LocalThemeVariant.current
-    // The shape override (the home screen's card-radius pref) wins; the
-    // default null renders the shipped smooth-12.
-    val cardShape = LocalCardShape.current ?: ShapeCache.smooth12
+    val hoverScale = if (isTv) null else rememberHoverScale(chrome.interactionSource)
+    val appearance = LocalThemeAppearance.current
+    // The shape override (the home screen's card-radius pref) wins — unless
+    // the user customized corner radii in Appearance advanced customization:
+    // that explicit config outranks the older home pref, so the scaffold
+    // renders the bundle's poster corner (its medium slot / card fallback,
+    // which the bundle fold keeps in step). Default null renders the row's
+    // poster corner — Expressive's rounded-md (16dp) via its card fallback,
+    // Minimal's T3 rounded-lg (8dp) on the shape scale, smooth-12 elsewhere.
+    // Resolved through [rememberCardPosterShape] so the detail-side posters
+    // clip identically (no corner snap at morph landing).
+    val cardShape = rememberCardPosterShape()
 
     // Anti-spoiler: the scaffold owns the card's progress surfaces (the
     // bottom bar AND the play ring's arc), so it owns the suppression gate —
@@ -168,37 +200,23 @@ fun MediaCardScaffold(
     val spoilerSafe = remember(cardPrefs) { spoilerSafeCardState(cardPrefs) }
     val effectiveShowProgress = showProgress && spoilerSafe.showProgress
 
-    // Shared-element transition: wrap the image when a key and both scopes are
-    // present. Only PosterCard participates today; Wide/Seerr gain it for free
-    // when a caller passes a sharedElementKey.
-    val sharedTransitionScope = LocalSharedTransitionScope.current
-    val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
-    val canShareElement = sharedElementKey != null &&
-        sharedTransitionScope != null &&
-        animatedVisibilityScope != null
-    @OptIn(ExperimentalSharedTransitionApi::class)
-    val sharedImageModifier = if (canShareElement) {
-        with(sharedTransitionScope) {
-            Modifier.sharedElement(
-                rememberSharedContentState(key = sharedElementKey),
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-        }
-    } else {
-        Modifier
-    }
+    // Parent clips do not apply in the transition overlay.
+    val sharedImageModifier = rememberSharedElementModifier(
+        key = sharedElementKey,
+        crossfade = crossfadeSharedArtwork,
+        overlayShape = cardShape,
+    )
 
     val imageModifier = Modifier
-        .fillMaxWidth()
-        .aspectRatio(aspectRatio)
         .then(sharedImageModifier)
+        .fillMaxSize()
 
     // Flat-cards mode removes the themed outline stroke entirely — the media
     // cards are already elevation-0, so the border IS their depth cue.
     val resolvedBorder = if (com.raulshma.jellyplay.core.ui.components.LocalFlatCards.current) {
         null
     } else {
-        border?.stroke ?: rememberThemeCardBorder(themeVariant)
+        border?.stroke ?: appearance.rememberCardBorder()
     }
     val borderAlpha = border?.alpha
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -215,15 +233,12 @@ fun MediaCardScaffold(
                 .fillMaxWidth()
                 .then(chrome.focus.modifier)
                 .then(chrome.peek?.boundsModifier ?: Modifier)
-                .then(chrome.pressScale)
-                // Desktop hover affordance — the mouse-first counterpart to
-                // pressScale (touch never produces hover, so phones are
-                // unaffected; reduced motion flattens it to 1f).
-                .then(if (!isTv) Modifier.hoverScale(interactionSource = chrome.interactionSource) else Modifier)
+                // All three scales share the same bounds and center pivot.
+                // Read the animations in the layer block, never in composition.
                 .graphicsLayer {
-                    scaleX = focusScale
-                    scaleY = focusScale
-                    shadowElevation = 0f
+                    val scale = chrome.pressScaleState.value * (hoverScale?.value ?: 1f) * focusScale
+                    scaleX = scale
+                    scaleY = scale
                     clip = clipToShape
                     shape = cardShape
                 }
@@ -240,7 +255,11 @@ fun MediaCardScaffold(
             border = if (borderAlpha != null) null else resolvedBorder,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
-            Box {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspectRatio),
+            ) {
                 image(imageModifier)
 
                 Box(
@@ -275,7 +294,11 @@ fun MediaCardScaffold(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            // Inset from the card corners (V-17): flush at the
+                            // bottom edge, the shape clip ate the bar's ends
+                            // into a clipped hairline at the radius.
+                            .padding(start = 6.dp, end = 6.dp, bottom = 3.dp),
                     ) {
                         if (progressStyle == com.raulshma.jellyplay.core.model.HomeCwProgressStyle.PERCENT) {
                             Text(
@@ -306,7 +329,13 @@ fun MediaCardScaffold(
         ) {
             Text(
                 text = title,
-                style = if (isTv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                style = if (isTv) {
+                    MaterialTheme.typography.bodyMedium
+                } else {
+                    // Expressive: title-sm (14/20 semibold). Minimal: T3's
+                    // 14/20 row title at Medium. Else body-sm.
+                    appearance.cardTitleStyle(MaterialTheme.typography.bodySmall)
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = titleColor,

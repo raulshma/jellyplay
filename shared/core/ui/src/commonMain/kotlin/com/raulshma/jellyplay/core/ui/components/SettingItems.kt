@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.highlightPulseSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -46,10 +50,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronRight
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
@@ -64,7 +74,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
  * detail) can reuse the same focus/press-scale/bring-into-view/marquee machinery instead of
  * hand-rolling `ListItem` + `.clickable` rows that are invisible to the D-pad.
  *
- * Each item self-manages its own [FocusRequester] + [rememberTvFocusState] (focusedScale = 1.01f)
+ * Each item self-manages its own [FocusRequester] + [rememberTvFocusState] (focusedScale = AnimationTokens.TvFocusScaleRow)
  * + [tvFocusIndicator]; callers do NOT pass focus modifiers. Pass `highlighted = true` to grab
  * focus and scroll the item into view (used by deep-link/highlight flows).
  */
@@ -89,14 +99,7 @@ private fun rememberHighlightGlow(highlighted: Boolean): Float {
             highlightProgress.snapTo(1f)
             highlightProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = keyframes {
-                    durationMillis = 2500
-                    1f at 0 using FastOutSlowInEasing
-                    0.65f at 600 using FastOutSlowInEasing
-                    0.9f at 1200 using FastOutSlowInEasing
-                    0.4f at 1800 using FastOutSlowInEasing
-                    0f at 2500
-                }
+                animationSpec = highlightPulseSpec()
             )
         } else if (!highlighted) {
             hasAnimatedHighlight = false
@@ -110,6 +113,7 @@ private fun rememberHighlightGlow(highlighted: Boolean): Float {
  * The shadow + background + border modifiers that visualize [rememberHighlightGlow]'s alpha.
  * Pass the glow alpha and the clip [shape]; returns [Modifier] (identity when `glowAlpha <= 0f`).
  */
+@Composable
 private fun Modifier.highlightGlow(glowAlpha: Float, shape: androidx.compose.ui.graphics.Shape, primaryColor: Color): Modifier =
     this
         .then(
@@ -130,10 +134,14 @@ private fun Modifier.highlightGlow(glowAlpha: Float, shape: androidx.compose.ui.
         )
         .then(
             if (glowAlpha > 0f) {
-                Modifier.border(
-                    width = 2.dp,
-                    color = primaryColor.copy(alpha = glowAlpha),
-                    shape = shape,
+                Modifier.appearanceBorder(
+                    LocalThemeAppearance.current.bundleBorder(
+                        androidx.compose.foundation.BorderStroke(
+                            width = 2.dp,
+                            color = primaryColor.copy(alpha = glowAlpha),
+                        ),
+                    ),
+                    shape,
                 )
             } else Modifier
         )
@@ -174,14 +182,13 @@ fun SettingListItem(
     highlighted: Boolean = false,
     modifier: Modifier = Modifier,
     showChevron: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     // Inside a SettingsItemList, pick up the auto-incrementing index and the
     // caller-supplied total so call sites stop passing index/count by hand.
-    val listIndex = LocalSettingsItemIndex.current
-    val resolvedIndex = listIndex?.value ?: index
-    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
-    if (listIndex != null) listIndex.intValue += 1
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (LocalSettingsItemIndex.current != null) LocalSettingsItemCount.current else count
     SettingListItemImpl(
         icon = icon,
         title = title,
@@ -193,6 +200,7 @@ fun SettingListItem(
         highlighted = highlighted,
         modifier = modifier,
         showChevron = showChevron,
+        enabled = enabled,
         onClick = onClick,
     )
 }
@@ -210,19 +218,28 @@ private fun SettingListItemImpl(
     highlighted: Boolean,
     modifier: Modifier,
     showChevron: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Destructive rows keep the error family on the headline, icon and
+    // subtitle: alpha-blended error ink measured under AA, so the signal is
+    // carried at full strength instead of being dropped. Disabled rows dim
+    // every ink equally so a greyed row reads as inert (the Theme leaf's
+    // dark-locked mode row).
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurface
-    val supportingColor = if (isDestructive) MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+    val supportingColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurfaceVariant
     val iconColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurfaceVariant
+    val disabledAlpha = if (enabled) 1f else 0.5f
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val appearance = LocalThemeAppearance.current
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
+    val panelStroke = appearance.panelHairline()
 
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -248,7 +265,7 @@ private fun SettingListItemImpl(
                 text = title,
                 style = LocalListDensity.current.headlineStyle,
                 fontWeight = FontWeight.Medium,
-                color = headlineColor,
+                color = headlineColor.copy(alpha = disabledAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.enableMarqueeOnFocus(focused = tvFocusState.isFocused),
@@ -265,7 +282,10 @@ private fun SettingListItemImpl(
                     text = subtitle,
                     collapsedMaxLines = 2,
                     style = MaterialTheme.typography.bodySmall,
-                    color = supportingColor,
+                    color = supportingColor.copy(alpha = disabledAlpha),
+                    // Neutral toggle (V-54): the primary-lavender default
+                    // dotted every long subtitle with a colored link.
+                    toggleColor = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -273,7 +293,7 @@ private fun SettingListItemImpl(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconColor,
+                tint = iconColor.copy(alpha = disabledAlpha),
                 modifier = Modifier.size(22.dp),
             )
         },
@@ -285,8 +305,8 @@ private fun SettingListItemImpl(
                 if (trailingText != null) {
                     Text(
                         text = trailingText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = appearance.monoStyleOr(MaterialTheme.typography.labelMedium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = disabledAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // The trailing slot is a value chip, not a second text
@@ -304,7 +324,7 @@ private fun SettingListItemImpl(
                     Icon(
                         Tabler.Outline.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = disabledAlpha),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -324,12 +344,15 @@ private fun SettingListItemImpl(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )
             .highlightGlow(glowAlpha, shape, primaryColor)
-            .lightModeHairlineBorder(shape)
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .focusRequester(focusRequester)
             .bringIntoViewRequester(bringIntoViewRequester)
             .then(tvFocusState.focusModifier)
@@ -337,6 +360,7 @@ private fun SettingListItemImpl(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 onClick = onClick,
             ),
     )
@@ -357,10 +381,8 @@ fun SettingToggleItem(
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)? = null,
 ) {
-    val listIndex = LocalSettingsItemIndex.current
-    val resolvedIndex = listIndex?.value ?: index
-    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
-    if (listIndex != null) listIndex.intValue += 1
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (LocalSettingsItemIndex.current != null) LocalSettingsItemCount.current else count
     SettingToggleItemImpl(
         icon = icon,
         title = title,
@@ -391,12 +413,14 @@ private fun SettingToggleItemImpl(
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)?,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
+    // Icon does NOT tint on check (V-56): the Switch already carries the
+    // state; a lavender icon encoded it a second time, inconsistently
+    // with the non-toggle rows beside it.
     val iconColor by animateColorAsState(
         targetValue = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        else if (checked) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "toggleIconColor",
@@ -404,7 +428,9 @@ private fun SettingToggleItemImpl(
     val headlineColor = if (!enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     else MaterialTheme.colorScheme.onSurface
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val appearance = LocalThemeAppearance.current
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
+    val panelStroke = appearance.panelHairline()
 
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -448,6 +474,7 @@ private fun SettingToggleItemImpl(
                     collapsedMaxLines = 2,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    toggleColor = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -464,6 +491,10 @@ private fun SettingToggleItemImpl(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
+                // Stronger OFF state (V-56): the default unchecked track/
+                // thumb nearly vanished on dark grouped containers. The one
+                // resolver owns the triple so no call site can drift.
+                colors = settingsSwitchColors(),
             )
         },
         colors = ListItemDefaults.colors(
@@ -480,12 +511,15 @@ private fun SettingToggleItemImpl(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )
             .highlightGlow(glowAlpha, shape, primaryColor)
-            .lightModeHairlineBorder(shape)
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .focusRequester(focusRequester)
             .bringIntoViewRequester(bringIntoViewRequester)
             .then(tvFocusState.focusModifier)

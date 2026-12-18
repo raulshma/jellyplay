@@ -23,6 +23,7 @@
     <string name="core_action_play">Play</string>
     <string name="core_action_mark_watched">Mark as watched</string>
     <string name="core_action_mark_unwatched">Mark as unwatched</string>
+    <string name="core_unwatched_count">%1$d unwatched</string>
     <string name="core_action_download">Download</string>
     <string name="core_action_add_to_playlist">Add to playlist</string>
     <string name="core_action_favorite">Add to favorites</string>
@@ -133,6 +134,8 @@
     <string name="core_ui_seerr_collection_status_available">Available</string>
     <string name="core_ui_seerr_collection_status_pending">Pending</string>
     <string name="core_ui_seerr_collection_status_processing">Processing</string>
+    <string name="core_ui_seerr_collection_status_requested">Requested</string>
+    <string name="core_ui_seerr_upcoming">Upcoming</string>
 
     <!-- core/ui issue thread (Seerr issues) -->
     <string name="core_ui_seerr_issue_status_open">Open</string>
@@ -293,6 +296,7 @@
     <string name="detail_no_episodes_available">No episodes available</string>
     <string name="detail_downloaded_status">Downloaded</string>
     <string name="detail_queuing">Queuing…</string>
+    <string name="download_sheet_auto_download">Auto-download</string>
     <string name="download_sheet_new_episodes">New episodes:</string>
     <string name="download_sheet_policy_default">Default</string>
     <string name="download_sheet_policy_instant">Instant</string>
@@ -560,6 +564,7 @@
     <string name="releaseSearch_grab_message">Send "%1$s" to the download client?</string>
     <string name="releaseSearch_grab_rejected_message">"%1$s" was rejected: %2$s. Grab anyway?</string>
     <string name="releaseSearch_grab_sent">Grab sent for "%1$s"</string>
+    <string name="releaseSearch_dismiss_error">Dismiss error</string>
     <string name="releaseSearch_history_grabbed">Previously grabbed</string>
     <string name="releaseSearch_history_failed">Previously failed</string>
     <string name="releaseSearch_full_season">Full season</string>

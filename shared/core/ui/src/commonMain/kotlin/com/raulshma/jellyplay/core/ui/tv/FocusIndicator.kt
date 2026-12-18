@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.core.ui.tv
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -126,7 +130,7 @@ private fun rememberTvFocusStateImpl(
                 initialValue = 1f,
                 targetValue = 0.65f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.FOCUS_BREATHING_MILLIS, FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "breathingAlpha$labelSuffix"
@@ -185,6 +189,15 @@ fun Modifier.tvFocusIndicator(
     shape: Shape = RectangleShape,
     color: Color? = null,
 ): Modifier {
+    // Touch and desktop use only a border. Keep the keyboard focus listener
+    // in place, but build the border only while it has a visible stroke.
+    val isTv = LocalTvMode.current
+    if (!isTv) {
+        val hasStroke by remember(focusState.borderWidthProvider) {
+            derivedStateOf { focusState.borderWidthProvider() > 0.dp }
+        }
+        if (!hasStroke) return this
+    }
     val glowColor = color ?: MaterialTheme.colorScheme.primary
     val borderColor = color ?: MaterialTheme.colorScheme.primary
     val focusShape = shape
@@ -192,14 +205,16 @@ fun Modifier.tvFocusIndicator(
     val spotColor = glowColor.copy(alpha = TvFocusDefaults.GlowSpotAlpha)
     val borderCache = remember { FocusBorderCache() }
 
-    return this
-        .graphicsLayer {
+    val base = if (isTv) {
+        graphicsLayer {
             alpha = focusState.alphaProvider()
             this.shape = focusShape
             shadowElevation = focusState.glowElevationProvider().toPx()
             ambientShadowColor = ambientColor
             spotShadowColor = spotColor
         }
+    } else this
+    return base
         .drawWithCache {
             val borderWidthPx = focusState.borderWidthProvider().toPx()
             if (borderWidthPx <= 0f || size.minDimension <= 0f) {

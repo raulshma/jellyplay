@@ -8,8 +8,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_server_unre
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -29,6 +27,8 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.HeaderStatusSizeSpringSpec
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.ServerHealth
 import com.composables.icons.tabler.Tabler
@@ -84,11 +84,10 @@ fun HeaderStatusIndicator(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val sizeSpring = spring<IntSize>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMedium,
-    )
     val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    // The lively size spring yields to the scheme spec under suppression
+    // (the reduced scheme's spatial spec is snap, so nothing animates).
+    val sizeSpring = if (LocalReducedMotion.current) sizeSpec else HeaderStatusSizeSpringSpec
     val cdLoading = stringResource(Res.string.core_ui_cd_loading)
     val cdError = stringResource(Res.string.core_ui_cd_error)
     val cdLocal = stringResource(Res.string.core_ui_cd_local_network)
@@ -126,10 +125,13 @@ fun HeaderStatusIndicator(
                 Box(modifier = Modifier.size(0.dp))
             }
             is HeaderStatus.Loading -> {
-                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-                LoadingIndicator(
-                    modifier = Modifier.size(28.dp).padding(horizontal = 4.dp),
+                // Plain circular spinner (V-18): the morphing expressive
+                // LoadingIndicator read as an unidentified grey blob beside
+                // screen titles at this size.
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp).padding(horizontal = 2.dp),
                     color = tint,
+                    strokeWidth = 2.dp,
                 )
             }
             is HeaderStatus.Error -> {

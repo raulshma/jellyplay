@@ -59,10 +59,11 @@ import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.PagedAppendRung
 import com.raulshma.jellyplay.core.ui.components.PagedCollectionRung
 import com.raulshma.jellyplay.core.ui.components.pagedAppendRung
-import com.raulshma.jellyplay.core.ui.components.pagedCollectionRung
+import com.raulshma.jellyplay.core.ui.components.refreshSnapshot
 import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
@@ -87,6 +88,7 @@ import com.composables.icons.tabler.outline.MoodSmile
 import com.composables.icons.tabler.outline.Playlist
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Wand
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_failed_to_load_items
@@ -199,7 +201,12 @@ internal fun LibraryContentSection(
         // with existing items shows the pull-to-refresh indicator
         // above (via isRefreshing) and keeps the content visible —
         // the two must never render together.
-        when (pagedCollectionRung(pagedItems.loadState.refresh.toPagedRefreshPhase(), pagedItems.itemCount)) {
+        FadeThroughAnimatedContent(
+            targetState = pagedItems.loadState.refresh.refreshSnapshot(pagedItems.itemCount),
+            contentKey = { it.rung },
+            label = "libraryRung",
+        ) { snapshot ->
+        when (snapshot.rung) {
             PagedCollectionRung.InitialLoading -> {
                 DelayedLoadingScreen()
             }
@@ -207,7 +214,7 @@ internal fun LibraryContentSection(
             PagedCollectionRung.RefreshError -> {
                 ErrorScreen(
                     message = UserErrorMessages.resolve(
-                        (pagedItems.loadState.refresh as LoadState.Error).error,
+                        snapshot.error,
                         stringResource(Res.string.library_failed_to_load_items),
                     ),
                     onRetry = { pagedItems.retry() },
@@ -253,29 +260,45 @@ internal fun LibraryContentSection(
                     // renderer — the rung DECISIONS above already ride the
                     // shared chassis, pagedCollectionRung/PagedCollectionLadder):
                     // this body is not a plain grid. It swaps four view modes
-                    // through an AnimatedContent whose per-branch
-                    // AnimatedVisibilityScope drives the cards' shared-element
-                    // morphs, adds client-side grouped rendering (GroupBy),
-                    // keeps a per-mode scroll state, routes refresh through the
-                    // VM event channel (LibraryUiEvent.Refresh, not
-                    // LazyPagingItems.retry), uses a DelayedLoadingScreen
-                    // initial spinner, an empty state that carries the
-                    // clear-filters action, and a gradient append footer none
-                    // of the shared variants compose.
+                    // through an AnimatedContent, adds client-side grouped
+                    // rendering (GroupBy), keeps a per-mode scroll state,
+                    // routes refresh through the VM event channel
+                    // (LibraryUiEvent.Refresh, not LazyPagingItems.retry),
+                    // uses a DelayedLoadingScreen initial spinner, an empty
+                    // state that carries the clear-filters action, and a
+                    // gradient append footer none of the shared variants
+                    // compose.
                     // Drive the view-mode swap through AnimatedContent so each
-                    // branch receives its own AnimatedVisibilityScope. That scope
-                    // is published via LocalAnimatedVisibilityScope, letting the
-                    // cards' sharedElement("poster_${id}") modifiers morph bounds
-                    // continuously between GRID/THUMB/LIST/MASONRY instead of pop.
+                    // branch receives its own AnimatedVisibilityScope, published
+                    // via LocalAnimatedVisibilityScope. When the shell's nav
+                    // entry scope exists it takes precedence over this
+                    // switcher's scope (captured below) so the cards'
+                    // sharedElement("poster_${id}") modifiers pair with the
+                    // detail destination (decision 6) instead of only with
+                    // each other across GRID/THUMB/LIST/MASONRY.
                     // transitionSpec is not a @Composable scope, so read the motion
                     // tokens (reduced-motion flag + effect tween) here, then capture
                     // them in the spec lambda.
+                    //
+                    // Card → detail morphs (ADR-0025 decision 6) pair under the
+                    // NAV entry scope, not this switcher's scope: the entry
+                    // decorator in the shell provides the NavDisplay scope, and
+                    // it is captured HERE (above the AnimatedContent) and
+                    // re-provided inside, overriding `this` for descendants
+                    // whenever a nav scope exists. The switch then swaps
+                    // instantly while shared elements are live — a crossfade
+                    // would compose both modes' `poster_<id>` elements under
+                    // the one nav scope at once (duplicate-key territory) —
+                    // and keeps its fade in the perf-off/TV postures where no
+                    // element registers and the inner scope is inert anyway.
                     val reducedMotion = isReducedMotion()
                     val effectSpec = defaultEffectsTween()
+                    val navAnimatedVisibilityScope = LocalAnimatedVisibilityScope.current
+                    val sharedElementsLive = LocalSharedTransitionScope.current != null
                     AnimatedContent(
                         targetState = viewMode,
                         transitionSpec = {
-                            if (reducedMotion) {
+                            if (reducedMotion || (sharedElementsLive && navAnimatedVisibilityScope != null)) {
                                 EnterTransition.None togetherWith ExitTransition.None
                             } else {
                                 // A soft fade hands off the containers; the visible
@@ -287,9 +310,12 @@ internal fun LibraryContentSection(
                         label = "libraryViewMode",
                     ) { activeMode ->
                         // `this` is the AnimatedContentScope, which is an
-                        // AnimatedVisibilityScope — provide it to descendants.
+                        // AnimatedVisibilityScope — provide it to descendants
+                        // when no nav entry scope was provided above (previews,
+                        // unwired hosts); the nav scope wins when present so
+                        // card → detail morphs pair (see above).
                         CompositionLocalProvider(
-                            LocalAnimatedVisibilityScope provides this,
+                            LocalAnimatedVisibilityScope provides (navAnimatedVisibilityScope ?: this),
                         ) {
                             if (groupBy != GroupBy.NONE) {
                                 // Client-side grouped rendering (see GroupedLibraryContent):
@@ -357,6 +383,7 @@ internal fun LibraryContentSection(
                 } // close gridEntrance Box
             }
         }
+        }
 
         // Alphabet "jump to letter" rail. Jellyfin returns library items
         // sorted by SortName by default, so the first snapshot index where
@@ -393,7 +420,7 @@ internal fun LibraryContentSection(
             }
         }
         if (groupBy == GroupBy.NONE && jumpIndexByLetter.isNotEmpty()) {
-            val letters = remember(jumpIndexByLetter) { jumpIndexByLetter.keys.toList() }
+            val letters = remember(jumpIndexByLetter) { railDisplayLetters(jumpIndexByLetter) }
             AlphabetJumpRail(
                 letters = letters,
                 activeLetter = activeLetter,
@@ -409,7 +436,13 @@ internal fun LibraryContentSection(
                 },
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp),
+                    // Lifted clear of the floating nav (V-16): centered at
+                    // full height, the rail's tail slid UNDER the bottom
+                    // bar and its letters drew over the nav capsules.
+                    .padding(
+                        end = 8.dp,
+                        bottom = com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp,
+                    ),
             )
         }
 

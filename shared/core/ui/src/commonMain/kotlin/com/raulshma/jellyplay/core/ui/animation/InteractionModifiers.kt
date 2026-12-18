@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.animation
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.InteractionSource
@@ -7,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,6 +34,23 @@ fun pressScaleValueForLogic(
     isPressed -> defaultScale
     else -> 1f
 }
+
+/**
+ * Composable press-target fold: [pressScaleValueForLogic] gated on the
+ * full suppression fold ([isMotionSuppressed] — reduced posture OR
+ * INSTANT level, decision 17). The one spelling every hand-rolled
+ * `animateFloatAsState` press target uses, so an INSTANT-row user never
+ * gets an instant pop to the pressed scale.
+ */
+@Composable
+fun pressScaleTarget(
+    isPressed: Boolean,
+    defaultScale: Float = AnimationTokens.CardPressScale,
+): Float = pressScaleValueForLogic(
+    isPressed = isPressed,
+    reducedMotion = isMotionSuppressed(),
+    defaultScale = defaultScale,
+)
 
 /**
  * The ONE press-feedback modifier: scale (optionally alpha dim) via
@@ -59,7 +79,7 @@ fun Modifier.pressScale(
     defaultScale: Float = AnimationTokens.CardPressScale,
     spec: AnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec(),
     pressedAlpha: Float? = null,
-    reducedMotion: Boolean = isReducedMotion(),
+    reducedMotion: Boolean = isMotionSuppressed(),
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = pressScaleValueForLogic(
@@ -98,7 +118,7 @@ fun Modifier.pressScale(
 fun Modifier.focusScale(
     isFocused: Boolean,
     focusScale: Float = 1.05f,
-    reducedMotion: Boolean = isReducedMotion(),
+    reducedMotion: Boolean = isMotionSuppressed(),
 ): Modifier {
     val target = if (reducedMotion) 1f else if (isFocused) focusScale else 1f
     val animatedScale by animateFloatAsState(
@@ -115,24 +135,20 @@ fun Modifier.focusScale(
 /**
  * Desktop hover affordance: a small scale rise while the pointer hovers,
  * mirroring [pressScale]'s feedback for mouse-first surfaces. Hover
- * interactions never fire on touch, so the modifier is inert on phones/TV.
+ * interactions never fire on touch, so the scale stays at 1f on touch devices.
  * Flattens to 1f under reduced motion.
  */
 @Composable
-fun Modifier.hoverScale(
+internal fun rememberHoverScale(
     interactionSource: InteractionSource,
     hoverScale: Float = AnimationTokens.HoverScale,
-    reducedMotion: Boolean = isReducedMotion(),
-): Modifier {
+    reducedMotion: Boolean = isMotionSuppressed(),
+): State<Float> {
     val isHovered by interactionSource.collectIsHoveredAsState()
     val target = if (reducedMotion) 1f else if (isHovered) hoverScale else 1f
-    val animatedScale by animateFloatAsState(
+    return animateFloatAsState(
         targetValue = target,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "hoverScale",
     )
-    return this.graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
-    }
 }

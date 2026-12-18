@@ -54,6 +54,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
@@ -162,13 +163,25 @@ fun JellyPlayAnalyticsScreen(
             }
         },
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.gate == JellyPlayCapabilityState.Unavailable -> "unavailable"
+        else -> "content"
+    },
+    label = "analytics",
+) { extracted ->
+when (extracted) {
             // The gate face wins over the phase: while the gate is off no load
             // ever ran (the phase stays its unobserved initial).
-            state.gate == JellyPlayCapabilityState.Unavailable -> {
+            "unavailable" -> {
                 GatedOffState(modifier = Modifier.fillMaxSize())
             }
-            else -> when (val phase = state.loadPhase) {
+            else -> FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "analyticsPhase",
+            ) { phase ->
+            when (phase) {
                 AnalyticsLoadPhase.Loading -> {
                     ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 }
@@ -202,7 +215,9 @@ fun JellyPlayAnalyticsScreen(
                     focusRequester = listFocusRequester,
                 )
             }
+            }
         }
+}
     }
 }
 
@@ -224,14 +239,24 @@ private fun DashboardFace(
     onLoadMore: () -> Unit,
     focusRequester: FocusRequester,
 ) {
-    when {
-        degraded -> DegradedState(modifier = Modifier.fillMaxSize())
-        overview == null || overview.totals.plays == 0L -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        degraded -> "degraded"
+        overview == null || overview.totals.plays == 0L -> "empty"
+        else -> "content"
+    },
+    label = "dashboardFace",
+) { extracted ->
+when (extracted) {
+        "degraded" -> DegradedState(modifier = Modifier.fillMaxSize())
+        "empty" -> {
             EmptyAnalyticsState(modifier = Modifier.fillMaxSize())
         }
-        else -> AnalyticsContent(
+        else -> {
+            val ov = overview ?: return@FadeThroughAnimatedContent
+            AnalyticsContent(
             state = state,
-            overview = overview,
+            overview = ov,
             contentPadding = PaddingValues(
                 start = adaptiveInfo.contentPadding(false),
                 end = adaptiveInfo.contentPadding(false),
@@ -244,7 +269,9 @@ private fun DashboardFace(
             focusRequester = focusRequester,
             modifier = Modifier.fillMaxSize(),
         )
+            }
     }
+}
 }
 
 @Composable

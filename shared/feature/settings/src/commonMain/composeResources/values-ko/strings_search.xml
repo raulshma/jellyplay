@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">다른 기기의 빠른 연결 코드를 승인합니다</string>
     <string name="ss_remote_control_enabled_title">원격 제어 허용</string>
     <string name="ss_remote_control_enabled_subtitle">다른 세션이 이 기기에서 재생, 일시 정지 및 탐색할 수 있도록 합니다</string>
+    <string name="ss_deep_links_enabled_title">외부 딥 링크 허용</string>
+    <string name="ss_deep_links_enabled_subtitle">다른 앱/브라우저가 JellyPlay 링크를 여는 기능; 꺼져 있어도 위젯, 알림, 바로 가기는 계속 작동합니다</string>
+    <string name="ss_external_web_deep_links_enabled_title">외부 웹 URL 열기</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">TMDB 및 구성된 Seerr 또는 Jellyfin 웹 링크를 세부 정보 화면으로 연결합니다</string>
     <string name="ss_auto_lock_timer_title">자동 잠금 타이머</string>
     <string name="ss_auto_lock_timer_subtitle">앱을 떠난 후 잠금될 때까지의 시간입니다</string>
     <string name="ss_backup_export_title">설정 백업 내보내기</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">대화 증폭 수준</string>
     <string name="ss_reset_engine_defaults_subtitle">MPV, LibVLC 또는 ExoPlayer 설정 복원</string>
     <string name="ss_MEDIA_CARD_PEEK_title">길게 눌러 미리보기</string>
-    <string name="ss_theme_style_subtitle">테마 룩 선택: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop</string>
+    <string name="ss_theme_style_subtitle">테마 룩 선택: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, Minimal</string>
     <string name="ss_style_accent_title">테마 스타일 강조색</string>
     <string name="ss_style_accent_subtitle">활성 테마 스타일의 강조색</string>
     <string name="ss_mpv_shader_pack_title">MPV 셰이더 팩</string>

@@ -30,6 +30,7 @@ import com.raulshma.jellyplay.core.model.withDiscoverRowEnabled
 import com.raulshma.jellyplay.core.model.withDiscoverRowMoved
 import com.raulshma.jellyplay.core.model.ContinueWatchingClickBehavior
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 import com.raulshma.jellyplay.core.model.HomeLayoutPreset
 import com.raulshma.jellyplay.core.model.HomeMode
@@ -173,6 +174,7 @@ class HomeDiscoveryStore constructor(
         val HOME_MODE = stringPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_MODE.keyName)
         val HOME_HERO_ENABLED = booleanPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_ENABLED.keyName)
         val HOME_HERO_STYLE = stringPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_STYLE.keyName)
+        val HOME_HERO_HEIGHT = stringPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_HEIGHT.keyName)
         val HOME_HERO_SLIDESHOW_INTERVAL_SEC = intPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_SLIDESHOW_INTERVAL_SEC.keyName)
         val HOME_HERO_VIDEO_ENABLED = booleanPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_VIDEO_ENABLED.keyName)
         val HOME_HERO_VIDEO_TV_ENABLED = booleanPreferencesKey(HomeDiscoveryPreferenceSpecs.HOME_HERO_VIDEO_TV_ENABLED.keyName)
@@ -789,6 +791,11 @@ class HomeDiscoveryStore constructor(
     /** The hero block's presentation: carousel, slideshow, detailed spotlight or TV slider. */
     suspend fun setHomeHeroStyle(style: HomeHeroStyle) = editForUser { prefs, userId ->
         prefs[HomeDiscoveryPreferenceSpecs.HOME_HERO_STYLE.rawUserKey(userId)] = style.name
+    }
+
+    /** The hero's height scale over the adaptive base. Default COMPACT. */
+    suspend fun setHomeHeroHeight(height: HomeHeroHeight) = editForUser { prefs, userId ->
+        prefs[HomeDiscoveryPreferenceSpecs.HOME_HERO_HEIGHT.rawUserKey(userId)] = height.name
     }
 
     /**
@@ -1455,6 +1462,8 @@ data class HomeDiscoverySlice(
     val homeHeroEnabled: Boolean = true,
     /** The hero block's presentation: carousel, slideshow, detailed spotlight or TV slider. */
     val homeHeroStyle: HomeHeroStyle = HomeHeroStyle.CAROUSEL,
+    /** The hero's height scale over the adaptive base. Default COMPACT (the decreased height). */
+    val homeHeroHeight: HomeHeroHeight = HomeHeroHeight.COMPACT,
     /** The slideshow hero's auto-advance pacing in seconds (3–60). Default 8. */
     val homeHeroSlideshowIntervalSec: Int = 8,
     /** Video hero billboard (touch/default form factors). Default off — static hero. */

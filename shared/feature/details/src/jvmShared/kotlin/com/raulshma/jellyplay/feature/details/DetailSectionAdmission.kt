@@ -36,10 +36,12 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
     BOOK_READING_CARD(2),
 
     /**
-     * Stream quality/audio/subtitle info. Branch selection (remote MediaInfoSection
-     * vs local badges vs subtitle picker, keyed on media-source presence) is a
-     * render-side gate — the section still emits (and occupies a spacedBy gap)
-     * when no branch renders, exactly as before.
+     * Stream quality/audio/subtitle info. Admitted only when a branch would
+     * actually render ([MediaInfoSectionModule] reads
+     * `mediaInfoHasRenderableContent` — a remote source carrying a
+     * VIDEO/AUDIO/SUBTITLE stream, local badges, or local subtitle options);
+     * a source-less or image-only item admits nothing, so no dead band is
+     * reserved under the action row.
      */
     MEDIA_INFO(2),
 
@@ -116,6 +118,15 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
 
     /** Download info card + freshness banner footer. */
     DOWNLOAD_FOOTER(15),
+
+    /**
+     * The Seerr-sections load-failure warning (icon + error message),
+     * rendered dead last so a failed companion load is visible at the
+     * bottom of the body instead of the sections silently vanishing.
+     * Shares the DOWNLOAD_FOOTER slot — both are end-of-body furniture.
+     * Admitted only when Seerr is connected and a leg failure landed.
+     */
+    SEERR_SECTION_ERROR(15),
 }
 
 /**
@@ -155,6 +166,28 @@ private val PINNED_SECTION_KINDS: Set<DetailSectionKind> = setOf(
  * in canonical order, regardless of the stored tokens. Pure → directly
  * unit-testable.
  */
+/**
+ * The tier-2 compact default: the stream-info slot
+ * ([DetailSectionKind.MEDIA_INFO] — the quality/audio/subtitle pills) sits
+ * directly under the Play row, ahead of the synopsis
+ * ([DetailSectionKind.OVERVIEW]) — poster/title → Play → stream pills →
+ * synopsis. Applied by the portrait body only when the user stores NO custom
+ * section order — a stored permutation always wins verbatim. No-op when
+ * either kind is absent or the media-info slot already precedes the overview
+ * (the canonical order). Pure → directly unit-testable.
+ */
+internal fun mediaInfoBeforeOverview(
+    sections: List<DetailSectionKind>,
+): List<DetailSectionKind> {
+    val overviewIndex = sections.indexOf(DetailSectionKind.OVERVIEW)
+    val mediaInfoIndex = sections.indexOf(DetailSectionKind.MEDIA_INFO)
+    if (overviewIndex < 0 || mediaInfoIndex < 0 || mediaInfoIndex < overviewIndex) return sections
+    val reordered = sections.toMutableList()
+    val mediaInfo = reordered.removeAt(mediaInfoIndex)
+    reordered.add(overviewIndex, mediaInfo)
+    return reordered
+}
+
 internal fun applyDetailSectionOrder(
     admitted: List<DetailSectionKind>,
     orderTokens: List<String>,

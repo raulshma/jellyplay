@@ -57,6 +57,7 @@ import androidx.tv.material3.rememberDrawerState
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.R
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.ui.navigation.NAV_DESTINATIONS
 import com.raulshma.jellyplay.core.ui.navigation.NavPrimarySurface
@@ -68,6 +69,7 @@ import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.BackExitConfirmation
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
@@ -484,10 +486,12 @@ private fun TvDrawerRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
+    val reducedMotion = isMotionSuppressed()
     val iconScale by animateFloatAsState(
         targetValue = when {
-            isFocused -> 1.25f
-            selected -> 1.1f
+            reducedMotion -> 1.0f
+            isFocused -> AnimationTokens.TvFocusScaleDrawerIcon
+            selected -> AnimationTokens.TvFocusScaleHero
             else -> 1.0f
         },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -495,7 +499,7 @@ private fun TvDrawerRow(
     )
 
     val rowScale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
+        targetValue = if (!reducedMotion && isFocused) AnimationTokens.TvFocusScaleButton else 1.0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "rowScale",
     )

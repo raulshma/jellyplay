@@ -31,6 +31,7 @@ import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Stack2
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.CollectionSummary
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -79,8 +80,15 @@ fun AddToCollectionSheet(
 
         Spacer(Modifier.height(12.dp))
 
-        when {
-            isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading -> "loading"
+        else -> "content"
+    },
+    label = "addToCollection",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -136,6 +144,7 @@ fun AddToCollectionSheet(
                 }
             }
         }
+}
 
         Spacer(Modifier.height(16.dp))
 

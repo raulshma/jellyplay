@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -30,9 +32,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.raulshma.jellyplay.core.model.ServerHealth
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberAuthCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -84,6 +87,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -139,13 +145,23 @@ fun ServerListScreen(
         val spacing = adaptiveInfo.itemSpacing(isTv)
 
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (servers == null) {
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    servers == null -> "loading"
+                    savedServers.isEmpty() -> "empty"
+                    else -> "content"
+                },
+                label = "serverList",
+            ) { face ->
+            when (face) {
+                "loading" -> {
                 // First server-list emission still pending — neither the
                 // empty surface nor the list yet (the former emptyList()
                 // initial flashed the permanent "No servers added" state
                 // during this window before the rows replaced it).
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
-            } else if (savedServers.isEmpty()) {
+                }
+                "empty" -> {
                 ScreenEmptyState(
                     icon = Tabler.Outline.Server,
                     title = stringResource(Res.string.auth_no_servers_added_title),
@@ -155,11 +171,13 @@ fun ServerListScreen(
                     secondaryActionLabel = onRestoreBackup?.let { stringResource(Res.string.auth_restore_backup) },
                     onSecondaryAction = onRestoreBackup,
                 )
-            } else {
+                }
+                else -> {
                 val firstItemFocusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
                     if (isTv) firstItemFocusRequester.tryRequestFocus("server_first")
                 }
+                val entrance = rememberDetailEntrance()
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().tvFocusGroupRestorer(),
                     contentPadding = PaddingValues(
@@ -171,17 +189,7 @@ fun ServerListScreen(
                     verticalArrangement = Arrangement.spacedBy(spacing),
                 ) {
                     itemsIndexed(savedServers, key = { _, it -> it.id }, contentType = { _, _ -> "server" }) { index, server ->
-                        val visible = remember { mutableStateOf(false) }
-                        LaunchedEffect(Unit) { visible.value = true }
-                        AnimatedVisibility(
-                            visible = visible.value,
-                            enter = fadeIn(
-                                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                            ) + slideInVertically(
-                                initialOffsetY = { it / 10 },
-                                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                            ),
-                        ) {
+                        Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                             ServerItem(
                                 server = server,
                                 health = serverHealth[server.address],
@@ -203,9 +211,11 @@ fun ServerListScreen(
                     }
                 }
             }
+            }
+            }
 
             if (!isTv) {
-                val fabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val fabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 // The signed-out auth host composes this screen with NO floating
                 // nav bar at all — reserving its height there parked the FAB a
                 // phantom bar-height above the bottom edge. clearFloatingNav
@@ -240,26 +250,7 @@ private fun ServerItem(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val isSynthwave = LocalIsSynthwave.current
     val isSoothing = LocalIsSoothingTheme.current
-    val border = when {
-        isSynthwave -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 1.5.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-        }
-        isSoothing -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-            )
-        }
-        else -> null
-    }
+    val border = LocalThemeAppearance.current.rememberAuthCardBorder()
 
     // ShapeCache tokens already flatten to sharp corners while the synthwave
     // variant is active (the flag branch in ShapeCache), so only soothing's larger

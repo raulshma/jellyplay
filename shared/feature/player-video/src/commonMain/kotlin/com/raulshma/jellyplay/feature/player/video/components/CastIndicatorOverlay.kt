@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -52,7 +56,7 @@ fun CastIndicatorOverlay(
             initialValue = 0.5f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = LinearEasing),
+                animation = loopTweenSpec(LoopMotionTokens.CAST_PULSE_MILLIS, LinearEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "castAlpha",

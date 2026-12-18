@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,6 +70,7 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -123,8 +127,11 @@ internal fun SubtitleCueSearchSheet(
     val currentOnSheetVisibleChange by rememberUpdatedState(onSheetVisibleChange)
 
     val allCues = previewState.cues.orEmpty()
-    val filteredCues = remember(allCues, query) {
-        SubtitleCueSearch.search(allCues, query)
+    val cueIndex = remember(allCues) {
+        SubtitleCueSearch.Index(allCues)
+    }
+    val filteredCues = remember(cueIndex, query) {
+        cueIndex.search(query)
     }
     val nearestTrackIndex = remember(allCues, heardAtMs, currentDelayMs) {
         SubtitleCueSearch.findNearestCueIndex(allCues, heardAtMs, currentDelayMs)
@@ -324,8 +331,18 @@ internal fun SubtitleCueSearchSheet(
             }
 
             // Body: loading / image-subtitle notice / empty / cue list.
-            when {
-                previewState.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        previewState.isLoading -> "loading"
+        previewState.isImageSubtitle -> "image"
+        allCues.isEmpty() -> "empty"
+        filteredCues.isEmpty() -> "nomatch"
+        else -> "content"
+    },
+    label = "cueSearch",
+) { extracted ->
+when (extracted) {
+                "loading" -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -346,21 +363,21 @@ internal fun SubtitleCueSearchSheet(
                     }
                 }
 
-                previewState.isImageSubtitle -> {
+                "image" -> {
                     NoticeCard(
                         message = stringResource(Res.string.player_video_subtitle_cue_search_image_notice),
                         testTag = "subtitle_cue_search_image_notice",
                     )
                 }
 
-                allCues.isEmpty() -> {
+                "empty" -> {
                     NoticeCard(
                         message = stringResource(Res.string.player_video_subtitle_cue_search_empty),
                         testTag = "subtitle_cue_search_empty",
                     )
                 }
 
-                filteredCues.isEmpty() -> {
+                "nomatch" -> {
                     NoticeCard(
                         message = stringResource(
                             Res.string.player_video_subtitle_cue_search_no_matches,
@@ -408,6 +425,7 @@ internal fun SubtitleCueSearchSheet(
                     }
                 }
             }
+}
         }
     }
 }
@@ -440,7 +458,7 @@ private fun CueSearchRow(
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
         border = if (isNearest) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+            LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)))
         } else null,
         modifier = Modifier.fillMaxWidth(),
     ) {

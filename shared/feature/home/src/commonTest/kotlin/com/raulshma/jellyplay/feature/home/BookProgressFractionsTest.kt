@@ -128,6 +128,60 @@ class BookProgressFractionsTest {
     }
 
     @Test
+    fun `decode prefers the batch page-count lookup without reading full toc`() = runTest {
+        val cache = object : BookTocCacheRepository {
+            override fun observeToc(itemId: String) = flowOf(null)
+            override suspend fun getToc(itemId: String): BookTocCache? =
+                error("full TOC read must not run when the batch lookup succeeds")
+            override suspend fun getPageCounts(itemIds: List<String>) = mapOf("b1" to 200)
+            override suspend fun putToc(itemId: String, format: BookFormat, pageCount: Int, entries: List<BookTocEntry>) = Unit
+            override suspend fun deleteToc(itemId: String) = Unit
+        }
+        val items = listOf(
+            book("b1", BookProgressPolicy.pageToTicks(4)),
+            book("b2", BookProgressPolicy.percentToTicks(0.35)),
+        )
+
+        assertEquals(
+            mapOf("b1" to 5f / 200f, "b2" to 0.35f),
+            cache.decodeBookProgressFractions(items),
+        )
+    }
+
+    @Test
+    fun `a batch lookup failure falls back to guarded per-item toc reads`() = runTest {
+        val cache = object : BookTocCacheRepository {
+            override fun observeToc(itemId: String) = flowOf(null)
+            override suspend fun getToc(itemId: String): BookTocCache? = when (itemId) {
+                "b1" -> toc(200)
+                "b2" -> error("corrupt row")
+                "b3" -> toc(0)
+                else -> null
+            }
+            override suspend fun getPageCounts(itemIds: List<String>): Map<String, Int> =
+                error("batch projection failed")
+            override suspend fun putToc(itemId: String, format: BookFormat, pageCount: Int, entries: List<BookTocEntry>) = Unit
+            override suspend fun deleteToc(itemId: String) = Unit
+        }
+        val items = listOf(
+            book("b1", BookProgressPolicy.pageToTicks(4)),
+            book("b2", BookProgressPolicy.pageToTicks(50)),
+            book("b3", BookProgressPolicy.percentToTicks(0.35)),
+            book("b4", BookProgressPolicy.percentToTicks(0.5)),
+        )
+
+        assertEquals(
+            mapOf(
+                "b1" to 5f / 200f,
+                "b2" to BookProgressPolicy.ticksToPercent(BookProgressPolicy.pageToTicks(50)).toFloat(),
+                "b3" to 0.35f,
+                "b4" to 0.5f,
+            ),
+            cache.decodeBookProgressFractions(items),
+        )
+    }
+
+    @Test
     fun `parallel decode matches the sequential reference exactly`() = runTest {
         // The fan-out is an ordering/latency change only: a mixed row (known
         // counts, a miss, a zero count, a throwing read, a no-position item)

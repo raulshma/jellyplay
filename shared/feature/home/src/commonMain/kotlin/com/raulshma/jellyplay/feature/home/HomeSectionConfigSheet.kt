@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.feature.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.Settings
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
@@ -261,7 +261,7 @@ private fun VisibilityToggleRow(
     val colorScheme = MaterialTheme.colorScheme
     val iconTint by animateColorAsState(
         targetValue = if (enabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 250, easing = LinearEasing),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "visibilityIconTint",
     )
     Row(
@@ -311,7 +311,10 @@ private fun MoveButton(
         modifier = modifier
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
+                // Deliberately instant press feedback on this config-sheet
+                // action (pre-existing site choice, kept): the target still
+                // flattens under the suppression fold via pressScale.
                 spec = snap(),
             )
             .tvFocusIndicator(tvFocusState, ShapeCache.smooth12),

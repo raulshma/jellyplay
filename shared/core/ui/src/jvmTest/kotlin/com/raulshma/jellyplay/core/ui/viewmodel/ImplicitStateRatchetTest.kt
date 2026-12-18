@@ -349,6 +349,17 @@ class ImplicitStateRatchetTest {
                 "field — rendered state on an immutable slice, not a parked one-shot",
             date = "2026-11-17",
         ),
+        DeclaredDivergence(
+            pathSuffix =
+                "feature/details/src/commonMain/kotlin/com/raulshma/jellyplay/feature/details/DetailUiState.kt",
+            pattern = patternParkedMessages,
+            reason = "DetailUiState's `seerrSectionError: String? = null` constructor field — " +
+                "the first Seerr companion-leg failure of the current load, rendered by the " +
+                "bottom warning section on every emission; immutable rendered state replaced " +
+                "wholesale per load, not a parked-and-cleared one-shot (its late-enrichments " +
+                "mirror is outside the state-carrier file scope and stays uncounted)",
+            date = "2026-12-15",
+        ),
     )
 
     // ── Scan plumbing (one pass over shared/ feeds every ratchet). ──

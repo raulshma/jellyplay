@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
+import com.raulshma.jellyplay.core.model.arr.SonarrReleaseIdentity
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.arr.ArrWantedItem
 
@@ -176,15 +177,17 @@ interface SonarrApiClient {
     /**
      * `POST /api/v3/release` — grabs [release] (its `guid` + `indexerId` form
      * the required identity). With [shouldOverride] the grab additionally
-     * carries [seriesId] + [episodeIds] (Sonarr's identity fields for the
-     * override arm) and the release's own quality prefill, so a release
-     * Sonarr rejected can be grabbed anyway.
+     * carries [identity]'s series/episode ids (required on that arm) plus
+     * the release's own quality/languages prefill, so a release Sonarr
+     * rejected can be grabbed anyway; on the plain arm [identity]'s
+     * episodeId rides as the fallback identity. Fails with
+     * [ArrReleaseCacheMiss] when the server's cached decision expired
+     * between search and grab (the UI offers "Search again").
      */
     suspend fun grabRelease(
         server: ArrServerConfig,
         release: ArrRelease,
-        seriesId: Int? = null,
-        episodeIds: List<Int> = emptyList(),
+        identity: SonarrReleaseIdentity = SonarrReleaseIdentity(),
         shouldOverride: Boolean = false,
     ): Result<Unit>
 

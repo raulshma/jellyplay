@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ import com.raulshma.jellyplay.core.model.LibraryBrowserState
 import com.raulshma.jellyplay.core.model.LibraryFilterDimension
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.ui.components.ActiveFiltersBar
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
@@ -144,6 +148,8 @@ internal fun LibraryHeaderSection(
     val firstFolderPillFocus = remember { FocusRequester() }
     val firstFilterChipFocus = remember { FocusRequester() }
     val firstActionChipFocus = remember { FocusRequester() }
+    // Folder-row scroll state for the edge fades (V-08).
+    val folderRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     // The title row's focusable anchor: the back button in section mode, the
     // Reset pill otherwise (the title text itself is not focusable).
     val headerEntryLeaf = when {
@@ -183,6 +189,7 @@ internal fun LibraryHeaderSection(
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 initialOffsetY = { -40 },
             ),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { -40 })
         ) {
             Row(
                 modifier = Modifier
@@ -215,7 +222,7 @@ internal fun LibraryHeaderSection(
                     // headlineLarge / Bold — keeps the library header
                     // visually consistent with the detail screen.
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -227,29 +234,29 @@ internal fun LibraryHeaderSection(
                     errorMessage = error,
                     modifier = Modifier.padding(start = 8.dp),
                 )
-                // Library-Wide Random Picker entry — the header's chip
-                // language (glass chip, press scale, TV focus glow), opening
-                // the shell-rooted picker sheet.
+                // Library-Wide Random Picker entry — icon-only in the
+                // header's chip language (glass chip, press scale, TV focus
+                // glow), opening the shell-rooted picker sheet. The label
+                // text was dropped (it crowded the title row); the dice
+                // glyph carries it as its content description instead.
                 ExpressiveChipContainer(
                     onClick = onOpenRandomPicker,
-                    containerColor = if (LocalIsLightTheme.current) {
-                        Color.Black.copy(alpha = 0.06f)
-                    } else {
-                        Color.White.copy(alpha = 0.12f)
-                    },
+                    containerColor = LocalThemeAppearance.current.chipContainerColor(
+                        selected = false,
+                        legacyUnselected = if (LocalIsLightTheme.current) {
+                            Color.Black.copy(alpha = 0.06f)
+                        } else {
+                            Color.White.copy(alpha = 0.12f)
+                        },
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
                     Icon(
                         Tabler.Outline.Dice,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        contentDescription = stringResource(Res.string.random_picker_title),
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.random_picker_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
                     )
                 }
                 if (!inSectionMode) {
@@ -257,11 +264,14 @@ internal fun LibraryHeaderSection(
                     // language (glass chip, press scale, TV focus glow).
                     ExpressiveChipContainer(
                         onClick = { viewModel.onEvent(LibraryUiEvent.ResetClicked) },
-                        containerColor = if (LocalIsLightTheme.current) {
-                            Color.Black.copy(alpha = 0.06f)
-                        } else {
-                            Color.White.copy(alpha = 0.12f)
-                        },
+                        containerColor = LocalThemeAppearance.current.chipContainerColor(
+                            selected = false,
+                            legacyUnselected = if (LocalIsLightTheme.current) {
+                                Color.Black.copy(alpha = 0.06f)
+                            } else {
+                                Color.White.copy(alpha = 0.12f)
+                            },
+                        ),
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .focusRequester(resetPillFocus),
@@ -291,10 +301,14 @@ internal fun LibraryHeaderSection(
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 initialOffsetY = { 40 },
             ),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { 40 })
         ) {
             Column {
-                Spacer(Modifier.height(8.dp))
+                // Tighter lead-in (V-17): title + folder + filter + action
+                // rows stacked to ~27% of screen height before content.
+                Spacer(Modifier.height(4.dp))
                 LazyRow(
+                    state = folderRowState,
                     contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     // Vertical D-pad hops out of this row are redirected
@@ -303,6 +317,7 @@ internal fun LibraryHeaderSection(
                     // alphabet rail interleaves on the right edge, so the
                     // geometric search lands on the wrong row.
                     modifier = Modifier
+                        .lazyHorizontalFadingEdges(folderRowState)
                         .onDpadKey(
                             onUp = { headerEntryLeaf?.tryRequestFocus("lib_header_nav") ?: false },
                             onDown = { firstFilterChipFocus.tryRequestFocus("lib_header_nav") },
@@ -402,10 +417,10 @@ internal fun LibraryHeaderSection(
             visible = hasActiveFilters,
             enter = fadeIn(
                 MaterialTheme.motionScheme.fastEffectsSpec()
-            ) + expandVertically(),
+            ) + expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             exit = fadeOut(
                 MaterialTheme.motionScheme.fastEffectsSpec()
-            ) + shrinkVertically(),
+            ) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
             // The shared active-filter bar (core:ui) over the
             // canonical [LibraryFilters.activeTags] fold — the same
@@ -428,6 +443,7 @@ internal fun LibraryHeaderSection(
         AnimatedVisibility(
             visible = itemCount > 0,
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
             Text(
                 text = pluralStringResource(Res.plurals.library_item_count, itemCount, itemCount),

@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.music.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,7 +48,7 @@ fun VinylRecordPeek(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(4000, easing = LinearEasing),
+                animation = loopTweenSpec(LoopMotionTokens.VINYL_ROTATION_MILLIS, LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "vinylRotation"

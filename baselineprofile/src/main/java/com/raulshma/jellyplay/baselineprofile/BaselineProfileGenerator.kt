@@ -42,8 +42,12 @@ import org.junit.runner.RunWith
  * onNewIntent navigation land in the profile exactly as they would from a
  * fresh launch; only the redundant cold-launch time is skipped.
  *
- * No pass can fail generation: all navigation is guarded, so an unsigned
- * fresh emulator (the CI GMD) simply yields a narrower profile.
+ * No pass can fail generation without a fixture: all navigation is guarded,
+ * so an unsigned fresh emulator (the CI GMD) simply yields a narrower profile.
+ * Supplying the optional signed-in fixture instrumentation arguments (see
+ * [BaselineProfileFixture]) opts the feature passes into deterministic Home,
+ * Details, Play and verified playback-state coverage; a configured fixture that cannot
+ * reach playback fails generation instead of silently thinning the profile.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -113,6 +117,7 @@ class BaselineProfileGenerator {
      */
     @Test
     fun generateNavigationAndFeedsProfile() {
+        val fixture = readBaselineProfileFixture()
         baselineProfileRule.collect(
             packageName = TARGET_PACKAGE,
             includeInStartupProfile = false,
@@ -120,6 +125,8 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
             device.waitForIdle()
+
+            if (fixture != null) ensureFixtureSignedIn(fixture)
 
             // Home feed rows.
             scrollHomeFeed()
@@ -169,14 +176,22 @@ class BaselineProfileGenerator {
      */
     @Test
     fun generateDetailsAndPlayerProfile() {
+        val fixture = readBaselineProfileFixture()
         baselineProfileRule.collect(
             packageName = TARGET_PACKAGE,
             includeInStartupProfile = false,
         ) {
             pressHome()
-            startDeepLinkAndWait(mediaDetailDeepLink(PROBE_DETAILS_ITEM_ID))
-            device.waitForIdle()
-            tapPlayButton()
+            if (fixture != null) {
+                startActivityAndWait()
+                device.waitForIdle()
+                ensureFixtureSignedIn(fixture)
+                openFixtureDetailsAndPlayback(fixture)
+            } else {
+                startDeepLinkAndWait(mediaDetailDeepLink(PROBE_DETAILS_ITEM_ID))
+                device.waitForIdle()
+                tapPlayButton()
+            }
             // Back out of playback (if it started) and the details screen.
             try {
                 device.pressBack()
@@ -194,7 +209,7 @@ class BaselineProfileGenerator {
  * singleTop, so this lands as onNewIntent + pending-route navigation when
  * the shell is alive at the task top — both paths are profile-worthy.
  */
-private fun MacrobenchmarkScope.startDeepLinkAndWait(uri: String) {
+internal fun MacrobenchmarkScope.startDeepLinkAndWait(uri: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(TARGET_PACKAGE)
     startActivityAndWait(intent)
     device.waitForIdle()
@@ -313,4 +328,4 @@ private const val downloadsDeepLink = "jellyplay://downloads"
  */
 private const val PROBE_DETAILS_ITEM_ID = "0102030405060708090a0b0c0d0e0f10"
 
-private fun mediaDetailDeepLink(itemId: String) = "jellyplay://media/$itemId"
+internal fun mediaDetailDeepLink(itemId: String) = "jellyplay://media/$itemId"

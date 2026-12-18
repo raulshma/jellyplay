@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.music.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -41,7 +42,16 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Playlist
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.Vinyl
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -134,7 +144,9 @@ fun MusicHomeQuickLinks(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.music_browse_music),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = LocalThemeAppearance.current.typography.screenTitleWeight,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
@@ -170,11 +182,15 @@ private fun MusicHomeActionCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.EpisodeCardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "music_home_action_scale",
     )
 
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    val panelStroke = appearance.panelHairline()
+    val cardShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20)
     Row(
         modifier = modifier
             .width(156.dp)
@@ -184,9 +200,10 @@ private fun MusicHomeActionCard(
                 scaleY = scale
             }
             .then(focusState.focusModifier)
-            .tvFocusIndicator(focusState, ShapeCache.smooth20)
-            .clip(ShapeCache.smooth20)
+            .tvFocusIndicator(focusState, cardShape)
+            .clip(cardShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .appearanceBorder(panelStroke, cardShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -195,24 +212,33 @@ private fun MusicHomeActionCard(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val (tileBg, tileTint) = appearance.selectionTileColors(
+            active = true,
+            legacyActiveBg = action.iconContainer,
+            legacyInactiveBg = action.iconContainer,
+            legacyActiveTint = action.iconTint,
+            legacyInactiveTint = action.iconTint,
+        )
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(ShapeCache.smooth14)
-                .background(action.iconContainer),
+                .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth14))
+                .background(tileBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = action.icon,
                 contentDescription = null,
-                tint = action.iconTint,
+                tint = tileTint,
                 modifier = Modifier.size(21.dp),
             )
         }
         Spacer(Modifier.width(10.dp))
         Text(
             text = action.title,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = appearance.typography.sectionTitleWeight,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -10,6 +10,8 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.raulshma.jellyplay.MainActivity
+import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
+import com.raulshma.jellyplay.core.notification.dispatcher.createInternalDeepLinkProof
 import com.raulshma.jellyplay.widget.WidgetLayoutThresholds
 import com.raulshma.jellyplay.widget.openAppPendingIntent
 import com.raulshma.jellyplay.widget.widgetDimensionsFromOptions
@@ -105,6 +107,7 @@ internal fun updateRecommendationGridWidget(
     val templateIntent = Intent(context, MainActivity::class.java).apply {
         action = Intent.ACTION_VIEW
         addCategory(Intent.CATEGORY_DEFAULT)
+        putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, createInternalDeepLinkProof(context))
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
             Intent.FLAG_ACTIVITY_CLEAR_TOP or
             Intent.FLAG_ACTIVITY_SINGLE_TOP

@@ -1,14 +1,21 @@
 package com.raulshma.jellyplay.feature.home
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_music
 import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_video
+import com.raulshma.jellyplay.feature.home.generated.resources.home_search
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -19,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,11 +43,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
@@ -203,13 +216,13 @@ fun ModeSwitch(
     val interactionSource = remember { MutableInteractionSource() }
     val isTv = LocalTvMode.current
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val musicModeLabel = stringResource(Res.string.a11y_mode_music)
     val videoModeLabel = stringResource(Res.string.a11y_mode_video)
 
-    val width = 76.dp
-    val height = 36.dp
-    val thumbSize = 28.dp
+    val width = 82.dp
+    val height = 40.dp
+    val thumbSize = 32.dp
 
     Box(
         modifier = modifier
@@ -248,8 +261,8 @@ fun ModeSwitch(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 10.dp)
-                    .size(16.dp)
+                    .padding(start = 11.dp)
+                    .size(18.dp)
             )
             Icon(
                 imageVector = Tabler.Outline.Movie,
@@ -257,15 +270,15 @@ fun ModeSwitch(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp)
-                    .size(16.dp)
+                    .padding(end = 11.dp)
+                    .size(18.dp)
             )
         }
 
         Box(
             modifier = Modifier
                 .offset {
-                    val maxOffset = (width - thumbSize - 8.dp) // 76.dp - 28.dp - 8.dp = 40.dp
+                    val maxOffset = (width - thumbSize - 8.dp) // 82.dp - 32.dp - 8.dp = 42.dp
                     val xPx = progress * maxOffset.toPx()
                     // Mirror the thumb's travel in RTL: the parent Box aligns the thumb to
                     // TopStart (which becomes TopEnd visually in RTL), so a positive `x`
@@ -299,10 +312,131 @@ fun ModeSwitch(
         ) {
             MorphingMusicVideoIcon(
                 progress = progress,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(19.dp)
+                // The thumb fill is primary (music) / tertiary (video); the
+                // glyph must ride each disc's matching on-color — onPrimary
+                // on the tertiary disc vanished (V-12).
+                color = if (isMusic) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onTertiary
+                },
+                modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+/**
+ * The Expressive variant's floating mode switcher — the design's top-right
+ * chrome pill: a translucent surfaceContainer capsule (1dp outlineVariant
+ * ghost border, no shadow) holding music / movie / search segments at
+ * 36dp. The active mode segment carries the neutral CTA fill; the search
+ * segment expands the dock's search field (the caller keeps that state).
+ * Rendered by the home dock only under the Expressive variant; every other
+ * variant keeps the morphing [ModeSwitch] thumb.
+ */
+@Composable
+fun ExpressiveModeSwitcherPill(
+    currentMode: HomeMode,
+    onModeChange: (HomeMode) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val musicLabel = stringResource(Res.string.a11y_mode_music)
+    val videoLabel = stringResource(Res.string.a11y_mode_video)
+    val searchLabel = stringResource(Res.string.home_search)
+    Surface(
+        shape = CircleShape,
+        color = scheme.surfaceContainer.copy(alpha = 0.8f),
+        border = LocalThemeAppearance.current.chromeBorder(scheme.outlineVariant.copy(alpha = 0.4f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ExpressiveModeSegment(
+                selected = currentMode == HomeMode.MUSIC,
+                contentDescription = musicLabel,
+                onClick = { onModeChange(HomeMode.MUSIC) },
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.Music,
+                    contentDescription = null,
+                    tint = if (currentMode == HomeMode.MUSIC) {
+                        ExpressiveColors.onCtaNeutral
+                    } else {
+                        scheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            ExpressiveModeSegment(
+                selected = currentMode == HomeMode.VIDEO,
+                contentDescription = videoLabel,
+                onClick = { onModeChange(HomeMode.VIDEO) },
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.Movie,
+                    contentDescription = null,
+                    tint = if (currentMode == HomeMode.VIDEO) {
+                        ExpressiveColors.onCtaNeutral
+                    } else {
+                        scheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            // Search segment: never selected — it expands the dock search.
+            val searchFocusState = rememberTvFocusState()
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .then(searchFocusState.focusModifier)
+                    .tvFocusIndicator(searchFocusState, CircleShape)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onSearch)
+                    .semantics { contentDescription = searchLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.Search,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveModeSegment(
+    selected: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    val focusState = rememberTvFocusState()
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .then(focusState.focusModifier)
+            .tvFocusIndicator(focusState, CircleShape)
+            .clip(CircleShape)
+            .background(if (selected) ExpressiveColors.ctaNeutral else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.contentDescription = contentDescription
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        icon()
     }
 }
 

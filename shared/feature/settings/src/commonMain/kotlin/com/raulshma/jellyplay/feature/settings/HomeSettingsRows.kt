@@ -140,10 +140,14 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_slideshow_interval_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_style
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_height
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_hero_height_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_slideshow_interval_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_slideshow_interval_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_style_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_height_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_home_hero_height_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_always_show_user_switcher
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_always_show_user_switcher_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_home_ask_continue_remember
@@ -311,6 +315,19 @@ internal object HomeRows {
         subtitleRes = Res.string.settings_home_hero_style_subtitle,
         searchTitleRes = Res.string.ss_home_hero_style_title,
         searchSubtitleRes = Res.string.ss_home_hero_style_subtitle,
+    )
+
+    /**
+     * The hero's height scale over the adaptive base — rides beside
+     * [HomeHeroStyle] (the presentation it qualifies). Default COMPACT.
+     */
+    val HomeHeroHeight = SettingsRow(
+        id = "home_hero_height",
+        icon = Tabler.Outline.Photo,
+        titleRes = Res.string.settings_home_hero_height,
+        subtitleRes = Res.string.settings_home_hero_height_subtitle,
+        searchTitleRes = Res.string.ss_home_hero_height_title,
+        searchSubtitleRes = Res.string.ss_home_hero_height_subtitle,
     )
 
     /**
@@ -1027,6 +1044,7 @@ internal val HomeDisplayMainRows: List<SettingsRow> = listOf(
     HomeRows.HomeMode,
     HomeRows.HeroSection,
     HomeRows.HomeHeroStyle,
+    HomeRows.HomeHeroHeight,
     HomeRows.HomeHeroSlideshowInterval,
     HomeRows.HeroVideo,
     HomeRows.HeroVideoTv,

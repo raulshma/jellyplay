@@ -36,10 +36,12 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Magnet
 import com.composables.icons.tabler.outline.Search
+import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
+import com.raulshma.jellyplay.core.model.arr.GrabPhase
 import com.raulshma.jellyplay.core.model.arr.ReleaseSearchPhase
 import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
 import com.raulshma.jellyplay.core.model.arr.ReleaseSort
@@ -59,6 +61,7 @@ import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_approved
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_cache_miss_body
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_empty
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_full_season
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_dismiss_error
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_anyway
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_message
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_rejected_message
@@ -98,6 +101,7 @@ fun ReleaseSearchSheet(
     onRequestGrab: (ArrRelease) -> Unit,
     onDismissGrabDialog: () -> Unit,
     onConfirmGrab: () -> Unit,
+    onDismissGrabError: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -141,6 +145,7 @@ fun ReleaseSearchSheet(
                     onSortSelected = onSortSelected,
                     onToggleInfo = onToggleInfo,
                     onRequestGrab = onRequestGrab,
+                    onDismissGrabError = onDismissGrabError,
                 )
             }
         }
@@ -245,6 +250,7 @@ private fun ReleaseSearchResults(
     onSortSelected: (ReleaseSort) -> Unit,
     onToggleInfo: (String) -> Unit,
     onRequestGrab: (ArrRelease) -> Unit,
+    onDismissGrabError: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -263,18 +269,42 @@ private fun ReleaseSearchResults(
             SortChip(ReleaseSort.AGE, Res.string.releaseSearch_sort_age, sheet.sort, onSortSelected)
         }
 
-        // The last failed grab's message — the rows stay (unlike a search
-        // failure, the list is still valid).
-        sheet.grabError?.let { error ->
+        // The last failed grab's banner — the rows stay (unlike a search
+        // failure, the list is still valid). Full text, no clipping: a
+        // truncated server message is how a failed grab reads as "nothing
+        // happened". A null message still banners (the Failed phase) with the
+        // localized unknown-error string.
+        if (sheet.grab is GrabPhase.Failed) {
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = error,
-                style = MaterialTheme.typography.labelMedium,
-                color = StatusColors.error,
-                modifier = Modifier.padding(horizontal = 16.dp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = ShapeCache.smooth12,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                ),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                ) {
+                    Text(
+                        text = sheet.grabError ?: stringResource(Res.string.arrRelease_unknown_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismissGrabError, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Tabler.Outline.X,
+                            contentDescription = stringResource(Res.string.releaseSearch_dismiss_error),
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))

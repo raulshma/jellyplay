@@ -129,7 +129,6 @@ class RadarrApiClientImpl(
             RadarrCommandRequest(
                 name = commandName.serialName,
                 movieIds = movieIds,
-                movieId = movieIds?.firstOrNull(),
             ),
         ),
     )
@@ -142,9 +141,8 @@ class RadarrApiClientImpl(
         release: ArrRelease,
         movieId: Int?,
         shouldOverride: Boolean,
-    ): Result<Unit> = engine.postJson(
+    ): Result<Unit> = engine.postReleaseGrab(
         server,
-        "/release",
         engine.json.encodeToString(
             releaseGrabBody(release, shouldOverride, movieId = movieId),
         ),

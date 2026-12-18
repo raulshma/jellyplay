@@ -6,9 +6,12 @@ import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaSegmentType
 import com.raulshma.jellyplay.core.ui.model.localizedSkipLabel
 import androidx.compose.animation.fadeIn
@@ -17,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -106,7 +110,7 @@ private fun SkipButtonOverlay(
     initialPromptProgress: State<Float>? = null,
 ) {
     val isTv = LocalTvMode.current
-    val skipFocusState = rememberTvFocusState(focusedScale = 1.06f)
+    val skipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleOverlayButton)
     val localFocusRequester = remember { FocusRequester() }
     val tvFocusRequester = focusRequester ?: localFocusRequester
 
@@ -130,7 +134,7 @@ private fun SkipButtonOverlay(
                     .tvFocusIndicator(skipFocusState, ShapeCache.smoothPill)
                     .clip(ShapeCache.smoothPill)
                     .background(playerOnScrim().copy(alpha = 0.12f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), ShapeCache.smoothPill)
+                    .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))), ShapeCache.smoothPill)
                     .ifElse(isTv, Modifier.focusRequester(tvFocusRequester))
                     .then(skipFocusState.focusModifier)
                     .clickable(onClick = onSkip)

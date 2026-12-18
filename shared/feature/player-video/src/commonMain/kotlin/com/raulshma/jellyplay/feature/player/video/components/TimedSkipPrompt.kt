@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.functionalTweenSpec
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -27,11 +29,14 @@ internal class TimedSkipPromptState(initiallyActive: Boolean, private val initia
         isInitialPromptActive || (areControlsVisible && userInteractionCount != initialInteractionCount)
 
     internal suspend fun countDown(durationMs: Int) {
+        // Functional progress (decision 12): the countdown bar shows time
+        // remaining, so it keeps moving under suppression instead of
+        // snapping to "expired".
         remaining.animateTo(
             targetValue = 0f,
-            animationSpec = tween(
-                durationMillis = (durationMs.coerceIn(3_000, 30_000) * remaining.value).roundToInt(),
-                easing = LinearEasing,
+            animationSpec = functionalTweenSpec(
+                (durationMs.coerceIn(3_000, 30_000) * remaining.value).roundToInt(),
+                LinearEasing,
             ),
         )
         isInitialPromptActive = false

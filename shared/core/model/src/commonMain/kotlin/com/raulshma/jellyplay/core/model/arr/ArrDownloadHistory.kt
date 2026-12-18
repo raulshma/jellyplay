@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.model.arr
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.sortedWithCachedKey
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -167,7 +168,7 @@ fun groupSonarrDownloadEvents(events: List<ArrDownloadEvent>, instanceKey: Strin
                     failed > 0 -> ArrDownloadOutcome.FAILED
                     else -> ArrDownloadOutcome.IMPORTED
                 },
-                dateUtc = group.mapNotNull { it.first.dateUtc }.maxWithOrNull(compareBy(::arrHistoryEpochMs)),
+                dateUtc = group.mapNotNull { it.first.dateUtc }.maxByOrNull(::arrHistoryEpochMs),
                 firstEpisode = episodeNumbers.firstOrNull(),
                 lastEpisode = episodeNumbers.lastOrNull(),
                 episodeCount = group.size,
@@ -184,8 +185,10 @@ fun groupSonarrDownloadEvents(events: List<ArrDownloadEvent>, instanceKey: Strin
  * [ARR_DOWNLOAD_HISTORY_WINDOW].
  */
 fun mergeArrDownloadHistory(entries: List<ArrHistoryEntry>): List<ArrHistoryEntry> =
-    entries.sortedByDescending { it.dateUtc?.let(::arrHistoryEpochMs) ?: Long.MIN_VALUE }
-        .take(ARR_DOWNLOAD_HISTORY_WINDOW)
+    entries.sortedWithCachedKey(
+        keySelector = { it.dateUtc?.let(::arrHistoryEpochMs) ?: Long.MIN_VALUE },
+        comparator = compareByDescending<Pair<ArrHistoryEntry, Long>> { it.second },
+    ).take(ARR_DOWNLOAD_HISTORY_WINDOW)
 
 private fun arrHistoryEpochMs(date: String): Long =
     Instant.parseOrNull(date)?.toEpochMilliseconds() ?: Long.MIN_VALUE

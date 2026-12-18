@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.shortcuts.customize
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +27,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.icons.ShortcutIconRegistry
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -73,12 +78,12 @@ private fun ShortcutIconTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val shape = ShapeCache.smooth14
     val border = if (isSelected) {
-        Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary), shape)
+        Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)), shape)
     } else {
-        Modifier.border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)), shape)
+        Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))), shape)
     }
     Box(
         modifier = modifier

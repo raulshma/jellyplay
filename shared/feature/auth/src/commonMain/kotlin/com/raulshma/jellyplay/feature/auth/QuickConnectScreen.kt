@@ -2,6 +2,12 @@
 
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,7 +16,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -121,6 +129,7 @@ fun QuickConnectScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
                 when (val state = quickConnectState) {
                     is QuickConnectUiState.Idle -> { /* shouldn't be visible long */ }
@@ -197,7 +206,7 @@ private fun WaitingForApprovalContent(
             initialValue = 0.6f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = FastOutSlowInEasing),
+                animation = loopTweenSpec(LoopMotionTokens.QUICK_CONNECT_PULSE_MILLIS, FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulse_alpha",
@@ -258,7 +267,7 @@ private fun WaitingForApprovalContent(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        val cancelFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val cancelFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         OutlinedButton(
             onClick = onCancel,
             modifier = Modifier.fillMaxWidth()
@@ -328,7 +337,7 @@ private fun ErrorContent(
         )
         Spacer(modifier = Modifier.height(32.dp))
 
-        val tryAgainFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val tryAgainFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         Button(
             onClick = onRetry,
             modifier = Modifier.fillMaxWidth()
@@ -343,7 +352,7 @@ private fun ErrorContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        val backFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val backFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         OutlinedButton(
             onClick = onBack,
             modifier = Modifier.fillMaxWidth()

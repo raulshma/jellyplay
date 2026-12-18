@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">AMOLEDディスプレイ向けの純黒の背景</string>
     <string name="settings_contrast">コントラスト</string>
     <string name="settings_contrast_standard">標準コントラスト</string>
+    <string name="settings_contrast_unavailable">このテーマスタイルでは使用できません</string>
     <string name="settings_contrast_medium">中コントラスト</string>
     <string name="settings_contrast_high">高コントラスト</string>
     <string name="settings_oled_token">OLED</string>
@@ -152,7 +153,7 @@
     <string name="settings_nav_item_shortcuts">ショートカット</string>
     <string name="settings_nav_item_shortcuts_subtitle">クイックアクセスショートカット</string>
     <string name="settings_theme_style">テーマスタイル</string>
-    <string name="settings_theme_style_subtitle">テーマ全体のルックを選択 — Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop</string>
+    <string name="settings_theme_style_subtitle">テーマ全体のルックを選択 — Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop、Expressive、Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">%1$sにより上書きされています</string>
     <string name="settings_confirm_library_reset">ライブラリのリセット確認</string>

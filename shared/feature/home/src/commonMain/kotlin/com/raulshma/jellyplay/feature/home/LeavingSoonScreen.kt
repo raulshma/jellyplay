@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.model.wallNowMillis
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
@@ -87,36 +88,55 @@ fun LeavingSoonScreen(
         },
     ) { innerPadding ->
         CenteredBringIntoView {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .tvFocusGroupRestorer()
-                    .focusRequester(focusRequester),
-                contentPadding = PaddingValues(
-                    start = contentPad,
-                    end = contentPad,
-                    top = 8.dp,
-                    bottom = adaptiveInfo.bottomPadding(isTv),
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (val current = state) {
-                    LeavingSoonUiState.Loading -> item(key = "ls-loading") {
-                        Text(
-                            text = stringResource(Res.string.leavingsoon_refresh_cd),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+            FadeThroughAnimatedContent(
+                targetState = state,
+                contentKey = { it::class },
+                label = "leavingSoon",
+            ) { current ->
+            when (current) {
+                LeavingSoonUiState.Loading -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(start = contentPad, end = contentPad, top = 8.dp)
+                        .tvFocusGroupRestorer()
+                        .focusRequester(focusRequester),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.leavingsoon_refresh_cd),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
 
-                    LeavingSoonUiState.Empty -> item(key = "ls-empty") {
-                        Text(
-                            text = stringResource(Res.string.leavingsoon_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
+                LeavingSoonUiState.Empty -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(start = contentPad, end = contentPad, top = 8.dp)
+                        .tvFocusGroupRestorer()
+                        .focusRequester(focusRequester),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.leavingsoon_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
 
-                    is LeavingSoonUiState.Ready -> {
+                is LeavingSoonUiState.Ready -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .tvFocusGroupRestorer()
+                            .focusRequester(focusRequester),
+                        contentPadding = PaddingValues(
+                            start = contentPad,
+                            end = contentPad,
+                            top = 8.dp,
+                            bottom = adaptiveInfo.bottomPadding(isTv),
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         item(key = "ls-total") {
                             Text(
                                 text = stringResource(
@@ -142,6 +162,7 @@ fun LeavingSoonScreen(
                                 if (item != null) {
                                     PosterCard(
                                         item = item,
+                                        sharedElementKey = "poster_${item.id}",
                                         imageUrl = artwork.poster(item),
                                         onClick = { onOpenItem(item.id) },
                                         modifier = Modifier.width(92.dp),
@@ -202,6 +223,7 @@ fun LeavingSoonScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

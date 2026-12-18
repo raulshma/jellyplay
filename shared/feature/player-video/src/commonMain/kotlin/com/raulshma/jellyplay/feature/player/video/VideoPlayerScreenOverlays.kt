@@ -174,8 +174,8 @@ internal fun BoxScope.PlayerCenterOverlayTier(
     // center anchor stays except the full-surface mode filling the box.
     AnimatedVisibility(
         visible = inputs.trickplayOnSeekGesture && inputs.gestureTrickplayVisible,
-        enter = fadeIn(tween(150, easing = AlphaEasing)),
-        exit = fadeOut(tween(200, easing = AlphaEasing)),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = when (
             trickplayAnchor(inputs.trickplayMode, inputs.trickplayInfo != null)
         ) {
@@ -264,8 +264,8 @@ internal fun BoxScope.PlayerCenterOverlayTier(
     val skippedNotice = uiState.skippedSegmentNotice
     AnimatedVisibility(
         visible = skippedNotice != null,
-        enter = fadeIn(tween(150, easing = AlphaEasing)),
-        exit = fadeOut(tween(300, easing = AlphaEasing)),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(bottom = 100.dp),
@@ -504,8 +504,8 @@ internal fun BoxScope.PlayerSeekScrubTrickplayOverlay(
     val anchor = trickplayAnchor(trickplayMode, trickplayInfo != null)
     AnimatedVisibility(
         visible = !isTv && trickplayEnabled && showControls && isSeeking,
-        enter = fadeIn(tween(150, easing = AlphaEasing)),
-        exit = fadeOut(tween(200, easing = AlphaEasing)),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = when (anchor) {
             TrickplayAnchor.FLOATING_BUBBLE ->
                 Modifier.align(Alignment.BottomCenter)

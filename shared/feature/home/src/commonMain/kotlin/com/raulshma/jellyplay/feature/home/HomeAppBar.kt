@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -76,8 +80,17 @@ import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
+import com.raulshma.jellyplay.core.designsystem.theme.dockAlpha
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut
@@ -92,7 +105,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
 import com.composables.icons.tabler.outline.Cast
-import com.composables.icons.tabler.outline.Dice
+import com.composables.icons.tabler.outline.ArrowsShuffle
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
@@ -203,6 +216,13 @@ internal fun HomeTopDock(
     searchResultsMaxHeightDp: Dp = 400.dp,
 ) {
     val isTv = LocalTvMode.current
+    // Dock insets are spacing tokens: Expressive paints the dock inset on
+    // the design's page margin (16dp) with a 16dp top clearance; Minimal
+    // opens the top clearance to T3 Code's own 8dp chrome gap.
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val dockScrim = dockScrimAlpha(state.homeOpaqueDock)
+    val expandedAlpha = if (appearance.flatPanels) 1f else dockScrim
 
     // The pending-sync count and server-user list are collected here, not by
     // the caller's orchestrator: only the dock (and for the count, only the
@@ -227,9 +247,9 @@ internal fun HomeTopDock(
             // section header).
             .imePadding()
             .padding(
-                start = 16.dp,
-                top = 4.dp,
-                end = 16.dp,
+                start = appearance.spacing.pageMargin,
+                top = appearance.spacing.dockTopPadding ?: 4.dp,
+                end = appearance.spacing.pageMargin,
                 bottom = 0.dp,
             )
             // Back while the search field is focused collapses it. The
@@ -248,11 +268,11 @@ internal fun HomeTopDock(
     ) {
         if (state.isSearchFocused) {
             Surface(
-                shape = ShapeCache.smooth24,
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock)),
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp,
-                border = BorderStroke(
+                shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth24),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = expandedAlpha),
+                tonalElevation = if (appearance.flatPanels) 0.dp else 3.dp,
+                shadowElevation = if (appearance.flatPanels) 0.dp else 6.dp,
+                border = panelStroke ?: BorderStroke(
                     width = 1.dp,
                     color = hairlineBorderColor(),
                 ),
@@ -264,7 +284,7 @@ internal fun HomeTopDock(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(appearance.floatingChrome.capsuleHeight ?: 52.dp)
                             .padding(
                                 start = 4.dp,
                                 top = 0.dp,
@@ -292,7 +312,7 @@ internal fun HomeTopDock(
                             .fillMaxWidth()
                             .heightIn(max = searchResultsMaxHeightDp)
                             .background(
-                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock))
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = expandedAlpha),
                             ),
                     ) {
                         searchResultsContent()
@@ -340,7 +360,7 @@ private fun RowScope.SearchExpandedContent(
     ) {
         IconButton(
             onClick = onBack,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Icon(
                 Tabler.Outline.ArrowLeft,
@@ -394,7 +414,7 @@ private fun RowScope.SearchExpandedContent(
             IconButton(
                 onClick = onClear,
                 shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     Tabler.Outline.X,
@@ -416,7 +436,7 @@ private fun OfflineToggleIcon(
     IconButton(
         onClick = onToggleOffline,
         enabled = !isGoingOnline,
-        modifier = Modifier.size(38.dp),
+        modifier = Modifier.size(44.dp),
     ) {
         if (isGoingOnline) {
             LoadingIndicator(
@@ -465,7 +485,7 @@ private fun SyncStatusIcon(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1_200, easing = LinearEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HOME_APP_BAR_ROTATION_MILLIS, LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "sync_draining_rotation",
@@ -487,7 +507,7 @@ private fun SyncStatusIcon(
         ) {
             IconButton(
                 onClick = onClick,
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     imageVector = Tabler.Outline.Refresh,
@@ -506,7 +526,7 @@ private fun SyncStatusIcon(
 }
 
 /**
- * One user shortcut in the dock's end capsule — the same 38dp/22dp icon-button
+ * One user shortcut in the dock's end capsule — the same 44dp/22dp icon-button
  * grammar as the search button beside it (TV focus glow included). Long-press
  * (touch only) opens the shortcuts editor; TV uses plain select.
  */
@@ -525,7 +545,7 @@ private fun HeaderShortcutIcon(
     // Box's long-press never fires — the icon must be a bare child instead.
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(44.dp)
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, CircleShape)
             .clip(CircleShape)
@@ -601,18 +621,37 @@ private fun CollapsedDockContent(
     // The user list changes rarely (login/logout on this server); the badge
     // count flows straight into [SyncStatusIcon] instead — see below.
     val serverUsers by currentServerUsers.collectAsStateWithLifecycle()
+    // Expressive floating chrome: 80% surfaceContainer under a 1dp
+    // outlineVariant/40 ghost border with no shadow (tonal layering); the
+    // opaque-dock pref still wins (fully solid). The mode pill replaces the
+    // morphing thumb + standalone search button in the end capsule.
+    val appearance = LocalThemeAppearance.current
+    // Flat-panel rows (Minimal): T3 Code renders no translucent and no
+    // elevated surface, so the capsules are fully opaque under a solid
+    // hairline on the plain radius scale. The opaque-dock pref is a no-op
+    // there (opaque ∩ opaque) — a redundancy, not a contradiction
+    // (ADR-0023, "chrome floor, not ceiling").
+    val dockAlpha = appearance.dockAlpha(
+        opaquePref = state.homeOpaqueDock,
+        legacyScrimAlpha = dockScrimAlpha(state.homeOpaqueDock),
+    )
+    val dockBorder = appearance.chromeBorder(hairlineBorderColor())
+    val dockTonal = if (appearance.floatingChrome.flatCapsules) 0.dp else 2.dp
+    val dockShadow = if (appearance.floatingChrome.flatCapsules) 0.dp else 6.dp
+    val dockShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smoothPill)
+    // Compact capsule/button tokens (Minimal 48/40dp); legacy 52/44dp else.
+    val dockHeight = appearance.floatingChrome.capsuleHeight ?: 52.dp
+    val utilitySize = appearance.floatingChrome.utilityButtonSize ?: 44.dp
+    val showModeSwitchPill = appearance.floatingChrome.showModeSwitch && state.homeShowModeSwitch
     // ── Start Side: Connectivity & Status Expressive Capsule (Only shown when indicators exist) ──
     if (hasStatusIndicators) {
         Surface(
-            shape = ShapeCache.smoothPill,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock)),
-            tonalElevation = 2.dp,
-            shadowElevation = 6.dp,
-            border = BorderStroke(
-                width = 1.dp,
-                color = hairlineBorderColor(),
-            ),
-            modifier = Modifier.height(52.dp),
+            shape = dockShape,
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockAlpha),
+            tonalElevation = dockTonal,
+            shadowElevation = dockShadow,
+            border = dockBorder,
+            modifier = Modifier.height(dockHeight),
         ) {
             Row(
                 modifier = Modifier
@@ -695,15 +734,12 @@ private fun CollapsedDockContent(
 
     // ── End Side: Navigation, Actions & User Expressive Capsule ──
     Surface(
-        shape = ShapeCache.smoothPill,
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock)),
-        tonalElevation = 2.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = hairlineBorderColor(),
-        ),
-        modifier = Modifier.height(52.dp),
+        shape = dockShape,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockAlpha),
+        tonalElevation = dockTonal,
+        shadowElevation = dockShadow,
+        border = dockBorder,
+        modifier = Modifier.height(dockHeight),
     ) {
         Row(
             modifier = Modifier
@@ -721,7 +757,16 @@ private fun CollapsedDockContent(
                     onUserSwitch = callbacks.onUserSwitch,
                 )
             }
-            if (state.homeShowModeSwitch) {
+            if (showModeSwitchPill) {
+                // The design's floating mode pill (music / movie / search);
+                // the search segment replaces the standalone search button
+                // below, which renders only when this pill is absent.
+                ExpressiveModeSwitcherPill(
+                    currentMode = state.homeMode,
+                    onModeChange = callbacks.onModeChange,
+                    onSearch = { callbacks.onSearchExpanded(true) },
+                )
+            } else if (state.homeShowModeSwitch) {
                 ModeSwitch(
                     currentMode = state.homeMode,
                     onModeChange = callbacks.onModeChange,
@@ -751,10 +796,12 @@ private fun CollapsedDockContent(
                 ) {
                     IconButton(
                         onClick = callbacks.onOpenRandomPicker,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(utilitySize),
                     ) {
                         DockTintedIcon(
-                            imageVector = Tabler.Outline.Dice,
+                            // Shuffle arrows, not the dice face: the old glyph
+                            // read as a generic grid at dock size (V-12).
+                            imageVector = Tabler.Outline.ArrowsShuffle,
                             contentDescription = stringResource(Res.string.home_random_picker),
                             tintState = appBarIconColorFadedState,
                             modifier = Modifier.size(22.dp),
@@ -762,22 +809,24 @@ private fun CollapsedDockContent(
                     }
                 }
             }
-            val searchFocusState = rememberTvFocusState()
-            Box(
-                modifier = Modifier
-                    .then(searchFocusState.focusModifier)
-                    .tvFocusIndicator(searchFocusState, CircleShape)
-            ) {
-                IconButton(
-                    onClick = remember(callbacks) { { callbacks.onSearchExpanded(true) } },
-                    modifier = Modifier.size(38.dp),
+            if (!showModeSwitchPill) {
+                val searchFocusState = rememberTvFocusState()
+                Box(
+                    modifier = Modifier
+                        .then(searchFocusState.focusModifier)
+                        .tvFocusIndicator(searchFocusState, CircleShape)
                 ) {
-                    DockTintedIcon(
-                        imageVector = Tabler.Outline.Search,
-                        contentDescription = stringResource(Res.string.home_search),
-                        tintState = appBarIconColorFadedState,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    IconButton(
+                        onClick = remember(callbacks) { { callbacks.onSearchExpanded(true) } },
+                        modifier = Modifier.size(utilitySize),
+                    ) {
+                        DockTintedIcon(
+                            imageVector = Tabler.Outline.Search,
+                            contentDescription = stringResource(Res.string.home_search),
+                            tintState = appBarIconColorFadedState,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
         }
@@ -842,10 +891,14 @@ private fun UserSwitcherChip(
                 .tvFocusIndicator(chipFocusState, CircleShape)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                    shape = CircleShape,
+                .appearanceBorder(
+                    LocalThemeAppearance.current.bundleBorder(
+                        BorderStroke(
+                            width = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                        ),
+                    ),
+                    CircleShape,
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

@@ -27,7 +27,7 @@
     <string name="shortcuts_item_requests_description">Filme und Serien anfordern.</string>
     <string name="shortcuts_item_newsletters_title">Newsletter</string>
     <string name="shortcuts_item_newsletters_description">Neueste Newsletter und Updates.</string>
-    <string name="shortcuts_item_seerr_description">Seerr-Integration konfigurieren.</string>
+    <string name="shortcuts_item_seerr_description">Seerr-Server, Anfragen und Medieneinstellungen.</string>
     <string name="shortcuts_item_activity_queue_title">Aktivitätswarteschlange</string>
     <string name="shortcuts_item_activity_queue_description">Kombinierte Radarr/Sonarr-Download-Warteschlange und Verwaltung.</string>
     <string name="shortcuts_item_upcoming_title">Anstehend</string>

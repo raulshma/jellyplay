@@ -59,12 +59,15 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Shield
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaCleanupConfig
 import com.raulshma.jellyplay.core.model.MediaItemStub
 import com.raulshma.jellyplay.core.model.ScanPhase
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -196,7 +199,11 @@ fun MediaCleanupScreenScaffold(
                 )
             }
 
-            when (selectedTab) {
+            FadeThroughAnimatedContent(
+                targetState = selectedTab,
+                label = "mediaCleanupTabs",
+            ) { face ->
+            when (face) {
                 0 -> ScanResultsTab(
                     state = state,
                     scanProgressLabel = scanProgressLabel,
@@ -222,6 +229,7 @@ fun MediaCleanupScreenScaffold(
                     state.scanProgress.phase == ScanPhase.SCANNING,
                 )
                 2 -> AuditHistoryTab(entries = state.auditEntries)
+            }
             }
         }
     }
@@ -415,7 +423,7 @@ private fun ScanResultsTab(
                     val deleteInteractionSource = remember { MutableInteractionSource() }
                     val isPressed by deleteInteractionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.95f else 1f,
+                        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
                         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                         label = "deleteBtnScale",
                     )

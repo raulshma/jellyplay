@@ -205,9 +205,13 @@ fun RequestsFilterBar(
                                         style = MaterialTheme.typography.labelSmall,
                                     )
                                 },
+                                // One selected treatment across the whole bar
+                                // (V-48): the media-type row previously used
+                                // secondaryContainer while the status row used
+                                // primary — twin "All" pills, twin colors.
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colorScheme.secondaryContainer,
-                                    selectedLabelColor = colorScheme.onSecondaryContainer,
+                                    selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
+                                    selectedLabelColor = colorScheme.primary,
                                     containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
                                     labelColor = colorScheme.onSurfaceVariant,
                                 ),
@@ -232,8 +236,8 @@ fun RequestsFilterBar(
                                         Text(label, style = MaterialTheme.typography.labelSmall)
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colorScheme.tertiaryContainer,
-                                        selectedLabelColor = colorScheme.onTertiaryContainer,
+                                        selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
+                                        selectedLabelColor = colorScheme.primary,
                                         containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
                                         labelColor = colorScheme.onSurfaceVariant,
                                     ),
@@ -347,8 +351,8 @@ private fun IssueTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colorScheme.secondaryContainer,
-            selectedLabelColor = colorScheme.onSecondaryContainer,
+            selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
+            selectedLabelColor = colorScheme.primary,
             containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
             labelColor = colorScheme.onSurfaceVariant,
         ),

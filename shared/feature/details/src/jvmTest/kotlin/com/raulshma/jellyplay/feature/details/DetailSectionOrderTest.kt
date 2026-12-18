@@ -103,4 +103,42 @@ class DetailSectionOrderTest {
         )
         assertEquals(canonical, ordered)
     }
+
+    @Test
+    fun `tier2 default moves media info ahead of overview`() {
+        assertEquals(
+            listOf(
+                DetailSectionKind.HEADER,
+                DetailSectionKind.ACTION_ROW,
+                DetailSectionKind.MEDIA_INFO,
+                DetailSectionKind.OVERVIEW,
+                DetailSectionKind.CAST,
+            ),
+            mediaInfoBeforeOverview(
+                listOf(
+                    DetailSectionKind.HEADER,
+                    DetailSectionKind.ACTION_ROW,
+                    DetailSectionKind.OVERVIEW,
+                    DetailSectionKind.MEDIA_INFO,
+                    DetailSectionKind.CAST,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `tier2 default is a no-op when media info already leads or a kind is absent`() {
+        val alreadyAhead = listOf(
+            DetailSectionKind.HEADER,
+            DetailSectionKind.MEDIA_INFO,
+            DetailSectionKind.OVERVIEW,
+        )
+        assertEquals(alreadyAhead, mediaInfoBeforeOverview(alreadyAhead))
+
+        val noMediaInfo = listOf(DetailSectionKind.HEADER, DetailSectionKind.OVERVIEW)
+        assertEquals(noMediaInfo, mediaInfoBeforeOverview(noMediaInfo))
+
+        val noOverview = listOf(DetailSectionKind.HEADER, DetailSectionKind.MEDIA_INFO)
+        assertEquals(noOverview, mediaInfoBeforeOverview(noOverview))
+    }
 }

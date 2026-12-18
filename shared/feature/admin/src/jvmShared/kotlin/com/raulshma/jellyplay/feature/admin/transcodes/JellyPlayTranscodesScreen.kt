@@ -45,6 +45,7 @@ import com.raulshma.jellyplay.core.data.session.JellyPlayCapabilityState
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -151,13 +152,25 @@ fun JellyPlayTranscodesScreen(
             }
         },
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.gate == JellyPlayCapabilityState.Unavailable -> "unavailable"
+        else -> "content"
+    },
+    label = "transcodes",
+) { extracted ->
+when (extracted) {
             // The gate face wins over the phase: while the gate is off no load
             // ever ran (the phase stays its unobserved initial).
-            state.gate == JellyPlayCapabilityState.Unavailable -> {
+            "unavailable" -> {
                 GatedOffState(modifier = Modifier.fillMaxSize())
             }
-            else -> when (val phase = state.loadPhase) {
+            else -> FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "transcodesPhase",
+            ) { phase ->
+            when (phase) {
                 TranscodesLoadPhase.Loading -> {
                     ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 }
@@ -203,7 +216,9 @@ fun JellyPlayTranscodesScreen(
                     )
                 }
             }
+            }
         }
+}
     }
 }
 

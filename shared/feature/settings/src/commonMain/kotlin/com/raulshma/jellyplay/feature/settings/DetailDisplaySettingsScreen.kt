@@ -17,6 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
@@ -408,16 +410,25 @@ internal fun AppearanceDetailGroup(
 
         sectionOrderEditor.items.forEachIndexed { index, key ->
             val descriptor = DETAIL_SECTION_ORDER_SECTIONS.first { it.key == key }
-            SettingReorderableItem(
-                icon = Tabler.Outline.LayoutList,
-                title = sectionOrderLabels.getValue(key),
-                index = index,
-                count = sectionOrderEditor.items.size,
-                modifier = Modifier.onSizeChanged { sectionOrderEditor.recordHeight(key, it.height) },
-                onDrag = { delta -> sectionOrderEditor.onDrag(key, delta) },
-                onDragStart = { sectionOrderEditor.onDragStart(key) },
-                onDragEnd = sectionOrderEditor::onDragEnd,
-            )
+            // No explicit index/count: the row consumes its SettingsItemList
+            // slot (the list total already includes the editor rows), so the
+            // first editor row is a square-join middle row, not a rounded
+            // subgroup head. key(key): row identity follows the item (see
+            // the home-rows list for why the gesture needs it).
+            key(key) {
+                SettingReorderableItem(
+                    icon = Tabler.Outline.LayoutList,
+                    title = sectionOrderLabels.getValue(key),
+                    isDragging = sectionOrderEditor.draggingItem == key,
+                    anyDragActive = sectionOrderEditor.draggingItem != null,
+                    dragTranslationY = { sectionOrderEditor.dragTranslation.value },
+                    dragLiftProgress = { sectionOrderEditor.dragLift.value },
+                    modifier = Modifier.onSizeChanged { sectionOrderEditor.recordHeight(key, it.height) },
+                    onDrag = { delta -> sectionOrderEditor.onDrag(key, delta) },
+                    onDragStart = { sectionOrderEditor.onDragStart(key) },
+                    onDragEnd = sectionOrderEditor::onDragEnd,
+                )
+            }
         }
         }
     }
@@ -466,7 +477,11 @@ private fun ElsewhereConfigDialog(
                         text = stringResource(Res.string.settings_elsewhere_enabled),
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { enabled = it },
+                        colors = settingsSwitchColors(),
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -479,7 +494,11 @@ private fun ElsewhereConfigDialog(
                         text = stringResource(Res.string.settings_elsewhere_use_seerr_region),
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = useSeerrRegion, onCheckedChange = { useSeerrRegion = it })
+                    Switch(
+                        checked = useSeerrRegion,
+                        onCheckedChange = { useSeerrRegion = it },
+                        colors = settingsSwitchColors(),
+                    )
                 }
                 OutlinedTextField(
                     value = preferredRegion,

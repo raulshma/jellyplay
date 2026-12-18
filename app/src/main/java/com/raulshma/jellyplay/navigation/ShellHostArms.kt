@@ -70,7 +70,7 @@ internal fun rememberShellHostArms(
     currentTopLevel: NavKey,
     activeTopLevelRoutes: LinkedHashMap<Route, String>,
     saveableStateHolder: SaveableStateHolder,
-    entryDecorator: NavEntryDecorator<NavKey>,
+    entryDecorators: List<NavEntryDecorator<NavKey>>,
 ): ShellHostArms {
     // Play On (cast-to-Jellyfin-session) controller — the ONE
     // construction site for the whole Play On surface family, hoisted
@@ -181,7 +181,7 @@ internal fun rememberShellHostArms(
         activeTopLevelRoutes = activeTopLevelRoutes,
         navigator = navigator,
         saveableStateHolder = saveableStateHolder,
-        entryDecorator = entryDecorator,
+        entryDecorators = entryDecorators,
         playOn = playOn,
         shellHost = shellHost,
     )

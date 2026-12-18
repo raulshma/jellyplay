@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">为 AMOLED 屏幕提供纯黑背景</string>
     <string name="settings_contrast">对比度</string>
     <string name="settings_contrast_standard">标准对比度</string>
+    <string name="settings_contrast_unavailable">此主题样式不可用</string>
     <string name="settings_contrast_medium">中等对比度</string>
     <string name="settings_contrast_high">高对比度</string>
     <string name="settings_oled_token">OLED</string>
@@ -152,7 +153,7 @@
     <string name="settings_nav_item_shortcuts">快捷方式</string>
     <string name="settings_nav_item_shortcuts_subtitle">快速访问快捷方式</string>
     <string name="settings_theme_style">主题样式</string>
-    <string name="settings_theme_style_subtitle">选择完整主题外观 — Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura 或 Vector Pop</string>
+    <string name="settings_theme_style_subtitle">选择完整主题外观 — Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop、Expressive 或 Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">已被 %1$s 覆盖</string>
     <string name="settings_confirm_library_reset">确认重置媒体库</string>

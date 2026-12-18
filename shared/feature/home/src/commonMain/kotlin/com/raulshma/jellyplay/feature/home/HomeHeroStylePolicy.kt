@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 
 /**
@@ -142,3 +143,28 @@ internal const val MAX_SLIDESHOW_INTERVAL_SEC = 60
  * it to `headerHeight` only when the decision's chrome is [HomeHeroChromeVisibility.RICH].
  */
 internal val DetailedHeroHeightExtra: Dp = 120.dp
+
+/**
+ * The [HomeHeroHeight] scale's floor — the landscape-medium base (320dp)
+ * at [HomeHeroHeight.COMPACT] lands exactly here; the floor only binds a
+ * future shorter base, keeping the metadata stack (title + chips +
+ * synopsis + actions) inside the box.
+ */
+internal val MinScaledHeroHeight: Dp = 256.dp
+
+/**
+ * Scales an adaptive base height ([rememberHeroHeight]) by the
+ * [HomeHeroHeight] pref: COMPACT is the decreased shipped height (0.8× —
+ * the portrait phone hero drops 520dp → 416dp), STANDARD the legacy base
+ * verbatim, LARGE a taller billboard (1.15×). Pure and synchronously
+ * testable beside [homeHeroStyleDecision], pinned by
+ * `HomeHeroStylePolicyTest`.
+ */
+internal fun scaledHeroHeight(baseHeight: Dp, height: HomeHeroHeight): Dp {
+    val scaled = when (height) {
+        HomeHeroHeight.COMPACT -> baseHeight * 0.8f
+        HomeHeroHeight.STANDARD -> baseHeight
+        HomeHeroHeight.LARGE -> baseHeight * 1.15f
+    }
+    return maxOf(scaled, MinScaledHeroHeight)
+}

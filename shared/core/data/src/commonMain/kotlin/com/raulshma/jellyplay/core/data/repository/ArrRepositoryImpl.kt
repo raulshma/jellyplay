@@ -17,6 +17,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadResult
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
+import com.raulshma.jellyplay.core.model.arr.SonarrReleaseIdentity
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesResolution
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadStep
@@ -473,7 +474,7 @@ class ArrRepositoryImpl(
                     async {
                         val client = clientFor(srv)
                         if (kind == ArrServiceKind.RADARR) {
-                            // Radarr's SearchMovie keys off the internal movie id, not the tmdbId.
+                            // Radarr's MoviesSearch keys off the internal movie id, not the tmdbId.
                             // Resolve tmdbId → Radarr movie id first; if the movie isn't tracked
                             // (lookup returns null), fall back to a global MissingMoviesSearch
                             // rather than silently no-op'ing.
@@ -486,7 +487,7 @@ class ArrRepositoryImpl(
                             }
                         } else {
                             // Sonarr identifies by internal seriesId, not tmdbId; passing tmdbId
-                            // as seriesId is wrong. Fall back to a global MissingEpisodesSearch
+                            // as seriesId is wrong. Fall back to a global MissingEpisodeSearch
                             // which the user can trigger; a tmdb→seriesId lookup would need the
                             // /series lookup endpoint (future enhancement).
                             client.postCommand(ArrCommandName.MISSING_EPISODES)
@@ -607,6 +608,7 @@ class ArrRepositoryImpl(
                         item.arrMovieId
                     }
                     radarrApiClient.grabRelease(server, release, movieId = movieId, shouldOverride = override)
+                        .foldReleaseCacheMiss()
                 }
                 ArrServiceKind.SONARR -> {
                     // The override arm requires Sonarr's series id; resolve it
@@ -626,10 +628,13 @@ class ArrRepositoryImpl(
                     }
                     sonarrApiClient.grabRelease(
                         server, release,
-                        seriesId = seriesId,
-                        episodeIds = listOfNotNull(item.arrEpisodeId),
+                        identity = SonarrReleaseIdentity(
+                            seriesId = seriesId,
+                            episodeIds = listOfNotNull(item.arrEpisodeId),
+                            episodeId = item.arrEpisodeId,
+                        ),
                         shouldOverride = override,
-                    )
+                    ).foldReleaseCacheMiss()
                 }
             }
             // The grab just mutated the download queue — refresh the hot feed
@@ -642,7 +647,7 @@ class ArrRepositoryImpl(
     /**
      * Radarr's /release keys off the internal movie id. The row's own id
      * wins; older snapshots fall back to the tmdbId lookup (same
-     * translate-first rule as searchForTmdb's SearchMovie arm). Null when
+     * translate-first rule as searchForTmdb's MoviesSearch arm). Null when
      * neither resolves — the callers fail with their own actionable 404
      * (the grab arm's message adds the override context).
      */
@@ -653,9 +658,11 @@ class ArrRepositoryImpl(
     /**
      * The wire-level cache-miss marker folds into the seam's typed failure —
      * the features branch on [ArrReleaseCacheUnavailable] and never import
-     * the network type. Shared by the queue-keyed and media-keyed searches.
+     * the network type. Shared by the queue-keyed and media-keyed searches
+     * AND the grab arms (the decision cache can expire between the search
+     * that listed the rows and the grab that consumes one).
      */
-    private fun Result<List<ArrRelease>>.foldReleaseCacheMiss(): Result<List<ArrRelease>> =
+    private fun <T> Result<T>.foldReleaseCacheMiss(): Result<T> =
         recoverCatching { e ->
             val miss = e as? ArrReleaseCacheMiss ?: throw e
             throw ArrReleaseCacheUnavailable(miss.serviceName, miss)
@@ -892,7 +899,7 @@ class ArrRepositoryImpl(
             target.server, release,
             movieId = target.movie.movieId,
             shouldOverride = override,
-        )
+        ).foldReleaseCacheMiss()
         if (result.isSuccess) refreshQueue()
         result
     }
@@ -915,10 +922,13 @@ class ArrRepositoryImpl(
             )
         val result = sonarrApiClient.grabRelease(
             target.server, release,
-            seriesId = target.seriesId,
-            episodeIds = listOf(episode.id),
+            identity = SonarrReleaseIdentity(
+                seriesId = target.seriesId,
+                episodeIds = listOf(episode.id),
+                episodeId = episode.id,
+            ),
             shouldOverride = override,
-        )
+        ).foldReleaseCacheMiss()
         if (result.isSuccess) refreshQueue()
         result
     }
@@ -945,10 +955,12 @@ class ArrRepositoryImpl(
         }
         val result = sonarrApiClient.grabRelease(
             target.server, release,
-            seriesId = if (override) target.seriesId else null,
-            episodeIds = episodeIds,
+            identity = SonarrReleaseIdentity(
+                seriesId = if (override) target.seriesId else null,
+                episodeIds = episodeIds,
+            ),
             shouldOverride = override,
-        )
+        ).foldReleaseCacheMiss()
         if (result.isSuccess) refreshQueue()
         result
     }

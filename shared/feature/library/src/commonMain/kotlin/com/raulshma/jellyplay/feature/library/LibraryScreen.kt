@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import com.raulshma.jellyplay.feature.library.components.FilterSheetKind
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Which auxiliary sheet the Library screen has open, if any: one of the
@@ -342,7 +343,12 @@ internal fun LibraryScreen(
             ),
     ) {
         CompositionLocalProvider(LocalMediaQuickActionController provides quickActionIntake.controller) {
-            when (val surface = computeLibrarySurface(error = error, itemCount = pagedItems.itemCount)) {
+            FadeThroughAnimatedContent(
+                targetState = computeLibrarySurface(error = error, itemCount = pagedItems.itemCount),
+                contentKey = { it::class },
+                label = "librarySurface",
+            ) { surface ->
+            when (surface) {
                 is LibrarySurface.Error ->
                     ErrorScreen(
                         message = surface.message,
@@ -367,13 +373,16 @@ internal fun LibraryScreen(
                         )
 
                         // The genre/tag "More from…" Seerr strip —
-                        // section mode only, under the header. Renders
-                        // nothing while hidden/loading, so non-genre/tag
+                        // section mode only, under the header. Collapsed to
+                        // its heading badge by default: the fixed full row
+                        // crowded the actual items out of the first screen.
+                        // Renders nothing while hidden/loading, so non-genre/tag
                         // sections are untouched.
                         com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
                             state = moreFromState,
                             onItemClick = onSeerrItemClick,
                             onSeeAll = onOpenDiscover,
+                            initiallyCollapsed = true,
                         )
 
                         LibraryContentSection(
@@ -394,6 +403,7 @@ internal fun LibraryScreen(
                         )
                     }
                 }
+            }
             } // close surface dispatch
         } // close CompositionLocalProvider
     }

@@ -86,25 +86,25 @@ class NavTransitionPolicyTest {
     }
 
     @Test
-    fun forward_tabToTab_isTabSwitch() {
+    fun forward_tabToTab_isFadeThrough() {
         assertEquals(
-            NavTransitionKind.TAB_SWITCH,
+            NavTransitionKind.FADE_THROUGH,
             policy.kind(ctx(NavRouteClass.TOP_LEVEL_TAB, NavRouteClass.TOP_LEVEL_TAB)),
         )
     }
 
     @Test
-    fun forward_detailTarget_isDetailPush() {
+    fun forward_detailTarget_isSharedAxisPush() {
         assertEquals(
-            NavTransitionKind.DETAIL_PUSH,
+            NavTransitionKind.SHARED_AXIS_PUSH,
             policy.kind(ctx(NavRouteClass.DETAIL, NavRouteClass.DEFAULT)),
         )
     }
 
     @Test
-    fun forward_default_isDefaultPush() {
+    fun forward_default_isSharedAxisPush() {
         assertEquals(
-            NavTransitionKind.DEFAULT_PUSH,
+            NavTransitionKind.SHARED_AXIS_PUSH,
             policy.kind(ctx(NavRouteClass.DEFAULT, NavRouteClass.DEFAULT)),
         )
     }
@@ -122,9 +122,9 @@ class NavTransitionPolicyTest {
     }
 
     @Test
-    fun pop_fromDetail_isDetailPop() {
+    fun pop_fromDetail_isSharedAxisPop() {
         assertEquals(
-            NavTransitionKind.DETAIL_POP,
+            NavTransitionKind.SHARED_AXIS_POP,
             policy.kind(
                 ctx(NavRouteClass.DEFAULT, NavRouteClass.DETAIL, NavDirection.POP),
             ),
@@ -132,9 +132,9 @@ class NavTransitionPolicyTest {
     }
 
     @Test
-    fun pop_default_isDefaultPop() {
+    fun pop_default_isSharedAxisPop() {
         assertEquals(
-            NavTransitionKind.DEFAULT_POP,
+            NavTransitionKind.SHARED_AXIS_POP,
             policy.kind(
                 ctx(NavRouteClass.DEFAULT, NavRouteClass.DEFAULT, NavDirection.POP),
             ),
@@ -144,9 +144,9 @@ class NavTransitionPolicyTest {
     // ---- Predictive pop ----
 
     @Test
-    fun predictivePop_fromDetail_isDetailPop() {
+    fun predictivePop_fromDetail_isSharedAxisPop() {
         assertEquals(
-            NavTransitionKind.DETAIL_POP,
+            NavTransitionKind.SHARED_AXIS_POP,
             policy.kind(
                 ctx(NavRouteClass.DEFAULT, NavRouteClass.DETAIL, NavDirection.PREDICTIVE_POP),
             ),
@@ -154,11 +154,64 @@ class NavTransitionPolicyTest {
     }
 
     @Test
-    fun predictivePop_default_isDefaultPop() {
+    fun predictivePop_default_isSharedAxisPop() {
         assertEquals(
-            NavTransitionKind.DEFAULT_POP,
+            NavTransitionKind.SHARED_AXIS_POP,
             policy.kind(
                 ctx(NavRouteClass.DEFAULT, NavRouteClass.DEFAULT, NavDirection.PREDICTIVE_POP),
+            ),
+        )
+    }
+
+    // ---- Canonical vocabulary (ADR-0025 decision 4) ----
+
+    @Test
+    fun forward_detailAndDefault_shareOneAxis() {
+        // The bespoke per-class fractions are retired: detail is no
+        // longer a distinct transition from the default push.
+        assertEquals(
+            policy.kind(ctx(NavRouteClass.DEFAULT, NavRouteClass.DEFAULT)),
+            policy.kind(ctx(NavRouteClass.DETAIL, NavRouteClass.DEFAULT)),
+        )
+    }
+
+    @Test
+    fun predictivePop_fromModal_isModalPop() {
+        assertEquals(
+            NavTransitionKind.MODAL_POP,
+            policy.kind(
+                ctx(NavRouteClass.DEFAULT, NavRouteClass.MODAL, NavDirection.PREDICTIVE_POP),
+            ),
+        )
+    }
+
+    @Test
+    fun predictivePop_tabToTab_isPlainFade() {
+        // Decision 5: tabs do not scrub — the predictive transform for a
+        // tab switch is a plain fade, not the fade-through scale (which
+        // stays the non-gesture pop treatment, pinned below).
+        assertEquals(
+            NavTransitionKind.FADE,
+            policy.kind(
+                ctx(
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavDirection.PREDICTIVE_POP,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun pop_tabToTab_isFadeThrough() {
+        assertEquals(
+            NavTransitionKind.FADE_THROUGH,
+            policy.kind(
+                ctx(
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavDirection.POP,
+                ),
             ),
         )
     }

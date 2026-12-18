@@ -1,5 +1,15 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.OnboardingEntranceTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -66,6 +76,8 @@ fun CompletionStep(
     var contentVisible by remember { mutableStateOf(false) }
     var buttonVisible by remember { mutableStateOf(false) }
     val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    // Captured in composable scope — the LaunchedEffect below is not one.
+    val checkSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     LaunchedEffect(Unit) {
         if (reducedMotion) {
@@ -74,10 +86,7 @@ fun CompletionStep(
         } else {
             checkProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
+                animationSpec = checkSpec,
             )
         }
         contentVisible = true
@@ -90,7 +99,7 @@ fun CompletionStep(
             pulseScale.animateTo(
                 targetValue = 1.08f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1500, easing = LinearEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.COMPLETION_PULSE_MILLIS, LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
             )
@@ -99,35 +108,29 @@ fun CompletionStep(
 
     val titleAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(400),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "completionTitleAlpha",
     )
     val titleOffset by animateFloatAsState(
         targetValue = if (contentVisible) 0f else 16f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "completionTitleOffset",
     )
 
     val subtitleAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(500, 100),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.COMPLETION_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
         label = "completionSubtitleAlpha",
     )
 
     val buttonAlpha by animateFloatAsState(
         targetValue = if (buttonVisible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(300),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "completionButtonAlpha",
     )
     val buttonScale by animateFloatAsState(
         targetValue = if (buttonVisible) 1f else 0.85f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "completionButtonScale",
     )
 
@@ -228,7 +231,7 @@ fun CompletionStep(
 
         Spacer(Modifier.height(40.dp))
 
-        val focusState = rememberTvFocusState(focusedScale = 1.05f)
+        val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         Button(
             onClick = onStartWatching,
             modifier = Modifier

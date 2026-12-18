@@ -51,6 +51,9 @@ import com.composables.icons.tabler.outline.Music
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Subtitles
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DownloadAttachment
 import com.raulshma.jellyplay.core.model.DownloadFileEntry
@@ -61,6 +64,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.SheetSection
 import com.raulshma.jellyplay.core.ui.components.SheetTabRow
@@ -233,8 +237,13 @@ internal fun DownloadDetailsSheet(
                     )
                 }
 
-                when (selectedTabIndex) {
+                FadeThroughAnimatedContent(
+                    targetState = selectedTabIndex,
+                    label = "downloadDetailsTabs",
+                ) { tab ->
+                when (tab) {
                     0 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Overview Tab ──
                         HeroMediaCard(
                             item = item,
@@ -250,8 +259,10 @@ internal fun DownloadDetailsSheet(
                         }
 
                         MediaIdentitySection(item)
+                        }
                     }
                     1 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Media Info Tab ──
                         if (mediaSources.isEmpty()) {
                             SheetSection(
@@ -274,8 +285,10 @@ internal fun DownloadDetailsSheet(
                                 )
                             }
                         }
+                        }
                     }
                     2 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Storage & Files Tab ──
                         StorageBreakdownSection(
                             inventory = inventory,
@@ -286,7 +299,9 @@ internal fun DownloadDetailsSheet(
                             inventory = inventory,
                             isLoading = isLoadingInventory,
                         )
+                        }
                     }
+                }
                 }
             }
         }
@@ -442,7 +457,7 @@ private fun HeroMediaCard(
                         val statusColor = statusBadgeColor(download.status)
                         Box(
                             modifier = Modifier
-                                .clip(ShapeCache.smoothPill)
+                                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                                 .background(statusColor.copy(alpha = 0.20f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
@@ -571,7 +586,7 @@ private fun SpecPill(
 ) {
     Box(
         modifier = Modifier
-            .clip(ShapeCache.smoothPill)
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
             .background(containerColor)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
@@ -613,7 +628,7 @@ private fun DownloadLifecycleSection(download: DownloadAttachment) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(ShapeCache.smoothPill),
+                    .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)),
                 color = StatusColors.requested,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
@@ -705,7 +720,7 @@ private fun StorageBreakdownSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(10.dp)
-                .clip(ShapeCache.smoothPill)
+                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
         ) {
             DownloadedFileCategory.entries.forEach { category ->
@@ -740,7 +755,7 @@ private fun StorageBreakdownSection(
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .clip(ShapeCache.smoothPill)
+                                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                                 .background(categoryColor(category)),
                         )
                         Text(

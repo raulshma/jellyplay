@@ -1,7 +1,13 @@
 package com.raulshma.jellyplay.core.ui.components.filter
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,6 +61,7 @@ import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import com.raulshma.jellyplay.core.model.withFilterSlotToggled
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -342,11 +349,11 @@ fun MediaFilterSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,
                 )
-                val resetFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 val resetInteractionSource = remember { MutableInteractionSource() }
                 val isResetPressed by resetInteractionSource.collectIsPressedAsState()
                 val resetScale by animateFloatAsState(
-                    targetValue = if (isResetPressed) 0.95f else 1f,
+                    targetValue = pressScaleTarget(isPressed = isResetPressed, defaultScale = AnimationTokens.CardPressScale),
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "filterSheetResetPressedScale"
                 )
@@ -633,11 +640,11 @@ fun MediaFilterSheet(
             Spacer(modifier = Modifier.height(32.dp))
 
             // ── Apply button ──
-            val applyFocusState = rememberTvFocusState(focusedScale = 1.05f)
+            val applyFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             val applyInteractionSource = remember { MutableInteractionSource() }
             val isApplyPressed by applyInteractionSource.collectIsPressedAsState()
             val applyScale by animateFloatAsState(
-                targetValue = if (isApplyPressed) 0.95f else 1f,
+                targetValue = pressScaleTarget(isPressed = isApplyPressed, defaultScale = AnimationTokens.CardPressScale),
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 label = "filterSheetApplyPressedScale"
             )
@@ -786,7 +793,10 @@ private fun CollapsibleSection(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = expanded,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+        ) {
             Column(modifier = Modifier.padding(top = 8.dp)) { content() }
         }
     }

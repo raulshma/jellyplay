@@ -412,8 +412,12 @@ on every engine:
   bidirectional preview with a cue stack of the played range and an
   offset slider (±30 s), so you can dial in delay before committing.
 - **Zoom-safe captions** — screen-pinned subtitles stay put during
-  pinch/crop zoom (ExoPlayer reparents its native subtitle views; mpv
-  emits a live cue rendered as a Compose overlay; LibVLC has neither).
+  pinch/crop zoom (ExoPlayer reparents its native + libass subtitle views
+  into a host outside the zoom transform, sized to the letterboxed video
+  rect so libass frame geometry is unchanged; mpv emits a live cue
+  rendered as a Compose overlay sized with mpv's own libass formula —
+  ASS-native per-event styling is lost while zoomed there; LibVLC has
+  neither).
 
 ## Player features that cut across engines
 

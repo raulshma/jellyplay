@@ -83,6 +83,7 @@ import com.raulshma.jellyplay.core.network.arr.RadarrApiClientImpl
 import com.raulshma.jellyplay.core.network.arr.SonarrApiClient
 import com.raulshma.jellyplay.core.network.arr.SonarrApiClientImpl
 import com.raulshma.jellyplay.core.network.config.ClientCertificateProvider
+import com.raulshma.jellyplay.core.network.config.LongReadTimeoutTag
 import com.raulshma.jellyplay.core.network.config.OkHttpConfigProvider
 import com.raulshma.jellyplay.core.network.config.ServerTrustConfig
 import com.raulshma.jellyplay.core.network.config.applyTls
@@ -458,6 +459,14 @@ private const val IMAGE_MAX_REQUESTS = 64
 private const val IMAGE_MAX_REQUESTS_PER_HOST = 16
 
 /**
+ * The effective per-request read timeout: the preset, floored at the
+ * request's [LongReadTimeoutTag] when one is present. Pure — pinned by
+ * `NetworkKoinModulesTest`.
+ */
+internal fun flooredReadTimeoutSec(presetReadSec: Int, longReadTagSec: Int?): Int =
+    maxOf(presetReadSec, longReadTagSec ?: 0)
+
+/**
  * Shared construction of the base `OkHttpClient`, replicated byte-for-byte
  * from the legacy Hilt `NetworkModule.provideOkHttpClient` (C4 zero-behavior-
  * change contract): timeouts, interceptor order (failover outermost, timeout
@@ -572,9 +581,16 @@ internal fun baseOkHttpClient(
             val currentConfig = okHttpConfigProvider.config.value
             val timeoutPreset = currentConfig.networkTimeoutPreset
 
+            // A LongReadTimeoutTag floors this request's read budget above
+            // the preset (slow server-side fan-outs like *arr release
+            // search outlast even Very Relaxed); connect/write stay preset.
+            val readSec = flooredReadTimeoutSec(
+                presetReadSec = timeoutPreset.readSec.toInt(),
+                longReadTagSec = chain.request().tag(LongReadTimeoutTag::class.java)?.seconds,
+            )
             val newChain = chain
                 .withConnectTimeout(timeoutPreset.connectSec.toInt(), TimeUnit.SECONDS)
-                .withReadTimeout(timeoutPreset.readSec.toInt(), TimeUnit.SECONDS)
+                .withReadTimeout(readSec, TimeUnit.SECONDS)
                 .withWriteTimeout(timeoutPreset.writeSec.toInt(), TimeUnit.SECONDS)
 
             if (currentConfig.verboseNetworkLogging) {

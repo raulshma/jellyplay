@@ -379,6 +379,33 @@ data class ArrBlocklistItem(
 )
 
 /**
+ * One language entry on a release row — the override grab echoes `{id, name}`
+ * pairs back (both services require a non-null `Languages` list there), so
+ * the id travels WITH its name instead of in a parallel list a null could
+ * silently misalign. [id] is null only when the server row carried none.
+ */
+@Immutable
+@Serializable
+data class ArrReleaseLanguage(
+    val name: String,
+    val id: Int? = null,
+)
+
+/**
+ * Sonarr's identity bundle for a release grab: [seriesId] + [episodeIds]
+ * are REQUIRED on the override arm, [episodeId] is the plain arm's
+ * fallback key. One type so the three ids travel client → impl →
+ * repository as a single resolved fact instead of loose parallel params.
+ */
+@Immutable
+@Serializable
+data class SonarrReleaseIdentity(
+    val seriesId: Int? = null,
+    val episodeIds: List<Int> = emptyList(),
+    val episodeId: Int? = null,
+)
+
+/**
  * One candidate release from the interactive release search (`GET /release`
  * on either *arr service), mapped to the shared model. The two services'
  * row shapes are the same core with per-service extras, so ONE model carries
@@ -402,7 +429,8 @@ data class ArrRelease(
     val quality: String? = null,
     /** Numeric quality id behind [quality] — the override grab's prefill key. */
     val qualityId: Int? = null,
-    val languages: List<String> = emptyList(),
+    /** Language entries (name + numeric id pairs) — see [ArrReleaseLanguage]. */
+    val languages: List<ArrReleaseLanguage> = emptyList(),
     val size: Long? = null,
     val ageHours: Double? = null,
     val seeders: Int? = null,
@@ -514,8 +542,14 @@ data class ArrQueueDeleteOptions(
 enum class ArrCommandName(val serialName: String) {
     /** Global "search all monitored missing movies" trigger; ignores movieId. */
     SEARCH_MOVIES("MoviesSearch"),
-    /** Single-movie search; keys off the Radarr internal `movieId` (not tmdbId). */
-    SEARCH_MOVIE("SearchMovie"),
+    /**
+     * Single-movie search; keys off the Radarr internal `movieId` (not tmdbId).
+     * Radarr's command class is `MoviesSearchCommand`, so the wire name is
+     * `MoviesSearch` (the `movieIds` list scopes it) — the former `SearchMovie`
+     * spelling matched no command type and Radarr answered HTTP 500
+     * ("Sequence contains no matching element") from its by-name lookup.
+     */
+    SEARCH_MOVIE("MoviesSearch"),
     REFRESH_MOVIE("RefreshMovie"),
     RESCAN_MOVIE("RescanMovie"),
     SEARCH_SERIES("SeriesSearch"),
@@ -525,8 +559,8 @@ enum class ArrCommandName(val serialName: String) {
     RESCAN_SERIES("RescanSeries"),
     RSS_SYNC("RssSync"),
     MISSING_SEARCH("MissingMoviesSearch"),
-    MISSING_EPISODES("MissingEpisodesSearch"),
-    CUTTING_OFF_SEARCH("CuttingOffSeriesSearch"),
+    /** Sonarr's `MissingEpisodeSearchCommand` — the wire name is singular "Episode". */
+    MISSING_EPISODES("MissingEpisodeSearch"),
 }
 
 /**
@@ -544,7 +578,7 @@ enum class ArrRedownloadStep {
     VERIFY_DELETED,
     /** Re-mark the item monitored if it isn't already. */
     MONITOR,
-    /** Queue a search command (`EpisodeSearch` / `SearchMovie`). */
+    /** Queue a search command (`EpisodeSearch` / `MoviesSearch`). */
     SEARCH,
 }
 

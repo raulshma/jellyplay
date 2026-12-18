@@ -29,6 +29,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.gridMinSize
 import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -64,7 +65,12 @@ fun CastAndCrewScreen(
         onBack = onBack,
         topBarStyle = TopBarStyle.Collapsing,
     ) { padding ->
-        when (state) {
+        FadeThroughAnimatedContent(
+            targetState = state,
+            contentKey = { it::class },
+            label = "castCrew",
+        ) { face ->
+        when (face) {
             CastAndCrewUiState.Loading -> DelayedLoadingScreen(modifier = Modifier.padding(padding))
             is CastAndCrewUiState.Error -> ErrorScreen(
                 message = (state as CastAndCrewUiState.Error).message,
@@ -174,6 +180,7 @@ fun CastAndCrewScreen(
                     )
                 }
             }
+        }
         }
     }
 }

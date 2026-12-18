@@ -20,6 +20,48 @@ import com.raulshma.jellyplay.core.ui.settingssearch.SettingsSearchItem
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_detail_tuning
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_style
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_selection
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_selection_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_mono_values
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_mono_values_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_style
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_panel_style
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_panel_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_primary_fill
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_primary_fill_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_spacing_scale
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_spacing_scale_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_title_weight
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_title_weight_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_border_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_border_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_chip_selection_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_chip_selection_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_elevation_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_elevation_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_mono_values_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_mono_values_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_motion_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_motion_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_panel_style_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_panel_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_primary_fill_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_primary_fill_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_spacing_scale_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_spacing_scale_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_title_weight_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_title_weight_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_corner_radius_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_appearance_corner_radius_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_radius_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_radius
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_customization_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_customization
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_library_views
@@ -1398,6 +1440,98 @@ internal object AppearanceRows {
         searchSubtitleRes = Res.string.ss_reduce_motion_subtitle,
     )
 
+    // ── Advanced customization group (ADR-0024 amendment; advanced-gated) ──
+
+    val AppearanceCornerRadius = SettingsRow(
+        id = "appearance_corner_radius",
+        icon = Tabler.Outline.Square,
+        titleRes = Res.string.settings_appearance_custom_corner_radius,
+        subtitleRes = Res.string.settings_appearance_custom_corner_radius_subtitle,
+        searchTitleRes = Res.string.ss_appearance_corner_radius_title,
+        searchSubtitleRes = Res.string.ss_appearance_corner_radius_subtitle,
+    )
+
+    val AppearanceBorderStyle = SettingsRow(
+        id = "appearance_border_style",
+        icon = Tabler.Outline.LayoutGrid,
+        titleRes = Res.string.settings_appearance_custom_border_style,
+        subtitleRes = Res.string.settings_appearance_custom_border_style_subtitle,
+        searchTitleRes = Res.string.ss_appearance_border_style_title,
+        searchSubtitleRes = Res.string.ss_appearance_border_style_subtitle,
+    )
+
+    val AppearancePanelStyle = SettingsRow(
+        id = "appearance_panel_style",
+        icon = Tabler.Outline.LayoutList,
+        titleRes = Res.string.settings_appearance_custom_panel_style,
+        subtitleRes = Res.string.settings_appearance_custom_panel_style_subtitle,
+        searchTitleRes = Res.string.ss_appearance_panel_style_title,
+        searchSubtitleRes = Res.string.ss_appearance_panel_style_subtitle,
+    )
+
+    val AppearanceSpacingScale = SettingsRow(
+        id = "appearance_spacing_scale",
+        icon = Tabler.Outline.Adjustments,
+        titleRes = Res.string.settings_appearance_custom_spacing_scale,
+        subtitleRes = Res.string.settings_appearance_custom_spacing_scale_subtitle,
+        searchTitleRes = Res.string.ss_appearance_spacing_scale_title,
+        searchSubtitleRes = Res.string.ss_appearance_spacing_scale_subtitle,
+    )
+
+    val AppearanceElevation = SettingsRow(
+        id = "appearance_elevation",
+        icon = Tabler.Outline.Bolt,
+        titleRes = Res.string.settings_appearance_custom_elevation,
+        subtitleRes = Res.string.settings_appearance_custom_elevation_subtitle,
+        searchTitleRes = Res.string.ss_appearance_elevation_title,
+        searchSubtitleRes = Res.string.ss_appearance_elevation_subtitle,
+    )
+
+    val AppearanceChipSelection = SettingsRow(
+        id = "appearance_chip_selection",
+        icon = Tabler.Outline.List,
+        titleRes = Res.string.settings_appearance_custom_chip_selection,
+        subtitleRes = Res.string.settings_appearance_custom_chip_selection_subtitle,
+        searchTitleRes = Res.string.ss_appearance_chip_selection_title,
+        searchSubtitleRes = Res.string.ss_appearance_chip_selection_subtitle,
+    )
+
+    val AppearanceMotionStyle = SettingsRow(
+        id = "appearance_motion_style",
+        icon = Tabler.Outline.Activity,
+        titleRes = Res.string.settings_appearance_custom_motion_style,
+        subtitleRes = Res.string.settings_appearance_custom_motion_style_subtitle,
+        searchTitleRes = Res.string.ss_appearance_motion_style_title,
+        searchSubtitleRes = Res.string.ss_appearance_motion_style_subtitle,
+    )
+
+    val AppearanceMonoValues = SettingsRow(
+        id = "appearance_mono_values",
+        icon = Tabler.Outline.TextSize,
+        titleRes = Res.string.settings_appearance_custom_mono_values,
+        subtitleRes = Res.string.settings_appearance_custom_mono_values_subtitle,
+        searchTitleRes = Res.string.ss_appearance_mono_values_title,
+        searchSubtitleRes = Res.string.ss_appearance_mono_values_subtitle,
+    )
+
+    val AppearanceTitleWeight = SettingsRow(
+        id = "appearance_title_weight",
+        icon = Tabler.Outline.Eye,
+        titleRes = Res.string.settings_appearance_custom_title_weight,
+        subtitleRes = Res.string.settings_appearance_custom_title_weight_subtitle,
+        searchTitleRes = Res.string.ss_appearance_title_weight_title,
+        searchSubtitleRes = Res.string.ss_appearance_title_weight_subtitle,
+    )
+
+    val AppearancePrimaryFill = SettingsRow(
+        id = "appearance_primary_fill",
+        icon = Tabler.Outline.PlayerPlay,
+        titleRes = Res.string.settings_appearance_custom_primary_fill,
+        subtitleRes = Res.string.settings_appearance_custom_primary_fill_subtitle,
+        searchTitleRes = Res.string.ss_appearance_primary_fill_title,
+        searchSubtitleRes = Res.string.ss_appearance_primary_fill_subtitle,
+    )
+
     // ── Eye Care group (advanced-gated) ─────────────────────────────────
 
     val BlueLightFilter = SettingsRow(
@@ -1535,7 +1669,8 @@ internal object AppearanceRows {
     val all: List<SettingsRow>
         get() = AppearanceHubRows + AppearanceThemeRows + AppearanceNavigationRows +
             AppearanceLibraryViewsRows + AppearanceDetailRows + AppearanceDetailTuningRows +
-            AppearancePerformanceRows + AppearanceEyeCareRows + AppearanceNewsletterRows
+            AppearancePerformanceRows + AppearanceEyeCareRows + AppearanceNewsletterRows +
+            AppearanceCustomizationRows
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -1858,6 +1993,27 @@ internal val AppearancePerformanceGroup =
 internal val AppearanceEyeCareGroup =
     AppearanceEyeCareRows.asRowGroup("appearance.eyeCare", specEntriesFor(AppearanceEyeCareRows, appearanceSpecEntries), searchRoutes, appearanceCategory)
 
+/** The advanced-gated "Advanced customization" group's rows (all ten spec-backed). */
+internal val AppearanceCustomizationRows: List<SettingsRow> = listOf(
+    AppearanceRows.AppearanceCornerRadius,
+    AppearanceRows.AppearanceBorderStyle,
+    AppearanceRows.AppearancePanelStyle,
+    AppearanceRows.AppearanceSpacingScale,
+    AppearanceRows.AppearanceElevation,
+    AppearanceRows.AppearanceChipSelection,
+    AppearanceRows.AppearanceMotionStyle,
+    AppearanceRows.AppearanceMonoValues,
+    AppearanceRows.AppearanceTitleWeight,
+    AppearanceRows.AppearancePrimaryFill,
+)
+
+internal val AppearanceCustomizationGroup = AppearanceCustomizationRows.asRowGroup(
+    "appearance.customization",
+    specEntriesFor(AppearanceCustomizationRows, appearanceSpecEntries),
+    searchRoutes,
+    appearanceCategory,
+)
+
 /** The hub's advanced Newsletter group WITH its searchable card face (the declared hub exception's card — the group-card hit lands on the first member row). */
 internal val AppearanceNewsletterGroup =
     AppearanceNewsletterRows.asRowGroup(
@@ -1896,6 +2052,9 @@ internal val AppearancePerformanceSearchItems: List<SettingsSearchItem> = Appear
 
 /** The catalog projection of the eye-care group. */
 internal val AppearanceEyeCareSearchItems: List<SettingsSearchItem> = AppearanceEyeCareGroup.items
+
+/** The catalog projection of the advanced customization group. */
+internal val AppearanceCustomizationSearchItems: List<SettingsSearchItem> = AppearanceCustomizationGroup.items
 
 /** The catalog projection of the newsletter group. */
 internal val AppearanceNewsletterSearchItems: List<SettingsSearchItem> = AppearanceNewsletterGroup.items
@@ -1948,10 +2107,8 @@ internal fun appearanceThemeSummaryParts(preferences: AppearanceScreenPreference
         ),
     )
     val variant = ThemeVariant.fromId(preferences.themeVariant)
-    if (variant != ThemeVariant.STANDARD) {
-        add(SettingsSummaryPart.Literal(variant.displayName))
-    }
-    if (preferences.oledMode) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
+    variant.offStandardName()?.let { add(SettingsSummaryPart.Literal(it)) }
+    if (variant.oledApplied(preferences.oledMode)) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
 }
 
 /**

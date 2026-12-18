@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.screensaver
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -19,6 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import kotlin.random.Random
 
 data class KenBurnsTransform(
@@ -59,10 +63,15 @@ fun KenBurnsImage(
     // short-lived ImageRequest/Size/data-wrapper objects per minute while the
     // screensaver was active. Coil dedupes by URL, so the rebuild was wasted.
     val context = LocalContext.current
-    val imageRequest = remember(imageUrl) {
+    val screensaverMotion = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.screensaverMotion
+    // Crossfade folds like the pan/zoom (DreamSlideshow parity): the
+    // screensaver-motion row and the reduced posture both snap it.
+    val crossfadeMillis = if (com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.imageCrossfade && screensaverMotion) imageCrossfadeMillis() else 0
+    val imageRequest = remember(imageUrl, crossfadeMillis) {
         ImageRequest.Builder(context)
             .data(imageUrl)
             .size(1920, 1080)
+            .crossfade(crossfadeMillis)
             .build()
     }
 
@@ -71,7 +80,6 @@ fun KenBurnsImage(
     // it composes OUTSIDE JellyPlayPreferenceTheme, so without that provision
     // the locals would silently read their defaults). The reduced-motion leg
     // stays as the accessibility arm.
-    val screensaverMotion = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.screensaverMotion
     val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
     if (enabled && screensaverMotion && !reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "kenBurns")
@@ -79,9 +87,9 @@ fun KenBurnsImage(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = durationMs.toInt(),
-                    easing = LinearEasing,
+                animation = loopTweenSpec(
+                    durationMs.toInt(),
+                    LinearEasing,
                 ),
                 repeatMode = RepeatMode.Restart,
             ),

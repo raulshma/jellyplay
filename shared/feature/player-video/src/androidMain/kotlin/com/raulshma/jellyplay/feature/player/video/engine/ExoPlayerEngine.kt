@@ -129,10 +129,13 @@ class ExoPlayerEngine(
     // Nullable + defaulted so non-Hilt constructions (contract tests) compile
     // unchanged; a null cache simply disables byte caching (passthrough).
     private val videoStreamCache: VideoStreamCache? = null,
-) : ReloadablePlayerEngine(context), AndroidSurfaceProvider, Media3PlayerHost {
+) : ReloadablePlayerEngine(context), AndroidSurfaceProvider, Media3PlayerHost, TerminalStateProofEngine {
 
     @Volatile
     private var cachedVolume: Float = 1f
+
+    private val _terminalStateProofEpoch = MutableStateFlow<Long?>(null)
+    override val terminalStateProofEpoch: StateFlow<Long?> = _terminalStateProofEpoch.asStateFlow()
 
     @Volatile
     private var lastAppliedAudioSessionId: Int = -1
@@ -165,6 +168,12 @@ class ExoPlayerEngine(
     private var trackSelector: DefaultTrackSelector? = null
     private var playerView: PlayerView? = null
     private var frameSizeListener: android.view.View.OnLayoutChangeListener? = null
+    // Pins the subtitle views to the content frame's *current* letterbox rect
+    // when [externalSubtitleHost] is attached: a video-size/aspect change moves
+    // that rect without resizing the PlayerView, so the rect itself needs a
+    // layout listener (see reparentSubtitleViews). Detached with the view.
+    private var contentFrameLayoutListener: android.view.View.OnLayoutChangeListener? = null
+    private var subtitleContentFrame: android.view.View? = null
     // Engine-owned SubtitleView receiving collision-resolved cues (PlayerView's
     // built-in SubtitleView stays View.GONE so simultaneous cues never draw on
     // top of one another).
@@ -198,9 +207,10 @@ class ExoPlayerEngine(
     private var lastLoadedRequest: PlaybackRequest? = null
     // Optional screen-pinned host. When non-null, [reparentSubtitleViews]
     // parents the SubtitleView/AssSubtitleView here (a sibling of the zoomed
-    // video surface, outside the pinch/crop transform) instead of the
-    // letterboxed `exo_content_frame`, so captions stay put under zoom/crop.
-    // Set via [setExternalSubtitleHost]; cleared on detach/release.
+    // video surface, outside the pinch/crop transform), sized to the
+    // letterboxed `exo_content_frame` rect, so captions stay put under
+    // zoom/crop at exactly their unzoomed geometry. Set via
+    // [setExternalSubtitleHost]; cleared on detach/release.
     private var externalSubtitleHost: android.view.ViewGroup? = null
 
     // --- libass (ass-media) overlay state ---
@@ -260,6 +270,9 @@ class ExoPlayerEngine(
 
     @androidx.annotation.VisibleForTesting
     internal val managedSubtitleViewForTesting: SubtitleView? get() = managedSubtitleView
+
+    @androidx.annotation.VisibleForTesting
+    internal val assOverlayViewForTesting: AssSubtitleView? get() = assOverlayView
 
     @androidx.annotation.VisibleForTesting
     internal val displayedRawCuesForTesting: List<Cue> get() = latestRawCues
@@ -462,6 +475,12 @@ class ExoPlayerEngine(
                 Player.STATE_ENDED -> EnginePlaybackState.ENDED
                 else -> EnginePlaybackState.IDLE
             }
+            terminalProofEpochForCallback(
+                callbackState = state,
+                playerState = player?.playbackState,
+                itemTag = player?.currentMediaItem?.localConfiguration?.tag,
+                currentRequestEpoch = loadEpoch.value,
+            )?.let { _terminalStateProofEpoch.value = it }
         }
 
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -735,6 +754,7 @@ class ExoPlayerEngine(
         // Per-request epoch first (see bumpLoadEpoch): the session watcher's
         // stale-baseline drop reads it, so it must move before any state write.
         bumpLoadEpoch()
+        _terminalStateProofEpoch.value = null
         ensurePlayerThread("load")
 
         currentNormalizationGain = request.requestSpecific?.normalizationGain
@@ -1382,6 +1402,7 @@ class ExoPlayerEngine(
 
         return MediaItem.Builder()
             .setUri(request.uri)
+            .setTag(loadEpoch.value)
             .apply {
                 // MIME-type hint so DefaultMediaSourceFactory selects the right
                 // MediaSource (HlsMediaSource vs progressive extractor):
@@ -1585,6 +1606,7 @@ class ExoPlayerEngine(
         }
         trackSelector = null
         currentMediaItem = null
+        _terminalStateProofEpoch.value = null
         serverDurationMs = 0L
         currentSubtitleConfigs.clear()
         releaseAudioEffects()
@@ -1617,6 +1639,7 @@ class ExoPlayerEngine(
 
         subtitleViewSizeListener?.let { managedSubtitleView?.removeOnLayoutChangeListener(it) }
         subtitleViewSizeListener = null
+        detachContentFrameLayoutListener()
         (managedSubtitleView?.parent as? ViewGroup)?.removeView(managedSubtitleView)
         managedSubtitleView = null
         resetSeekRestoreState()
@@ -1877,6 +1900,7 @@ class ExoPlayerEngine(
         frameSizeListener = null
         subtitleViewSizeListener?.let { managedSubtitleView?.removeOnLayoutChangeListener(it) }
         subtitleViewSizeListener = null
+        detachContentFrameLayoutListener()
         (managedSubtitleView?.parent as? ViewGroup)?.removeView(managedSubtitleView)
         managedSubtitleView = null
         (assOverlayView?.parent as? ViewGroup)?.removeView(assOverlayView)
@@ -1917,9 +1941,11 @@ class ExoPlayerEngine(
             lastFrameH = h
             pv.post {
                 reparentSubtitleViews(pv)
-                // ASS coordinates are absolute to the video frame; the overlay
-                // is MATCH_PARENT inside the target so it already tracks the
-                // letterboxed geometry, but force a re-layout to be safe.
+                // ASS coordinates are absolute to the video frame; with an
+                // external host the overlay is sized to the content-frame
+                // rect (see reparentSubtitleViews), so re-running the pin
+                // above already tracks letterbox changes — force a
+                // re-layout to be safe.
                 assOverlayView?.requestLayout()
             }
         }
@@ -2032,7 +2058,32 @@ class ExoPlayerEngine(
 
     private fun refreshSeekRestoredCuesFromCache(overridePositionMs: Long? = null) {
         val p = player ?: return
-        if (subtitleTrackAutoDisabled || (assEnabledForSession && activeTrackIsAss)) {
+        if (subtitleTrackAutoDisabled) {
+            resetSeekRestoreState()
+            return
+        }
+        if (assEnabledForSession && activeTrackIsAss) {
+            // ASS rendering bypasses the cue cache (libass draws the overlay),
+            // but a paused seek still has to move libass's clock: the clock
+            // pump may tick only once for the seek's single frame, and
+            // AssHandler fires its redraw callback on just every Nth
+            // setVideoTime call (its frame-index throttle) — the tick is
+            // usually gated and the overlay keeps showing the pre-seek cue
+            // (verified on device: backward paused seeks left the stale cue
+            // or blank). Force the time with a guaranteed callback landing
+            // and invalidate the overlay so it redraws at the seek target.
+            //
+            // Known remaining limitation (ass-media segment feeding): a
+            // dialogue whose sample lies BEFORE the seek/resume cluster is
+            // never delivered by the extractor, so libass never receives it
+            // and no redraw can show it (e.g. resume mid-cue with the cue
+            // start behind the load cluster). Fixing that needs ahead-demux
+            // of the embedded subtitle track — tracked as a follow-up, not
+            // attempted here; every dialogue that WAS delivered (played
+            // across, or in the seek cluster's preroll range) renders.
+            val targetUs = ((overridePositionMs ?: p.currentPosition).coerceAtLeast(0L)) * 1000L
+            assHandler?.let { forceAssVideoTimeUs(it, targetUs) }
+            assOverlayView?.invalidate()
             resetSeekRestoreState()
             return
         }
@@ -2160,57 +2211,203 @@ class ExoPlayerEngine(
 
     /**
      * Parents the native [SubtitleView] and the libass [AssSubtitleView]
-     * (when present) into their respective subtitle targets — which are NOT
-     * necessarily the same view:
+     * (when present) into their subtitle target:
      *
-     * - The native SubtitleView follows the *active* target: PlayerView's
-     *   `exo_content_frame` (the letterboxed video rectangle) by default —
-     *   while a direct child of the PlayerView its layout fractions (bottom
-     *   padding, fractional text size) compute against the whole screen
-     *   height, so in portrait the captions land in the bottom black bar
-     *   instead of on the video — or the screen-pinned [externalSubtitleHost]
-     *   when one is attached, so its relative-positioned cues stay on screen
-     *   under zoom/crop.
-     * - The libass AssSubtitleView ALWAYS stays in the content frame. ASS
-     *   coordinates are absolute in the video's frame space and
-     *   [AssHandler]'s frame size is the video surface size, so the overlay
-     *   must cover exactly the letterboxed video rectangle. The screen-pinned
-     *   host spans the full screen (e.g. 2280 px wide against a 1920-px
-     *   16:9 video): hosting the overlay there draws every glyph shifted left
-     *   by the letterbox amount. Under zoom the content frame scales inside
-     *   the video's graphicsLayer, which is geometrically correct for
-     *   video-space coordinates — the overlay stays glued to the video.
+     * - **No external host**: both views live in PlayerView's
+     *   `exo_content_frame` (the letterboxed video rectangle), MATCH_PARENT —
+     *   their layout fractions (bottom padding, fractional text size) compute
+     *   against the video height, so in portrait the captions sit on the
+     *   video instead of in the bottom black bar.
+     * - **External host attached** (the screen-pinned sibling the screen
+     *   composes outside the pinch-zoom `graphicsLayer`): both views move
+     *   into the host but are sized/positioned to the content frame's exact
+     *   rect ([contentFrameRectInHostCoords]) — NOT full-screen MATCH_PARENT.
+     *   This is load-bearing for the ASS overlay: ass-media hands libass the
+     *   *view's own size* as the frame size (`AssSubtitleCanvasView
+     *   .onSizeChanged` → `AssHandler.computeRenderSize(w, h)` →
+     *   `AssRender.setFrameSize`), and libass scales PlayResX/PlayResY to
+     *   that frame independently per axis, so hosting the overlay full-screen
+     *   stretched every glyph whenever the screen aspect differed from the
+     *   video (the failure that got ASS excluded from the host entirely,
+     *   leaving it to zoom with the video). At the content rect the frame
+     *   libass sees is pixel-identical to the unzoomed rendering, for every
+     *   view — the native view's fractions likewise resolve against the
+     *   video rect exactly as they do at zoom == 1. The host itself never
+     *   inherits the zoom transform, so the captions stay put while the
+     *   video scales beneath them.
      *
-     * Idempotent: a view already parented to its target is left alone, so
-     * repeated layout-pass calls are a cheap no-op (see `lastFrameW/H` guard
-     * in [createSurfaceView]).
+     * Re-run on every PlayerView/content-frame layout pass (see the listeners
+     * in [createSurfaceView] / [ensureContentFrameLayoutListener]) so a
+     * rotation, resize-mode or video-size change re-pins the rect. Idempotent:
+     * a view already in its target with unchanged params is left alone.
      */
     private fun reparentSubtitleViews(pv: PlayerView) {
+        // A queued post from a since-replaced/released PlayerView must not
+        // re-parent (or re-wire listeners onto) the dead hierarchy.
+        if (playerView !== pv) return
         pv.subtitleView?.visibility = View.GONE
         val contentFrame: android.view.ViewGroup =
             pv.findViewById(androidx.media3.ui.R.id.exo_content_frame) ?: return
-        val nativeTarget: android.view.ViewGroup = externalSubtitleHost ?: contentFrame
-        reparentInto(managedSubtitleView, nativeTarget)
-        reparentInto(assOverlayView, contentFrame)
+        ensureContentFrameLayoutListener(pv, contentFrame)
+        val host = externalSubtitleHost
+        if (host == null) {
+            reparentInto(managedSubtitleView, contentFrame)
+            reparentInto(assOverlayView, contentFrame)
+            return
+        }
+        val rect = contentFrameRectInHostCoords(pv, contentFrame)
+        if (rect == null) {
+            // Content frame not laid out yet (zero size, or a detached
+            // hierarchy): park both views in the host full-screen for this
+            // pass; the layout listeners re-run this once geometry exists.
+            reparentInto(managedSubtitleView, host)
+            reparentInto(assOverlayView, host)
+            return
+        }
+        reparentSizedInto(managedSubtitleView, host, rect)
+        reparentSizedInto(assOverlayView, host, rect)
     }
 
-    /** Moves [view] into [target] if it isn't already there; no-op otherwise. */
+    /**
+     * The content frame's rect in host coordinates, or null while it has no
+     * laid-out geometry.
+     *
+     * The rect is computed in PlayerView coordinates (layout offsets walked
+     * from the content frame up to — but not including — the PlayerView) and
+     * used directly as host coordinates: the only host implementation
+     * (`NativePinnedSubtitleHost`) is a fillMaxSize sibling of the PlayerView
+     * in the same Box, so the two origins coincide. The walk deliberately
+     * stops at the PlayerView and never continues to a shared root: Compose's
+     * AndroidView interop *repositions the PlayerView's holder* by the
+     * zoom-compensating offset while pinched (measured on device: holder at
+     * (-1604,-771) at 2.4×), so any origin delta derived from ancestors above
+     * the PlayerView changes with zoom — feeding it into the margins moved
+     * the pinned ASS view off-screen whenever a layout pass ran mid-pinch.
+     * Within-PlayerView offsets are zoom-invariant, so a re-pin at any zoom
+     * reproduces the identical rect.
+     */
+    private fun contentFrameRectInHostCoords(
+        pv: PlayerView,
+        contentFrame: android.view.View,
+    ): android.graphics.Rect? {
+        val w = contentFrame.width
+        val h = contentFrame.height
+        if (w <= 0 || h <= 0) return null
+        var left = 0
+        var top = 0
+        var node: android.view.View? = contentFrame
+        while (node != null && node !== pv) {
+            left += node.left
+            top += node.top
+            node = node.parent as? android.view.View
+        }
+        if (node !== pv) return null
+        return android.graphics.Rect(left, top, left + w, top + h)
+    }
+
+    /**
+     * Keeps a layout listener on the content frame so letterbox-rect changes
+     * that do NOT resize the PlayerView (video size / aspect-ratio / resize
+     * mode changes) still re-pin the subtitle views to the new rect.
+     */
+    private fun ensureContentFrameLayoutListener(pv: PlayerView, contentFrame: android.view.View) {
+        if (subtitleContentFrame === contentFrame && contentFrameLayoutListener != null) return
+        detachContentFrameLayoutListener()
+        val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            pv.post { reparentSubtitleViews(pv) }
+        }
+        contentFrameLayoutListener = listener
+        subtitleContentFrame = contentFrame
+        contentFrame.addOnLayoutChangeListener(listener)
+    }
+
+    private fun detachContentFrameLayoutListener() {
+        contentFrameLayoutListener?.let { subtitleContentFrame?.removeOnLayoutChangeListener(it) }
+        contentFrameLayoutListener = null
+        subtitleContentFrame = null
+    }
+
+    /**
+     * Moves [view] into [target] MATCH_PARENT if it isn't already sized so;
+     * no-op otherwise. The view is added WITHOUT explicit params so the target
+     * generates its own params type (the same host-generic discipline as
+     * [reparentSizedInto] — never a foreign `FrameLayout.LayoutParams`), then
+     * MATCH_PARENT is applied to whatever params were generated.
+     */
     private fun reparentInto(view: android.view.View?, target: android.view.ViewGroup) {
         val view = view ?: return
         val currentParent = view.parent as? android.view.ViewGroup
-        if (currentParent === target) return
-        currentParent?.removeView(view)
-        // Append (not index 0): in the content-frame target the video surface is
-        // the first child, so a 0-index insert would render captions behind it.
-        // For the screen-pinned host the host has no other children, so the index
-        // is irrelevant.
-        target.addView(
-            view,
-            android.widget.FrameLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
+        if (currentParent !== target) {
+            currentParent?.removeView(view)
+            // Append (not index 0): in the content-frame target the video surface is
+            // the first child, so a 0-index insert would render captions behind it.
+            // For the screen-pinned host the host has no other children, so the index
+            // is irrelevant.
+            target.addView(view)
+        }
+        val lp = view.layoutParams ?: return
+        if (lp.width != android.view.ViewGroup.LayoutParams.MATCH_PARENT ||
+            lp.height != android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        ) {
+            lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            view.layoutParams = lp
+        }
+    }
+
+    /**
+     * Moves [view] into [host] sized to [rect] (the content frame's rect), or
+     * re-sizes it in place when the rect changed under an already-parented
+     * view.
+     *
+     * Host-agnostic by construction: the view is added WITHOUT explicit params
+     * so the host generates its own layout-params type (never a foreign
+     * `FrameLayout.LayoutParams` handed to a non-FrameLayout parent, whose
+     * `onLayout` would cast and fail). Positioning then uses whatever the
+     * generated params support — left/top margins on any
+     * [android.view.ViewGroup.MarginLayoutParams] host (the screen's
+     * FrameLayout host included), plus gravity on FrameLayout params. A host
+     * whose params carry neither still gets the exact size; only the offset
+     * is unavailable there (see the `setExternalSubtitleHost` contract).
+     *
+     * Gravity is physical ([android.view.Gravity.LEFT]), matching the
+     * physical [rect] and margins: `Gravity.START` would resolve to the
+     * right edge under an RTL layout direction and anchor the view by its
+     * (zero) right margin instead.
+     */
+    private fun reparentSizedInto(
+        view: android.view.View?,
+        host: android.view.ViewGroup,
+        rect: android.graphics.Rect,
+    ) {
+        val view = view ?: return
+        val currentParent = view.parent as? android.view.ViewGroup
+        if (currentParent !== host) {
+            currentParent?.removeView(view)
+            host.addView(view)
+        }
+        // addView above always generates params, so this is non-null in
+        // practice; if a host somehow leaves it unset, the next layout pass
+        // re-runs this pin and retries.
+        val lp = view.layoutParams ?: return
+        val marginLp = lp as? android.view.ViewGroup.MarginLayoutParams
+        val frameLp = lp as? android.widget.FrameLayout.LayoutParams
+        val gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+        val marginsStale = marginLp != null &&
+            (marginLp.leftMargin != rect.left || marginLp.topMargin != rect.top)
+        val gravityStale = frameLp != null && frameLp.gravity != gravity
+        if (lp.width != rect.width() || lp.height != rect.height() ||
+            marginsStale || gravityStale
+        ) {
+            lp.width = rect.width()
+            lp.height = rect.height()
+            if (marginLp != null) {
+                marginLp.leftMargin = rect.left
+                marginLp.topMargin = rect.top
+            }
+            frameLp?.gravity = gravity
+            view.layoutParams = lp
+        }
     }
 
     override fun setExternalSubtitleHost(host: android.view.ViewGroup?) {
@@ -2337,6 +2534,18 @@ class ExoPlayerEngine(
         // mirrored by the native SubtitleView toggling above so exactly one of
         // the two is shown.
         assOverlayView?.setVisibility(if (activeTrackIsAss) View.VISIBLE else View.GONE)
+        if (activeTrackIsAss && assEnabledForSession) {
+            // Becoming visible (track/style flip) while paused has the same
+            // one-tick redraw-gating hazard as a paused seek: force libass's
+            // clock to the current position with a guaranteed callback so
+            // the newly-shown overlay draws the frame for *now*, not a stale
+            // texture from before the flip.
+            val targetUs = player?.currentPosition?.coerceAtLeast(0L)?.times(1000L)
+            if (targetUs != null) {
+                assHandler?.let { forceAssVideoTimeUs(it, targetUs) }
+                assOverlayView?.invalidate()
+            }
+        }
     }
 
     override fun setAspectRatio(ratio: AspectRatio) {
@@ -2968,9 +3177,33 @@ internal class AssClockPumpRenderersFactory(
         )
 }
 
+/** Renderer-position delta at/above which the clock pump treats a tick as a seek discontinuity. */
+private const val ASS_SEEK_JUMP_THRESHOLD_US = 1_000_000L
+
+/**
+ * Sets [AssHandler.videoTime] to [targetUs] GUARANTEEING its redraw callback
+ * fires. The handler invokes the callback only when its internal frame index
+ * is 0 — every `videoFramePeriod`-th set with a changed value (ass-media
+ * 0.5.1 bytecode) — so a single set, e.g. the one clock-pump tick after a
+ * paused seek, usually stores the time WITHOUT redrawing and the overlay
+ * keeps showing the pre-seek cue (device-verified: backward paused seeks
+ * into an already-fed cue window stayed blank/stale). [period] consecutive
+ * microsecond-stepped sets cycle the index through every value exactly
+ * once, so precisely one lands on 0 and fires the callback at ≈[targetUs]
+ * (at most `period` µs off — far below libass's ms event granularity). The
+ * final stored time is `targetUs + period - 1` µs, likewise negligible; the
+ * next pump tick rewrites the exact integrated time.
+ */
+private fun forceAssVideoTimeUs(handler: AssHandler, targetUs: Long) {
+    val period = handler.videoFramePeriod.coerceAtLeast(1)
+    for (step in 0 until period) {
+        handler.videoTime = targetUs + step
+    }
+}
+
 /**
  * Drives [AssHandler.videoTime] with the anchored + integrated media time each
- * render loop; the handler's change-detection + every-3rd-tick throttle then
+ * render loop; the handler's change-detection + every-Nth-tick throttle then
  * paces the overlay views' renders.
  */
 @OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -2988,9 +3221,24 @@ private class AssClockPumpRenderer(
         // Deltas of the renderer position equal deltas of the media time for
         // any constant position base — see the factory KDoc. Both directions
         // are integrated so backward seeks track too.
-        lastRendererUs?.let { mediaTimeUs += positionUs - it }
+        val previousRendererUs = lastRendererUs
+        if (previousRendererUs != null) {
+            mediaTimeUs += positionUs - previousRendererUs
+        }
         lastRendererUs = positionUs
-        assHandler.videoTime = mediaTimeUs
+        val jumped = previousRendererUs == null ||
+            kotlin.math.abs(positionUs - previousRendererUs) >= ASS_SEEK_JUMP_THRESHOLD_US
+        if (jumped) {
+            // First tick / seek discontinuity: the handler's redraw callback
+            // is throttled to every Nth set, and a paused seek may tick only
+            // once — force a callback landing so the overlay redraws at the
+            // new time instead of keeping the pre-seek cue. (The engine
+            // forces the same on its seek-discontinuity path, covering
+            // seeks whose single-frame render never reaches this pump.)
+            forceAssVideoTimeUs(assHandler, mediaTimeUs)
+        } else {
+            assHandler.videoTime = mediaTimeUs
+        }
         if (!loggedFirstTick) {
             // First tick proves the pump renderer was appended and is driving
             // AssHandler.videoTime — if subtitles still don't render after
@@ -3002,12 +3250,20 @@ private class AssClockPumpRenderer(
 }
 
 /**
- * Maps a Media3 [PlaybackException] onto the [EngineError] taxonomy so the UI
- * can distinguish retryable from fatal failures. Previously every error
- * collapsed to `EngineError.Unknown(raw)` and the retry / switch-engine
- * affordances (gated on `retryable` / specific subtypes) could never fire.
- *
- * The mapping lives in the shared engine-contract module
- * ([toEngineError][com.raulshma.jellyplay.feature.player.video.engine.toEngineError])
- * so any Media3-based engine maps codes through one table.
+ * Attributes a Media3 playback-state callback to the current request only
+ * when the callback's state is terminal, the player still reports that same
+ * state, and the current media item was built for [currentRequestEpoch].
+ * Stale queued callbacks from a replaced item or earlier request fail at
+ * least one guard and return `null`.
  */
+internal fun terminalProofEpochForCallback(
+    callbackState: Int,
+    playerState: Int?,
+    itemTag: Any?,
+    currentRequestEpoch: Long,
+): Long? {
+    if (callbackState != Player.STATE_READY && callbackState != Player.STATE_ENDED) return null
+    if (playerState != callbackState) return null
+    val tagEpoch = itemTag as? Long ?: return null
+    return tagEpoch.takeIf { it == currentRequestEpoch }
+}
