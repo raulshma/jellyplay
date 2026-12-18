@@ -3,8 +3,10 @@ package com.raulshma.jellyplay.deeplink
 import android.content.Intent
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
 import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
+import com.raulshma.jellyplay.core.model.deeplink.activeServerExternalUrlConfig
 import com.raulshma.jellyplay.core.notification.dispatcher.createInternalDeepLinkProof
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import kotlinx.coroutines.test.runTest
@@ -224,6 +226,50 @@ class DeepLinkHandlerTest {
         )
         assertEquals(DeepLinkResolution(Route.SeerrDetail(550, "movie")), onHandler.resolve(tmdbIntent))
         assertEquals(DeepLinkResolution(Route.SeerrDetail(1399, "tv")), onHandler.resolve(seerrIntent))
+    }
+
+    @Test
+    fun `jellyfin web links resolve only for the active server`() = runTest {
+        val active = ServerInfo(
+            id = "active",
+            name = "Active",
+            address = "https://jf-active.example.com",
+            alternateAddresses = listOf("https://jf-lan.example.com:8096"),
+        )
+        val handler = DeepLinkHandler(
+            isDeepLinksEnabled = { true },
+            isExternalWebDeepLinksEnabled = { true },
+            externalUrlConfig = {
+                activeServerExternalUrlConfig(activeServer = active, seerrServerUrl = null)
+            },
+        )
+
+        assertEquals(
+            DeepLinkResolution(Route.MediaDetail("item-a")),
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-active.example.com/web/#/details?id=item-a"),
+                ),
+            ),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.MediaDetail("item-lan")),
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-lan.example.com:8096/web/#/details?id=item-lan"),
+                ),
+            ),
+        )
+        assertNull(
+            handler.resolve(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://jf-inactive.example.com/web/#/details?id=item-b"),
+                ),
+            ),
+        )
     }
 
     @Test

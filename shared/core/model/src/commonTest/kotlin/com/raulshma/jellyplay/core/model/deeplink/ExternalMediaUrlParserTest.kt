@@ -1,8 +1,11 @@
 package com.raulshma.jellyplay.core.model.deeplink
 
+import com.raulshma.jellyplay.core.model.ServerInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ExternalMediaUrlParserTest {
 
@@ -80,6 +83,55 @@ class ExternalMediaUrlParserTest {
         assertNull(ExternalMediaUrlParser.parse("https://evil.example.com/web/#/details?id=abc", defaultConfig))
         assertNull(ExternalMediaUrlParser.parse("ftp://www.themoviedb.org/movie/550", defaultConfig))
         assertNull(ExternalMediaUrlParser.parse("not a url", defaultConfig))
+    }
+
+    @Test
+    fun `activeServerExternalUrlConfig scopes Jellyfin hosts to the active server only`() {
+        val active = ServerInfo(
+            id = "active",
+            name = "Active",
+            address = "https://jf-active.example.com",
+            alternateAddresses = listOf("https://jf-lan.example.com:8096", " "),
+        )
+        val config = activeServerExternalUrlConfig(
+            activeServer = active,
+            seerrServerUrl = "https://seerr.example.com",
+        )
+
+        assertEquals(
+            listOf("https://jf-active.example.com", "https://jf-lan.example.com:8096"),
+            config.jellyfinBaseUrls,
+        )
+        assertEquals(listOf("https://seerr.example.com"), config.seerrBaseUrls)
+        assertTrue(config.allowTmdb)
+
+        assertEquals(
+            DeepLinkTarget.MediaDetail("item-1"),
+            ExternalMediaUrlParser.parse("https://jf-active.example.com/web/#/details?id=item-1", config),
+        )
+        assertEquals(
+            DeepLinkTarget.MediaDetail("item-2"),
+            ExternalMediaUrlParser.parse("https://jf-lan.example.com:8096/web/#/details?id=item-2", config),
+        )
+        // A saved-but-inactive server's address is not in the active config.
+        assertNull(
+            ExternalMediaUrlParser.parse("https://jf-inactive.example.com/web/#/details?id=item-3", config),
+        )
+    }
+
+    @Test
+    fun `activeServerExternalUrlConfig accepts no Jellyfin hosts without an active server`() {
+        val config = activeServerExternalUrlConfig(
+            activeServer = null,
+            seerrServerUrl = "   ",
+            allowTmdb = false,
+        )
+
+        assertEquals(emptyList(), config.jellyfinBaseUrls)
+        assertEquals(emptyList(), config.seerrBaseUrls)
+        assertFalse(config.allowTmdb)
+        assertNull(ExternalMediaUrlParser.parse("https://jf.example.com/web/#/details?id=x", config))
+        assertNull(ExternalMediaUrlParser.parse("https://www.themoviedb.org/movie/550", config))
     }
 
     @Test
