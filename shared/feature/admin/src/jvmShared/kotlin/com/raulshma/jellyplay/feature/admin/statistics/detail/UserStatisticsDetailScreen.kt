@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.statistics.detail
 
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +65,6 @@ import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
-import com.raulshma.jellyplay.core.ui.components.AnimatedSectionEntrance
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -172,7 +173,9 @@ when (extracted) {
                 message = state.error ?: stringResource(Res.string.admin_failed_load_user_details),
                 onRetry = { viewModel.loadUser(userId) },
             )
-            else -> LazyColumn(
+            else -> {
+                val sectionEntrance = rememberDetailEntrance()
+                LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .tvFocusGroupRestorer()
@@ -187,16 +190,16 @@ when (extracted) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {
-                    AnimatedSectionEntrance(visible = true) { UserHeaderCard(state) }
+                    Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 0)) { UserHeaderCard(state) }
                 }
                 item {
-                    AnimatedSectionEntrance(visible = true) {
+                    Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 1)) {
                         StatsSummaryRow(state)
                     }
                 }
                 if (state.detail.weeklyWatchTimeSec > 0 || state.detail.monthlyWatchTimeSec > 0 || state.detail.statistics.totalWatchTimeSec > 0) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 2)) {
                             WatchTimeCard(
                                 weeklySeconds = state.detail.weeklyWatchTimeSec,
                                 monthlySeconds = state.detail.monthlyWatchTimeSec,
@@ -207,7 +210,7 @@ when (extracted) {
                 }
                 if (state.detail.viewingStreak.currentStreak > 0 || state.detail.viewingStreak.longestStreak > 0) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 3)) {
                             StreakCard(
                                 currentStreak = state.detail.viewingStreak.currentStreak,
                                 longestStreak = state.detail.viewingStreak.longestStreak,
@@ -218,7 +221,7 @@ when (extracted) {
                 }
                 if (state.detail.monthlyComparison.currentMonthMinutes > 0) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 4)) {
                             ComparisonCard(
                                 percentageChange = state.detail.monthlyComparison.percentageChange,
                                 currentMinutes = state.detail.monthlyComparison.currentMonthMinutes,
@@ -230,21 +233,21 @@ when (extracted) {
                 }
                 if (state.detail.activityChart.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 5)) {
                             ActivityChartCard(state)
                         }
                     }
                 }
                 if (state.detail.trendData.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 6)) {
                             TrendLineChartCard(state)
                         }
                     }
                 }
                 if (state.detail.typeBreakdown.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 7)) {
                             BreakdownCard(
                                 title = stringResource(Res.string.admin_content_breakdown),
                                 data = state.detail.typeBreakdown,
@@ -254,7 +257,7 @@ when (extracted) {
                 }
                 if (state.detail.genreBreakdown.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 8)) {
                             BreakdownCard(
                                 title = stringResource(Res.string.admin_by_genre),
                                 data = state.detail.genreBreakdown,
@@ -264,21 +267,21 @@ when (extracted) {
                 }
                 if (state.detail.genrePieData.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 9)) {
                             GenrePieChartCard(state)
                         }
                     }
                 }
                 if (state.pluginStatus == PlaybackReportingStatus.AVAILABLE && state.detail.musicStats.topTracks.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 10)) {
                             MusicStatsSection(state.detail.musicStats)
                         }
                     }
                 }
                 if (state.detail.methodBreakdown.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 11)) {
                             BreakdownCard(
                                 title = stringResource(Res.string.admin_playback_methods),
                                 data = state.detail.methodBreakdown,
@@ -288,7 +291,7 @@ when (extracted) {
                 }
                 if (state.detail.deviceBreakdown.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 12)) {
                             BreakdownCard(
                                 title = stringResource(Res.string.admin_clients_devices),
                                 data = state.detail.deviceBreakdown,
@@ -298,7 +301,7 @@ when (extracted) {
                 }
                 if (state.detail.topItems.isNotEmpty()) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 13)) {
                             Top5Section(state)
                         }
                     }
@@ -329,6 +332,7 @@ when (extracted) {
                             }
                         }
                     }
+                }
                 }
             }
         }

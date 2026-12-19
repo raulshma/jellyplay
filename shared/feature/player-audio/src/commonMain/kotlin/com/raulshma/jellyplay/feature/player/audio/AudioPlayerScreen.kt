@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio
 
+import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
@@ -255,10 +257,10 @@ fun AudioPlayerScreen(
         accentColorSwatch = preferences.theme.accentColorSwatch,
     ) {
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-        val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        val sharedContainerModifier = if (artworkTransitionsEnabled() && sharedTransitionScope != null && animatedVisibilityScope != null) {
             with(sharedTransitionScope) {
                 Modifier.sharedBounds(
-                    rememberSharedContentState(key = "audio_player_container"),
+                    rememberSharedContentState(key = AudioPlayerSharedElementKeys.CONTAINER),
                     animatedVisibilityScope = animatedVisibilityScope,
                     boundsTransform = androidx.compose.animation.BoundsTransform { _, _ ->
                         boundsSpec

@@ -85,8 +85,6 @@ data class OverflowMenuItem(
     val isProgressing: Boolean = false,
 )
 
-internal const val OVERFLOW_MENU_INITIAL_SCALE = 0.2f
-internal const val OVERFLOW_MENU_TARGET_EXIT_SCALE = 0.2f
 /** Item slot pitch relative to the item height — a 15% gap between pills. */
 internal const val OVERFLOW_MENU_ANCHOR_STEP_FACTOR = 1.15f
 
@@ -241,7 +239,7 @@ fun OverflowMenuItems(
                         delayMillis = enterDelay,
                         easing = MacOsDockScaleEnterEasing,
                     ),
-                    initialScale = OVERFLOW_MENU_INITIAL_SCALE,
+                    initialScale = OverflowMenuMotionTokens.INITIAL_SCALE,
                     transformOrigin = transformOrigin,
                 ),
                 exit = fadeOut(
@@ -265,7 +263,7 @@ fun OverflowMenuItems(
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
                     ),
-                    targetScale = OVERFLOW_MENU_TARGET_EXIT_SCALE,
+                    targetScale = OverflowMenuMotionTokens.EXIT_SCALE,
                     transformOrigin = transformOrigin,
                 ),
             ) {

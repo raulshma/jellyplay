@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshHideSpec
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshReleaseSpec
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshSettleSpec
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import kotlin.math.abs
 
 /**
@@ -111,7 +111,7 @@ fun HorizontalEdgePullRefreshBox(
     val density = LocalDensity.current
     val thresholdPx = with(density) { threshold.toPx() }
     val settlePx = with(density) { RefreshSettle.toPx() }
-    val reducedMotion = isReducedMotion()
+    val reducedMotion = isMotionSuppressed()
 
     // Net accumulated pull in px: positive = pulled toward the start (left
     // edge), negative = toward the end. The chip's side reads the sign.

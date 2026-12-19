@@ -98,7 +98,7 @@ import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutCatalogTarget
 import com.raulshma.jellyplay.core.ui.components.HeaderStatus
 import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockDateString
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockHour
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
@@ -471,7 +471,7 @@ private fun SyncStatusIcon(
     // ticks (count N → N+1 while queued) recompose only this icon.
     val pendingCount by pendingCountFlow.collectAsStateWithLifecycle()
     val syncFocusState = rememberTvFocusState()
-    val reducedMotion = LocalReducedMotion.current
+    val motionSuppressed = isMotionSuppressed()
     // One remembered fallback rotation shared by both branches — the
     // non-draining branch (badge visible, motor idle: the common state) used
     // to allocate a fresh, un-remembered MutableState per recomposition. The
@@ -479,7 +479,7 @@ private fun SyncStatusIcon(
     // is still the animation's own State, so frames land in the draw phase
     // exactly as before.
     val fallbackRotation = remember { mutableStateOf(0f) }
-    val rotation by if (isDraining && !reducedMotion) {
+    val rotationState: State<Float> = if (isDraining && !motionSuppressed) {
         val infiniteTransition = rememberInfiniteTransition(label = "sync_draining")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -516,7 +516,7 @@ private fun SyncStatusIcon(
                     modifier = Modifier
                         .size(22.dp)
                         .then(
-                            if (isDraining) Modifier.graphicsLayer { rotationZ = rotation }
+                            if (isDraining) Modifier.graphicsLayer { rotationZ = rotationState.value }
                             else Modifier,
                         ),
                 )

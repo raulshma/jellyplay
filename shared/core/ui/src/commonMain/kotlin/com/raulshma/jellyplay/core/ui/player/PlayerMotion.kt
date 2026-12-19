@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.ui.player
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -42,7 +43,7 @@ fun playerPlayButtonEnter(animated: Boolean = true) = fadeIn(
     if (animated) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
 ) + scaleIn(
     animationSpec = if (animated) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
-    initialScale = 0.85f,
+    initialScale = PlayerOverlayTokens.PLAY_BUTTON_SCALE,
 )
 
 @Composable
@@ -50,7 +51,7 @@ fun playerPlayButtonExit(animated: Boolean = true) = fadeOut(
     if (animated) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
 ) + scaleOut(
     animationSpec = if (animated) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
-    targetScale = 0.85f,
+    targetScale = PlayerOverlayTokens.PLAY_BUTTON_SCALE,
 )
 
 @Composable

@@ -2,17 +2,10 @@ package com.raulshma.jellyplay.feature.music.components
 
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +55,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
+import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
 
 @Composable
 fun TrackRow(
@@ -81,14 +77,13 @@ fun TrackRow(
     onGoToArtist: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    // Shape morphing animation for album art
-    val artMorphScale by animateFloatAsState(
-        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
+    val motionSuppressed = isMotionSuppressed()
+    val pressProgress = rememberPressProgress(
+        interactionSource = interactionSource,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "artMorph"
     )
+    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val pressOverlayColor = MaterialTheme.colorScheme.onSurface
 
     var showMenu by remember { mutableStateOf(false) }
     val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
@@ -102,12 +97,11 @@ fun TrackRow(
             .tvFocusIndicator(rowFocusState, ShapeCache.smooth8)
             .pressScale(interactionSource = interactionSource, defaultScale = AnimationTokens.RowPressScale)
             .graphicsLayer {
-                // Subtle rotation on press for expressive feel
-                rotationZ = if (isPressed) -0.5f else 0f
+                rotationZ = -0.5f * pressProgress.value
             }
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = clickIndication,
                 onClick = onClick,
                 onLongClick = {
                     if (onAddToQueue != null) {
@@ -123,12 +117,22 @@ fun TrackRow(
             modifier = Modifier
                 .size(48.dp)
                 .graphicsLayer {
-                    // Shape morphing effect
-                    scaleX = artMorphScale
-                    scaleY = artMorphScale
+                    val scale = pressScaleProgressValue(
+                        pressProgress.value,
+                        AnimationTokens.CardPressScale,
+                    )
+                    scaleX = scale
+                    scaleY = scale
                 }
                 .clip(ShapeCache.smooth8)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .drawWithContent {
+                    drawContent()
+                    val alpha = 0.1f * pressProgress.value
+                    if (alpha > 0f) {
+                        drawRect(color = pressOverlayColor.copy(alpha = alpha), size = size)
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (!imageUrl.isNullOrBlank()) {
@@ -151,14 +155,6 @@ fun TrackRow(
                 )
             }
 
-            // Expressive brightness overlay
-            if (isPressed) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                )
-            }
         }
 
         // Track info with expressive typography

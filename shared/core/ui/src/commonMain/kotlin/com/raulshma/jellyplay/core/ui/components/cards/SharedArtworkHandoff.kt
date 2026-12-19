@@ -67,7 +67,7 @@ object SharedArtworkHandoff {
  * load. On pop, only the tapped tile needs a synchronous cache lookup. Validate
  * the URL against the current candidates so a refreshed row can't show old art.
  */
-internal class CardArtwork(
+class CardArtwork(
     private val itemId: String,
     private val key: String?,
     private val initialUrl: String,
@@ -115,8 +115,13 @@ internal class CardArtwork(
     }
 }
 
+/**
+ * Public facade for feature modules with their own card layouts (music album
+ * and artist cards) so they share the ONE tap handoff/return-placeholder
+ * implementation with [PosterCard] and [SeerrMediaCard].
+ */
 @Composable
-internal fun rememberCardArtwork(
+fun rememberCardArtwork(
     itemId: String,
     key: String?,
     url: String,

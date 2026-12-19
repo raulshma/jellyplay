@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.library.components
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,7 +128,7 @@ internal fun LibraryListContent(
                     blurHash = item.blurHashes.primary,
                     onClick = memoizedClick,
                     modifier = Modifier,
-                    sharedElementKey = "poster_${item.id}",
+                    sharedElementKey = posterSharedElementKey(item.id),
                 )
             }
         }
@@ -198,7 +199,7 @@ internal fun LibraryThumbContent(
                     // detail poster would be a wrong morph. Key only the
                     // poster-artwork case; backdrop thumbs fall back to
                     // the shared-axis nav transition.
-                    sharedElementKey = if (item.blurHashes.backdrop != null) null else "poster_${item.id}",
+                    sharedElementKey = if (item.blurHashes.backdrop != null) null else posterSharedElementKey(item.id),
                 )
             }
         }
@@ -274,7 +275,7 @@ internal fun LibraryGridContent(
                     // Own-poster only (see PosterCardImage.showsItemOwnPoster):
                     // series-art episode/season cards fall back to the
                     // shared-axis transition, never a wrong morph.
-                    sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
+                    sharedElementKey = if (cardImage.showsItemOwnPoster) posterSharedElementKey(item.id) else null,
                     photoFolderChildImageUrls = photoFolderChildImageUrls,
                     showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     modifier = Modifier,
@@ -387,7 +388,7 @@ internal fun LibraryMasonryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) posterSharedElementKey(item.id) else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     )
                 }

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.library
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -194,7 +195,7 @@ internal fun StudioDetailScreen(
                 val progress = item.progressFraction()
                 PosterCard(
                     item = item,
-                    sharedElementKey = "poster_${item.id}",
+                    sharedElementKey = posterSharedElementKey(item.id),
                     imageUrl = viewModel.artworkUrls.poster(item),
                     onClick = { onItemClick(item.id) },
                     showProgress = progress != null && progress > 0f,

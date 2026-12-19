@@ -8,17 +8,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import com.raulshma.jellyplay.core.model.TvOverscan
 
 /**
- * TV-mode composition locals. `LocalTvMode` is provided by the TV app shell
- * (feature-detect stays platform-side: the legacy `Context.isTv()`/`isTvDevice()`
- * halves live in the Android shim until cutover).
+ * TV-mode composition locals. TV form-factor detection stays platform-side
+ * (the legacy `Context.isTv()`/`isTvDevice()` halves live in the Android shim
+ * until cutover).
+ *
+ * [LocalTvMode] is the designsystem's instance re-exported under this import
+ * path: `JellyPlayTheme` provides it from its `isTv` flag, so theme-level
+ * motion rules (`detailEntrance`, `rememberDetailEntrance`) and every core/ui
+ * TV branch read one source. The app shell re-provides the same value.
  */
-val LocalTvMode = compositionLocalOf { false }
+val LocalTvMode: ProvidableCompositionLocal<Boolean> =
+    com.raulshma.jellyplay.core.designsystem.theme.LocalTvMode
 
 val LocalTvTypography = compositionLocalOf<Typography?> { null }
 

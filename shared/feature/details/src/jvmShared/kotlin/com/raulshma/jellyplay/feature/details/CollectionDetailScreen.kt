@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -273,7 +274,7 @@ fun CollectionDetailScreen(
                                     .then(focusModifier),
                                 showProgress = itemProgress != null && itemProgress > 0f,
                                 progressPercent = itemProgress ?: 0f,
-                                sharedElementKey = "poster_${item.id}",
+                                sharedElementKey = posterSharedElementKey(item.id),
                             )
                         }
                         } // close else (items non-empty)

@@ -10,7 +10,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -45,7 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.datastore.screensaver.MAX_DREAM_DIM_PERCENT
 import com.raulshma.jellyplay.core.model.DreamImage
+import com.raulshma.jellyplay.core.model.DreamImageCategory
 import com.raulshma.jellyplay.core.model.DreamTransitionStyle
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import kotlinx.coroutines.delay
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
@@ -93,7 +94,7 @@ fun DreamSlideshow(
     // locals — it composes OUTSIDE JellyPlayPreferenceTheme): either arm
     // collapses the slide/crossfade to a near-instant cut.
     val screensaverMotion = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.screensaverMotion
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
 
     Box(modifier = modifier.fillMaxSize()) {
         if (images.isEmpty()) {
@@ -124,13 +125,8 @@ fun DreamSlideshow(
             if (showTitle) {
                 val currentImage = images[advancer.currentIndex % images.size]
                 DreamTitleOverlay(
-                    title = currentImage.title,
-                    categoryLabel = when (currentImage.type) {
-                        com.raulshma.jellyplay.core.model.DreamImageCategory.MOVIES -> "Movie"
-                        com.raulshma.jellyplay.core.model.DreamImageCategory.SERIES -> "TV Show"
-                        com.raulshma.jellyplay.core.model.DreamImageCategory.MUSIC -> "Music"
-                        com.raulshma.jellyplay.core.model.DreamImageCategory.PHOTOS -> "Photos"
-                    },
+                    image = currentImage,
+                    animateTitle = !(reducedMotion || !screensaverMotion),
                 )
             }
         }
@@ -211,8 +207,8 @@ private val DreamTitleScrimBrush = Brush.verticalGradient(
 
 @Composable
 private fun DreamTitleOverlay(
-    title: String,
-    categoryLabel: String,
+    image: DreamImage,
+    animateTitle: Boolean,
 ) {
     Box(
         modifier = Modifier
@@ -226,27 +222,51 @@ private fun DreamTitleOverlay(
                 .height(160.dp)
                 .background(DreamTitleScrimBrush),
         )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(horizontal = 48.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = categoryLabel.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 2,
-            )
+        if (animateTitle) {
+            FadeThroughAnimatedContent(
+                targetState = image,
+                contentKey = { it.itemId },
+                modifier = Modifier.align(Alignment.BottomStart),
+                label = "dreamTitle",
+            ) { frame ->
+                DreamTitleContent(frame)
+            }
+        } else {
+            DreamTitleContent(image, Modifier.align(Alignment.BottomStart))
         }
     }
+}
+
+@Composable
+private fun DreamTitleContent(
+    image: DreamImage,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 48.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = dreamCategoryLabel(image.type).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+        )
+        Text(
+            text = image.title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+        )
+    }
+}
+
+private fun dreamCategoryLabel(category: DreamImageCategory): String = when (category) {
+    DreamImageCategory.MOVIES -> "Movie"
+    DreamImageCategory.SERIES -> "TV Show"
+    DreamImageCategory.MUSIC -> "Music"
+    DreamImageCategory.PHOTOS -> "Photos"
 }
 
 @Composable

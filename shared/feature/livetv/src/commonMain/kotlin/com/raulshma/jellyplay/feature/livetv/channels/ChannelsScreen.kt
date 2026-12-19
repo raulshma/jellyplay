@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.livetv.channels
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -209,7 +210,7 @@ private fun ChannelCard(
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 // Card→detail morph (decision 6): the channel logo flies
                 // into the detail header's logo slot (same key there).
-                .then(rememberSharedElementModifier("poster_${channel.id}")),
+                .then(rememberSharedElementModifier(posterSharedElementKey(channel.id))),
             contentAlignment = Alignment.Center,
         ) {
             if (imageUrl.isNotBlank()) {

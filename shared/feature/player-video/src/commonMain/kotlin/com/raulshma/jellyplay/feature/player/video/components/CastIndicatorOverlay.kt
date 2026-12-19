@@ -36,7 +36,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Cast
 import com.raulshma.jellyplay.core.designsystem.theme.CastColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_cast_connecting
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_casting
@@ -48,10 +48,12 @@ fun CastIndicatorOverlay(
     isConnecting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    // Cast connection pulse. Freeze at full alpha in performance/reduced-motion mode
-    // to drop the redraw coroutine while the overlay is on screen.
-    val pulseAlpha = if (!reducedMotion) {
+    val motionSuppressed = isMotionSuppressed()
+    // Cast connection pulse. Gate the loop to the connected state (the
+    // connecting state renders a spinner instead) and freeze at full alpha
+    // under suppression; the State is read only in graphicsLayer so frames
+    // invalidate draw, not composition.
+    val pulseAlphaState = if (!motionSuppressed && !isConnecting) {
         rememberInfiniteTransition(label = "castPulse").animateFloat(
             initialValue = 0.5f,
             targetValue = 1f,
@@ -60,9 +62,9 @@ fun CastIndicatorOverlay(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "castAlpha",
-        ).value
+        )
     } else {
-        1f
+        null
     }
 
     Row(
@@ -93,15 +95,16 @@ fun CastIndicatorOverlay(
                 tint = CastColors.connected,
                 modifier = Modifier
                     .size(14.dp)
-                    .graphicsLayer { alpha = pulseAlpha },
+                    .graphicsLayer { alpha = pulseAlphaState?.value ?: 1f },
             )
             Box(
                 modifier = Modifier
                     .size(8.dp)
                     .graphicsLayer {
-                        scaleX = pulseAlpha * 0.3f + 0.7f
-                        scaleY = pulseAlpha * 0.3f + 0.7f
-                        alpha = pulseAlpha
+                        val pulse = pulseAlphaState?.value ?: 1f
+                        scaleX = pulse * 0.3f + 0.7f
+                        scaleY = pulse * 0.3f + 0.7f
+                        alpha = pulse
                     }
                     .background(CastColors.indicator, shape = CircleShape),
             )

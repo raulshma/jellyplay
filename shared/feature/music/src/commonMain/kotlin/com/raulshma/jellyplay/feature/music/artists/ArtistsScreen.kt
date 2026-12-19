@@ -80,6 +80,7 @@ fun ArtistsScreen(
             spacing = adaptiveInfo.itemSpacing(isTv),
         ) { artist, itemModifier ->
             ArtistCard(
+                itemId = artist.id,
                 name = artist.name,
                 imageUrl = viewModel.artworkUrls.musicArtUrl(artist),
                 onClick = { onItemClick(artist.id) },

@@ -65,6 +65,7 @@ import com.raulshma.jellyplay.feature.auth.generated.resources.auth_try_again
 import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -199,7 +200,7 @@ private fun WaitingForApprovalContent(
         if (isTv) cancelFocusRequester.tryRequestFocus("qc_cancel")
     }
 
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
     val pulseAlpha = if (!reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "qc_pulse")
         infiniteTransition.animateFloat(

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.newsletter
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,7 +144,7 @@ private fun NewsletterGridCard(
         ) {
             PosterCard(
                 item = item,
-                sharedElementKey = "poster_${item.id}",
+                sharedElementKey = posterSharedElementKey(item.id),
                 imageUrl = imageUrl,
                 onClick = onClick,
                 modifier = modifier,

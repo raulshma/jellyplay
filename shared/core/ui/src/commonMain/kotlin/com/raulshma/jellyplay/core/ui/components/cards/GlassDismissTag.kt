@@ -46,21 +46,20 @@ fun GlassDismissTag(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val baseScale by animateFloatAsState(
+    val baseScale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "tagPressedScale"
     )
-    val scale = baseScale * focusState.scale
 
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "tagShapeMorph"
     )
     // Derived boolean so the shape swap invalidates the composition only when
     // the morph crosses 0.5f, not on every animation frame.
-    val morphed by remember { derivedStateOf { shapeMorphProgress > 0.5f } }
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     val shape = if (morphed) ShapeCache.smooth16 else ShapeCache.smooth12
 
     val isLight = LocalIsLightTheme.current
@@ -71,6 +70,7 @@ fun GlassDismissTag(
     Row(
         modifier = modifier
             .graphicsLayer {
+                val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
             }

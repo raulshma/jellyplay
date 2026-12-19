@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -106,7 +107,7 @@ private fun rememberTvFocusStateImpl(
     var isFocused by remember { mutableStateOf(false) }
 
     val motionScheme = MaterialTheme.motionScheme
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
 
     // Breathing fade alpha animation (TV only). On non-TV devices the breathing
     // fraction is always 0 so the effect is invisible; skip constructing the

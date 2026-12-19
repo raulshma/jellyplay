@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.downloads
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -272,7 +273,7 @@ fun OfflineLibraryScreen(
                         CompositionLocalProvider(LocalMediaQuickActionController provides quickActionIntake.controller) {
                             OfflineMediaCard(
                                 item = item,
-                                sharedElementKey = "poster_${item.id}",
+                                sharedElementKey = posterSharedElementKey(item.id),
                                 onClick = {
                                     if (item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES) {
                                         onSeriesClick(item.id)

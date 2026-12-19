@@ -48,25 +48,31 @@ val LocalPerformanceMode: ProvidableCompositionLocal<Boolean> =
  * Whether the user enabled the reduce-motion accessibility setting.
  * When true, motion should be reduced or eliminated for accessibility.
  *
- * Prefer checking [LocalReducedMotion] at call sites instead — it is true when
- * *either* performance mode *or* reduce motion is on, so a single guard honors both.
+ * Input to the one suppression fold: route behavior through the motion scheme
+ * or core/ui's `isMotionSuppressed()` (which also covers the reduced posture
+ * and INSTANT level), never a hand-rolled call-site gate.
  */
 val LocalReduceMotionEnabled: ProvidableCompositionLocal<Boolean> =
     compositionLocalOf { false }
 
 /**
  * The unified "reduce motion" flag: `true` when *either* [LocalPerformanceMode]
- * or [LocalReduceMotionEnabled] is on. This is what call sites should read to
- * decide whether to suppress an animation/effect, so that a single guard honors
- * both the performance setting and the reduce-motion accessibility setting.
- *
- * Note: animations that resolve their `AnimationSpec` through
- * `MaterialTheme.motionScheme.*` already honor both flags (the theme switches to
- * `ReducedMotionScheme` when either is on) and don't need a manual guard. This
- * local is for code that cannot route through the motion scheme — primarily
- * `rememberInfiniteTransition`/`Animatable` loops and bespoke effects.
+ * or [LocalReduceMotionEnabled] is on. This is the reduced-posture projection
+ * consumed by the designsystem's own folds ([JellyPlayTheme]'s scheme
+ * selection, shared-element bounds, image crossfade); call-site suppression
+ * gates use core/ui's `isMotionSuppressed()` so the INSTANT level collapses
+ * with the reduced posture (ADR-0025 decision 17).
  */
 val LocalReducedMotion: ProvidableCompositionLocal<Boolean> =
+    compositionLocalOf { false }
+
+/**
+ * TV form-factor mode (ADR-0025 decision 15: same motion system, tempered
+ * execution — no stagger, no container morph, no press scale). Provided by
+ * [JellyPlayTheme] from its `isTv` flag; core/ui's `LocalTvMode` is an
+ * import-compatibility alias for this same instance.
+ */
+val LocalTvMode: ProvidableCompositionLocal<Boolean> =
     compositionLocalOf { false }
 
 /**

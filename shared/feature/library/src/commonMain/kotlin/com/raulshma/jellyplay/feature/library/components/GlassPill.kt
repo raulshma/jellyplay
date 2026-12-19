@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.library.components
 
+import androidx.compose.runtime.derivedStateOf
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,24 +46,22 @@ internal fun GlassPill(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val baseScale by animateFloatAsState(
+    val baseScale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "pillPressedScale"
     )
-    val scale = baseScale * focusState.scale
 
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed || selected) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "pillShapeMorph"
     )
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     val appearance = LocalThemeAppearance.current
     val shape = appearance.shape(
         AppearanceShape.SMALL,
-        fallback = remember(shapeMorphProgress) {
-            if (shapeMorphProgress > 0.5f) ShapeCache.smooth20 else ShapeCache.smooth16
-        },
+        fallback = if (morphed) ShapeCache.smooth20 else ShapeCache.smooth16,
     )
 
     val isLight = LocalIsLightTheme.current
@@ -81,6 +80,7 @@ internal fun GlassPill(
     Surface(
         modifier = modifier
             .graphicsLayer {
+                val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
             }

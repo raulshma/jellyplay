@@ -64,7 +64,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
 import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.toTransition
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
@@ -647,9 +647,10 @@ internal fun DesktopNavScaffold(
                 // are not composable scopes).
                 val desktopMotionScheme = MaterialTheme.motionScheme
                 val desktopMotionLevel = LocalThemeAppearance.current.motion.level
-                val desktopReducedMotion = isReducedMotion() ||
+                val desktopSuppressed = isMotionSuppressed()
+                val desktopReducedMotion = desktopSuppressed ||
                     LocalPerformanceConfig.current.navTransitionsInstant
-                val desktopSharedElements = LocalPerformanceConfig.current.sharedElements
+                val desktopSharedElements = LocalPerformanceConfig.current.sharedElements && !desktopSuppressed
                 // Shared-element scope for every entry — the desktop twin of
                 // MainNavDisplay's decorator (ADR-0025 decision 6): without
                 // it, no destination on this shell can pair a card morph.
@@ -687,6 +688,9 @@ internal fun DesktopNavScaffold(
                                 )
                             },
                             predictivePopTransitionSpec = { _ ->
+                                // ADR-0025 decision 16: no predictive pop on
+                                // desktop (Esc/Alt+Left commit). The policy
+                                // resolves the request to the committed pop.
                                 resolveDesktopTransition(
                                     desktopMotionScheme, desktopMotionLevel, desktopReducedMotion, NavDirection.PREDICTIVE_POP,
                                 )
@@ -765,6 +769,7 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveDesktopTransiti
         initialClass = initialRoute.toNavRouteClass,
         direction = direction,
         isReducedMotion = reducedMotion,
+        supportsPredictivePop = false,
     )
     val kind = DefaultNavTransitionPolicy.kind(context)
     val transition = kind.toTransition(motionScheme, level, temperFast = false)

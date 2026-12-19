@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.ui.components.detailScopedSharedElementKey
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.foundation.background
@@ -2158,7 +2159,7 @@ internal fun DetailCollectionItemsSection(
                 val collectionImageUrl = remember(collectionItem) { callbacks.artwork.urls.poster(collectionItem) }
                 PosterCard(
                     item = collectionItem,
-                    sharedElementKey = "detail_${state.itemId}_collection_${collectionItem.id}",
+                    sharedElementKey = detailScopedSharedElementKey(state.itemId, "collection", collectionItem.id),
                     imageUrl = collectionImageUrl,
                     onClick = collectionClick,
                     showProgress = collectionProgress != null && collectionProgress > 0f,
@@ -2892,7 +2893,7 @@ internal fun DetailMoreLikeThisSection(
                     val relatedImageUrl = remember(related) { callbacks.artwork.urls.poster(related) }
                     PosterCard(
                         item = related,
-                        sharedElementKey = "detail_${state.itemId}_related_${related.id}",
+                        sharedElementKey = detailScopedSharedElementKey(state.itemId, "related", related.id),
                         imageUrl = relatedImageUrl,
                         onClick = relatedClick,
                         modifier = focusModifier.width(relatedCardWidth),
@@ -2978,7 +2979,7 @@ internal fun DetailJellyPlaySimilarSection(
                 val similarImageUrl = remember(similarItem) { callbacks.artwork.urls.poster(similarItem) }
                 PosterCard(
                     item = similarItem,
-                    sharedElementKey = "detail_${state.itemId}_similar_${similarItem.id}",
+                    sharedElementKey = detailScopedSharedElementKey(state.itemId, "similar", similarItem.id),
                     imageUrl = similarImageUrl,
                     onClick = similarClick,
                     modifier = focusModifier.width(similarCardWidth),

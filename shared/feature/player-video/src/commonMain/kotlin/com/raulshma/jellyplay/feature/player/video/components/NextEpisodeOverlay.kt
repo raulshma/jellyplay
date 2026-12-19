@@ -46,6 +46,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 
 
 
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.episodePlayerSubtitle
 import androidx.compose.material3.MaterialTheme
@@ -143,7 +144,7 @@ fun NextEpisodeOverlay(
     }
 
     val show = isVisible && !dismissed
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
     val slideEnter: androidx.compose.animation.EnterTransition =
         if (reducedMotion) androidx.compose.animation.EnterTransition.None
         else slideInVertically(animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(), initialOffsetY = { it })

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedContent
@@ -912,13 +913,13 @@ private fun FavoriteButton(
                 (
                     fadeIn(animationSpec = heartFadeSpec) +
                         scaleIn(
-                            initialScale = 0.7f,
+                            initialScale = InScreenTransitionTokens.HEART_SWAP_SCALE,
                             animationSpec = heartScaleSpec,
                         )
                     ).togetherWith(
                     fadeOut(animationSpec = heartFadeSpec) +
                         scaleOut(
-                            targetScale = 0.7f,
+                            targetScale = InScreenTransitionTokens.HEART_SWAP_SCALE,
                             animationSpec = heartScaleSpec,
                         ),
                 )

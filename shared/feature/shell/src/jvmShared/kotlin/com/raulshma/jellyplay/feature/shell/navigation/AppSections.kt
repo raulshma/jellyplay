@@ -72,6 +72,7 @@ fun EntryProviderScope<NavKey>.appSections(
                 MusicNavActions(
                     onItemClick = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
                     onAlbumClick = { albumId -> navigator.navigate(Route.AlbumDetail(albumId)) },
+                    onArtistClick = { artistId -> navigator.navigate(Route.ArtistDetail(artistId)) },
                     onArtistsClick = { navigator.navigate(Route.Artists) },
                     onAlbumsClick = { navigator.navigate(Route.Albums) },
                     onTracksClick = { navigator.navigate(Route.Tracks) },

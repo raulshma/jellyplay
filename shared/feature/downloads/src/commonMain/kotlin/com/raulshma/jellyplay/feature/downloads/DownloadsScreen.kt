@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.downloads
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.raulshma.jellyplay.core.designsystem.theme.DetailEntranceTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.lazyPlacementSpec
@@ -600,7 +601,7 @@ fun DownloadsScreen(
                                     .animateItem(placementSpec = placementSpec)
                                     .detailEntrance(
                                         progress = { entrance.value },
-                                        slideDivisor = 10f,
+                                        slideDivisor = DetailEntranceTokens.ROW_SLIDE_DIVISOR,
                                         itemIndex = index,
                                     )
                                 // Group-transfer wiring shared by both header kinds

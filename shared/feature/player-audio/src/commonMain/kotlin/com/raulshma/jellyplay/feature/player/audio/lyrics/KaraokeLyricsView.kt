@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.model.LyricsLine
 
 /**
@@ -49,6 +51,14 @@ fun KaraokeLyricsView(
     val listState = rememberLazyListState()
     val activeAlpha = 1f
     val upcomingAlpha = 0.4f
+    // One scalar for the whole list (ADR-0025 decision 19): the active index
+    // animates once here and every row derives its emphasis weight in draw
+    // phase. Rows never hold per-item animation state or read it in composition.
+    val activeIndexState = animateFloatAsState(
+        targetValue = if (currentIndex >= 0) currentIndex.toFloat() else -99f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "karaokeActiveLineIndex",
+    )
 
     LaunchedEffect(currentIndex) {
         if (currentIndex >= 0) {
@@ -77,18 +87,13 @@ fun KaraokeLyricsView(
                 contentType = { _, _ -> "lyricLine" },
             ) { index, line ->
                 val isCurrent = index == currentIndex
-                val lineAlpha by animateFloatAsState(
-                    targetValue = if (isCurrent) activeAlpha else upcomingAlpha,
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "karaokeLineAlpha_$index",
-                )
-                // Active line breathes up slightly; the weight flip alone reads
-                // abrupt. Snap spec under reduced motion via the motionScheme.
-                val lineScale by animateFloatAsState(
-                    targetValue = if (isCurrent) 1.04f else 1f,
-                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                    label = "karaokeLineScale_$index",
-                )
+                val emphasisModifier = Modifier.graphicsLayer {
+                    val weight = lyricEmphasisWeight(activeIndexState.value, index)
+                    alpha = upcomingAlpha + (activeAlpha - upcomingAlpha) * weight
+                    val lineScale = 1f + (InScreenTransitionTokens.KARAOKE_ACTIVE_SCALE - 1f) * weight
+                    scaleX = lineScale
+                    scaleY = lineScale
+                }
                 if (isCurrent && line.words.isNotEmpty()) {
                     KaraokeLine(
                         line = line,
@@ -97,10 +102,7 @@ fun KaraokeLyricsView(
                         positionMs = currentPositionMs,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = lineScale
-                                scaleY = lineScale
-                            },
+                            .then(emphasisModifier),
                     )
                 } else {
                     val display = if (line.text.isBlank()) "♪" else line.text
@@ -110,12 +112,9 @@ fun KaraokeLyricsView(
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                             fontSize = 26.sp,
                         ),
-                        color = Color.White.copy(alpha = lineAlpha),
+                        color = Color.White,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = lineScale
-                            scaleY = lineScale
-                        },
+                        modifier = emphasisModifier,
                     )
                 }
             }

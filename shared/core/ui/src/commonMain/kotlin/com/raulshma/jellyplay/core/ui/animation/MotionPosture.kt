@@ -38,12 +38,12 @@ fun isMotionSuppressed(): Boolean =
 
 @Composable
 fun performanceAwareScale(default: Float): Float {
-    return if (LocalReducedMotion.current) 1f else default
+    return if (isMotionSuppressed()) 1f else default
 }
 
 @Composable
 fun performanceAwareStaggerDelay(defaultMs: Int): Int {
-    return if (LocalReducedMotion.current) 0 else defaultMs
+    return if (isMotionSuppressed()) 0 else defaultMs
 }
 
 /**

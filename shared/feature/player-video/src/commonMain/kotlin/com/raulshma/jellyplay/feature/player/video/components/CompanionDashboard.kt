@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
@@ -593,6 +595,17 @@ fun SubtitlesTabContent(
                     }
                 }
 
+                // One scalar for the whole list (ADR-0025 decision 19): rows
+                // derive their emphasis weight and color crossfade in draw phase.
+                val activeIndexState = animateFloatAsState(
+                    targetValue = activeLineIndex.toFloat(),
+                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                    label = "companionLyricActiveLineIndex",
+                )
+                val inactiveLyricColor = Color.White.copy(alpha = 0.7f)
+                val activeLyricColor = MaterialTheme.colorScheme.primary
+                val lyricStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 40.dp, horizontal = 20.dp),
@@ -603,30 +616,44 @@ fun SubtitlesTabContent(
                     // re-emission of the same lyrics list (e.g. a parent recomposition).
                     itemsIndexed(lyricsLines, key = { idx, _ -> "lyric_$idx" }, contentType = { _, _ -> "lyric" }) { index, line ->
                         val isActive = index == activeLineIndex
-                        val textColor by animateColorAsState(
-                            targetValue = if (isActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                            label = "lyricColor"
-                        )
-                        val scale by animateFloatAsState(
-                            targetValue = if (isActive) 1.15f else 1.0f,
-                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                            label = "lyricScale"
-                        )
-
-                        Text(
-                            text = line.text,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                            color = textColor,
-                            textAlign = TextAlign.Center,
+                        val fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+                        Box(
                             modifier = Modifier
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
                                 .fillMaxWidth()
-                        )
+                                .graphicsLayer {
+                                    val weight = lyricEmphasisWeight(activeIndexState.value, index)
+                                    val scaleVal = 1f +
+                                        (InScreenTransitionTokens.COMPANION_LYRIC_ACTIVE_SCALE - 1f) * weight
+                                    scaleX = scaleVal
+                                    scaleY = scaleVal
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = line.text,
+                                style = lyricStyle,
+                                fontWeight = fontWeight,
+                                color = inactiveLyricColor,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = 1f - lyricEmphasisWeight(activeIndexState.value, index)
+                                    },
+                            )
+                            Text(
+                                text = line.text,
+                                style = lyricStyle,
+                                fontWeight = fontWeight,
+                                color = activeLyricColor,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = lyricEmphasisWeight(activeIndexState.value, index)
+                                    },
+                            )
+                        }
                     }
                 }
             } else {

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -46,7 +47,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -110,9 +110,9 @@ fun StillWatchingOverlay(
     // effects tokens collapse it under suppression, no local guard needed.
     val chromeFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val enter: EnterTransition =
-        fadeIn(chromeFade) + scaleIn(initialScale = 0.92f, animationSpec = chromeFade)
+        fadeIn(chromeFade) + scaleIn(initialScale = PlayerOverlayTokens.STILL_WATCHING_SCALE, animationSpec = chromeFade)
     val exit: ExitTransition =
-        fadeOut(chromeFade) + scaleOut(targetScale = 0.92f, animationSpec = chromeFade)
+        fadeOut(chromeFade) + scaleOut(targetScale = PlayerOverlayTokens.STILL_WATCHING_SCALE, animationSpec = chromeFade)
 
     AnimatedVisibility(
         visible = state != null,

@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -407,11 +408,12 @@ private fun LogFilesTab(
                     ) { line ->
                         val annotatedLine = remember(line.text) { annotatedLogLine(parseLogLineSpans(line.text)) }
                         val isHighlighted = line.isNew && nowMs < line.addedTime + LOG_HIGHLIGHT_DURATION_MS
-                        val highlightAlpha by animateFloatAsState(
+                        val highlightState = animateFloatAsState(
                             targetValue = if (isHighlighted) 0.15f else 0.0f,
                             animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
                             label = "lineHighlightAlpha"
                         )
+                        val highlightColor = MaterialTheme.colorScheme.primary
 
                         Text(
                             text = annotatedLine,
@@ -422,13 +424,10 @@ private fun LogFilesTab(
                             modifier = Modifier
                                 .animateItem(placementSpec = lazyItemPlacementSpec())
                                 .fillMaxWidth()
-                                .background(
-                                    color = if (highlightAlpha > 0f) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = highlightAlpha)
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                )
+                                .drawBehind {
+                                    val alpha = highlightState.value
+                                    if (alpha > 0f) drawRect(highlightColor.copy(alpha = alpha))
+                                }
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }

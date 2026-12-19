@@ -16,7 +16,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -75,20 +74,15 @@ fun CompletionStep(
     val pulseScale = remember { Animatable(1f) }
     var contentVisible by remember { mutableStateOf(false) }
     var buttonVisible by remember { mutableStateOf(false) }
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
     // Captured in composable scope — the LaunchedEffect below is not one.
     val checkSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     LaunchedEffect(Unit) {
-        if (reducedMotion) {
-            // Snap the check-mark to fully drawn instead of animating the draw path.
-            checkProgress.snapTo(1f)
-        } else {
-            checkProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = checkSpec,
-            )
-        }
+        checkProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = checkSpec,
+        )
         contentVisible = true
         kotlinx.coroutines.delay(300)
         buttonVisible = true
@@ -135,7 +129,6 @@ fun CompletionStep(
     )
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val progress = checkProgress.value
 
     // Last page has no Next button for OnboardingBottomBar's focus grab to land on —
     // take over on TV once the start button is placed (it fades in after the check
@@ -162,6 +155,7 @@ fun CompletionStep(
                     scaleY = pulseScale.value
                 }
                 .drawBehind {
+                    val progress = checkProgress.value
                     val a = ((progress * 2f).coerceIn(0f, 1f)) * 0.15f
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -177,6 +171,7 @@ fun CompletionStep(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(120.dp)) {
+                val progress = checkProgress.value
                 val strokeWidth = 6.dp.toPx()
                 val circleRadius = (size.minDimension - strokeWidth) / 2f
                 drawCircle(

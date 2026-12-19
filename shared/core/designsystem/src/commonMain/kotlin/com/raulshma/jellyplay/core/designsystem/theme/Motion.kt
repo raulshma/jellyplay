@@ -354,6 +354,8 @@ object OverflowMenuMotionTokens {
     const val FADE_MILLIS: Int = 200
     const val ENTER_DELAY_STEP_MILLIS: Int = 35
     const val EXIT_DELAY_STEP_MILLIS: Int = 25
+    const val INITIAL_SCALE: Float = 0.2f
+    const val EXIT_SCALE: Float = 0.2f
 }
 
 /** Onboarding entrance durations/delays (ADR-0025 decision 13 tokens). */
@@ -373,6 +375,60 @@ object NavTransitionTokens {
     /** Slight scale for fade-through (canonical non-hierarchical change). */
     const val FADE_THROUGH_SCALE: Float = 0.92f
 }
+
+/**
+ * In-screen state swap constants (ADR-0025 decision 10; consumed by core:ui's
+ * `FadeThroughAnimatedContent`). Barely perceptible scale-in — smaller than
+ * navigation's [NavTransitionTokens.FADE_THROUGH_SCALE] because an in-screen
+ * swap has no shell context to re-anchor against.
+ */
+object InScreenTransitionTokens {
+    const val FADE_THROUGH_SCALE: Float = 0.98f
+
+    /** Detail backdrop crossfade scale (enter slightly enlarged, exit slightly shrunk). */
+    const val BACKDROP_ENTER_SCALE: Float = 1.035f
+    const val BACKDROP_EXIT_SCALE: Float = 0.99f
+
+    /** Home hero rotation crossfade scale. */
+    const val HERO_ROTATION_ENTER_SCALE: Float = 1.02f
+    const val HERO_ROTATION_EXIT_SCALE: Float = 0.985f
+
+    /** Confirmation dialog entrance/exit scale. */
+    const val DIALOG_ENTER_SCALE: Float = 0.92f
+    const val DIALOG_EXIT_SCALE: Float = 0.96f
+
+    /** Favorite heart icon swap through-scale. */
+    const val HEART_SWAP_SCALE: Float = 0.7f
+
+    /** Active lyric emphasis scales (karaoke, companion, audio overlay). */
+    const val KARAOKE_ACTIVE_SCALE: Float = 1.04f
+    const val COMPANION_LYRIC_ACTIVE_SCALE: Float = 1.15f
+    const val AUDIO_LYRIC_ACTIVE_SCALE: Float = 1.08f
+}
+
+/**
+ * Player-overlay transition scales (ADR-0025 decision 12 tempered zone).
+ * These are the fixed scales for chrome/button/gesture entrances and exits;
+ * the animation specs still come from the motion scheme.
+ */
+object PlayerOverlayTokens {
+    const val PLAY_BUTTON_SCALE: Float = 0.85f
+    const val SKIP_BUTTON_SCALE: Float = 0.8f
+    const val GESTURE_FEEDBACK_ENTER_SCALE: Float = 0.7f
+    const val GESTURE_FEEDBACK_EXIT_SCALE: Float = 0.8f
+    const val EDGE_BAR_SCALE: Float = 0.85f
+    const val STILL_WATCHING_SCALE: Float = 0.92f
+    const val BUFFERING_SCALE: Float = 0.8f
+    const val SEGMENT_SKIP_SCALE: Float = 0.85f
+}
+
+/**
+ * Linear emphasis weight for a lyric line against the animated active-line
+ * index (ADR-0025 decision 19: one scalar per list, read in draw phase).
+ * 1 at the active line, 0 one line away or farther.
+ */
+fun lyricEmphasisWeight(activeIndex: Float, index: Int): Float =
+    (1f - kotlin.math.abs(index - activeIndex)).coerceIn(0f, 1f)
 
 /** Home hero media crossfade duration (preserves the former call-site const). */
 object HeroMediaTokens {
@@ -436,6 +492,12 @@ val HeaderStatusSizeSpringSpec: FiniteAnimationSpec<IntSize> = spring(
 
 /** `detailEntrance` stagger fractions (ADR-0025 decision 9). */
 object DetailEntranceTokens {
+    /** Rise distance as a fraction of the cell's own height (default). */
+    const val SLIDE_DIVISOR: Float = 8f
+
+    /** Gentler rise for tall list rows (downloads, syncplay groups). */
+    const val ROW_SLIDE_DIVISOR: Float = 10f
+
     /** Per-index delay as a fraction of the shared entrance scalar. */
     const val STAGGER_STEP_FRACTION: Float = 0.05f
 
@@ -532,6 +594,7 @@ fun highlightPulseSpec(): FiniteAnimationSpec<Float> = keyframes {
  * EXPRESSIVE dial remaps the same scalar with a capped per-index offset
  * ([DetailEntranceTokens]) so only the first batch staggers and later
  * items — composed after the scalar settles — render fully revealed.
+ * TV reveals synchronously under every dial (decision 15: no stagger).
  * Pure; pinned by tests.
  */
 fun detailStaggerProgress(
@@ -539,8 +602,9 @@ fun detailStaggerProgress(
     itemIndex: Int,
     level: MotionLevel,
     stepFraction: Float = DetailEntranceTokens.STAGGER_STEP_FRACTION,
+    isTv: Boolean = false,
 ): Float {
-    if (level != MotionLevel.EXPRESSIVE) return progress
+    if (isTv || level != MotionLevel.EXPRESSIVE) return progress
     val offset = (itemIndex.coerceAtLeast(0) * stepFraction)
         .coerceAtMost(DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION)
     val span = 1f - DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION
@@ -558,19 +622,20 @@ fun detailStaggerProgress(
  * shared by the whole list/grid — see [rememberDetailEntrance]. On the
  * EXPRESSIVE dial the scalar is remapped per [itemIndex] through
  * [detailStaggerProgress] (capped stagger, first batch only); other
- * levels reveal synchronously. Screen-level callers (one element wrapping
+ * levels and TV reveal synchronously. Screen-level callers (one element wrapping
  * the whole list) pass no index and reveal as one.
  */
 @Composable
 fun Modifier.detailEntrance(
     progress: () -> Float,
-    slideDivisor: Float = 8f,
+    slideDivisor: Float = DetailEntranceTokens.SLIDE_DIVISOR,
     itemIndex: Int = 0,
     stepFraction: Float = DetailEntranceTokens.STAGGER_STEP_FRACTION,
 ): Modifier {
     val level = LocalThemeAppearance.current.motion.level
+    val isTv = LocalTvMode.current
     return graphicsLayer {
-        val value = detailStaggerProgress(progress(), itemIndex, level, stepFraction)
+        val value = detailStaggerProgress(progress(), itemIndex, level, stepFraction, isTv)
         alpha = value
         translationY = (1f - value) * size.height / slideDivisor
     }
@@ -593,9 +658,13 @@ fun Modifier.detailEntrance(
 fun rememberDetailEntrance(start: Boolean = true): Animatable<Float, AnimationVector1D> {
     val entrance = remember { Animatable(0f) }
     // Read the spec in composable scope — the effect lambda below is not
-    // composable.
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(start) {
+    // composable. TV tempers the entrance onto the fast spatial token.
+    val spec = if (LocalTvMode.current) {
+        MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    } else {
+        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    }
+    LaunchedEffect(start, spec) {
         if (start) {
             // One scalar drives both alpha and translationY; the spatial spec
             // matches the original slide component (the fade rides along).

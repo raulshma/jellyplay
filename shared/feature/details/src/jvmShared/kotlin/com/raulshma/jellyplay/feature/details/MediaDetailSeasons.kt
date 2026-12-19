@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.ui.components.episodeThumbSharedElementKey
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedContent
@@ -77,7 +78,7 @@ import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
@@ -87,6 +88,7 @@ import com.raulshma.jellyplay.core.model.MissingEpisodeReason
 import com.raulshma.jellyplay.core.model.hasDisplayableBadges
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsAllowed
 import com.raulshma.jellyplay.core.ui.components.MediaCardProgressOverlay
 import com.raulshma.jellyplay.core.ui.components.clickModifier
 import com.raulshma.jellyplay.core.ui.components.formatRelativeTime
@@ -975,9 +977,8 @@ internal fun SeasonsEpisodesBlock(
     // outgoing/incoming copies glide between their bounds while the
     // surrounding metadata crossfades.
     // Dial level captured in composable scope (the BoundsTransform lambda
-    // is not composable); suppression collapses to INSTANT here since the
-    // shared-element scope itself only vanishes under performance mode.
-    val motionLevel = if (LocalReducedMotion.current) {
+    // is not composable); full suppression collapses to INSTANT.
+    val motionLevel = if (isMotionSuppressed()) {
         MotionLevel.INSTANT
     } else {
         LocalThemeAppearance.current.motion.level
@@ -1099,10 +1100,11 @@ private fun episodeThumbSharedModifier(
     animatedVisibilityScope: AnimatedVisibilityScope,
     boundsTransform: BoundsTransform,
 ): Modifier {
+    if (!artworkTransitionsAllowed()) return Modifier
     val scope = sharedTransitionScope ?: return Modifier
     return with(scope) {
         Modifier.sharedElement(
-            sharedContentState = rememberSharedContentState(key = "episode_thumb_$episodeId"),
+            sharedContentState = rememberSharedContentState(key = episodeThumbSharedElementKey(episodeId)),
             animatedVisibilityScope = animatedVisibilityScope,
             boundsTransform = boundsTransform,
         )

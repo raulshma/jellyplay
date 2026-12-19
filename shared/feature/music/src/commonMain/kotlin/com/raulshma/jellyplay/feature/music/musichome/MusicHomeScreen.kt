@@ -68,6 +68,7 @@ data class MusicNavActions(
      * Favorite Tracks row-leaf click (a track's detail). */
     val onItemClick: (itemId: String) -> Unit = {},
     val onAlbumClick: (albumId: String) -> Unit = {},
+    val onArtistClick: (artistId: String) -> Unit = {},
     val onArtistsClick: () -> Unit = {},
     val onAlbumsClick: () -> Unit = {},
     val onTracksClick: () -> Unit = {},
@@ -85,6 +86,7 @@ fun MusicHomeScreen(
 ) {
     val onItemClick = navActions.onItemClick
     val onAlbumClick = navActions.onAlbumClick
+    val onArtistClick = navActions.onArtistClick
     val onArtistsClick = navActions.onArtistsClick
     val onAlbumsClick = navActions.onAlbumsClick
     val onTracksClick = navActions.onTracksClick
@@ -290,9 +292,7 @@ fun MusicHomeScreen(
                                 Spacer(modifier = Modifier.height(24.dp))
                                 ArtistsSection(
                                     artists = section.items,
-                                    onArtistClick = { artistId ->
-                                        onItemClick(artistId)
-                                    },
+                                    onArtistClick = onArtistClick,
                                     onArtistPlayClick = { artistId ->
                                         viewModel.playArtist(artistId)
                                     },

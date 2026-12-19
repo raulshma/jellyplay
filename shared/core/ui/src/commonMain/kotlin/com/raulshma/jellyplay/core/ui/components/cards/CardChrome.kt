@@ -34,6 +34,7 @@ import com.raulshma.jellyplay.core.ui.preview.MediaPeekHandle
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
 import com.raulshma.jellyplay.core.ui.preview.rememberReleaseDismiss
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 /**
  * The card chrome layer — the ONE implementation of a media card's interaction
@@ -99,10 +100,6 @@ class CardChrome(
  * @param pressScaleValue target scale while pressed.
  * @param pressScaleSpec animation spec for the press scale; null = the theme
  *   motion scheme's default spatial spec (the scaffold's).
- * @param pressScaleOverridesReducedMotion when false (default), reduced motion
- *   / performance mode flattens the press scale to 1f — the scaffold's arm.
- *   The details episode card historically scaled even under reduced motion;
- *   it passes true to keep that.
  */
 @Composable
 fun rememberCardChrome(
@@ -110,7 +107,6 @@ fun rememberCardChrome(
     focusedScale: Float = LocalJellyPlayUi.current.focus.focusedScale,
     pressScaleValue: Float = AnimationTokens.CardPressScale,
     pressScaleSpec: FiniteAnimationSpec<Float>? = null,
-    pressScaleOverridesReducedMotion: Boolean = false,
 ): CardChrome {
     val focusInteraction = rememberJellyFocusableInteraction(focusedScale = focusedScale)
     val interactionSource = remember { MutableInteractionSource() }
@@ -124,13 +120,13 @@ fun rememberCardChrome(
     if (previewFactory != null) rememberReleaseDismiss(isPressed)
 
     // Animated press feedback through the motion scheme so reduced motion /
-    // performance mode flatten the transition via the theme (the same contract
-    // Modifier.pressScale documents); the override arm exists for the episode
-    // card's historical always-scale behavior. The card-press-animations pref
-    // (LocalCardDisplayPreferences) is a third flatten: off = no press scale.
+    // performance mode / INSTANT rows flatten the transition (the same
+    // contract Modifier.pressScale documents), and TV has no press scale at
+    // all (decision 15). The card-press-animations pref
+    // (LocalCardDisplayPreferences) is a further flatten: off = no press scale.
     val targetPressScale = when {
         !LocalCardDisplayPreferences.current.cardPressAnimations -> 1f
-        !pressScaleOverridesReducedMotion && isMotionSuppressed() -> 1f
+        isMotionSuppressed() || LocalTvMode.current -> 1f
         isPressed -> pressScaleValue
         else -> 1f
     }
@@ -154,20 +150,18 @@ fun rememberCardChrome(
  * an explicit [onLongPress] (e.g. the quick-action sheet) supersedes the peek
  * preview's long-press.
  *
- * @param useReducedMotionIndication the scaffold's arm: under reduced motion
- *   the platform indication returns so taps aren't invisible (the press scale
- *   having flattened). The ThumbCard / details episode card kept their
- *   indication hard-null in every mode; they pass false.
+ * Under full suppression the platform indication returns so taps aren't
+ * invisible (the press scale having flattened). Every card shares this arm;
+ * there are no per-card indication opt-outs.
  */
 @Composable
 fun CardChrome.clickModifier(
     onClick: () -> Unit,
     enabled: Boolean = true,
     onLongPress: (() -> Unit)? = null,
-    useReducedMotionIndication: Boolean = true,
 ): Modifier = Modifier.combinedClickable(
     interactionSource = interactionSource,
-    indication = if (useReducedMotionIndication && isMotionSuppressed()) {
+    indication = if (isMotionSuppressed()) {
         LocalIndication.current
     } else {
         null

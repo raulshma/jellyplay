@@ -79,6 +79,7 @@ fun AlbumsScreen(
             spacing = adaptiveInfo.itemSpacing(isTv),
         ) { album, itemModifier ->
             AlbumCard(
+                itemId = album.id,
                 name = album.name,
                 artist = album.albumArtist,
                 year = album.year,

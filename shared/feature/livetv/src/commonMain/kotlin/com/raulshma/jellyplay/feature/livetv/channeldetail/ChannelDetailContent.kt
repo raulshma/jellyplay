@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.livetv.channeldetail
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.core.FastOutSlowInEasing
 
 import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +66,7 @@ import com.raulshma.jellyplay.core.model.LiveTvProgram
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -179,7 +181,7 @@ private fun ChannelHeader(state: ChannelDetailUiState, onWatchLive: () -> Unit) 
                     .clip(ShapeCache.smooth8)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     // Destination half of the channel-card morph (decision 6).
-                    .then(rememberSharedElementModifier("poster_${state.channelId}")),
+                    .then(rememberSharedElementModifier(posterSharedElementKey(state.channelId))),
                 contentAlignment = Alignment.Center,
             ) {
                 MediaImage(
@@ -339,9 +341,9 @@ private fun RecordSplitButton(
 @Composable
 private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
     val progress = rememberLiveProgress(program, now)
-    val reducedMotion = LocalReducedMotion.current
-    val dotAlpha = if (reducedMotion) {
-        1f
+    val motionSuppressed = isMotionSuppressed()
+    val dotAlphaState = if (motionSuppressed) {
+        null
     } else {
         val infinite = rememberInfiniteTransition(label = "liveDot")
         infinite.animateFloat(
@@ -349,7 +351,7 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
             targetValue = 1f,
             animationSpec = infiniteRepeatable(animation = loopTweenSpec(LoopMotionTokens.LIVE_DOT_PULSE_MILLIS, FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
             label = "dotAlpha",
-        ).value
+        )
     }
     Column(
         modifier = Modifier
@@ -363,8 +365,9 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
+                    .graphicsLayer { alpha = dotAlphaState?.value ?: 1f }
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = dotAlpha)),
+                    .background(MaterialTheme.colorScheme.error),
             )
             Spacer(Modifier.width(8.dp))
             Text(

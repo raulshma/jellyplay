@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.player.audio.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -92,15 +91,6 @@ fun WaveformSeekBar(
         }
     }
 
-    // Keep the wave's vertical shape (amplitude) at full whether playing or
-    // paused; only the horizontal motion (phase) freezes on pause. Previously
-    // the amplitude collapsed to 0 on pause, flattening the wave into a line.
-    val currentAmplitudeRatio by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
-        label = "amplitudeRatio",
-    )
-
     val density = LocalDensity.current
     val strokeWidthPx = remember(density) { with(density) { 4.dp.toPx() } }
     val waveStroke = remember(strokeWidthPx) {
@@ -171,7 +161,7 @@ fun WaveformSeekBar(
                         // echoes the new seek, which makes the bar feel unresponsive.
                         val displayFraction = if (isDragging) dragFraction else progress
                         val clamped = displayFraction.coerceIn(0f, 1f)
-                        val amplitude = (height * 0.15f) * currentAmplitudeRatio
+                        val amplitude = height * 0.15f
                         val progressX = width * clamped
 
                         wavePath.reset()

@@ -23,7 +23,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
 import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.toTransition
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.currentNavAnimatedContentScope
@@ -55,6 +55,9 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition
         initialClass = initialRoute.toNavRouteClass,
         direction = direction,
         isReducedMotion = reducedMotion,
+        // ADR-0025 decision 15: TV has no predictive pop — remote back is a
+        // commit. The policy falls back to the committed pop transform.
+        supportsPredictivePop = !temperFast,
     )
     val kind = DefaultNavTransitionPolicy.kind(context)
     val transition = kind.toTransition(motionScheme, level, temperFast)
@@ -134,11 +137,11 @@ internal fun MainNavDisplay(
     // spec lambdas below are NOT composable scopes and cannot call these.
     val motionScheme = MaterialTheme.motionScheme
     val motionLevel = LocalThemeAppearance.current.motion.level
-    // The instant-transitions fold the policy consumes: reduced motion
-    // (resolved posture's animation suppression OR the accessibility flag —
-    // `isReducedMotion()` reads the provided fold) OR the resolved
-    // navTransitionsInstant override. PERFORMANCE arms both legs via AUTO.
-    val reducedMotion = isReducedMotion() ||
+    // The instant-transitions fold the policy consumes: full suppression
+    // (resolved posture's animation suppression OR the accessibility flag OR
+    // an INSTANT appearance row — `isMotionSuppressed()` reads the one fold)
+    // OR the resolved navTransitionsInstant granular override.
+    val reducedMotion = isMotionSuppressed() ||
         com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.navTransitionsInstant
 
     // Remember the entry provider graph so the ~25 section builders aren't
@@ -184,7 +187,8 @@ internal fun MainNavDisplay(
         // Nav3 scrubs the returned transform by gesture progress (the
         // progress Int is deliberately unused — its own default predictive
         // spec does the same); commit/cancel fall out of the platform
-        // mechanism (ADR-0025 decision 5).
+        // mechanism (ADR-0025 decision 5). TV receives the committed POP
+        // transform via supportsPredictivePop = false.
         predictivePopTransitionSpec = { _ ->
             resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.PREDICTIVE_POP)
         },

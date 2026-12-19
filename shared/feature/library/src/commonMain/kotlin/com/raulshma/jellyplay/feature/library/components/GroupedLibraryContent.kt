@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.library.components
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -205,7 +206,7 @@ fun GroupedLibraryContent(
                     blurHash = item.blurHashes.primary,
                     onClick = memoizedClick,
                     modifier = itemModifier,
-                    sharedElementKey = "poster_${item.id}",
+                    sharedElementKey = posterSharedElementKey(item.id),
                 )
             } else {
                 GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
@@ -273,7 +274,7 @@ fun GroupedLibraryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) posterSharedElementKey(item.id) else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                         modifier = Modifier
                             .ifElse(idx == anchorIdx, Modifier.focusRequester(fallbackRequester))

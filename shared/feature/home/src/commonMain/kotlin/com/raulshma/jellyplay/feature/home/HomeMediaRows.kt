@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
@@ -54,9 +55,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
@@ -86,7 +87,7 @@ import com.raulshma.jellyplay.core.ui.components.LocalCardDisplayPreferences
 import com.raulshma.jellyplay.core.ui.components.mouseScroll
 import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
@@ -125,7 +126,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.Res
 // Photos and channels have their own destinations and key conventions.
 internal fun homePosterKey(sectionId: String, itemId: String, type: MediaType): String =
     when (type) {
-        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> "poster_$itemId"
+        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> posterSharedElementKey(itemId)
         else -> homeArtworkKey(sectionId, itemId)
     }
 
@@ -1096,7 +1097,7 @@ internal fun HomeRowTitle(
             // The dice tumbles while the re-fetch runs — the only affordance
             // feedback a roll gets (no spinner, content stays). Reduced-motion
             // users keep the static icon; the tap guard below still applies.
-            val diceRotation = if (rollInProgress && !isReducedMotion()) {
+            val diceRotationState = if (rollInProgress && !isMotionSuppressed()) {
                 val transition = rememberInfiniteTransition(label = "diceRoll")
                 transition.animateFloat(
                     initialValue = 0f,
@@ -1105,9 +1106,9 @@ internal fun HomeRowTitle(
                         animation = loopTweenSpec(LoopMotionTokens.DICE_TUMBLE_MILLIS, LinearEasing),
                     ),
                     label = "diceTumble",
-                ).value
+                )
             } else {
-                0f
+                null
             }
             IconButton(
                 onClick = onRollClick,
@@ -1118,7 +1119,7 @@ internal fun HomeRowTitle(
                     contentDescription = accessibilityLabel,
                     modifier = Modifier
                         .size(20.dp)
-                        .rotate(diceRotation),
+                        .graphicsLayer { rotationZ = diceRotationState?.value ?: 0f },
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }

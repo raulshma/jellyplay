@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -192,8 +193,8 @@ fun ConfirmDialog(
         ) {
             AnimatedVisibility(
                 visibleState = transitionState,
-                enter = fadeIn(defaultEffectsSpec()) + scaleIn(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.92f),
-                exit = fadeOut(fastEffectsSpec()) + scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.96f),
+                enter = fadeIn(defaultEffectsSpec()) + scaleIn(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = InScreenTransitionTokens.DIALOG_ENTER_SCALE),
+                exit = fadeOut(fastEffectsSpec()) + scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = InScreenTransitionTokens.DIALOG_EXIT_SCALE),
             ) {
                 ConfirmPanel(
                     title = title,

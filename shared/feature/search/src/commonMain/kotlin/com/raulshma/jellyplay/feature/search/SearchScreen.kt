@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.search
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
@@ -1126,7 +1127,7 @@ internal fun SearchScreen(
                                             showProgress = itemProgress != null && itemProgress > 0f,
                                             progressPercent = itemProgress ?: 0f,
                                             blurHash = item.blurHashes.primary,
-                                            sharedElementKey = "poster_${item.id}",
+                                            sharedElementKey = posterSharedElementKey(item.id),
                                             modifier = itemModifier,
                                         )
                                     }
@@ -1525,7 +1526,7 @@ private fun SuggestionSection(
                 item = item,
                 imageUrl = imageUrl,
                 onClick = { onItemClick(item) },
-                sharedElementKey = "poster_${item.id}",
+                sharedElementKey = posterSharedElementKey(item.id),
                 modifier = itemModifier.width(cardWidth),
             )
         }
@@ -1608,7 +1609,7 @@ private fun OfflineSearchCard(
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
             .clip(ShapeCache.smooth12)
-            .then(rememberSharedElementModifier("poster_${item.id}"))
+            .then(rememberSharedElementModifier(posterSharedElementKey(item.id)))
         if (!item.posterPath.isNullOrBlank()) {
             MediaImage(
                 url = item.posterPath!!,

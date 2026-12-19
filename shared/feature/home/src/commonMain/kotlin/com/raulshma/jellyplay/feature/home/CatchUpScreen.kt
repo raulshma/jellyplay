@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,7 +173,7 @@ fun CatchUpScreen(
                             ) {
                                 PosterCard(
                                     item = animatedItem,
-                                    sharedElementKey = "poster_${animatedItem.id}",
+                                    sharedElementKey = posterSharedElementKey(animatedItem.id),
                                     imageUrl = artwork.poster(animatedItem),
                                     fallbackUrls = remember(animatedItem.id) { listOf(artwork.backdrop(animatedItem)) },
                                     onClick = { onOpenItem(animatedItem.id) },

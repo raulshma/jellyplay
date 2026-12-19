@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.statistics
 
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
@@ -70,7 +72,6 @@ import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
-import com.raulshma.jellyplay.core.ui.components.AnimatedSectionEntrance
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
@@ -189,6 +190,7 @@ when (extracted) {
                     .padding(paddingValues),
             ) {
                 val listState = rememberLazyListState()
+                val sectionEntrance = rememberDetailEntrance()
                 // Hoisted visible-item observation: loads per-user counts as rows
                 // enter the viewport without attaching a LaunchedEffect per card.
                 LaunchedEffect(listState, state.users) {
@@ -218,13 +220,13 @@ when (extracted) {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 0)) {
                             PluginStatusBanner(pluginStatus = state.pluginStatus)
                         }
                     }
 
                     item {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 1)) {
                             SummaryRow(
                                 totalUsers = state.totalUsers.toLong(),
                                 activeThisWeek = state.activeThisWeek.toLong(),
@@ -233,18 +235,20 @@ when (extracted) {
                         }
                     }
 
-                    items(
+                    itemsIndexed(
                         items = state.users,
-                        key = { it.userId },
-                        contentType = { "userStat" },
-                    ) { user ->
-                        AnimatedSectionEntrance(visible = true) {
-                            UserStatisticsCard(
-                                user = user,
-                                pluginStatus = state.pluginStatus,
-                                onClick = { onUserDetail(user.userId) },
-                            )
-                        }
+                        key = { _, it -> it.userId },
+                        contentType = { _, _ -> "userStat" },
+                    ) { index, user ->
+                        UserStatisticsCard(
+                            user = user,
+                            pluginStatus = state.pluginStatus,
+                            onClick = { onUserDetail(user.userId) },
+                            modifier = Modifier.detailEntrance(
+                                progress = { sectionEntrance.value },
+                                itemIndex = index + 2,
+                            ),
+                        )
                     }
                 }
             }
@@ -317,10 +321,11 @@ private fun UserStatisticsCard(
     user: UserStatistics,
     pluginStatus: PlaybackReportingStatus,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "userCardScale",
@@ -337,10 +342,10 @@ private fun UserStatisticsCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .focusIndicator(ShapeCache.smooth20)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {

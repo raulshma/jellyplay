@@ -1,13 +1,14 @@
 package com.raulshma.jellyplay.feature.music.artistdetail
 
+import androidx.compose.animation.EnterExitState
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,14 +66,23 @@ import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
-import com.raulshma.jellyplay.core.ui.components.AnimatedEntrance
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
+import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.animation.lessSpringySpec
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
+import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
+import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -84,7 +93,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,75 +121,19 @@ fun ArtistDetailScreen(
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = viewModel.isLoading && viewModel.artistName.isNotEmpty(),
-        onRefresh = {
-            viewModel.refreshArtist(artistId)
-        },
-    ) {
-FadeThroughAnimatedContent(
-    targetState = when {
-        viewModel.isLoading && viewModel.artistName.isEmpty() -> "loading"
-        viewModel.error != null && viewModel.artistName.isEmpty() -> "error"
-        else -> "content"
-    },
-    label = "artistDetail",
-) { extracted ->
-when (extracted) {
-        "loading" -> {
-            ScreenLoadingState()
-        }
-        "error" -> {
-            ErrorScreen(
-                message = viewModel.error?.asText().orEmpty(),
-                onRetry = { viewModel.loadArtist(artistId) },
-            )
-        }
-        else -> {
-            AnimatedEntrance(visible = true) {
-                ArtistDetailContent(
-                    artistName = viewModel.artistName,
-                    artistId = artistId,
-                    albums = viewModel.albums,
-                    artworkUrls = viewModel.artworkUrls,
-                    getBackdropUrl = { viewModel.getBackdropUrl(it) },
-                    onAlbumClick = onAlbumClick,
-                    onInstantMix = { viewModel.startInstantMix(artistId) },
-                    isStartingMix = mixState.isStarting,
-                    onTrackClick = onTrackClick,
-                    onBack = onBack,
-                )
-            }
-        }
-    }
-}
-    }
-}
+    val tapped = remember(artistId) { SharedArtworkHandoff.peek(artistId) }
+    val artwork = tapped?.takeIf { it.sharedElementKey != null && artworkTransitionsEnabled() }
+    val hasContent = viewModel.artistName.isNotEmpty()
+    val returning = remember(artistId) { hasContent }
+    val entering = !returning && artwork != null &&
+        LocalAnimatedVisibilityScope.current?.transition?.currentState == EnterExitState.PreEnter
+    val contentVisible = hasContent && !entering
 
-@Composable
-private fun ArtistDetailContent(
-    artistName: String,
-    artistId: String,
-    albums: List<MediaItem>,
-    /** The tag-aware artwork resolver — album cards carry the album's own tag. */
-    artworkUrls: ArtworkUrls,
-    // Raw-id backdrop builder: the hero resolves the nav-arg artistId, and no
-    // artist MediaItem (hence no tag) is in hand at this call site.
-    getBackdropUrl: (String) -> String,
-    onAlbumClick: (String) -> Unit,
-    onInstantMix: () -> Unit,
-    isStartingMix: Boolean,
-    onTrackClick: (String) -> Unit,
-    onBack: () -> Unit,
-) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isExpanded = adaptiveInfo.windowSizeClass != WindowSizeClass.Compact
-    val albumCardWidth = if (isExpanded) 180.dp else 150.dp
+    val heroHeight = if (adaptiveInfo.isLandscape && isExpanded) 220.dp else 300.dp
     val backgroundColorState = rememberScreenBackgroundColorState()
-
-    // Header scrim rebuilt only when the theme surface colour changes, not on
-    // every recomposition (the remembered-fadeBrush pattern from the detail screens).
-    val surfaceColor = androidx.compose.material3.MaterialTheme.colorScheme.surface
+    val surfaceColor = MaterialTheme.colorScheme.surface
     val headerScrimBrush = remember(surfaceColor) {
         Brush.verticalGradient(
             colors = listOf(
@@ -192,6 +144,16 @@ private fun ArtistDetailContent(
             )
         )
     }
+    val heroUrl = if (hasContent) {
+        viewModel.getBackdropUrl(artistId).ifBlank { artwork?.url.orEmpty() }
+    } else {
+        artwork?.url.orEmpty()
+    }
+    val sharedHeroModifier = rememberSharedElementModifier(
+        key = artwork?.sharedElementKey,
+        crossfade = true,
+        renderInOverlay = false,
+    )
 
     Box(
         modifier = Modifier
@@ -199,21 +161,65 @@ private fun ArtistDetailContent(
             .drawBehind { drawRect(backgroundColorState.value) }
     ) {
         MediaImage(
-            url = getBackdropUrl(artistId),
+            url = heroUrl,
             contentDescription = null,
+            placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork?.url ?: heroUrl),
+            crossfade = artwork == null || artwork.url != heroUrl,
             size = coil3.size.Size(1280, 720),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (adaptiveInfo.isLandscape && isExpanded) 220.dp else 300.dp),
+                .height(heroHeight)
+                .then(sharedHeroModifier),
             contentScale = ContentScale.Crop,
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (adaptiveInfo.isLandscape && isExpanded) 220.dp else 300.dp)
+                .height(heroHeight)
                 .background(headerScrimBrush)
         )
+
+        PullToRefreshBox(
+            isRefreshing = viewModel.isLoading && hasContent,
+            onRefresh = {
+                viewModel.refreshArtist(artistId)
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    contentVisible -> "content"
+                    viewModel.isLoading && !hasContent -> "loading"
+                    viewModel.error != null && !hasContent -> "error"
+                    else -> "blank"
+                },
+                label = "artistDetail",
+            ) { extracted ->
+                when (extracted) {
+                    "loading" -> {
+                        ScreenLoadingState()
+                    }
+                    "error" -> {
+                        ErrorScreen(
+                            message = viewModel.error?.asText().orEmpty(),
+                            onRetry = { viewModel.loadArtist(artistId) },
+                        )
+                    }
+                    "content" -> {
+                        ArtistDetailContent(
+                            artistName = viewModel.artistName,
+                            albums = viewModel.albums,
+                            artworkUrls = viewModel.artworkUrls,
+                            onAlbumClick = onAlbumClick,
+                            onInstantMix = { viewModel.startInstantMix(artistId) },
+                            isStartingMix = mixState.isStarting,
+                            onTrackClick = onTrackClick,
+                        )
+                    }
+                }
+            }
+        }
 
         // No explicit iconColor: the default hero path (white icon + the
         // ArtworkIconScrim chip) keeps the arrow legible over bright artwork,
@@ -222,7 +228,25 @@ private fun ArtistDetailContent(
             onClick = onBack,
             modifier = Modifier.statusBarsPadding(),
         )
+    }
+}
 
+@Composable
+private fun ArtistDetailContent(
+    artistName: String,
+    albums: List<MediaItem>,
+    /** The tag-aware artwork resolver — album cards carry the album's own tag. */
+    artworkUrls: ArtworkUrls,
+    onAlbumClick: (String) -> Unit,
+    onInstantMix: () -> Unit,
+    isStartingMix: Boolean,
+    onTrackClick: (String) -> Unit,
+) {
+    val adaptiveInfo = LocalAdaptiveInfo.current
+    val isExpanded = adaptiveInfo.windowSizeClass != WindowSizeClass.Compact
+    val albumCardWidth = if (isExpanded) 180.dp else 150.dp
+
+    Box(modifier = Modifier.fillMaxSize()) {
         if (adaptiveInfo.isLandscape && isExpanded) {
             Row(
                 modifier = Modifier
@@ -347,11 +371,24 @@ private fun AlbumCard(
 ) {
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
-        animationSpec = lessSpringySpec(),
-        label = "albumScale",
+    val motionSuppressed = isMotionSuppressed()
+    val pressProgress = rememberPressProgress(
+        interactionSource = interactionSource,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    )
+    val hoverScale = rememberHoverScale(interactionSource)
+    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val decodeSize = rememberDpDecodeSize(cardWidth)
+
+    val transitionsEnabled = artworkTransitionsEnabled()
+    val artworkKey = remember(album.id, imageUrl, transitionsEnabled) {
+        if (transitionsEnabled && imageUrl.isNotBlank()) posterSharedElementKey(album.id) else null
+    }
+    val artwork = rememberCardArtwork(album.id, artworkKey, imageUrl)
+    val sharedModifier = rememberSharedElementModifier(
+        key = artwork.activeKey(),
+        crossfade = true,
+        overlayShape = ShapeCache.smooth8,
     )
 
     val detailBorder = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.rememberDetailCardBorder()
@@ -364,8 +401,26 @@ private fun AlbumCard(
             .width(cardWidth)
             .then(tvFocusState.focusModifier)
             .tvFocusIndicator(tvFocusState, ShapeCache.smooth8)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+            .graphicsLayer {
+                val scale = pressScaleProgressValue(
+                    pressProgress.value,
+                    AnimationTokens.CardPressScale,
+                ) * hoverScale.value
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = clickIndication,
+                onClick = {
+                    artwork.handOff(
+                        size = decodeSize,
+                        item = album,
+                        target = SharedArtworkHandoff.Target.CROSSFADE_POSTER,
+                    )
+                    onClick()
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -378,8 +433,14 @@ private fun AlbumCard(
                 url = imageUrl,
                 contentDescription = album.name,
                 blurHash = album.blurHashes.primary,
-                size = rememberDpDecodeSize(cardWidth),
-                modifier = Modifier.fillMaxSize(),
+                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                onDisplayedUrlChanged = if (artworkKey != null) artwork.onDisplayedUrlChanged else null,
+                crossfade = false,
+                size = decodeSize,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(ShapeCache.smooth8)
+                    .then(sharedModifier),
                 contentScale = ContentScale.Crop,
             )
         }

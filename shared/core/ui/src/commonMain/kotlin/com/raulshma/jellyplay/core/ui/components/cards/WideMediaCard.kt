@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.ui.components.backdropSharedElementKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,7 +132,7 @@ fun WideMediaCard(
     clipToShape: Boolean = false,
     bookProgressFractionOverride: Float? = null,
     trickplayPeek: TrickplayPeekTile? = null,
-    sharedElementKey: String = "backdrop_${item.id}",
+    sharedElementKey: String = backdropSharedElementKey(item.id),
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current

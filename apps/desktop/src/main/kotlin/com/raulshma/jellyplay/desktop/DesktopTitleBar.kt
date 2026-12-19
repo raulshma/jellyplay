@@ -1,6 +1,8 @@
 package com.raulshma.jellyplay.desktop
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -248,11 +250,29 @@ private fun TitleBarMenuButton(
     items: @Composable (closeMenu: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val background by animateColorAsState(
+        targetValue = if (hovered || expanded) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = colorSpec,
+        label = "titleBarMenuHover",
+    )
     Box {
         Box(
             Modifier
                 .height(TitleBarHeight)
-                .clickable { expanded = true }
+                .background(background)
+                .hoverable(interactionSource)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = { expanded = true },
+                )
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -277,11 +297,25 @@ private fun WindowControlButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val background = when {
-        isClose && hovered -> MaterialTheme.colorScheme.errorContainer
-        hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-        else -> Color.Transparent
-    }
+    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val background by animateColorAsState(
+        targetValue = when {
+            isClose && hovered -> MaterialTheme.colorScheme.errorContainer
+            hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
+        animationSpec = colorSpec,
+        label = "windowControlHoverBackground",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isClose && hovered) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorSpec,
+        label = "windowControlHoverTint",
+    )
     Box(
         Modifier
             .width(WindowControlButtonWidth)
@@ -299,11 +333,7 @@ private fun WindowControlButton(
             icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(16.dp),
-            tint = if (isClose && hovered) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            tint = iconTint,
         )
     }
 }

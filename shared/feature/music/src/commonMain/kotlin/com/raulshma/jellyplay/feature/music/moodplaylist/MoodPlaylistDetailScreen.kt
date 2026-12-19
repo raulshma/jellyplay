@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.moodplaylist
 
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.foundation.background
@@ -51,7 +53,6 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.AnimatedEntrance
 import com.raulshma.jellyplay.feature.music.components.TrackRow
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
@@ -127,10 +128,12 @@ when (extracted) {
                         title = stringResource(Res.string.music_no_tracks_mood),
                     )
                 }
-                else -> AnimatedEntrance(visible = true) {
+                else -> {
+                    val entrance = rememberDetailEntrance()
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
+                            .detailEntrance(progress = { entrance.value })
                             .tvFocusGroupRestorer()
                             .focusRequester(listFocusRequester),
                         contentPadding = PaddingValues(

@@ -462,6 +462,7 @@ fun JellyPlayTheme(
         LocalIsMonochromeTheme provides monochromeMode,
         LocalThemeVariant provides variant,
         LocalThemeAppearance provides appearance,
+        LocalTvMode provides isTv,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
@@ -469,8 +470,8 @@ fun JellyPlayTheme(
             shapes = shapes,
             // Motion flags come from the CompositionLocals (LocalMotionFlags.kt),
             // not parameters: JellyPlayPreferenceTheme provides them once ABOVE this
-            // call, so the scheme and every LocalReducedMotion call-site guard read
-            // the same single source and can't drift apart.
+            // call, so the scheme and every suppression call site read the same
+            // single source and can't drift apart.
             motionScheme = motionScheme,
             content = content,
         )

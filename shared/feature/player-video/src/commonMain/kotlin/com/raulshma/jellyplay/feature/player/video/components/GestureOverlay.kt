@@ -26,7 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -479,7 +479,7 @@ private fun SeekCircleOverlay(
     modifier: Modifier = Modifier,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
 
     // Seek-scrub ripple. Only visible mid-gesture, but still spins a redraw
     // coroutine. Freeze at a single ring in performance/reduced-motion mode.

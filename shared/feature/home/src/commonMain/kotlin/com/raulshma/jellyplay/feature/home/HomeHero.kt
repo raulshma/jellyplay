@@ -1,6 +1,7 @@
 @file:Suppress("DEPRECATION")
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
@@ -123,6 +124,7 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.smoothCornerShape
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.feature.home.generated.resources.home_hero_pause_video
 import com.raulshma.jellyplay.feature.home.generated.resources.home_resume
@@ -304,12 +306,12 @@ fun AnimatedHeroHeader(
             fadeIn(
                 animationSpec = mediaTransitionSpec,
             ) + scaleIn(
-                initialScale = 1.02f,
+                initialScale = InScreenTransitionTokens.HERO_ROTATION_ENTER_SCALE,
                 animationSpec = mediaTransitionSpec,
             ) togetherWith fadeOut(
                 animationSpec = mediaTransitionSpec,
             ) + scaleOut(
-                targetScale = 0.985f,
+                targetScale = InScreenTransitionTokens.HERO_ROTATION_EXIT_SCALE,
                 animationSpec = mediaTransitionSpec,
             )
         },
@@ -410,7 +412,7 @@ fun HeroHeader(
     // hero infinite animations (breath, play pulse scale/alpha, rating pulse)
     // to their static else-branch values — the hero otherwise drives a
     // continuous redraw loop on top of the 1920×1080 backdrop decode.
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.reducedMotion
+    val reducedMotion = isMotionSuppressed()
 
     // The metadata leg's chrome + scrim fold through the theme-aware legibility
     // factories (HomeHeroLegibility.kt): the shipped hero assumed the dark

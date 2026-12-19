@@ -311,7 +311,7 @@ internal fun MainContent(
             // shared-elements OFF kills the transitions at any level. TV never
             // morphs (ADR-0025 decisions 6+15): focus paths cannot hold a
             // shared element, so the scope is null there by construction.
-            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements && !environment.isTv
+            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements && !environment.isTv && !com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
             CompositionLocalProvider(
                 com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope provides if (sharedElementsEnabled) this else null,
                 com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor provides environment.navBarColorState,

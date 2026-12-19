@@ -15,7 +15,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -73,7 +71,7 @@ fun WelcomeStep(
     modifier: Modifier = Modifier,
 ) {
     var visible by remember { mutableStateOf(false) }
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
     val floatingOffset = remember { Animatable(-6f) }
     val glowScale = remember { Animatable(0.85f) }
 
@@ -151,8 +149,8 @@ fun WelcomeStep(
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .offset(y = floatingOffset.value.dp)
                 .graphicsLayer {
+                    translationY = floatingOffset.value.dp.toPx()
                     scaleX = iconScale
                     scaleY = iconScale
                 }

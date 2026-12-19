@@ -73,7 +73,7 @@ import com.raulshma.jellyplay.core.ui.components.QuickActionIntake
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.*
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.feature.library.components.AlphabetJumpRail
 import com.raulshma.jellyplay.feature.library.components.GroupedLibraryContent
 import com.raulshma.jellyplay.feature.library.components.LibraryGridContent
@@ -291,7 +291,7 @@ internal fun LibraryContentSection(
                     // the one nav scope at once (duplicate-key territory) —
                     // and keeps its fade in the perf-off/TV postures where no
                     // element registers and the inner scope is inert anyway.
-                    val reducedMotion = isReducedMotion()
+                    val reducedMotion = isMotionSuppressed()
                     val effectSpec = defaultEffectsTween()
                     val navAnimatedVisibilityScope = LocalAnimatedVisibilityScope.current
                     val sharedElementsLive = LocalSharedTransitionScope.current != null

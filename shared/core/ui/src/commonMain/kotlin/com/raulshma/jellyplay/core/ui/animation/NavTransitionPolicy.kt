@@ -76,12 +76,17 @@ enum class NavTransitionKind {
  * animation suppression OR the accessibility flag) OR the resolved
  * `navTransitionsInstant` override. The policy stays a pure consumer — the
  * config fold happens once at the read site (MainNavDisplay).
+ *
+ * [supportsPredictivePop] is false on TV and desktop (ADR-0025 decisions
+ * 15–16: no predictive pop — remote back / Esc / Alt+Left commit): a
+ * predictive-pop request then resolves as the committed POP transition.
  */
 data class NavTransitionContext(
     val targetClass: NavRouteClass,
     val initialClass: NavRouteClass,
     val direction: NavDirection,
     val isReducedMotion: Boolean,
+    val supportsPredictivePop: Boolean = true,
 )
 
 /** A resolved enter/exit pair for a NavDisplay transition spec. */
@@ -126,7 +131,15 @@ object DefaultNavTransitionPolicy : NavTransitionPolicy {
             return NavTransitionKind.FADE
         }
 
-        return when (context.direction) {
+        // Surfaces without predictive pop (TV, desktop) treat a predictive
+        // request as the committed pop — remote back / Esc / Alt+Left commit.
+        val direction = if (context.direction == NavDirection.PREDICTIVE_POP && !context.supportsPredictivePop) {
+            NavDirection.POP
+        } else {
+            context.direction
+        }
+
+        return when (direction) {
             NavDirection.FORWARD -> forwardKind(target, initial)
             NavDirection.POP -> popKind(target, initial)
             NavDirection.PREDICTIVE_POP -> predictivePopKind(target, initial)

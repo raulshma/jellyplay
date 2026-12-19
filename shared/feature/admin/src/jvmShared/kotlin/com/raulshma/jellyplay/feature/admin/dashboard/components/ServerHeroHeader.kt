@@ -10,7 +10,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +46,7 @@ import com.composables.icons.tabler.outline.Server
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.SystemInfo
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
@@ -76,14 +75,12 @@ fun ServerHeroHeader(
     val shutdownFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     val scanFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
-    val reducedMotion = LocalReducedMotion.current
+    val motionSuppressed = isMotionSuppressed()
     // Server status pulse is a continuous two-channel infinite animation. In
     // performance/reduced-motion mode freeze it at the resting state values.
-    val pulseAlpha: Float
-    val pulseScale: Float
-    if (!reducedMotion) {
+    val pulse = if (!motionSuppressed) {
         val infiniteTransition = rememberInfiniteTransition(label = "statusPulse")
-        pulseAlpha = infiniteTransition.animateFloat(
+        val alpha = infiniteTransition.animateFloat(
             initialValue = 0.4f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -91,8 +88,8 @@ fun ServerHeroHeader(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseAlpha",
-        ).value
-        pulseScale = infiniteTransition.animateFloat(
+        )
+        val scale = infiniteTransition.animateFloat(
             initialValue = 0.85f,
             targetValue = 1.15f,
             animationSpec = infiniteRepeatable(
@@ -100,10 +97,10 @@ fun ServerHeroHeader(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseScale",
-        ).value
+        )
+        alpha to scale
     } else {
-        pulseAlpha = 1f
-        pulseScale = 1f
+        null
     }
 
     Box(
@@ -126,9 +123,10 @@ fun ServerHeroHeader(
                         modifier = Modifier
                             .size(10.dp)
                             .graphicsLayer {
-                                scaleX = pulseScale
-                                scaleY = pulseScale
-                                alpha = pulseAlpha
+                                val scale = pulse?.second?.value ?: 1f
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = pulse?.first?.value ?: 1f
                             }
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),

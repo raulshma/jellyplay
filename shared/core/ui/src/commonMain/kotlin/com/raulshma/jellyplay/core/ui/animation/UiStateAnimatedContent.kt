@@ -8,6 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
@@ -15,10 +16,10 @@ import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 /**
  * Standardized animated swap between the house
  * [JellyPlayViewModel.LoadingState] branches: a crossfade with a barely
- * perceptible scale (0.98) — the same restrained profile the nav transition
- * policy uses. Specs come from [MaterialTheme.motionScheme], so the swap snaps
- * under reduce-motion/performance-mode; [contentKey] keeps only the branch
- * class, so a new Success value does not replay the transition.
+ * perceptible scale ([InScreenTransitionTokens.FADE_THROUGH_SCALE]). Specs
+ * come from [MaterialTheme.motionScheme], so the swap snaps under
+ * reduce-motion/performance-mode; [contentKey] keeps only the branch class,
+ * so a new Success value does not replay the transition.
  *
  * Adopt this instead of hand-rolled `when (state)` branches at the
  * Loading ↔ Content ↔ Error seams of a screen.
@@ -52,12 +53,13 @@ fun <T : Any> UiStateAnimatedContent(
 /**
  * The canonical in-screen state swap (ADR-0025 decision 10): fade-through
  * on the effects tokens (enter default effects + a barely-perceptible
- * 0.98 scale-in on the fast spatial spring, exit fast effects) — the same
- * restrained profile [UiStateAnimatedContent] uses for its LoadingState
- * branches. Specs come from [MaterialTheme.motionScheme], so the swap
- * snaps under reduce-motion/performance-mode. [contentKey] decides when a
- * new [targetState] replays the transition (branch identity by default —
- * a fresh Success value of the same branch does not replay it).
+ * [InScreenTransitionTokens.FADE_THROUGH_SCALE] scale-in on the fast spatial
+ * spring, exit fast effects) — the same profile [UiStateAnimatedContent]
+ * uses for its LoadingState branches. Specs come from
+ * [MaterialTheme.motionScheme], so the swap snaps under
+ * reduce-motion/performance-mode. [contentKey] decides when a new
+ * [targetState] replays the transition (branch identity by default — a fresh
+ * Success value of the same branch does not replay it).
  *
  * Adopt at every loading/empty/error/content seam and every non-hierarchical
  * segment/tab/filter switch whose branches currently cut with a bare
@@ -83,7 +85,7 @@ fun <T> FadeThroughAnimatedContent(
             (
                 fadeIn(animationSpec = enterSpec) +
                     scaleIn(
-                        initialScale = 0.98f,
+                        initialScale = InScreenTransitionTokens.FADE_THROUGH_SCALE,
                         animationSpec = enterScaleSpec,
                     )
                 ).togetherWith(fadeOut(animationSpec = exitSpec))

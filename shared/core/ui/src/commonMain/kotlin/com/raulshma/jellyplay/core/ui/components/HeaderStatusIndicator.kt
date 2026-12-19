@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.HeaderStatusSizeSpringSpec
-import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.ServerHealth
 import com.composables.icons.tabler.Tabler
@@ -87,7 +87,7 @@ fun HeaderStatusIndicator(
     val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     // The lively size spring yields to the scheme spec under suppression
     // (the reduced scheme's spatial spec is snap, so nothing animates).
-    val sizeSpring = if (LocalReducedMotion.current) sizeSpec else HeaderStatusSizeSpringSpec
+    val sizeSpring = if (isMotionSuppressed()) sizeSpec else HeaderStatusSizeSpringSpec
     val cdLoading = stringResource(Res.string.core_ui_cd_loading)
     val cdError = stringResource(Res.string.core_ui_cd_error)
     val cdLocal = stringResource(Res.string.core_ui_cd_local_network)

@@ -1,8 +1,8 @@
 package com.raulshma.jellyplay.feature.syncplay
 
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.DetailEntranceTokens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
@@ -11,11 +11,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -365,23 +363,13 @@ private fun SyncPlayGroupsFace(
     when (face) {
         "inGroup" -> {
         val group = currentGroup ?: return@FadeThroughAnimatedContent
-        val defaultEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-        AnimatedContent(
+        // The transition keys on the GROUP identity, not the
+        // state object: group-state copies (progress, members
+        // updating) re-render the content in place instead of
+        // replaying the swap.
+        FadeThroughAnimatedContent(
             targetState = group,
-            // The transition keys on the GROUP identity, not the
-            // state object: group-state copies (progress, members
-            // updating) re-render the content in place instead of
-            // re-running the slide transition.
             contentKey = { it.groupId },
-            transitionSpec = {
-                // Decision 10: a group switch has no spatial hierarchy —
-                // fade through (same profile as UiStateAnimatedContent),
-                // never slide.
-                (fadeIn(defaultEffectsSpec) + scaleIn(initialScale = 0.98f, animationSpec = fastSpatialSpec))
-                    .togetherWith(fadeOut(fastEffectsSpec))
-            },
             label = "activeGroup",
         ) { group ->
             ActiveGroupView(
@@ -427,7 +415,7 @@ private fun SyncPlayGroupsFace(
                     onJoin = { onJoin(group) },
                     modifier = Modifier.detailEntrance(
                         progress = { entrance.value },
-                        slideDivisor = 10f,
+                        slideDivisor = DetailEntranceTokens.ROW_SLIDE_DIVISOR,
                         itemIndex = index,
                     ),
                 )

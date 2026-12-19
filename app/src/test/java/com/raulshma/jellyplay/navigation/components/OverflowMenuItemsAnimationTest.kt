@@ -120,8 +120,8 @@ class OverflowMenuItemsAnimationTest {
 
     @Test
     fun `animation constants provide macOS dock scale expansion and timing`() {
-        assertTrue(OVERFLOW_MENU_INITIAL_SCALE < 0.5f)
-        assertTrue(OVERFLOW_MENU_TARGET_EXIT_SCALE < 0.5f)
+        assertTrue(OverflowMenuMotionTokens.INITIAL_SCALE < 0.5f)
+        assertTrue(OverflowMenuMotionTokens.EXIT_SCALE < 0.5f)
         assertTrue(OverflowMenuMotionTokens.ENTER_MILLIS in 200..400)
         assertTrue(OverflowMenuMotionTokens.EXIT_MILLIS in 100..300)
         assertTrue(OverflowMenuMotionTokens.ENTER_DELAY_STEP_MILLIS in 20..60)
