@@ -5,20 +5,16 @@ import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
+import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.model.DetailAssets
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailContext
 import com.raulshma.jellyplay.core.model.DetailOrigin
-import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
-import com.raulshma.jellyplay.core.model.TmdbReleaseDates
-import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
-import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
-import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 
 /**
  * Single-source-of-truth CONTENT state for the media-detail screen.
@@ -74,6 +70,12 @@ data class DetailUiState(
     // Local presentation artwork (on-disk poster/backdrop paths + cast portraits)
     // resolved ahead of the server-image fallback for local origins.
     val assets: DetailAssets = DetailAssets(),
+    /**
+     * Late-landing enrichment leaves — body/backdrop scoped only. The screen
+     * root pins this to defaults and collects only core fields, so an
+     * enrichment landing never recomposes the scaffold.
+     */
+    val late: DetailLateEnrichments = DetailLateEnrichments(),
     // Manifest-backed external subtitles selectable for local playback.
     val localSubtitles: List<LocalSubtitleOption> = emptyList(),
     // The currently-selected local subtitle stream index (null = none/disabled).
@@ -89,86 +91,8 @@ data class DetailUiState(
     val sortedEpisodes: List<MediaItem> = emptyList(),
     // Music content
     val albumTracks: List<MediaItem> = emptyList(),
-    // Collection content
-    val collectionItems: List<MediaItem> = emptyList(),
     // Playlist content (ordered MediaItems paired with playlistItemId for mutations)
     val playlistState: PlaylistEntriesState = PlaylistEntriesState(),
-    /** Similar/related items — fetched separately from the core detail so the
-     *  screen can render incrementally (title/poster/cast first, similar after). */
-    val relatedItems: List<MediaItem> = emptyList(),
-    /** Special features / extras (featurettes, deleted scenes, interviews, etc.)
-     *  sourced from Jellyfin's `/Items/{id}/SpecialFeatures` endpoint. Tapping an
-     *  extra plays it in the video player. Remote-only — empty for a local origin. */
-    val specialFeatures: List<MediaItem> = emptyList(),
-    /** LOCAL-origin "More like this": on-device titles sharing a genre/studio,
-     *  surfaced so a downloaded item isn't a discovery island offline. Empty for
-     *  a remote origin (which uses [relatedItems]). */
-    val localRelatedItems: List<MediaItem> = emptyList(),
-    /** True when the resolved item has an INTRO media segment (intro skip
-     *  available). Fetched alongside [relatedItems] so the player's segment cache
-     *  is pre-warmed and the detail chip can render before playback. Remote-only. */
-    val hasIntroSegment: Boolean = false,
-    /** True when the resolved item has an OUTRO (credits) media segment. Paired
-     *  with [hasIntroSegment] to drive the detail-side skip chip. Remote-only. */
-    val hasCreditSegment: Boolean = false,
-    /** Cinema / Digital / Physical release dates from TMDB (`MOVIE` only). */
-    val releaseDates: TmdbReleaseDates? = null,
-    /** Cross-region TMDB streaming availability ("Where to Watch / Elsewhere"). */
-    val elsewhere: ElsewhereAvailability? = null,
-    // ── jellyfin-plugin-jellyplay companion sections (ADR 0010) ──
-    // All three reset to empty on navigation/refresh (the clearedForReload
-    // defaults) and stay empty on ANY plugin failure — silent absence, never
-    // an error surface (the plugin contract's gating rule).
-    /** Aggregated external ratings (mdblist) for the item's IMDb id, as the
-     *  server sent them (source + score entries). Empty = section absent. */
-    val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
-    /** DoesTheDogDie warnings for this title; null = section absent. */
-    val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
-    /** The user's tracked DTDD trigger names. */
-    val dtddTrackedTriggers: List<String> = emptyList(),
-    /** Wikidata detailed awards for this title; empty = section absent. */
-    val wikidataAwards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
-    /** Chart ribbons for this title; null = no ribbons. */
-    val awardRibbons: com.raulshma.jellyplay.core.model.AwardRibbons? = null,
-    /** Server-scored "More like this" ([JellyPlayPluginFeatures.Recommendations]),
-     *  hydrated into displayable items the shared poster row renders. Empty =
-     *  section absent; the stock relatedItems row stays in place beside it. */
-    val pluginSimilarItems: List<MediaItem> = emptyList(),
-    /** True only when the capabilities handshake said the plugin registered
-     *  into the host's similar-items pipeline (Jellyfin 12+ hosts) — there the
-     *  stock endpoint returns the SAME scored list, so the stock row is
-     *  suppressed to avoid a duplicate. False on pre-12 hosts / older plugins:
-     *  the two lists differ and both rows render. */
-    val pluginSimilarSuppressesStock: Boolean = false,
-    /** Anime filler/mixed/recap badges for the current series' episode numbers
-     *  ([JellyPlayPluginFeatures.AnimeMarkers]). Rendered on episode rows in
-     *  the seasons section; empty = no badges anywhere. */
-    val animeMarkers: Map<Int, AnimeBadgeKind> = emptyMap(),
-    /** Per-season TMDB episode scores ([JellyPlayPluginFeatures.Ratings]),
-     *  keyed season id → (episode number → ratings). Rendered as compact
-     *  score chips on the seasons section's episode rows plus the season
-     *  header's average; empty = no scores anywhere. */
-    val seasonRatings: Map<String, Map<Int, com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore>> = emptyMap(),
-    /** The no-plugin external-ratings strip values (Seerr first, TMDB
-     *  fallback), resolved by the `externalRatings` enrichment. [DetailExternalRatings.isEmpty]
-     *  = strip absent (pref off / no source resolved — silent absence). */
-    val externalRatings: DetailExternalRatings = DetailExternalRatings(),
-    /** The plugin dedupe flag — true when the `externalRatings`
-     *  enrichment's synchronous [JellyPlayPluginFeatures.Ratings] probe came
-     *  back live. Suppresses the external-ratings chips exactly when the plugin ratings row
-     *  actually renders (the pluginSimilarSuppressesStock mirror). */
-    val externalRatingsSuppressedByPlugin: Boolean = false,
-    /** The "More in this collection" franchise rows — up to two BoxSets
-     *  containing the loaded item, each hydrated with its members in the
-     *  server's default order (the current item filtered out). Empty = section
-     *  absent (pref off / remote discovery off / no BoxSet ancestor / empty
-     *  hydration — silent absence). */
-    val franchiseCollections: List<FranchiseCollection> = emptyList(),
-    /** The series' unaired episodes (`GET /Shows/Upcoming` scoped to the
-     *  series, `parentId` = the SERIES id). SERIES detail only. Empty = strip
-     *  absent (pref off / not a series / no upcoming episodes — silent
-     *  absence). */
-    val upcomingEpisodes: List<MediaItem> = emptyList(),
     /** The CURRENT series' new-episode notification opt-in — mirrored
      *  from NotificationStore's seriesConfigs by the VM's collector (an
      *  episode resolves to its parent series, a series to itself). Drives the
@@ -202,43 +126,9 @@ data class DetailUiState(
      *  but not a process restart — cross-launch persistence would need a
      *  store slice, which is a separate change. */
     val hiddenFranchiseCollections: Map<String, Set<String>> = emptyMap(),
-    // Smart play (continue-watching / next-up computed target)
-    val smartPlayTarget: SmartPlayTarget? = null,
     // Stream selection (audio/subtitle indices persisted across sessions)
     val selectedSubtitleIndex: Int? = null,
     val selectedAudioIndex: Int? = null,
-    // Seerr discovery (recommendations / similar / videos / TMDB reviews)
-    val seerrRecommendations: List<SeerrSearchItem> = emptyList(),
-    val seerrSimilar: List<SeerrSearchItem> = emptyList(),
-    /**
-     * The first Seerr companion-leg failure of the current load (its
-     * user-facing message), or null when no Seerr section failed. Set by
-     * the companion load's failure seam (connected fork only) and rendered
-     * by the bottom Seerr-error section instead of the sections silently
-     * vanishing; reset with the lists at every companion load start.
-     */
-    val seerrSectionError: String? = null,
-    val relatedVideos: List<SeerrRelatedVideo> = emptyList(),
-    /**
-     * The merged trailer list — server-hosted local trailers wrapped as
-     * [TrailerEntry.Local] plus the TMDB/Seerr videos as [TrailerEntry.Remote]
-     * — ordered by the `preferLocalTrailers` pref (locals first when on,
-     * today's remote-first order when off). Written by the `trailers`
-     * enrichment (local fetch) and re-merged by the TMDB videos landing
-     * ([DetailViewModel.foldCompanionLanding]); [relatedVideos] stays the raw
-     * remote list. Empty until either source resolves.
-     */
-    val trailers: List<TrailerEntry> = emptyList(),
-    /**
-     * The resolved stream URL of the item's server ThemeVideo clip —
-     * the ambient clip the detail hero prefers over the YouTube embed when
-     * the platform can render it (desktop no-ops to the static backdrop).
-     * Written by the `themeVideo` enrichment (only while `trailerAutoplay`
-     * is on — without it no mount ever reads the URL); null until then and
-     * reset on navigation/refresh (not a surviving leaf).
-     */
-    val themeVideoStreamUrl: String? = null,
-    val tmdbReviews: List<TmdbReview> = emptyList(),
     val isSeerrConnected: Boolean = false,
     val isSeerrRecommendationsEnabled: Boolean = false,
     /** The report-issue menu entry's master switch (the `showReportButton` preference). */
@@ -279,12 +169,6 @@ data class DetailUiState(
     val arrProgressTimeLeft: String? = null,
     /** Import-pickup successor for the current item — the screen redirects to it. */
     val arrSuccessorItemId: String? = null,
-    // Book-only extras (BOOK media type, null otherwise): the resolved format,
-    // the local TOC cache (contents + page count), and the reader marks
-    // counts. Written by the VM's loadBookExtras — the cache row comes from
-    // the reader's write-through or the local-file probe; null/empty until
-    // then and the sections hide.
-    val book: BookDetailState? = null,
 ) {
     /**
      * Everything the detail screen renders for a BOOK item beyond the shared
@@ -359,11 +243,9 @@ data class DetailUiState(
      * inline reset cleared seasons/episodes/fetchedSeasonIds but not the
      * sorted mirror, so the previous series' episode list survived
      * navigation and could feed smart-play resolution for the next item.
-     * Segment availability ([hasIntroSegment] / [hasCreditSegment]) is only
-     * re-populated on the REMOTE success path of the ViewModel's remote side
-     * effects; it resets here so a navigation to a LOCAL item (or a failed
-     * REMOTE fetch) can't leave the prior item's "skip available" chip
-     * stale.
+     * Late enrichment leaves reset wholesale through the fresh default
+     * [late] value, so a navigation to a LOCAL item (or a failed REMOTE fetch)
+     * can't leave the prior item's late content stale.
      */
     fun clearedForReload(keepDetail: Boolean): DetailUiState = DetailUiState(
         detail = if (keepDetail) detail else null,
@@ -484,13 +366,22 @@ data class PlaylistEntriesState(
     val phase: PlaylistEntriesPhase = PlaylistEntriesPhase.Idle,
     val isMutating: Boolean = false,
     val sweepEpoch: Long = 0,
+    /** Bumped whenever the visible rows change, invalidating selections from the previous snapshot. */
+    val snapshotRevision: Long = 0,
+    /**
+     * True only while [entries] is a complete, unfiltered remote snapshot
+     * edits can target. Set when a sweep closes Loaded with every row present;
+     * preserved across a refresh until changed rows land.
+     */
+    val isCompleteSnapshot: Boolean = false,
 ) {
     /** The list on screen is not the whole of it: a sweep is reading, or stopped short on a failed page. */
     val hasMore: Boolean get() = phase is PlaylistEntriesPhase.Loading || phase is PlaylistEntriesPhase.Failed
 
     /**
      * Opens a sweep: [PlaylistEntriesPhase.Loading] for its whole run, on the
-     * fresh [supersedeSweep] epoch its writes carry.
+     * fresh [supersedeSweep] epoch its writes carry. A complete snapshot on
+     * screen stays complete (and editable) while its refresh runs.
      */
     fun openSweep(): PlaylistEntriesState =
         supersedeSweep().copy(phase = PlaylistEntriesPhase.Loading)
@@ -512,6 +403,53 @@ data class PlaylistEntriesState(
      */
     fun landSweep(epoch: Long, write: (PlaylistEntriesState) -> PlaylistEntriesState): PlaylistEntriesState =
         if (sweepEpoch != epoch) this else write(this)
+
+    /**
+     * Lands one page's accumulated rows. A refresh over a complete snapshot
+     * keeps those rows on screen (and selections valid) until the sweep
+     * closes; an initial/partial sweep replaces its rows as pages arrive.
+     */
+    fun landSweepPage(
+        epoch: Long,
+        entries: List<PlaylistEntry>,
+        totalCount: Int,
+    ): PlaylistEntriesState = landSweep(epoch) { state ->
+        if (state.isCompleteSnapshot || (state.entries == entries && state.totalCount == totalCount)) {
+            state
+        } else {
+            state.copy(
+                entries = entries,
+                totalCount = totalCount,
+                snapshotRevision = state.snapshotRevision + 1,
+            )
+        }
+    }
+
+    /**
+     * Closes a sweep on [epoch]: success swaps in the final rows (keeping the
+     * revision when a refresh saw the identical snapshot) and marks the
+     * snapshot complete only when every server row is present; failure keeps
+     * the rows already on screen and their previous completeness.
+     */
+    fun closeSweep(
+        epoch: Long,
+        failure: Throwable?,
+        entries: List<PlaylistEntry>,
+        totalCount: Int,
+    ): PlaylistEntriesState = landSweep(epoch) { state ->
+        if (failure != null) {
+            state.copy(phase = PlaylistEntriesPhase.Failed(failure.message))
+        } else {
+            val sameRows = state.entries == entries && state.totalCount == totalCount
+            state.copy(
+                entries = if (sameRows) state.entries else entries,
+                totalCount = if (sameRows) state.totalCount else totalCount,
+                snapshotRevision = if (sameRows) state.snapshotRevision else state.snapshotRevision + 1,
+                phase = PlaylistEntriesPhase.Loaded,
+                isCompleteSnapshot = entries.size == totalCount,
+            )
+        }
+    }
 }
 
 /**
@@ -532,7 +470,7 @@ internal fun mergeTrailerEntries(
 }
 
 /**
- * The local entries already carried by a merged [DetailUiState.trailers]
+ * The local entries already carried by a merged [DetailLateEnrichments.trailers]
  * list — the re-merge inputs when the TMDB videos leg lands (or is cleared)
  * after the local fetch. Preserves source order. Pure.
  */

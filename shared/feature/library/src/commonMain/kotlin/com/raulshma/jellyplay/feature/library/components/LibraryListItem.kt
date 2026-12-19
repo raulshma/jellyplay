@@ -30,10 +30,15 @@ import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
+
+private val LibraryListDecodeSize = CoilSize(96, 144)
 
 /**
  * One media row in the library's LIST view mode (flat and grouped paths).
@@ -65,11 +70,20 @@ fun LibraryListItem(
     val onQuickActionsLongPress = quickActionController?.let { controller ->
         remember(item, controller) { { controller.show(item) } }
     }
+    val artwork = rememberCardArtwork(item.id, sharedElementKey, imageUrl.orEmpty(), fallbackUrls)
+    val target = if (fallbackUrls.isNotEmpty()) {
+        SharedArtworkHandoff.Target.CROSSFADE_POSTER
+    } else {
+        SharedArtworkHandoff.Target.POSTER
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth12)
-            .combinedClickable(onClick = onClick, onLongClick = onQuickActionsLongPress)
+            .combinedClickable(
+                onClick = { artwork.onClick(LibraryListDecodeSize, item, target) { onClick() } },
+                onLongClick = onQuickActionsLongPress,
+            )
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .focusIndicator()
@@ -80,18 +94,20 @@ fun LibraryListItem(
             modifier = Modifier
                 .size(width = 48.dp, height = 72.dp)
                 .clip(ShapeCache.smooth8)
-                .then(rememberSharedElementModifier(sharedElementKey)),
+                .then(rememberSharedElementModifier(artwork.activeKey(), crossfade = target.crossfade)),
         ) {
             if (imageUrl != null) {
                 MediaImage(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                    onDisplayedUrlChanged = if (artwork.isShared) artwork.onDisplayedUrlChanged else null,
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
                     blurHash = blurHash,
                     // Size the decode to the 48×72 dp box (2× density = 96×144 px)
                     // instead of the MediaImage default 384² (~4-6× oversampled).
-                    size = CoilSize(96, 144),
+                    size = LibraryListDecodeSize,
                 )
             }
         }

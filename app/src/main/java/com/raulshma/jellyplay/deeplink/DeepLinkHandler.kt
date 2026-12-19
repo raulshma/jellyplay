@@ -136,17 +136,11 @@ class DeepLinkHandler(
 
     private fun parseCustomScheme(uri: Uri): DeepLinkTarget? {
         val host = uri.host ?: return null
-        return DeepLinkGrammar.parseCustom(host, uri.pathSegments, extractQueryParameters(uri))
+        return DeepLinkGrammar.parseEncodedCustom(host, uri.encodedPath, uri.encodedQuery)
     }
 
     private fun parseHttpsMirrorScheme(uri: Uri): DeepLinkTarget? {
         if (uri.host?.lowercase() != DeepLinkGrammar.HOST_WEB) return null
-        return DeepLinkGrammar.parseWeb(uri.pathSegments, extractQueryParameters(uri))
-    }
-
-    private fun extractQueryParameters(uri: Uri): Map<String, String> = buildMap {
-        for (name in uri.queryParameterNames) {
-            uri.getQueryParameter(name)?.let { put(name, it) }
-        }
+        return DeepLinkGrammar.parseEncodedWeb(uri.encodedPath, uri.encodedQuery)
     }
 }

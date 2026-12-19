@@ -172,8 +172,7 @@ private fun RecentTrackCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize, track)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize, track) { onClick() }
                 }
             )
             .padding(8.dp),

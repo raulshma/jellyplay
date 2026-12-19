@@ -207,7 +207,7 @@ internal fun DetailActionButtons(
     // required play) apply to a SEASON entry as well — its snapshot IS a
     // series catalogue.
     val isSeriesLike = isSeries || item.mediaType == MediaType.SEASON
-    val target = if (showsSeasonTree(item.mediaType)) state.core.smartPlayTarget else null
+    val target = if (showsSeasonTree(item.mediaType)) state.core.late.smartPlayTarget else null
     val itemProgressFraction = item.progressFraction()
     val hasProgress = itemProgressFraction != null && itemProgressFraction > 0f
     val allSeasonsFetched = state.core.seasons.isEmpty() || state.core.seasons.all { it.id in state.core.fetchedSeasonIds }

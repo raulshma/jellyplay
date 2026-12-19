@@ -114,6 +114,7 @@
     <string name="detail_playlist_offline">재생목록 항목을 보려면 서버에 연결하세요</string>
     <string name="detail_playlist_load_failed">재생목록 항목을 불러오지 못했습니다</string>
     <string name="detail_playlist_move_up">위로 이동</string>
+    <string name="detail_playlist_entry_not_editable">이 항목은 순서 변경이나 제거를 할 수 없습니다</string>
     <string name="detail_playlist_move_down">아래로 이동</string>
     <string name="detail_playlist_remove">재생목록에서 제거</string>
     <string name="detail_playlist_removed">재생목록에서 "%1$s"을(를) 제거했습니다</string>

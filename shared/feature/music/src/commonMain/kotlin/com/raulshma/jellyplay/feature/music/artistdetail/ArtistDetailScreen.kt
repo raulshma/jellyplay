@@ -400,8 +400,7 @@ private fun AlbumCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize, album)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize, album) { onClick() }
                 },
             ),
     ) {

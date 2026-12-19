@@ -69,7 +69,7 @@ internal fun resolveDetailWatchProgress(
         }
         MediaType.COLLECTION -> {
             aggregateContainerProgress(
-                items = state.collectionItems,
+                items = state.late.collectionItems,
                 fallbackTotalCount = item.childCount ?: item.recursiveItemCount,
                 fallbackUnplayedCount = item.unplayedItemCount,
             )

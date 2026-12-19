@@ -176,6 +176,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_entry_not_downloaded
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_entry_not_editable
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_item_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_rest_failed
@@ -491,7 +492,7 @@ internal fun DetailHeaderIdentity(
     tier2Compact: Boolean,
 ) {
     val isBook = item.mediaType == MediaType.BOOK
-    val book = state.core.book
+    val book = state.core.late.book
     // Tier-2 renders this block over the backdrop's fade zone (beside the
     // poster, where the hero-slot gradient is still mostly transparent), so
     // the shipped muted alphas wash out over bright artwork — title-adjacent
@@ -701,8 +702,8 @@ internal fun DetailHeaderIdentity(
         val criticRating = if (state.preferences.showExternalRatings) detail.criticRating else null
         val standaloneRatings = externalRatingsStandaloneInHeader(
             showExternalRatings = state.preferences.showExternalRatings,
-            hasPluginRatings = state.core.pluginRatings.isNotEmpty(),
-            external = state.core.externalRatings,
+            hasPluginRatings = state.core.late.pluginRatings.isNotEmpty(),
+            external = state.core.late.externalRatings,
         )
         FadingItem {
             // One text scale for the whole meta row (V-26): year/runtime
@@ -866,8 +867,8 @@ internal fun DetailHeaderIdentity(
                         // Tier-2: quiet plain-text segment in the meta line
                         // instead of the blue availability pill.
                         segmentAvailabilityLabel(
-                            hasIntro = state.core.hasIntroSegment,
-                            hasCredits = state.core.hasCreditSegment,
+                            hasIntro = state.core.late.hasIntroSegment,
+                            hasCredits = state.core.late.hasCreditSegment,
                         )?.let { label ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -889,8 +890,8 @@ internal fun DetailHeaderIdentity(
                         }
                     } else {
                         SegmentAvailabilityChip(
-                            hasIntro = state.core.hasIntroSegment,
-                            hasCredits = state.core.hasCreditSegment,
+                            hasIntro = state.core.late.hasIntroSegment,
+                            hasCredits = state.core.late.hasCreditSegment,
                         )
                     }
                 }
@@ -899,7 +900,7 @@ internal fun DetailHeaderIdentity(
                     detail,
                     state.core.sortedEpisodes,
                     state.core.episodes,
-                    state.core.collectionItems,
+                    state.core.late.collectionItems,
                     state.core.playlistState,
                 ) { resolveDetailWatchProgress(state.core, detail) }
                 watchProgress?.let { progress ->
@@ -1033,7 +1034,7 @@ internal fun DetailHeaderIdentity(
                 // Movie Cinema / Digital / Physical release date pills
                 // (shipped layout only — tier-2 compact keeps the meta line plain)
                 if (!tier2Compact && item.mediaType == MediaType.MOVIE) {
-                    state.core.releaseDates?.let { dates ->
+                    state.core.late.releaseDates?.let { dates ->
                         dates.cinemaDate?.takeIf { it.isNotBlank() }?.let { iso ->
                             HeaderDatePill(stringResource(Res.string.detail_header_release_cinema, formatDate(iso)))
                         }
@@ -1049,14 +1050,14 @@ internal fun DetailHeaderIdentity(
                 val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
                 val airDates = remember(
                     item,
-                    state.core.upcomingEpisodes,
+                    state.core.late.upcomingEpisodes,
                     state.core.episodes,
                     state.core.sortedEpisodes,
                     today,
                 ) {
                     resolveSeriesAirDates(
                         item = item,
-                        upcomingEpisodes = state.core.upcomingEpisodes,
+                        upcomingEpisodes = state.core.late.upcomingEpisodes,
                         episodes = state.core.episodes,
                         sortedEpisodes = state.core.sortedEpisodes,
                         today = today,
@@ -1089,14 +1090,14 @@ internal fun DetailHeaderIdentity(
                     // overflow the identity column and must not wrap
                     // under the title. Full-width placements flow.
                     RatingsRow(
-                        critics = state.core.externalRatings.critics,
-                        audience = state.core.externalRatings.audience,
-                        imdb = state.core.externalRatings.imdb,
-                        tmdb = state.core.externalRatings.tmdb,
-                        rtUrl = state.core.externalRatings.rtUrl,
-                        imdbUrl = state.core.externalRatings.imdbUrl,
-                        tmdbUrl = state.core.externalRatings.tmdbUrl,
-                        awards = state.core.externalRatings.awards,
+                        critics = state.core.late.externalRatings.critics,
+                        audience = state.core.late.externalRatings.audience,
+                        imdb = state.core.late.externalRatings.imdb,
+                        tmdb = state.core.late.externalRatings.tmdb,
+                        rtUrl = state.core.late.externalRatings.rtUrl,
+                        imdbUrl = state.core.late.externalRatings.imdbUrl,
+                        tmdbUrl = state.core.late.externalRatings.tmdbUrl,
+                        awards = state.core.late.externalRatings.awards,
                         scrollable = tier2Compact,
                     )
                 }
@@ -1263,7 +1264,7 @@ internal fun DetailHeaderChipsBlock(
         // DoesTheDogDie content warnings: severity chips for
         // reported topics + green chips for tracked-but-unreported
         // triggers; the header button opens the tracked-topic picker.
-        val contentWarnings = state.core.contentWarnings
+        val contentWarnings = state.core.late.contentWarnings
         if (contentWarnings != null && (contentWarnings.found || contentWarnings.confirmed)) {
             var showDtddPicker by remember { mutableStateOf(false) }
             Spacer(Modifier.height(12.dp))
@@ -1282,7 +1283,7 @@ internal fun DetailHeaderChipsBlock(
             }
             if (showDtddPicker) {
                 DtddTrackedTriggersDialog(
-                    tracked = state.core.dtddTrackedTriggers,
+                    tracked = state.core.late.dtddTrackedTriggers,
                     onDismiss = { showDtddPicker = false },
                 )
             }
@@ -1300,7 +1301,7 @@ internal fun DetailHeaderChipsBlock(
                         compact = compactChips,
                     )
                 }
-                dtddUnreportedTracked(state.core.dtddTrackedTriggers, contentWarnings).forEach { name ->
+                dtddUnreportedTracked(state.core.late.dtddTrackedTriggers, contentWarnings).forEach { name ->
                     TagChip(
                         label = stringResource(Res.string.detail_dtdd_not_reported, name),
                         containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
@@ -1313,8 +1314,8 @@ internal fun DetailHeaderChipsBlock(
         }
 
         // Wikidata detailed awards + chart ribbons.
-        val wikidataAwards = state.core.wikidataAwards
-        val awardRibbons = state.core.awardRibbons
+        val wikidataAwards = state.core.late.wikidataAwards
+        val awardRibbons = state.core.late.awardRibbons
         if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
             var awardsExpanded by remember { mutableStateOf(false) }
             Spacer(Modifier.height(12.dp))
@@ -1455,10 +1456,10 @@ private fun detailHeaderHasChips(
     if (item.genres.isNotEmpty() && prefs.showGenreChips) return true
     if (detail.tagItems.isNotEmpty() && prefs.showTagChips && state.core.capabilities.tagNavigation) return true
     if (detail.studios.isNotEmpty() && item.mediaType != MediaType.BOOK && prefs.showStudioChips) return true
-    val warnings = state.core.contentWarnings
+    val warnings = state.core.late.contentWarnings
     if (warnings != null && (warnings.found || warnings.confirmed)) return true
-    if (state.core.wikidataAwards.isNotEmpty()) return true
-    val ribbons = state.core.awardRibbons
+    if (state.core.late.wikidataAwards.isNotEmpty()) return true
+    val ribbons = state.core.late.awardRibbons
     if (ribbons?.certifiedFresh == true || ribbons?.letterboxdRank != null) return true
     return false
 }
@@ -1496,7 +1497,7 @@ internal fun DetailBookReadingCardSection(
     // ── Book reading card ──
     // Progress bar + percent/pages + local marks counts. Occupies the
     // media-info slot (delayIndex 2) which never renders for books.
-    val book = state.core.book
+    val book = state.core.late.book
     StaggeredDetailSection(visible = book != null, delayIndex = delayIndex) {
         book?.let { bookState ->
             val progress = resolveBookReadingProgress(
@@ -1775,7 +1776,7 @@ internal fun DetailChaptersSection(
     // the server chapter thumbnail row that resumes the player at the
     // chapter's start position (gated by capabilities.chapters so an item
     // without chapter data never offers a drill-in it can't fulfill).
-    val book = state.core.book
+    val book = state.core.late.book
     val showBookToc = item.mediaType == MediaType.BOOK && !book?.toc.isNullOrEmpty()
     StaggeredDetailSection(
         visible = showBookToc || (state.core.capabilities.chapters && detail.chapters.isNotEmpty()),
@@ -1905,7 +1906,7 @@ internal fun DetailUpNextCardSection(
     // on. The card captures the target it was composed with; a preference flip
     // or a resolved target change recomposes the whole slot before any tap can
     // land on it.
-    val target = state.core.smartPlayTarget ?: return
+    val target = state.core.late.smartPlayTarget ?: return
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Column(modifier = Modifier.padding(horizontal = bodyContentPad)) {
             UpNextSection(
@@ -1931,7 +1932,7 @@ internal fun DetailUpcomingEpisodesSection(
 ) {
     // Admission guarantees the strip has rows (and the preference on); the
     // empty gate here mirrors the sibling renderers' content check.
-    val upcoming = state.core.upcomingEpisodes
+    val upcoming = state.core.late.upcomingEpisodes
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = LocalTvMode.current
     val isCompact = !isTv && adaptiveInfo.windowSizeClass == WindowSizeClass.Compact
@@ -2105,13 +2106,13 @@ internal fun DetailSeasonsSection(
                 SeasonsSection(
                     presentation = presentation,
                     seriesItem = item,
-                    smartPlayTarget = state.core.smartPlayTarget,
+                    smartPlayTarget = state.core.late.smartPlayTarget,
                     fetchedSeasonIds = state.core.fetchedSeasonIds,
                     persistedSeasonId = state.persistedSeasonId,
                     urls = callbacks.artwork.urls,
                     callbacks = sectionCallbacks,
-                    animeMarkers = state.core.animeMarkers,
-                    seasonRatings = state.core.seasonRatings,
+                    animeMarkers = state.core.late.animeMarkers,
+                    seasonRatings = state.core.late.seasonRatings,
                 )
             }
         }
@@ -2128,7 +2129,7 @@ internal fun DetailCollectionItemsSection(
 ) {
     // COLLECTION membership is the admission fold's job; what remains here
     // is the content-presence half.
-    val showCollection = state.core.collectionItems.isNotEmpty()
+    val showCollection = state.core.late.collectionItems.isNotEmpty()
     if (!showCollection) return
 
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
@@ -2145,12 +2146,12 @@ internal fun DetailCollectionItemsSection(
             }
             Spacer(Modifier.height(16.dp))
             TvFocusableItemRow(
-                items = state.core.collectionItems,
+                items = state.core.late.collectionItems,
                 key = { "collection_${it.id}" },
                 contentPadding = PaddingValues(horizontal = bodyContentPad),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 onFocusedIndexChange = { index ->
-                    state.core.collectionItems.getOrNull(index)?.let(callbacks.screen.onFocusedMediaItem)
+                    state.core.late.collectionItems.getOrNull(index)?.let(callbacks.screen.onFocusedMediaItem)
                 },
             ) { _, collectionItem, focusModifier ->
                 val collectionClick = remember(collectionItem.id) { { callbacks.navigation.onItemClick(collectionItem.id) } }
@@ -2262,26 +2263,35 @@ internal fun DetailPlaylistItemsSection(
                     // at gesture start → its final index — riding the same
                     // optimistic move the row ⋮ Move up/down dispatches. TV
                     // keeps those menu moves as its only reorder path.
-                    var dragStart by remember { mutableStateOf<Pair<PlaylistEntry, Int>?>(null) }
+                    var dragStart by remember { mutableStateOf<PlaylistEditSelection?>(null) }
                     val latestOnMoveEntry by rememberUpdatedState(callbacks.playlist.onMoveEntry)
                     val reorder = rememberReorderableOrderedList(
                         storedOrder = entries,
                         onPersist = { finalOrder ->
                             val start = dragStart
                             if (start != null) {
-                                val (dragged, fromIndex) = start
-                                val toIndex = finalOrder.indexOf(dragged)
-                                if (toIndex >= 0 && fromIndex != toIndex) latestOnMoveEntry(dragged, toIndex)
+                                val toIndex = finalOrder.destinationIndexFor(start)
+                                if (toIndex != null && start.index != toIndex) latestOnMoveEntry(start, toIndex)
                             }
                         },
                     )
-                    val canDrag = canEdit && !playlistState.isMutating && !isTv && entries.size > 1
+                    val canDragList = canEdit && playlistState.snapshotEditBlock == null && !isTv && entries.size > 1
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         reorder.items.forEachIndexed { index, entry ->
                             val imageUrl = remember(entry.item) { callbacks.artwork.urls.poster(entry.item, maxWidth = 300) }
                             val onRowClick = remember(entry.item.id) { { callbacks.navigation.onItemClick(entry.item.id) } }
                             val onPlayClick = remember(index) { { callbacks.playlist.onPlayEntry(index) } }
-                            val canReorderOrRemove = canEdit && entry.playlistItemId != null && !playlistState.isMutating
+                            val rowBlock = playlistState.editBlock(index)
+                            val selection = playlistState.editSelection(index)
+                            val canEditRow = canEdit && rowBlock == null && selection != null
+                            val editBlockedNote = if (
+                                canEdit && (rowBlock == PlaylistEditBlockReason.MissingToken ||
+                                    rowBlock == PlaylistEditBlockReason.SharedToken)
+                            ) {
+                                stringResource(Res.string.detail_playlist_entry_not_editable)
+                            } else {
+                                null
+                            }
                             // Keyed per ROW, never on the entry token alone: the token is the
                             // item id, so two copies of one item share it and would open both
                             // menus at once. Every menu item dismisses before acting, so the
@@ -2299,21 +2309,22 @@ internal fun DetailPlaylistItemsSection(
                                 isUnavailableOffline = isUnavailableOffline,
                                 isPlayable = !isUnavailableOffline &&
                                     (entry.item.mediaType.isVideoType || entry.item.mediaType.isAudioType),
-                                canMoveUp = canReorderOrRemove && index > 0,
-                                canMoveDown = canReorderOrRemove && index < entries.lastIndex,
-                                canRemove = canReorderOrRemove,
+                                canMoveUp = canEditRow && index > 0,
+                                canMoveDown = canEditRow && index < entries.lastIndex,
+                                canRemove = canEditRow,
+                                editBlockedNote = editBlockedNote,
                                 onDownload = if (isDownloaded || isLocal) null else {
                                     { callbacks.playlist.onDownloadEntry(entry) }
                                 },
                                 onDeleteDownload = if (isDownloaded) {
                                     { callbacks.playlist.onDeleteEntryDownload(entry) }
                                 } else null,
-                                onMeasure = if (canDrag) {
+                                onMeasure = if (canDragList) {
                                     { reorder.recordHeight(entry, it) }
                                 } else {
                                     null
                                 },
-                                drag = if (canDrag && entry.playlistItemId != null) {
+                                drag = if (canDragList && canEditRow && selection != null) {
                                     PlaylistRowDrag(
                                         // The holder's visual item (held through the
                                         // drop-settle), not dragStart: the lift must
@@ -2323,7 +2334,7 @@ internal fun DetailPlaylistItemsSection(
                                         dragTranslationY = { reorder.dragTranslation.value },
                                         dragLiftProgress = { reorder.dragLift.value },
                                         onDragStart = {
-                                            dragStart = entry to index
+                                            dragStart = selection
                                             reorder.onDragStart(entry)
                                         },
                                         onDrag = { delta -> reorder.onDrag(entry, delta) },
@@ -2342,9 +2353,9 @@ internal fun DetailPlaylistItemsSection(
                                 onDismissMenu = { if (activeMenuRowKey == rowKey) activeMenuRowKey = null },
                                 onClick = onRowClick,
                                 onPlayClick = onPlayClick,
-                                onMoveUp = { callbacks.playlist.onMoveUp(entry) },
-                                onMoveDown = { callbacks.playlist.onMoveDown(entry) },
-                                onRemove = { callbacks.playlist.onRemoveEntry(entry) },
+                                onMoveUp = { selection?.let { callbacks.playlist.onMoveUp(it) } },
+                                onMoveDown = { selection?.let { callbacks.playlist.onMoveDown(it) } },
+                                onRemove = { selection?.let { callbacks.playlist.onRemoveEntry(it) } },
                             )
                         }
                         if (playlistState.hasMore) {
@@ -2404,6 +2415,8 @@ private fun PlaylistEntryRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     canRemove: Boolean,
+    /** Short explanation for a row whose edit token is missing or shared. */
+    editBlockedNote: String?,
     // Non-null adds that verb to the row's ⋮ menu.
     onDownload: (() -> Unit)?,
     onDeleteDownload: (() -> Unit)?,
@@ -2552,6 +2565,15 @@ private fun PlaylistEntryRow(
                     text = formatDurationMs(ticks / 10_000),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
+            }
+            if (editBlockedNote != null) {
+                Text(
+                    text = editBlockedNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2808,7 +2830,7 @@ internal fun DetailMoreInCollectionSection(
     // eye-hidden ones excluded), so the wrapper re-filters with the same
     // predicate — a hidden row never composes.
     val hidden = state.core.hiddenFranchiseCollections[state.itemId].orEmpty()
-    val rows = state.core.franchiseCollections.filterNot { it.id in hidden }
+    val rows = state.core.late.franchiseCollections.filterNot { it.id in hidden }
     StaggeredDetailSection(visible = rows.isNotEmpty(), delayIndex = delayIndex) {
         Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
             rows.forEach { collection ->
@@ -2845,7 +2867,7 @@ internal fun DetailMoreLikeThisSection(
         // titles mined from the offline library (localRelatedItems) instead;
         // remote keeps the server-sourced relatedItems. Either way the row
         // renders identically — only the source + an "On-device" badge differ.
-        val moreLikeThis = if (isLocalOrigin) state.core.localRelatedItems else state.core.relatedItems
+        val moreLikeThis = if (isLocalOrigin) state.core.late.localRelatedItems else state.core.late.relatedItems
         if (moreLikeThis.isNotEmpty()) {
             Column {
                 FadingItem {
@@ -2935,7 +2957,7 @@ internal fun DetailJellyPlaySimilarSection(
     callbacks: DetailContentCallbacks,
     bodyContentPad: Dp,
 ) {
-    val similar = state.core.pluginSimilarItems
+    val similar = state.core.late.pluginSimilarItems
     StaggeredDetailSection(visible = similar.isNotEmpty(), delayIndex = delayIndex) {
         Column {
             FadingItem {
@@ -3017,7 +3039,7 @@ internal fun DetailSeerrRowSection(
  * in the section registry): a warning-sign disc beside the section title
  * and the failure's own message, so a connected-but-failing Seerr explains
  * itself instead of its sections silently vanishing. Rendered only when
- * [DetailUiState.seerrSectionError] carries a message (the module's
+ * [DetailLateEnrichments.seerrSectionError] carries a message (the module's
  * admission re-checks the connected gate).
  */
 @Composable
@@ -3026,7 +3048,7 @@ internal fun DetailSeerrSectionErrorSection(
     state: DetailContentState,
     bodyContentPad: Dp,
 ) {
-    val error = state.core.seerrSectionError ?: return
+    val error = state.core.late.seerrSectionError ?: return
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Row(
             modifier = Modifier
@@ -3086,10 +3108,10 @@ internal fun DetailSpecialFeaturesSection(
     // Remote-only: the fetch is gated by capabilities.remoteDiscovery (see
     // triggerRemoteSideEffects), and an empty list hides the section entirely.
     StaggeredDetailSection(
-        visible = state.core.capabilities.remoteDiscovery && state.core.specialFeatures.isNotEmpty(),
+        visible = state.core.capabilities.remoteDiscovery && state.core.late.specialFeatures.isNotEmpty(),
         delayIndex = delayIndex,
     ) {
-        val extras = state.core.specialFeatures
+        val extras = state.core.late.specialFeatures
         Column {
             FadingItem {
                 Text(

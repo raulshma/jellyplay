@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.navigation.Route
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Live in-flight download fraction per episode id (0..1), provided by
@@ -42,18 +43,18 @@ internal val LocalEpisodeDownloadProgress = compositionLocalOf<Map<String, Float
 internal val LocalActiveDownloadFlow = staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<DownloadItem?>?> { null }
 
 /**
- * The late-landing enrichment sub-flow ([DetailLateEnrichments] over the live
- * content state, deduped on that projection), provided by the screen as the
- * FLOW — not the value — mirroring [LocalActiveDownloadFlow]'s placement rule:
- * the scroll body collects it once (section admission + the seasons band fold
- * read the merged view) and the backdrop's narrow host leaf-collects its two
- * late reads (the merged trailer list, the theme clip), so an enrichment
- * landing never re-executes the screen root or the content scaffold above the
- * list. The default is the never-emitting all-defaults holder — a call site
- * without a provider renders the base state unmodified.
+ * The late-content sub-flow ([DetailUiState.late] over the live route state,
+ * deduped), provided by the screen as the FLOW — not the value — mirroring
+ * [LocalActiveDownloadFlow]'s placement rule: the scroll body collects it once
+ * (section admission + the seasons band fold read the merged view) and the
+ * backdrop's narrow host leaf-collects its two late reads (the merged trailer
+ * list, the theme clip), so an enrichment landing never re-executes the screen
+ * root or the content scaffold above the list. The default is a read-only
+ * all-defaults flow — a call site without a provider renders the base state
+ * unmodified.
  */
 internal val LocalDetailLateEnrichments =
-    staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<DetailLateEnrichments>> { DetailLateEnrichments.emptyFlow }
+    staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<DetailLateEnrichments>> { flowOf(DetailLateEnrichments()) }
 
 internal val LocalInitialDetailEnrichments = staticCompositionLocalOf { DetailLateEnrichments() }
 
@@ -498,11 +499,11 @@ internal data class MetadataCallbacks(
 internal data class PlaylistCallbacks(
     val onRetry: () -> Unit = {},
     val onPlayEntry: (entryIndex: Int) -> Unit = {},
-    val onMoveUp: (PlaylistEntry) -> Unit = {},
-    val onMoveDown: (PlaylistEntry) -> Unit = {},
-    /** The drag handle's persist: [PlaylistEntry] lands at [newIndex] of the list it was dragged in. */
-    val onMoveEntry: (PlaylistEntry, newIndex: Int) -> Unit = { _, _ -> },
-    val onRemoveEntry: (PlaylistEntry) -> Unit = {},
+    val onMoveUp: (PlaylistEditSelection) -> Unit = {},
+    val onMoveDown: (PlaylistEditSelection) -> Unit = {},
+    /** The drag handle's persist: the selected occurrence lands at [newIndex] of the list it was dragged in. */
+    val onMoveEntry: (PlaylistEditSelection, newIndex: Int) -> Unit = { _, _ -> },
+    val onRemoveEntry: (PlaylistEditSelection) -> Unit = {},
     /** Download one entry on its own (online playlists). */
     val onDownloadEntry: (PlaylistEntry) -> Unit = {},
     /** Delete one entry's download (a downloaded row, online or on the offline copy). */

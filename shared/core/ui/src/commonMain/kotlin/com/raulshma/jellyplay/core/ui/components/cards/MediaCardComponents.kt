@@ -436,8 +436,7 @@ fun PosterCard(
     }
 
     val posterDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio)
-    val key = sharedElementKey?.takeIf { artworkTransitionsEnabled() }
-    val artwork = rememberCardArtwork(item.id, key, imageUrl, fallbackUrls)
+    val artwork = rememberCardArtwork(item.id, sharedElementKey, imageUrl, fallbackUrls)
     // A book may land on a full-bleed cover. A series or fallback image
     // can differ from the loaded poster. Keep the same mode on both ends.
     val target = if (isBook || !showsItemOwnPoster || fallbackUrls.isNotEmpty()) {
@@ -448,8 +447,7 @@ fun PosterCard(
 
     MediaCardScaffold(
         onClick = {
-            artwork.handOff(posterDecodeSize, item, target)
-            onClick()
+            artwork.onClick(posterDecodeSize, item, target) { onClick() }
         },
         image = { imageModifier ->
             if (item.mediaType == MediaType.PHOTO_FOLDER && photoFolderChildImageUrls.isNotEmpty()) {
@@ -463,7 +461,7 @@ fun PosterCard(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
                     placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                    onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
+                    onDisplayedUrlChanged = if (artwork.isShared) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.name,
                     blurHash = blurHash,
                     placeholderIcon = posterPlaceholderIcon(item.mediaType),

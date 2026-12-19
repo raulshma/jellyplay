@@ -262,6 +262,10 @@ class PlaylistDetailActionsTest {
 
     private fun playlistIds() = viewModel.uiState.value.playlistState.entries.map { it.item.id }
 
+    private fun selectionAt(index: Int): PlaylistEditSelection =
+        viewModel.uiState.value.playlistState.editSelection(index)
+            ?: error("No playlist row at index $index")
+
     /**
      * A two-page playlist whose second page hangs on the returned gate: page 1
      * lands now, [secondPage] (read against the pre-mutation rows) on release,
@@ -355,7 +359,7 @@ class PlaylistDetailActionsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
 
-        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entries[0], 1))
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selectionAt(0), 1))
         advanceUntilIdle()
 
         assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
@@ -378,7 +382,7 @@ class PlaylistDetailActionsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
 
-        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entries[0]))
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
         advanceUntilIdle()
 
         assertEquals(listOf("ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
@@ -414,63 +418,67 @@ class PlaylistDetailActionsTest {
     }
 
     @Test
-    fun aRemoveDuringTheSweepSupersedesIt_andItsCompletionResweeps() = runTest(mainDispatcherRule.testDispatcher) {
+    fun aRemoveOnAPartialSweepIsRejected_andTheSweepCompletes() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         val page1 = stubPlaylistLoaded()
-        // The server's list has shifted by the time page two arrives: it was
-        // read against the old rows.
+        val page2 = listOf(entry("m2", "e3"), entry("m3", "e4"))
         val (page2Gate, reads) = stubGatedSecondPage(
             page1,
-            secondPage = PlaylistEntriesPage(entries = listOf(entry("m3", "e4")), totalRecordCount = 3),
-            afterMutation = listOf(page1[1], entry("m2", "e3"), entry("m3", "e4")),
+            secondPage = PlaylistEntriesPage(entries = page2, totalRecordCount = 4),
+            afterMutation = page1 + page2,
         )
-        coEvery { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("e1")) } returns Result.success(Unit)
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
-        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(page1[0]))
+
+        assertEquals(PlaylistEntriesPhase.Loading, viewModel.uiState.value.playlistState.phase)
+        assertFalse(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
         advanceUntilIdle()
 
-        // The remove superseded the sweep, so its completion re-sweeps: the
-        // server's list, whole.
-        assertEquals(listOf("ep1", "m2", "m3"), playlistIds())
-        assertFalse(viewModel.uiState.value.playlistState.hasMore)
-        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        coVerify(exactly = 0) { playlistRepository.removeItemsFromPlaylist("pl-1", any()) }
+        assertEquals(listOf("m1", "ep1"), playlistIds())
+        assertEquals(PlaylistEntriesPhase.Loading, viewModel.uiState.value.playlistState.phase)
 
         page2Gate.complete(Unit)
         advanceUntilIdle()
 
-        // The late page lands nothing — the removed entry stays removed and m2
-        // is not skipped — and the superseded sweep reads no further.
-        assertEquals(listOf("ep1", "m2", "m3"), playlistIds())
-        assertEquals(listOf(0, 2, 0), reads)
+        assertEquals(listOf("m1", "ep1", "m2", "m3"), playlistIds())
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        assertEquals(listOf(0, 2), reads)
     }
 
     @Test
-    fun aMoveDuringTheSweepSupersedesIt_andItsCompletionResweeps() = runTest(mainDispatcherRule.testDispatcher) {
+    fun aMoveOnAPartialSweepIsRejected_andTheSweepCompletes() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         val page1 = stubPlaylistLoaded()
-        val page2Entries = listOf(entry("m2", "e3"), entry("m3", "e4"))
+        val page2 = listOf(entry("m2", "e3"), entry("m3", "e4"))
         val (page2Gate, reads) = stubGatedSecondPage(
             page1,
-            secondPage = PlaylistEntriesPage(entries = page2Entries, totalRecordCount = 4),
-            afterMutation = listOf(page1[1], page1[0]) + page2Entries,
+            secondPage = PlaylistEntriesPage(entries = page2, totalRecordCount = 4),
+            afterMutation = page1 + page2,
         )
-        coEvery { playlistRepository.movePlaylistItem("pl-1", "e1", 1) } returns Result.success(Unit)
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
-        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(page1[0], 1))
+
+        assertEquals(PlaylistEntriesPhase.Loading, viewModel.uiState.value.playlistState.phase)
+        assertFalse(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selectionAt(0), 1))
         advanceUntilIdle()
 
-        assertEquals(listOf("ep1", "m1", "m2", "m3"), playlistIds())
-        assertFalse(viewModel.uiState.value.playlistState.hasMore)
+        coVerify(exactly = 0) { playlistRepository.movePlaylistItem(any(), any(), any()) }
+        assertEquals(listOf("m1", "ep1"), playlistIds())
+        assertEquals(PlaylistEntriesPhase.Loading, viewModel.uiState.value.playlistState.phase)
 
         page2Gate.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(listOf("ep1", "m1", "m2", "m3"), playlistIds())
-        assertEquals(listOf(0, 2, 0), reads)
+        assertEquals(listOf("m1", "ep1", "m2", "m3"), playlistIds())
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        assertEquals(listOf(0, 2), reads)
     }
 
     @Test
@@ -486,7 +494,7 @@ class PlaylistDetailActionsTest {
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
-        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entries[0]))
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
         advanceUntilIdle()
 
         assertEquals(listOf("ep1"), playlistIds())
@@ -525,15 +533,16 @@ class PlaylistDetailActionsTest {
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
-        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(page1[0]))
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
         advanceUntilIdle()
         viewModel.onEvent(DetailUiEvent.RestorePlaylistEntry("m1"))
         advanceUntilIdle()
 
         assertEquals(listOf("ep1", "m2"), playlistIds())
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
         assertEquals(listOf(0, 0), reads)
 
-        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(page1[1]))
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
         advanceUntilIdle()
 
         assertEquals(listOf("m2"), playlistIds())
@@ -548,33 +557,210 @@ class PlaylistDetailActionsTest {
     }
 
     @Test
-    fun aLatePageOfTheOpenSweepCannotLandOverAReload() = runTest(mainDispatcherRule.testDispatcher) {
+    fun aLatePageOfARefreshOverCompleteRowsCannotLandOverAReread() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         val page1 = stubPlaylistLoaded()
-        // Another client removed m2 while page two was in flight: the reload
-        // sees the newer list, page two arrives carrying the older one.
-        val (page2Gate, reads) = stubGatedSecondPage(
-            page1,
-            secondPage = PlaylistEntriesPage(entries = listOf(entry("m2", "e3"), entry("m3", "e4")), totalRecordCount = 4),
-            afterMutation = page1 + entry("m3", "e4"),
-        )
+        val page2Gate = CompletableDeferred<Unit>()
+        val reads = mutableListOf<Int>()
+        var zeroRead = 0
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } coAnswers {
+            reads += 0
+            Result.success(
+                when (zeroRead++) {
+                    0 -> PlaylistEntriesPage(entries = page1, totalRecordCount = 2)
+                    1 -> PlaylistEntriesPage(entries = page1, totalRecordCount = 4)
+                    else -> PlaylistEntriesPage(entries = page1 + entry("m3", "e4"), totalRecordCount = 3)
+                },
+            )
+        }
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 2, limit = PLAYLIST_ITEMS_PAGE_SIZE) } coAnswers {
+            reads += 2
+            page2Gate.await()
+            Result.success(
+                PlaylistEntriesPage(entries = listOf(entry("m2", "e3"), entry("m3", "e4")), totalRecordCount = 4),
+            )
+        }
         coEvery { playlistRepository.movePlaylistItem("pl-1", "e1", 1) } returns Result.failure(RuntimeException("boom"))
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
-        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(page1[0], 1))
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+
+        viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries)
         advanceUntilIdle()
 
-        // The failed move re-sweeps: the server's list as it is now, whole.
+        // A refresh over complete rows keeps them editable while page two is in flight.
+        assertEquals(PlaylistEntriesPhase.Loading, viewModel.uiState.value.playlistState.phase)
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        assertEquals(listOf("m1", "ep1"), playlistIds())
+
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selectionAt(0), 1))
+        advanceUntilIdle()
+
+        // The failed move rereads: another client removed m2, the reload sees the newer list.
         assertEquals(listOf("m1", "ep1", "m3"), playlistIds())
-        assertEquals(listOf(0, 2, 0), reads)
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        assertEquals(listOf(0, 0, 2, 0), reads)
 
         page2Gate.complete(Unit)
         advanceUntilIdle()
 
         assertEquals(listOf("m1", "ep1", "m3"), playlistIds())
+        assertTrue(viewModel.uiState.value.playlistState.isCompleteSnapshot)
         assertFalse(viewModel.uiState.value.playlistState.hasMore)
-        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        assertEquals(listOf(0, 0, 2, 0), reads)
+    }
+
+    @Test
+    fun duplicateTokenRowsAreNotEditable_butAUniqueRowWritesOnce() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val rows = listOf(
+            entry("m1", "shared"),
+            entry("m2", "unique"),
+            entry("m1", "shared"),
+        )
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = rows, totalRecordCount = 3))
+        coEvery { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("unique")) } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { playlistRepository.removeItemsFromPlaylist("pl-1", any()) }
+
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selectionAt(2), 0))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { playlistRepository.movePlaylistItem(any(), any(), any()) }
+
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(1)))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("unique")) }
+        assertEquals(listOf("m1", "m1"), playlistIds())
+        assertEquals(listOf("shared", "shared"), viewModel.uiState.value.playlistState.entries.map { it.playlistItemId })
+    }
+
+    @Test
+    fun duplicateMediaIdsWithDistinctTokensSelectAndRemoveTheirOwnOccurrence() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val rows = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e1"),
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e2"),
+        )
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = rows, totalRecordCount = 2))
+        coEvery { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("e2")) } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        val first = selectionAt(0)
+        val second = selectionAt(1)
+        assertEquals("e1", first.entry.playlistItemId)
+        assertEquals("e2", second.entry.playlistItemId)
+        assertTrue(first != second)
+
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(second))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("e2")) }
+        assertEquals(listOf("m1"), playlistIds())
+        assertEquals(listOf("e1"), viewModel.uiState.value.playlistState.entries.map { it.playlistItemId })
+    }
+
+    @Test
+    fun aSelectionFromBeforeAnEditIsRejected() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val entries = listOf(entry("m1", "e1"), entry("ep1", "e2"))
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2))
+        coEvery { playlistRepository.movePlaylistItem("pl-1", "e1", 1) } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        val stale = selectionAt(0)
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(stale, 1))
+        advanceUntilIdle()
+        assertEquals(listOf("ep1", "m1"), playlistIds())
+
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(stale, 1))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { playlistRepository.movePlaylistItem("pl-1", "e1", 1) }
+        assertEquals(listOf("ep1", "m1"), playlistIds())
+    }
+
+    @Test
+    fun dragAndTvMoveUseTheChosenOccurrenceIdentity() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val rows = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e1"),
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e2"),
+            entry("m2", "e3"),
+        )
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = rows, totalRecordCount = 3))
+        coEvery { playlistRepository.movePlaylistItem("pl-1", "e2", 0) } returns Result.success(Unit)
+        coEvery { playlistRepository.movePlaylistItem("pl-1", "e2", 1) } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        val dragged = selectionAt(1)
+        val finalOrder = listOf(rows[1], rows[0], rows[2])
+        val destination = finalOrder.destinationIndexFor(dragged)
+        assertEquals(0, destination)
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(dragged, destination!!))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { playlistRepository.movePlaylistItem("pl-1", "e2", 0) }
+        assertEquals(listOf("e2", "e1", "e3"), viewModel.uiState.value.playlistState.entries.map { it.playlistItemId })
+
+        val tvSelection = selectionAt(0)
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(tvSelection, tvSelection.index + 1))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { playlistRepository.movePlaylistItem("pl-1", "e2", 1) }
+        assertEquals(listOf("e1", "e2", "e3"), viewModel.uiState.value.playlistState.entries.map { it.playlistItemId })
+    }
+
+    @Test
+    fun aSecondEditWhileOneIsInFlightIsRejected_andBusySettles() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val entries = listOf(entry("m1", "e1"), entry("ep1", "e2"))
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2))
+        val gate = CompletableDeferred<Unit>()
+        coEvery { playlistRepository.movePlaylistItem("pl-1", "e1", 1) } coAnswers {
+            gate.await()
+            Result.success(Unit)
+        }
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selectionAt(0), 1))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.playlistState.isMutating)
+
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selectionAt(0)))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { playlistRepository.removeItemsFromPlaylist(any(), any()) }
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.playlistState.isMutating)
+        assertEquals(listOf("ep1", "m1"), playlistIds())
     }
 
     @Test

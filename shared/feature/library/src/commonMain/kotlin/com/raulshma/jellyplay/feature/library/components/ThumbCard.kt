@@ -33,7 +33,9 @@ import com.raulshma.jellyplay.core.model.MediaTagLayout
 import com.raulshma.jellyplay.core.model.effectiveFor
 import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
 import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
+import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
 import com.raulshma.jellyplay.core.ui.components.clickModifier
 import com.raulshma.jellyplay.core.ui.components.displayTitle
@@ -41,11 +43,13 @@ import com.raulshma.jellyplay.core.ui.components.jellyFocusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberCardChrome
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 
 // Constant inputs, so a single shared instance serves every card in the grid.
 private val ThumbScrimBrush = Brush.verticalGradient(
     colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)),
 )
+private val ThumbDecodeSize = CoilSize(320, 180)
 
 /**
  * A 16:9 landscape card for the library "Thumb" view mode — used for
@@ -89,6 +93,12 @@ fun ThumbCard(
     val onQuickActionsLongPress = quickActionController?.let { controller ->
         remember(item, controller) { { controller.show(item) } }
     }
+    val artwork = rememberCardArtwork(item.id, sharedElementKey, imageUrl, fallbackUrls)
+    val target = if (fallbackUrls.isNotEmpty()) {
+        SharedArtworkHandoff.Target.CROSSFADE_POSTER
+    } else {
+        SharedArtworkHandoff.Target.POSTER
+    }
 
     Column(modifier = modifier) {
         Card(
@@ -99,7 +109,7 @@ fun ThumbCard(
                 .jellyFocusIndicator(chrome.focus, cardShape)
                 .then(
                     chrome.clickModifier(
-                        onClick = onClick,
+                        onClick = { artwork.onClick(ThumbDecodeSize, item, target) { onClick() } },
                         onLongPress = onQuickActionsLongPress,
                     )
                 ),
@@ -115,6 +125,8 @@ fun ThumbCard(
                 MediaImage(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                    onDisplayedUrlChanged = if (artwork.isShared) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.displayTitle(),
                     contentScale = ContentScale.Crop,
                     // Grid-tile opt-out (PosterCard/WideMediaCard/SeerrMediaCard
@@ -125,10 +137,10 @@ fun ThumbCard(
                     crossfade = false,
                     modifier = Modifier
                         .matchParentSize()
-                        .then(rememberSharedElementModifier(sharedElementKey)),
+                        .then(rememberSharedElementModifier(artwork.activeKey(), crossfade = target.crossfade)),
                     blurHash = blurHash,
                     // Decode at a landscape ratio; ~160dp-wide card at 2× density.
-                    size = CoilSize(320, 180),
+                    size = ThumbDecodeSize,
                 )
                 // Bottom scrim for legibility of the overlaid title.
                 Box(

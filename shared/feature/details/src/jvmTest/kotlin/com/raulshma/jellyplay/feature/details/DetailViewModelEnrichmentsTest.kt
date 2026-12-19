@@ -382,13 +382,13 @@ class DetailViewModelEnrichmentsTest {
 
         val state = viewModel.uiState.value
         // remote-only enrichments fired…
-        assertTrue(state.relatedItems.map { it.id } == listOf("other"), "similarItems wrote relatedItems (self-filtered)")
-        assertTrue(state.specialFeatures.map { it.id } == listOf("extra1"), "specialFeatures fired")
-        assertTrue(state.hasIntroSegment && state.hasCreditSegment, "mediaSegments fired")
+        assertTrue(state.late.relatedItems.map { it.id } == listOf("other"), "similarItems wrote relatedItems (self-filtered)")
+        assertTrue(state.late.specialFeatures.map { it.id } == listOf("extra1"), "specialFeatures fired")
+        assertTrue(state.late.hasIntroSegment && state.late.hasCreditSegment, "mediaSegments fired")
         verify { themeMusicPlayer.playThemeFor("m1") }
         // …and the local/collection/arr ones did NOT.
-        assertTrue(state.localRelatedItems.isEmpty())
-        assertTrue(state.collectionItems.isEmpty())
+        assertTrue(state.late.localRelatedItems.isEmpty())
+        assertTrue(state.late.collectionItems.isEmpty())
         assertFalse(state.sonarrServersResolved)
         coVerify(exactly = 0) { offlineRepository.getLocalRelated(any(), any(), any(), any()) }
         coVerify(exactly = 0) { collectionOperations.getCollectionItems(any(), any(), any(), any()) }
@@ -471,13 +471,13 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertTrue(state.localRelatedItems.map { it.id } == listOf("local1"), "localRelatedItems fired")
+        assertTrue(state.late.localRelatedItems.map { it.id } == listOf("local1"), "localRelatedItems fired")
         // Every remote-only enrichment stayed cold.
-        assertTrue(state.relatedItems.isEmpty())
-        assertTrue(state.specialFeatures.isEmpty())
-        assertFalse(state.hasIntroSegment)
-        assertFalse(state.hasCreditSegment)
-        assertTrue(state.collectionItems.isEmpty())
+        assertTrue(state.late.relatedItems.isEmpty())
+        assertTrue(state.late.specialFeatures.isEmpty())
+        assertFalse(state.late.hasIntroSegment)
+        assertFalse(state.late.hasCreditSegment)
+        assertTrue(state.late.collectionItems.isEmpty())
         coVerify(exactly = 0) { detailFeed.getSimilarItems(any(), any()) }
         coVerify(exactly = 0) { libraryApiClient.getSpecialFeatures(any()) }
         coVerify(exactly = 0) { playbackRepository.getMediaSegments(any()) }
@@ -503,7 +503,7 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { offlineRepository.getLocalRelated(any(), any(), any(), any()) }
-        assertTrue(viewModel.uiState.value.localRelatedItems.isEmpty())
+        assertTrue(viewModel.uiState.value.late.localRelatedItems.isEmpty())
     }
 
     @Test
@@ -529,7 +529,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("c1"))
         advanceUntilIdle()
 
-        assertEquals(listOf("ci1"), viewModel.uiState.value.collectionItems.map { it.id })
+        assertEquals(listOf("ci1"), viewModel.uiState.value.late.collectionItems.map { it.id })
     }
 
     @Test
@@ -550,9 +550,9 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertTrue(state.relatedItems.isEmpty())
-        assertTrue(state.specialFeatures.isEmpty())
-        assertFalse(state.hasIntroSegment)
+        assertTrue(state.late.relatedItems.isEmpty())
+        assertTrue(state.late.specialFeatures.isEmpty())
+        assertFalse(state.late.hasIntroSegment)
         coVerify(exactly = 0) { detailFeed.getSimilarItems(any(), any()) }
         coVerify(exactly = 0) { libraryApiClient.getSpecialFeatures(any()) }
         coVerify(exactly = 0) { playbackRepository.getMediaSegments(any()) }
@@ -710,7 +710,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("er1"))
         advanceUntilIdle()
 
-        val ratings = viewModel.uiState.value.externalRatings
+        val ratings = viewModel.uiState.value.late.externalRatings
         assertEquals(96, ratings.critics)
         assertEquals(88, ratings.audience)
         assertEquals(8.4f, ratings.imdb)
@@ -732,7 +732,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("er2"))
         advanceUntilIdle()
 
-        val ratings = viewModel.uiState.value.externalRatings
+        val ratings = viewModel.uiState.value.late.externalRatings
         assertEquals(7.456f, ratings.tmdb)
         assertEquals("https://www.themoviedb.org/movie/123", ratings.tmdbUrl)
         // Disconnected — the Seerr ratings fetch never started.
@@ -758,10 +758,10 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("er3"))
         advanceUntilIdle()
 
-        val ratings = viewModel.uiState.value.externalRatings
+        val ratings = viewModel.uiState.value.late.externalRatings
         assertEquals(6.0f, ratings.tmdb)
         assertNull(ratings.critics)
-        assertFalse(viewModel.uiState.value.externalRatingsSuppressedByPlugin)
+        assertFalse(viewModel.uiState.value.late.externalRatingsSuppressedByPlugin)
     }
 
     @Test
@@ -776,7 +776,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("er4"))
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.externalRatings.isEmpty)
+        assertTrue(viewModel.uiState.value.late.externalRatings.isEmpty)
         coVerify(exactly = 0) { seerrRepository.getRatings(any(), any()) }
         coVerify(exactly = 0) { tmdbApiClient.getDetails(any(), any()) }
     }
@@ -810,15 +810,15 @@ class DetailViewModelEnrichmentsTest {
         // The chips resolved (TMDB fallback — the fetch still runs so a live
         // probe against an EMPTY plugin row never loses the strip), and the
         // dedupe flag rode the same write.
-        assertEquals(7.0f, viewModel.uiState.value.externalRatings.tmdb)
-        assertTrue(viewModel.uiState.value.externalRatingsSuppressedByPlugin)
+        assertEquals(7.0f, viewModel.uiState.value.late.externalRatings.tmdb)
+        assertTrue(viewModel.uiState.value.late.externalRatingsSuppressedByPlugin)
         // …which stands the chips down exactly while the plugin row renders:
         // merged into the plugin row when it has content...
         assertFalse(
             externalRatingsMergedIntoPluginRow(
                 hasPluginRatings = true,
-                external = viewModel.uiState.value.externalRatings,
-                externalSuppressedByPlugin = viewModel.uiState.value.externalRatingsSuppressedByPlugin,
+                external = viewModel.uiState.value.late.externalRatings,
+                externalSuppressedByPlugin = viewModel.uiState.value.late.externalRatingsSuppressedByPlugin,
             ),
         )
         // ...and never lost when the plugin row is empty/absent — there the
@@ -828,7 +828,7 @@ class DetailViewModelEnrichmentsTest {
             externalRatingsStandaloneInHeader(
                 showExternalRatings = true,
                 hasPluginRatings = false,
-                external = viewModel.uiState.value.externalRatings,
+                external = viewModel.uiState.value.late.externalRatings,
             ),
         )
     }
@@ -935,7 +935,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("sr1"))
         advanceUntilIdle()
 
-        val seasonRatings = viewModel.uiState.value.seasonRatings
+        val seasonRatings = viewModel.uiState.value.late.seasonRatings
         assertEquals(setOf("season1", "season2"), seasonRatings.keys)
         assertEquals(7.5, seasonRatings["season1"]?.get(1)?.tmdbScore)
         assertEquals(120, seasonRatings["season1"]?.get(1)?.tmdbVotes)
@@ -968,7 +968,7 @@ class DetailViewModelEnrichmentsTest {
 
         // The failed season drops alone — the survivors keep their scores
         // and no error surfaces.
-        val seasonRatings = viewModel.uiState.value.seasonRatings
+        val seasonRatings = viewModel.uiState.value.late.seasonRatings
         assertEquals(setOf("season1"), seasonRatings.keys)
         assertEquals(7.0, seasonRatings["season1"]?.get(1)?.tmdbScore)
     }
@@ -996,7 +996,7 @@ class DetailViewModelEnrichmentsTest {
 
         viewModel.onEvent(DetailUiEvent.LoadItem("sr3"))
         advanceUntilIdle()
-        assertEquals(setOf("season1"), viewModel.uiState.value.seasonRatings.keys)
+        assertEquals(setOf("season1"), viewModel.uiState.value.late.seasonRatings.keys)
 
         // The lazily-expanded season re-emits a NEW contentGeneration, the
         // fan-out re-runs, and the merge must fetch (and change) only the
@@ -1014,7 +1014,7 @@ class DetailViewModelEnrichmentsTest {
 
         assertEquals(1, ratingsApi.callsBySeasonNumber[1])
         assertEquals(1, ratingsApi.callsBySeasonNumber[2])
-        val seasonRatings = viewModel.uiState.value.seasonRatings
+        val seasonRatings = viewModel.uiState.value.late.seasonRatings
         assertEquals(setOf("season1", "season2"), seasonRatings.keys)
         assertEquals(7.5, seasonRatings["season1"]?.get(1)?.tmdbScore)
         assertEquals(8.0, seasonRatings["season2"]?.get(2)?.tmdbScore)
@@ -1051,7 +1051,7 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         assertTrue(gatedApi.callsBySeasonNumber.isEmpty())
-        assertTrue(viewModel.uiState.value.seasonRatings.isEmpty())
+        assertTrue(viewModel.uiState.value.late.seasonRatings.isEmpty())
 
         // (b) Default prefs again so the wholly-failing fetch exercises the
         // fetch, not the gate: every season drops, the fold comes up empty,
@@ -1074,7 +1074,7 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         assertEquals(1, failingApi.callsBySeasonNumber[1])
-        assertTrue(viewModel.uiState.value.seasonRatings.isEmpty())
+        assertTrue(viewModel.uiState.value.late.seasonRatings.isEmpty())
     }
 
     // ── externalRatings' OMDb awards leg — the gate matrix ──────────────
@@ -1163,7 +1163,7 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("oa1"))
         advanceUntilIdle()
 
-        val ratings = viewModel.uiState.value.externalRatings
+        val ratings = viewModel.uiState.value.late.externalRatings
         // The strip resolved (TMDB fallback) AND the awards leg enriched it.
         assertEquals(7.0f, ratings.tmdb)
         assertEquals("Won 4 Oscars. 101 wins.", ratings.awards)
@@ -1188,8 +1188,8 @@ class DetailViewModelEnrichmentsTest {
         advanceUntilIdle()
 
         // The strip renders; the awards badge never does and the fetch never ran.
-        assertEquals(7.0f, viewModel.uiState.value.externalRatings.tmdb)
-        assertNull(viewModel.uiState.value.externalRatings.awards)
+        assertEquals(7.0f, viewModel.uiState.value.late.externalRatings.tmdb)
+        assertNull(viewModel.uiState.value.late.externalRatings.awards)
         assertEquals(0, ratingsApi.omdbCalls)
     }
 
@@ -1209,8 +1209,8 @@ class DetailViewModelEnrichmentsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("oa3"))
         advanceUntilIdle()
 
-        assertEquals(7.0f, viewModel.uiState.value.externalRatings.tmdb)
-        assertNull(viewModel.uiState.value.externalRatings.awards)
+        assertEquals(7.0f, viewModel.uiState.value.late.externalRatings.tmdb)
+        assertNull(viewModel.uiState.value.late.externalRatings.awards)
         assertEquals(0, ratingsApi.omdbCalls)
     }
 

@@ -469,6 +469,8 @@ class DetailViewModel internal constructor(
         publishedState = { uiState.value },
         playlistEntriesReader = playlistEntriesReader,
         offlinePlaylistEntries = offlinePlaylistEntries,
+        playlistRepository = playlistRepository,
+        emitMessage = { _messages.tryEmit(it) },
         libraryStore = stores.libraryStore,
     )
 
@@ -831,11 +833,11 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
             is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.tracks, event.startIndex)
-            is DetailUiEvent.MovePlaylistEntry -> movePlaylistEntry(event.entry, event.newIndex)
-            is DetailUiEvent.RemovePlaylistEntry -> removePlaylistEntry(event.entry)
-            is DetailUiEvent.RestorePlaylistEntry -> restorePlaylistEntry(event.itemId)
-            is DetailUiEvent.RenamePlaylist -> renamePlaylist(event.name, event.overview)
-            is DetailUiEvent.DeletePlaylist -> deletePlaylist()
+            is DetailUiEvent.MovePlaylistEntry -> loader.movePlaylistEntry(event.selection, event.newIndex)
+            is DetailUiEvent.RemovePlaylistEntry -> loader.removePlaylistEntry(event.selection)
+            is DetailUiEvent.RestorePlaylistEntry -> loader.restorePlaylistEntry(event.itemId)
+            is DetailUiEvent.RenamePlaylist -> loader.renamePlaylist(event.name, event.overview)
+            is DetailUiEvent.DeletePlaylist -> loader.deletePlaylist()
             is DetailUiEvent.HideFranchiseRow -> hideFranchiseRow(event.collectionId)
             is DetailUiEvent.SetSeriesNotifications -> setSeriesNotifications(event.enabled)
             is DetailUiEvent.OpenIssueReport -> seerrTitleIssuesHolder?.openModal()
@@ -1284,14 +1286,16 @@ class DetailViewModel internal constructor(
                 detail = currentDetail?.let { detail ->
                     if (isCurrentDetail) detail.copy(item = patch(detail.item)) else detail
                 },
-                relatedItems = state.relatedItems.patchedWhereContained(),
-                collectionItems = state.collectionItems.patchedWhereContained(),
+                late = state.late.copy(
+                    relatedItems = state.late.relatedItems.patchedWhereContained(),
+                    collectionItems = state.late.collectionItems.patchedWhereContained(),
+                ),
                 playlistState = if (state.playlistState.entries.any { it.item.id == itemId }) {
-                    state.playlistState.copy(
-                        entries = state.playlistState.entries.map { entry ->
+                    state.playlistState.patchEntries { entries ->
+                        entries.map { entry ->
                             if (entry.item.id == itemId) entry.copy(item = patch(entry.item)) else entry
-                        },
-                    )
+                        }
+                    }
                 } else {
                     state.playlistState
                 },
@@ -1664,135 +1668,6 @@ class DetailViewModel internal constructor(
                 startIndex = startIndex.coerceIn(0, tracks.lastIndex),
                 albumFallback = playlistName,
             )
-        }
-    }
-
-    private fun movePlaylistEntry(entry: PlaylistEntry, newIndex: Int) {
-        val repo = playlistRepository ?: return
-        val entryId = entry.playlistItemId ?: return
-        val playlistId = loader.state.value.detail?.item?.id ?: return
-        val current = loader.state.value.playlistState.entries
-        val fromIndex = current.indexOfFirst { it.playlistItemId == entryId }
-        if (fromIndex == -1 || fromIndex == newIndex) return
-        val boundedIndex = newIndex.coerceIn(0, current.lastIndex)
-        val reordered = current.toMutableList().apply {
-            val moved = removeAt(fromIndex)
-            add(boundedIndex, moved)
-        }
-        // A sweep in flight read its pages against the old rows: this write
-        // supersedes it, and the move owes a re-sweep once its request lands.
-        val supersededSweep = loader.state.value.playlistState.phase is PlaylistEntriesPhase.Loading
-        loader.update {
-            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true).supersedeSweep())
-        }
-        launch {
-            repo.movePlaylistItem(playlistId, entryId, boundedIndex)
-                .onFailure { error ->
-                    val fallback = strings.get(Res.string.detail_playlist_reorder_failed)
-                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
-                    loader.reloadPlaylistEntries()
-                }
-                .onSuccess { if (supersededSweep) loader.reloadPlaylistEntries() }
-            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
-        }
-    }
-
-    private fun removePlaylistEntry(entry: PlaylistEntry) {
-        val repo = playlistRepository ?: return
-        val entryId = entry.playlistItemId ?: return
-        val playlistId = loader.state.value.detail?.item?.id ?: return
-        val current = loader.state.value.playlistState
-        val updatedEntries = current.entries.filterNot { it.playlistItemId == entryId }
-        val updatedTotal = (current.totalCount - 1).coerceAtLeast(updatedEntries.size)
-        // A sweep in flight read its pages against the old rows: this write
-        // supersedes it, and the remove owes a re-sweep once its request lands.
-        val supersededSweep = current.phase is PlaylistEntriesPhase.Loading
-        loader.update {
-            it.copy(
-                playlistState = it.playlistState.copy(
-                    entries = updatedEntries,
-                    totalCount = updatedTotal,
-                    isMutating = true,
-                ).supersedeSweep(),
-            )
-        }
-        launch {
-            repo.removeItemsFromPlaylist(playlistId, listOf(entryId))
-                .onSuccess {
-                    _messages.tryEmit(
-                        DetailMessage.PlaylistItemRemoved(
-                            text = strings.get(Res.string.detail_playlist_removed, entry.item.name),
-                            undoLabel = strings.get(Res.string.detail_playlist_undo),
-                            itemId = entry.item.id,
-                        ),
-                    )
-                    if (supersededSweep) loader.reloadPlaylistEntries()
-                }
-                .onFailure { error ->
-                    val fallback = strings.get(Res.string.detail_playlist_remove_failed)
-                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
-                    loader.reloadPlaylistEntries()
-                }
-            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
-        }
-    }
-
-    private fun restorePlaylistEntry(itemId: String) {
-        val repo = playlistRepository ?: return
-        val playlistId = loader.state.value.detail?.item?.id ?: return
-        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
-        launch {
-            repo.addItemsToPlaylist(playlistId, listOf(itemId))
-                .onSuccess { loader.reloadPlaylistEntries() }
-                .onFailure { error ->
-                    val fallback = strings.get(Res.string.detail_playlist_restore_failed)
-                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
-                }
-            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
-        }
-    }
-
-    private fun renamePlaylist(name: String, overview: String) {
-        val repo = playlistRepository ?: return
-        val trimmedName = name.trim()
-        if (trimmedName.isEmpty()) return
-        val trimmedOverview = overview.trim().ifBlank { null }
-        val detail = loader.state.value.detail ?: return
-        val playlistId = detail.item.id
-        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
-        launch {
-            repo.updatePlaylist(playlistId, name = trimmedName, overview = trimmedOverview)
-                .onSuccess {
-                    loader.update { state ->
-                        val cur = state.detail ?: return@update state
-                        if (cur.item.id != playlistId) return@update state
-                        state.copy(
-                            detail = cur.copy(
-                                item = cur.item.copy(name = trimmedName, overview = trimmedOverview),
-                            ),
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    val fallback = strings.get(Res.string.detail_playlist_rename_failed)
-                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
-                }
-            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
-        }
-    }
-
-    private fun deletePlaylist() {
-        val repo = playlistRepository ?: return
-        val playlistId = loader.state.value.detail?.item?.id ?: return
-        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
-        launch {
-            repo.deletePlaylist(playlistId)
-                .onSuccess { _messages.tryEmit(DetailMessage.PlaylistDeleted) }
-                .onFailure { error ->
-                    val fallback = strings.get(Res.string.detail_playlist_delete_failed)
-                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
-                }
-            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
         }
     }
 

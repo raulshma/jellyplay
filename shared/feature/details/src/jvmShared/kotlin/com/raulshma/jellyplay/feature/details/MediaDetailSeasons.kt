@@ -386,7 +386,7 @@ internal fun rememberDetailSeasonsBand(
     val selectedSeasonIndex = rememberSeasonSelectedIndex(
         selection = selection,
         seasons = presentation.seasons,
-        smartPlayTarget = state.core.smartPlayTarget,
+        smartPlayTarget = state.core.late.smartPlayTarget,
         currentSeasonId = presentation.currentSeasonId,
         persistedSeasonId = persistedSeasonId,
         onSeasonSelected = sectionCallbacks.onSeasonSelected,
@@ -422,8 +422,8 @@ internal fun rememberDetailSeasonsBand(
         selection = selection,
         sectionCallbacks = sectionCallbacks,
         urls = callbacks.artwork.urls,
-        animeMarkers = state.core.animeMarkers,
-        seasonRatings = state.core.seasonRatings,
+        animeMarkers = state.core.late.animeMarkers,
+        seasonRatings = state.core.late.seasonRatings,
         fetchedSeasonIds = state.core.fetchedSeasonIds,
     )
 }

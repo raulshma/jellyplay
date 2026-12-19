@@ -88,11 +88,25 @@ class CardArtwork(
 
     val onDisplayedUrlChanged: (String?) -> Unit = { displayedUrl = it }
 
-    fun handOff(
+    val isShared: Boolean get() = key != null
+
+    /** Records or clears this card's handoff, then forwards the tap exactly once. */
+    fun onClick(
         size: CoilSize,
         item: MediaItem? = null,
         target: SharedArtworkHandoff.Target = SharedArtworkHandoff.Target.POSTER,
         matchesBackdrop: Boolean = false,
+        click: () -> Unit,
+    ) {
+        handOff(size, item, target, matchesBackdrop)
+        click()
+    }
+
+    private fun handOff(
+        size: CoilSize,
+        item: MediaItem?,
+        target: SharedArtworkHandoff.Target,
+        matchesBackdrop: Boolean,
     ) {
         val url = displayedUrl
         if (key == null || url.isNullOrBlank()) {
@@ -126,10 +140,13 @@ fun rememberCardArtwork(
     key: String?,
     url: String,
     fallbackUrls: List<String> = emptyList(),
-): CardArtwork = remember(itemId, key, url, fallbackUrls) {
-    val previous = if (key == null) null else SharedArtworkHandoff.peek(itemId)
-    val returningUrl = previous?.takeIf {
-        it.sharedElementKey == key && (it.url == url || it.url in fallbackUrls)
-    }?.url
-    CardArtwork(itemId, key, url, returningUrl)
+): CardArtwork {
+    val eligibleKey = key?.takeIf { artworkTransitionsEnabled() }
+    return remember(itemId, eligibleKey, url, fallbackUrls) {
+        val previous = if (eligibleKey == null) null else SharedArtworkHandoff.peek(itemId)
+        val returningUrl = previous?.takeIf {
+            it.sharedElementKey == eligibleKey && (it.url == url || it.url in fallbackUrls)
+        }?.url
+        CardArtwork(itemId, eligibleKey, url, returningUrl)
+    }
 }

@@ -78,8 +78,7 @@ fun HeartShapeArtistCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize, artist)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize, artist) { onClick() }
                 }
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -203,8 +203,8 @@ fun MediaDetailScreen(
         viewModel.uiState.filter { it.detail == null || it.detail.item.id == routeItemId }
     }
     val uiState by remember(routeState) {
-        routeState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(remember(initial) { initial.withoutLateEnrichments() })
+        routeState.map { it.copy(late = DetailLateEnrichments()) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(remember(initial) { initial.copy(late = DetailLateEnrichments()) })
 
     // Import pickup: an arrival naming this title's successor
     // redirects the open detail in place.
@@ -736,10 +736,9 @@ fun MediaDetailScreen(
                                     remoteSubtitleIndex = viewModel.selectedSubtitleIndex,
                                     audioStreamIndex = viewModel.selectedAudioIndex,
                                     // Read live off the VM's flow: the root
-                                    // collects the base projection, whose
-                                    // trailer leaf is pinned empty — the merged
-                                    // list is a late enrichment.
-                                    trailers = viewModel.uiState.value.trailers,
+                                    // projects late leaves to defaults, so the
+                                    // merged trailer list is not collected here.
+                                    trailers = viewModel.uiState.value.late.trailers,
                                     // The loaded detail item IS the route id; fall
                                     // back to the raw getter for the pre-load window.
                                     currentItemPosterUrl = uiState.detail?.item
@@ -1127,24 +1126,24 @@ fun MediaDetailScreen(
                     PlaylistCallbacks(
                         onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
                         onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
-                        onMoveUp = { entry ->
-                            val idx = viewModel.uiState.value.playlistState.entries
-                                .indexOfFirst { it.playlistItemId == entry.playlistItemId }
-                            if (idx > 0) viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx - 1))
+                        onMoveUp = { selection ->
+                            viewModel.onEvent(
+                                DetailUiEvent.MovePlaylistEntry(selection, selection.index - 1),
+                            )
                         },
-                        onMoveDown = { entry ->
-                            val entries = viewModel.uiState.value.playlistState.entries
-                            val idx = entries.indexOfFirst { it.playlistItemId == entry.playlistItemId }
-                            if (idx != -1 && idx < entries.lastIndex) {
-                                viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx + 1))
-                            }
+                        onMoveDown = { selection ->
+                            viewModel.onEvent(
+                                DetailUiEvent.MovePlaylistEntry(selection, selection.index + 1),
+                            )
                         },
-                        // The drag handle's persist: the row lands at the index it
-                        // was dropped on in the list it was dragged in.
-                        onMoveEntry = { entry, newIndex ->
-                            viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, newIndex))
+                        // The drag handle's persist: the selected occurrence lands at
+                        // the index it was dropped on in the list it was dragged in.
+                        onMoveEntry = { selection, newIndex ->
+                            viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(selection, newIndex))
                         },
-                        onRemoveEntry = { entry -> viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entry)) },
+                        onRemoveEntry = { selection ->
+                            viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(selection))
+                        },
                         // One entry on its own: a plain item download (never the
                         // offline copy), and the confirm for one entry's delete.
                         onDownloadEntry = { entry ->
@@ -1224,10 +1223,10 @@ fun MediaDetailScreen(
                         // KDoc): the scroll body collects it for the merged
                         // admission/render view and the backdrop host
                         // leaf-collects its two late reads — never this root.
-                        LocalInitialDetailEnrichments provides remember(initial) { initial.lateEnrichments() },
+                        LocalInitialDetailEnrichments provides remember(initial) { initial.late },
                         LocalDetailLateEnrichments provides remember(routeState) {
                             routeState
-                                .map { it.lateEnrichments() }
+                                .map { it.late }
                                 .distinctUntilChanged()
                         },
                     ) {

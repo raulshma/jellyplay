@@ -33,9 +33,9 @@ class MusicCardArtwork(
     /** True while this card registered a shared-element key (a tap can hand off). */
     val isShared: Boolean,
 ) {
-    /** Taps hand the displayed URL + decode size to the destination placeholder. */
-    fun handOff(size: Size, item: MediaItem? = null) {
-        artwork.handOff(size, item, target = SharedArtworkHandoff.Target.CROSSFADE_POSTER)
+    /** Records or clears the handoff, then forwards the tap exactly once. */
+    fun onClick(size: Size, item: MediaItem? = null, click: () -> Unit) {
+        artwork.onClick(size, item, target = SharedArtworkHandoff.Target.CROSSFADE_POSTER) { click() }
     }
 }
 

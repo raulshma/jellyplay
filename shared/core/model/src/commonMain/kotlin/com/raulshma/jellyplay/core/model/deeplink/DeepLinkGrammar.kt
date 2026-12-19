@@ -198,10 +198,39 @@ object DeepLinkGrammar {
     fun canonicalItemId(id: String): String = normalizeItemIdGuid(id)?.lowercase() ?: id
 
     /**
-     * Parses a custom-scheme link from its already-extracted parts. [host]
-     * and [pathSegments] mirror android.net.Uri's host/pathSegments (and any
-     * non-Android equivalent); [queryParameters] maps decoded query names to
-     * decoded values. Returns null for unknown hosts and malformed payloads.
+     * Parses a custom-scheme link from its encoded path and query. Raw path
+     * segments and query pairs are split before UTF-8 decoding, so an encoded
+     * slash (`%2F`) stays inside its segment and a literal `+` stays literal.
+     * Malformed escapes or invalid UTF-8 reject the link without throwing.
+     */
+    fun parseEncodedCustom(
+        host: String?,
+        encodedPath: String?,
+        encodedQuery: String?,
+    ): DeepLinkTarget? {
+        val pathSegments = decodePathSegments(encodedPath) ?: return null
+        val queryParameters = decodeQueryParameters(encodedQuery) ?: return null
+        return parseCustom(host, pathSegments, queryParameters)
+    }
+
+    /**
+     * Parses an https-mirror link from its encoded path and query (the caller
+     * still verifies the host is [HOST_WEB]). Uses the same single-decode
+     * path/query rules as [parseEncodedCustom].
+     */
+    fun parseEncodedWeb(
+        encodedPath: String?,
+        encodedQuery: String?,
+    ): DeepLinkTarget? {
+        val pathSegments = decodePathSegments(encodedPath) ?: return null
+        val queryParameters = decodeQueryParameters(encodedQuery) ?: return null
+        return parseWeb(pathSegments, queryParameters)
+    }
+
+    /**
+     * Parses a custom-scheme link from its already-decoded parts: [host],
+     * [pathSegments] and decoded [queryParameters]. Production callers hand
+     * raw encoded parts to [parseEncodedCustom] instead.
      */
     fun parseCustom(
         host: String?,
@@ -328,6 +357,63 @@ object DeepLinkGrammar {
             }
         }
         return 0L
+    }
+
+    private fun decodePathSegments(encodedPath: String?): List<String>? {
+        if (encodedPath.isNullOrEmpty()) return emptyList()
+        val segments = ArrayList<String>()
+        for (rawSegment in encodedPath.split('/')) {
+            if (rawSegment.isEmpty()) continue
+            segments += decodePercentComponent(rawSegment) ?: return null
+        }
+        return segments
+    }
+
+    private fun decodeQueryParameters(encodedQuery: String?): Map<String, String>? {
+        if (encodedQuery.isNullOrEmpty()) return emptyMap()
+        val parameters = LinkedHashMap<String, String>()
+        for (pair in encodedQuery.split('&')) {
+            if (pair.isEmpty()) continue
+            val separator = pair.indexOf('=')
+            val rawName = if (separator >= 0) pair.substring(0, separator) else pair
+            if (rawName.isEmpty()) continue
+            val rawValue = if (separator >= 0) pair.substring(separator + 1) else ""
+            val name = decodePercentComponent(rawName) ?: return null
+            val value = decodePercentComponent(rawValue) ?: return null
+            if (name !in parameters) parameters[name] = value
+        }
+        return parameters
+    }
+
+    private fun decodePercentComponent(raw: String): String? {
+        if ('%' !in raw) return raw
+        val bytes = ArrayList<Byte>(raw.length)
+        var index = 0
+        while (index < raw.length) {
+            if (raw[index] == '%') {
+                if (index + 2 >= raw.length) return null
+                val high = hexDigit(raw[index + 1]) ?: return null
+                val low = hexDigit(raw[index + 2]) ?: return null
+                bytes += ((high shl 4) or low).toByte()
+                index += 3
+            } else {
+                val start = index
+                while (index < raw.length && raw[index] != '%') index++
+                for (byte in raw.substring(start, index).encodeToByteArray()) bytes += byte
+            }
+        }
+        return try {
+            bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun hexDigit(char: Char): Int? = when (char) {
+        in '0'..'9' -> char - '0'
+        in 'a'..'f' -> char - 'a' + 10
+        in 'A'..'F' -> char - 'A' + 10
+        else -> null
     }
 
     /** RFC 3986 percent-encoding for UTF-8 query components (no java.net dependency). */

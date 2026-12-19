@@ -154,7 +154,7 @@ internal object SimilarItemsEnrichmentModule {
                 .onSuccess { items ->
                     if (!host.isCurrent(inputs.itemId)) return@onSuccess
                     host.updateState {
-                        it.copy(relatedItems = items.filter { related -> related.id != inputs.itemId })
+                        it.copy(late = it.late.copy(relatedItems = items.filter { related -> related.id != inputs.itemId }))
                     }
                 }
         },
@@ -183,8 +183,10 @@ internal object MediaSegmentsEnrichmentModule {
                 val availability = segments.toAvailability()
                 host.updateState {
                     it.copy(
-                        hasIntroSegment = availability.hasIntro,
-                        hasCreditSegment = availability.hasCredits,
+                        late = it.late.copy(
+                            hasIntroSegment = availability.hasIntro,
+                            hasCreditSegment = availability.hasCredits,
+                        ),
                     )
                 }
             }
@@ -239,7 +241,7 @@ internal object LocalRelatedItemsEnrichmentModule {
             )
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
-                it.copy(localRelatedItems = related.filter { r -> r.id != inputs.itemId })
+                it.copy(late = it.late.copy(localRelatedItems = related.filter { r -> r.id != inputs.itemId }))
             }
         },
     )
@@ -329,8 +331,10 @@ internal object ExternalRatingsEnrichmentModule {
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
                 it.copy(
-                    externalRatings = resolved.copy(awards = awards),
-                    externalRatingsSuppressedByPlugin = pluginRatingsLive,
+                    late = it.late.copy(
+                        externalRatings = resolved.copy(awards = awards),
+                        externalRatingsSuppressedByPlugin = pluginRatingsLive,
+                    ),
                 )
             }
         },
@@ -374,12 +378,14 @@ internal object PluginSimilarItemsEnrichmentModule {
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
                 it.copy(
-                    pluginSimilarItems = hydrated
-                        .filter { item -> item.id != inputs.itemId }
-                        .distinctBy { item -> item.id },
-                    // The probe ran synchronously inside pluginFeature above, so
-                    // the capabilities payload is fresh for this read.
-                    pluginSimilarSuppressesStock = plugin.serverSimilarPipeline(),
+                    late = it.late.copy(
+                        pluginSimilarItems = hydrated
+                            .filter { item -> item.id != inputs.itemId }
+                            .distinctBy { item -> item.id },
+                        // The probe ran synchronously inside pluginFeature above, so
+                        // the capabilities payload is fresh for this read.
+                        pluginSimilarSuppressesStock = plugin.serverSimilarPipeline(),
+                    ),
                 )
             }
         },
@@ -408,7 +414,7 @@ internal object PluginAnimeMarkersEnrichmentModule {
             val providerSeriesId = resolveProviderSeriesId(inputs.detail) ?: return@DetailEnrichment
             val markers = plugin.animeMarkers(seriesId, providerSeriesId) ?: return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(animeMarkers = animeBadges(markers)) }
+            host.updateState { it.copy(late = it.late.copy(animeMarkers = animeBadges(markers))) }
         },
     )
 }
@@ -442,7 +448,7 @@ internal object PluginSeasonRatingsEnrichmentModule {
             // Seasons still unscored on this field's last emission (the
             // merge source) — numberless seasons never fetch (the serial
             // loop's `?: continue`).
-            val alreadyScored = host.currentState().seasonRatings.keys
+            val alreadyScored = host.currentState().late.seasonRatings.keys
             val seasonsToFetch = inputs.snapshot.seasons.mapNotNull { season ->
                 val seasonNumber = season.indexNumber ?: return@mapNotNull null
                 if (season.id in alreadyScored) return@mapNotNull null
@@ -459,7 +465,7 @@ internal object PluginSeasonRatingsEnrichmentModule {
                 .toMap()
             if (fetchedRatingsBySeasonId.isEmpty()) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(seasonRatings = it.seasonRatings + fetchedRatingsBySeasonId) }
+            host.updateState { it.copy(late = it.late.copy(seasonRatings = it.late.seasonRatings + fetchedRatingsBySeasonId)) }
         },
     )
 }
@@ -467,7 +473,7 @@ internal object PluginSeasonRatingsEnrichmentModule {
 /**
  * The merged trailer list's local leg — the server-hosted trailers (the
  * parental-filtered getLocalTrailers wrapper) merged with the TMDB/Seerr
- * videos into `state.trailers`, ordered by the `preferLocalTrailers` pref.
+ * videos into `state.late.trailers`, ordered by the `preferLocalTrailers` pref.
  * The remote leg re-merges on its own landing (foldCompanionLanding's Videos
  * case — the seerrDiscovery enrichment fetches it independently and later),
  * so whichever source resolves first already leaves a correct list. A failed
@@ -487,9 +493,8 @@ internal object TrailersEnrichmentModule {
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
                 it.copy(
-                    trailers = mergeTrailerEntries(
+                    late = it.late.withLocalTrailers(
                         localTrailers = local,
-                        remoteVideos = it.relatedVideos,
                         preferLocalTrailers = host.detailPreferences().preferLocalTrailers,
                     ),
                 )
@@ -520,7 +525,7 @@ internal object ThemeVideoEnrichmentModule {
             val streamUrl = media.streamUrl(itemId = clip.id, mediaSourceId = clip.id)
             if (streamUrl.isBlank()) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(themeVideoStreamUrl = streamUrl) }
+            host.updateState { it.copy(late = it.late.copy(themeVideoStreamUrl = streamUrl)) }
         },
     )
 }
@@ -542,7 +547,7 @@ internal object MovieReleaseDatesEnrichmentModule {
             val dates = ratings.tmdbMovieReleaseDates(tmdbId) ?: return@DetailEnrichment
             if (!dates.hasAny) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(releaseDates = dates) }
+            host.updateState { it.copy(late = it.late.copy(releaseDates = dates)) }
         },
     )
 }
@@ -571,8 +576,10 @@ internal object DtddEnrichmentModule {
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
                 it.copy(
-                    contentWarnings = warnings,
-                    dtddTrackedTriggers = ratings.dtddTrackedTriggers(),
+                    late = it.late.copy(
+                        contentWarnings = warnings,
+                        dtddTrackedTriggers = ratings.dtddTrackedTriggers(),
+                    ),
                 )
             }
         },
@@ -604,8 +611,10 @@ internal object WikidataEnrichmentModule {
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState {
                 it.copy(
-                    wikidataAwards = awards,
-                    awardRibbons = ribbons,
+                    late = it.late.copy(
+                        wikidataAwards = awards,
+                        awardRibbons = ribbons,
+                    ),
                 )
             }
         },

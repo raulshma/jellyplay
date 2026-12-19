@@ -83,8 +83,7 @@ fun AlbumCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize) { onClick() }
                 },
             )
             .padding(4.dp),

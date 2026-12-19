@@ -205,7 +205,7 @@ class DetailSectionEnrichmentArmsTest {
 
         enrichment.run(armInputs)
 
-        val rows = host.written?.franchiseCollections
+        val rows = host.written?.late?.franchiseCollections
         assertEquals(listOf("box1", "box2"), rows?.map { it.id })
         // Members keep the server-default order and never contain the loaded
         // item itself.
@@ -228,7 +228,7 @@ class DetailSectionEnrichmentArmsTest {
         MoreInCollectionSectionModule.enrichments(host, host, host).single().run(inputs(item("m2", MediaType.MOVIE)))
 
         // Two ancestors taken (the cap), the empty first row dropped.
-        assertEquals(listOf("box2"), host.written?.franchiseCollections?.map { it.id })
+        assertEquals(listOf("box2"), host.written?.late?.franchiseCollections?.map { it.id })
     }
 
     @Test
@@ -241,7 +241,7 @@ class DetailSectionEnrichmentArmsTest {
 
         // Silent absence: the failure never surfaces and the members read
         // never starts.
-        assertTrue(host.written?.franchiseCollections?.isEmpty() ?: true)
+        assertTrue(host.written?.late?.franchiseCollections?.isEmpty() ?: true)
         assertTrue(host.collectionCalls.isEmpty())
     }
 
@@ -254,7 +254,7 @@ class DetailSectionEnrichmentArmsTest {
         MoreInCollectionSectionModule.enrichments(host, host, host).single().run(armInputs)
 
         assertTrue(host.boxSetCalls.isEmpty())
-        assertTrue(host.written?.franchiseCollections?.isEmpty() ?: true)
+        assertTrue(host.written?.late?.franchiseCollections?.isEmpty() ?: true)
     }
 
     @Test
@@ -293,7 +293,7 @@ class DetailSectionEnrichmentArmsTest {
 
         // The strip keyed on the SERIES id (parentId = s1, the loaded item).
         assertEquals(listOf("s1"), host.upcomingCalls)
-        assertEquals(listOf("up1"), host.written?.upcomingEpisodes?.map { it.id })
+        assertEquals(listOf("up1"), host.written?.late?.upcomingEpisodes?.map { it.id })
     }
 
     @Test
@@ -320,7 +320,7 @@ class DetailSectionEnrichmentArmsTest {
         val failing = FakeHost(upcomingResult = Result.failure(RuntimeException("server down")))
         UpcomingEpisodesSectionModule.enrichments(failing, failing).single().run(inputs(item("s3", MediaType.SERIES)))
         assertEquals(listOf("s3"), failing.upcomingCalls)
-        assertTrue(failing.written?.upcomingEpisodes?.isEmpty() ?: true)
+        assertTrue(failing.written?.late?.upcomingEpisodes?.isEmpty() ?: true)
     }
 
     // ── the collectionItems arm (moved from DetailViewModelEnrichmentsTest) ─
@@ -340,7 +340,7 @@ class DetailSectionEnrichmentArmsTest {
         enrichment.run(armInputs)
 
         assertEquals(listOf("c1"), host.collectionCalls)
-        assertEquals(listOf("ci1"), host.written?.collectionItems?.map { it.id })
+        assertEquals(listOf("ci1"), host.written?.late?.collectionItems?.map { it.id })
     }
 
     @Test
@@ -392,7 +392,7 @@ class DetailSectionEnrichmentArmsTest {
 
         enrichment.run(armInputs)
 
-        assertEquals(listOf(extra), host.written?.specialFeatures)
+        assertEquals(listOf(extra), host.written?.late?.specialFeatures)
 
         // A discovery-capped snapshot never starts the fetch.
         val cold = FakeHost()
@@ -450,7 +450,7 @@ class DetailSectionEnrichmentArmsTest {
         // No extras fetched → silent absence (the silent-absence contract).
         assertFalse(SpecialFeaturesSectionModule.isAdmitted(remote, detailOf(movie)))
         // Extras fetched → admitted at its slot.
-        val hydrated = admissionState(movie) { copy(specialFeatures = listOf(item("sf1", MediaType.MOVIE))) }
+        val hydrated = admissionState(movie) { copy(late = late.copy(specialFeatures = listOf(item("sf1", MediaType.MOVIE)))) }
         assertTrue(SpecialFeaturesSectionModule.isAdmitted(hydrated, detailOf(movie)))
         assertEquals(13, DetailSectionKind.SPECIAL_FEATURES.delayIndex)
         // A discovery-capped snapshot never admits, content or not.
@@ -468,13 +468,13 @@ class DetailSectionEnrichmentArmsTest {
         // No strip content (the enrichment's silent absence) → no slot.
         assertFalse(UpcomingEpisodesSectionModule.isAdmitted(admissionState(series), detailOf(series)))
         // Content + pref on → admitted at the shared slot 6.
-        val withStrip = admissionState(series) { copy(upcomingEpisodes = strip) }
+        val withStrip = admissionState(series) { copy(late = late.copy(upcomingEpisodes = strip)) }
         assertTrue(UpcomingEpisodesSectionModule.isAdmitted(withStrip, detailOf(series)))
         assertEquals(6, DetailSectionKind.UPCOMING_EPISODES.delayIndex)
         // Preference off → no slot even with content.
         assertFalse(
             UpcomingEpisodesSectionModule.isAdmitted(
-                admissionState(series, preferences = DetailPreferences(showUpcomingStrip = false)) { copy(upcomingEpisodes = strip) },
+                admissionState(series, preferences = DetailPreferences(showUpcomingStrip = false)) { copy(late = late.copy(upcomingEpisodes = strip)) },
                 detailOf(series),
             ),
         )
@@ -484,7 +484,7 @@ class DetailSectionEnrichmentArmsTest {
         val movie = item("m1", MediaType.MOVIE)
         assertTrue(
             UpcomingEpisodesSectionModule.isAdmitted(
-                admissionState(movie) { copy(upcomingEpisodes = strip) },
+                admissionState(movie) { copy(late = late.copy(upcomingEpisodes = strip)) },
                 detailOf(movie),
             ),
         )
@@ -495,11 +495,13 @@ class DetailSectionEnrichmentArmsTest {
         // tree, all in the shared stagger band 6.
         val loadedSeries = admissionState(series) {
             copy(
-                upcomingEpisodes = strip,
-                smartPlayTarget = DetailUiState.SmartPlayTarget(
-                    episode = item("next1", MediaType.EPISODE, seriesId = "s1"),
-                    label = "Next up",
-                    startPositionTicks = 0L,
+                late = late.copy(
+                    upcomingEpisodes = strip,
+                    smartPlayTarget = DetailUiState.SmartPlayTarget(
+                        episode = item("next1", MediaType.EPISODE, seriesId = "s1"),
+                        label = "Next up",
+                        startPositionTicks = 0L,
+                    ),
                 ),
             )
         }
@@ -525,13 +527,13 @@ class DetailSectionEnrichmentArmsTest {
         // No rows → no slot (the silent-absence contract).
         assertFalse(MoreInCollectionSectionModule.isAdmitted(admissionState(movie), detailOf(movie)))
         // Rows + pref on → admitted at the shared slot 10.
-        val withRows = admissionState(movie) { copy(franchiseCollections = rows) }
+        val withRows = admissionState(movie) { copy(late = late.copy(franchiseCollections = rows)) }
         assertTrue(MoreInCollectionSectionModule.isAdmitted(withRows, detailOf(movie)))
         assertEquals(10, DetailSectionKind.MORE_IN_COLLECTION.delayIndex)
         // Preference off → no slot even with rows.
         assertFalse(
             MoreInCollectionSectionModule.isAdmitted(
-                admissionState(movie, preferences = DetailPreferences(showMoreInCollection = false)) { copy(franchiseCollections = rows) },
+                admissionState(movie, preferences = DetailPreferences(showMoreInCollection = false)) { copy(late = late.copy(franchiseCollections = rows)) },
                 detailOf(movie),
             ),
         )
@@ -545,9 +547,11 @@ class DetailSectionEnrichmentArmsTest {
             core = DetailUiState(
                 detail = detail,
                 origin = DetailOrigin.REMOTE,
-                franchiseCollections = listOf(
-                    DetailUiState.FranchiseCollection(id = "box1", name = "Franchise", members = listOf(item)),
-                    DetailUiState.FranchiseCollection(id = "box2", name = "Shared universe", members = listOf(item)),
+                late = DetailLateEnrichments(
+                    franchiseCollections = listOf(
+                        DetailUiState.FranchiseCollection(id = "box1", name = "Franchise", members = listOf(item)),
+                        DetailUiState.FranchiseCollection(id = "box2", name = "Shared universe", members = listOf(item)),
+                    ),
                 ),
                 hiddenFranchiseCollections = hidden,
             ),

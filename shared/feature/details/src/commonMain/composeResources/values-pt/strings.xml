@@ -115,6 +115,7 @@
     <string name="detail_playlist_offline">Conecte-se ao servidor para ver os itens da lista de reprodução</string>
     <string name="detail_playlist_load_failed">Falha ao carregar os itens da lista de reprodução</string>
     <string name="detail_playlist_move_up">Mover para cima</string>
+    <string name="detail_playlist_entry_not_editable">Esta entrada não pode ser reordenada nem removida</string>
     <string name="detail_playlist_move_down">Mover para baixo</string>
     <string name="detail_playlist_remove">Remover da lista de reprodução</string>
     <string name="detail_playlist_removed">"%1$s" removido da lista de reprodução</string>

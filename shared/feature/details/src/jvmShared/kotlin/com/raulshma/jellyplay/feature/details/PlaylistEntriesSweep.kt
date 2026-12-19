@@ -73,19 +73,15 @@ internal suspend fun sweepPlaylistEntriesIntoState(
         write { it.copy(playlistState = change(it.playlistState)) }.playlistState
 
     val epoch = land { it.openSweep() }.sweepEpoch
+    var finalEntries: List<PlaylistEntry> = emptyList()
+    var finalTotal = 0
     val failure = sweepPlaylistEntries(read) { accumulated, total ->
+        finalEntries = accumulated
+        finalTotal = total
         isCurrent() &&
-            land {
-                it.landSweep(epoch) { s -> s.copy(entries = accumulated, totalCount = total) }
-            }.sweepEpoch == epoch
+            land { it.landSweepPage(epoch, accumulated, total) }.sweepEpoch == epoch
     }
     if (isCurrent()) {
-        land {
-            it.landSweep(epoch) { s ->
-                s.copy(
-                    phase = if (failure == null) PlaylistEntriesPhase.Loaded else PlaylistEntriesPhase.Failed(failure.message),
-                )
-            }
-        }
+        land { it.closeSweep(epoch, failure, finalEntries, finalTotal) }
     }
 }

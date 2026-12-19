@@ -115,6 +115,7 @@
     <string name="detail_playlist_offline">Connectez-vous au serveur pour afficher les éléments de la playlist</string>
     <string name="detail_playlist_load_failed">Échec du chargement des éléments de la playlist</string>
     <string name="detail_playlist_move_up">Monter</string>
+    <string name="detail_playlist_entry_not_editable">Cette entrée ne peut pas être réordonnée ni supprimée</string>
     <string name="detail_playlist_move_down">Descendre</string>
     <string name="detail_playlist_remove">Retirer de la playlist</string>
     <string name="detail_playlist_removed">"%1$s" retiré de la playlist</string>

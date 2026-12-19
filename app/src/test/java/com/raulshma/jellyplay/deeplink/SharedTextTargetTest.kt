@@ -74,6 +74,54 @@ class SharedTextTargetTest {
     }
 
     @Test
+    fun `jellyplay links use the shared encoded path and query decoding`() {
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.MediaDetail("a/b")),
+            parseSharedText("jellyplay://media/a%2Fb"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.MediaDetail("a%2Fb")),
+            parseSharedText("jellyplay://media/a%252Fb"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.MediaDetail("C++")),
+            parseSharedText("jellyplay://media/C++"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("one")),
+            parseSharedText("https://raulshma.github.io/jellyplay/search?q=one&q=two"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("C++")),
+            parseSharedText("https://raulshma.github.io/jellyplay/search?q=C++"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("dune part 2")),
+            parseSharedText("https://raulshma.github.io/jellyplay/search?q=dune%20part%202"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("a/b")),
+            parseSharedText("jellyplay://search?q=a%2Fb"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("a%2Fb")),
+            parseSharedText("jellyplay://search?q=a%252Fb"),
+        )
+    }
+
+    @Test
+    fun `malformed jellyplay escape does not throw and falls through to search`() {
+        assertEquals(
+            SharedTextTarget.Search("jellyplay://media/a%ZZ"),
+            parseSharedText("jellyplay://media/a%ZZ"),
+        )
+        assertEquals(
+            SharedTextTarget.Search("https://raulshma.github.io/jellyplay/search?q=%ZZ"),
+            parseSharedText("https://raulshma.github.io/jellyplay/search?q=%ZZ"),
+        )
+    }
+
+    @Test
     fun `external TMDB and configured Seerr URLs resolve to Target only when allowed`() {
         val config = ExternalUrlConfig(allowTmdb = true, seerrBaseUrls = listOf("https://seerr.example.com"))
         assertEquals(

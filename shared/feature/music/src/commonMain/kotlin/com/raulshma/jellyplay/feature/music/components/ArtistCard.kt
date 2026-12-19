@@ -120,8 +120,7 @@ fun ArtistCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize) { onClick() }
                 },
             )
             .padding(8.dp),

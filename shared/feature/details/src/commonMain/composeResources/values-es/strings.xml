@@ -115,6 +115,7 @@
     <string name="detail_playlist_offline">Conéctate al servidor para ver los elementos de la lista de reproducción</string>
     <string name="detail_playlist_load_failed">Error al cargar los elementos de la lista de reproducción</string>
     <string name="detail_playlist_move_up">Subir</string>
+    <string name="detail_playlist_entry_not_editable">Esta entrada no se puede reordenar ni quitar</string>
     <string name="detail_playlist_move_down">Bajar</string>
     <string name="detail_playlist_remove">Quitar de la lista de reproducción</string>
     <string name="detail_playlist_removed">Se quitó "%1$s" de la lista de reproducción</string>

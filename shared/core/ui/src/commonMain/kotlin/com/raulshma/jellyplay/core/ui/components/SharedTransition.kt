@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.sharedArtworkBoundsSpec
 import com.raulshma.jellyplay.core.designsystem.theme.sharedArtworkExitSpec
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
@@ -99,10 +100,10 @@ fun seerrPosterSharedElementKey(
     }
 }
 
-/** Suppression/data-saver gate for call sites that own their visibility scope. */
+/** Suppression, TV and data-saver gate for call sites that own their visibility scope. */
 @Composable
 fun artworkTransitionsAllowed(): Boolean =
-    !isMotionSuppressed() && !rememberImagesDataSaverActive()
+    !LocalTvMode.current && !isMotionSuppressed() && !rememberImagesDataSaverActive()
 
 @Composable
 fun artworkTransitionsEnabled(): Boolean =

@@ -145,7 +145,7 @@ internal fun externalRatingsStandaloneInHeader(
  * Whether the external-ratings chips merge into the PLUGIN ratings row's FlowRow (plugin
  * sources first, then TMDB/IMDb): the plugin row is present, the resolution
  * yielded chips, and the plugin dedupe does not stand them down. The dedupe is
- * the [DetailUiState.pluginSimilarSuppressesStock] mirror — the enrichment's
+ * the [DetailLateEnrichments.pluginSimilarSuppressesStock] mirror — the enrichment's
  * synchronous Ratings-feature probe ([externalSuppressedByPlugin]) suppresses
  * the external-ratings chips exactly when the plugin row actually has content, so a probe
  * that returned true against an empty plugin row never hides the strip.

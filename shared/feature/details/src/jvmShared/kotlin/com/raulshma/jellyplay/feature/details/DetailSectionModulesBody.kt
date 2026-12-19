@@ -79,7 +79,7 @@ internal object ActionRowSectionModule : DetailSectionModule {
  * The BOOK_READING_CARD section module: the reading-progress card that
  * occupies the media-info slot for BOOK items. Admitted for a BOOK with
  * book state present — the `mediaType == BOOK && hasBookState` fold row
- * verbatim (the hasBookState projection inlined: `state.core.book != null`).
+ * verbatim (the hasBookState projection inlined: `state.core.late.book != null`).
  */
 internal object BookReadingCardSectionModule : DetailSectionModule {
 
@@ -90,7 +90,7 @@ internal object BookReadingCardSectionModule : DetailSectionModule {
         detail: MediaDetail,
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
-    ): Boolean = detail.item.mediaType == MediaType.BOOK && state.core.book != null
+    ): Boolean = detail.item.mediaType == MediaType.BOOK && state.core.late.book != null
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
@@ -172,7 +172,7 @@ internal object OverviewSectionModule : DetailSectionModule {
  * The CHAPTERS_OR_TOC section module: the book Contents (TOC cache) or the
  * video chapter thumbnail row — first match wins. Admission is the
  * `(BOOK && hasBookToc) || (capabilities.chapters && hasChapters)` fold row
- * verbatim (the projections inlined: the book's TOC off `state.core.book`,
+ * verbatim (the projections inlined: the book's TOC off `state.core.late.book`,
  * the chapters off [detail]). The TOC branch deliberately does not read
  * `capabilities.chapters` — the local TOC cache is the authority for books.
  */
@@ -186,7 +186,7 @@ internal object ChaptersOrTocSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        (detail.item.mediaType == MediaType.BOOK && !state.core.book?.toc.isNullOrEmpty()) ||
+        (detail.item.mediaType == MediaType.BOOK && !state.core.late.book?.toc.isNullOrEmpty()) ||
             (state.core.capabilities.chapters && detail.chapters.isNotEmpty())
 
     @Composable
@@ -249,7 +249,7 @@ internal object UpNextSectionModule : DetailSectionModule {
         showMediaInfo: Boolean,
     ): Boolean =
         detail.item.mediaType == MediaType.SERIES &&
-            state.core.smartPlayTarget != null &&
+            state.core.late.smartPlayTarget != null &&
             state.preferences.showDetailUpNext
 
     @Composable

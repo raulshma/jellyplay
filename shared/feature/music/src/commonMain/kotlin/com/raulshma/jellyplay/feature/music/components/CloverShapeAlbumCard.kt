@@ -85,8 +85,7 @@ fun CloverShapeAlbumCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    sharedArtwork.handOff(decodeSize, album)
-                    onClick()
+                    sharedArtwork.onClick(decodeSize, album) { onClick() }
                 }
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

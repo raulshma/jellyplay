@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.data.repository.DetailLoadState
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
@@ -11,6 +12,7 @@ import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
+import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionFetches
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionLeg
@@ -52,9 +54,17 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_a
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_load_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_unavailable_offline
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_next_up_episode
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_removed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_reorder_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_restore_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_undo
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_play_episode
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_replay_episode
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_resume_episode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -161,6 +171,10 @@ internal class DetailLoadOrchestrator(
     private val playlistEntriesReader: PlaylistEntriesReader? = null,
     /** A downloaded playlist's saved entry list (null in unwired direct-construction tests). */
     private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
+    /** Playlist mutations (move/remove/restore/rename/delete); null in unwired direct-construction tests. */
+    private val playlistRepository: PlaylistRepository? = null,
+    /** One-shot message sink shared with the VM's snackbar flow. */
+    private val emitMessage: (DetailMessage) -> Unit = {},
     /** The library slice store (DTDD tracked triggers read; null in unwired tests). */
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
 ) {
@@ -205,6 +219,12 @@ internal class DetailLoadOrchestrator(
 
     /** In-flight retry / load-more / reload job for playlist entries. */
     private var playlistLoadJob: Job? = null
+
+    /** The one playlist write in flight; its completion settles busy state and any owed reread. */
+    private var playlistEditJob: Job? = null
+
+    /** Invalidates in-flight playlist edit completions on navigation/refresh and returning to the same item. */
+    private var playlistEditEpoch = 0L
 
     /**
      * The series whose provider catalogue the current screen consumes — the
@@ -294,6 +314,9 @@ internal class DetailLoadOrchestrator(
         // reduceLoaded once the provider resolves).
         session.value = DetailSession(itemId = itemId)
         playlistLoadJob?.cancel()
+        playlistEditEpoch++
+        playlistEditJob?.cancel()
+        playlistEditJob = null
         loadJob?.cancel()
         loadJob = scope.launch {
             // Single atomic reset: one emission replaces ~14 separate
@@ -535,7 +558,7 @@ internal class DetailLoadOrchestrator(
                 selectedAudioIndex = audioIndex,
                 // Smart-play is recomputed below; cleared first so a stale target
                 // from the previous item never survives a resolution change.
-                smartPlayTarget = null,
+                late = it.late.copy(smartPlayTarget = null),
                 loadState = DetailUiLoadState.Loaded,
             )
         }
@@ -911,9 +934,11 @@ internal class DetailLoadOrchestrator(
                 if (!loadGuard.isCurrent(itemId)) return
                 _state.update {
                     it.copy(
-                        book = (it.book ?: DetailUiState.BookDetailState(format = format)).copy(
-                            toc = toc,
-                            pageCount = pageCount,
+                        late = it.late.copy(
+                            book = (it.late.book ?: DetailUiState.BookDetailState(format = format)).copy(
+                                toc = toc,
+                                pageCount = pageCount,
+                            ),
                         ),
                     )
                 }
@@ -949,9 +974,11 @@ internal class DetailLoadOrchestrator(
                     if (!loadGuard.isCurrent(itemId)) return@collect
                     _state.update {
                         it.copy(
-                            book = (it.book ?: DetailUiState.BookDetailState(format = format)).copy(
-                                bookmarkCount = bookmarkCount,
-                                highlightCount = highlightCount,
+                            late = it.late.copy(
+                                book = (it.late.book ?: DetailUiState.BookDetailState(format = format)).copy(
+                                    bookmarkCount = bookmarkCount,
+                                    highlightCount = highlightCount,
+                                ),
                             ),
                         )
                     }
@@ -969,7 +996,7 @@ internal class DetailLoadOrchestrator(
             // A SEASON entry (#168) plays within that season only: the same
             // resolver over the entry season's slice of the series snapshot.
             MediaType.SEASON -> computeSeasonSmartPlayTarget(item)
-            else -> _state.update { it.copy(smartPlayTarget = null) }
+            else -> _state.update { it.copy(late = it.late.copy(smartPlayTarget = null)) }
         }
     }
 
@@ -982,7 +1009,7 @@ internal class DetailLoadOrchestrator(
                 SmartPlayResolver.resolveSeason(season.id, it, preferences.value.smartPlayPriority)
             }
             _state.update {
-                it.copy(smartPlayTarget = result?.toUiTarget())
+                it.copy(late = it.late.copy(smartPlayTarget = result?.toUiTarget()))
             }
         }
     }
@@ -992,16 +1019,16 @@ internal class DetailLoadOrchestrator(
             val state = _state.value
             val sorted = state.sortedEpisodes.takeIf { it.isNotEmpty() }
             if (sorted == null) {
-                _state.update { it.copy(smartPlayTarget = null) }
+                _state.update { it.copy(late = it.late.copy(smartPlayTarget = null)) }
                 return@launch
             }
             val result = SmartPlayResolver.resolveSeries(sorted, preferences.value.smartPlayPriority)
             if (result == null) {
-                _state.update { it.copy(smartPlayTarget = null) }
+                _state.update { it.copy(late = it.late.copy(smartPlayTarget = null)) }
                 return@launch
             }
             _state.update {
-                it.copy(smartPlayTarget = result.toUiTarget())
+                it.copy(late = it.late.copy(smartPlayTarget = result.toUiTarget()))
             }
         }
     }
@@ -1011,11 +1038,11 @@ internal class DetailLoadOrchestrator(
             val sorted = _state.value.sortedEpisodes.takeIf { it.isNotEmpty() } ?: return@launch
             // The episode must still be present in the current sorted view.
             if (sorted.none { it.id == currentEpisode.id }) {
-                _state.update { it.copy(smartPlayTarget = null) }
+                _state.update { it.copy(late = it.late.copy(smartPlayTarget = null)) }
                 return@launch
             }
             _state.update {
-                it.copy(smartPlayTarget = SmartPlayResolver.resolveEpisode(currentEpisode).toUiTarget())
+                it.copy(late = it.late.copy(smartPlayTarget = SmartPlayResolver.resolveEpisode(currentEpisode).toUiTarget()))
             }
         }
     }
@@ -1062,20 +1089,17 @@ internal class DetailLoadOrchestrator(
             if (!loadGuard.isCurrent(generation)) return@launch
             _state.update {
                 it.copy(
-                    seerrRecommendations = emptyList(),
-                    seerrSimilar = emptyList(),
-                    seerrSectionError = null,
-                    relatedVideos = emptyList(),
-                    // Parity: the merged trailer list drops its (now
-                    // stale) remote entries and keeps the local ones — the
-                    // videos leg re-merges on landing, exactly like the raw
-                    // relatedVideos reset below.
-                    trailers = mergeTrailerEntries(
-                        localTrailers = it.trailers.localTrailerItems(),
-                        remoteVideos = emptyList(),
-                        preferLocalTrailers = preferences.value.preferLocalTrailers,
-                    ),
-                    tmdbReviews = emptyList(),
+                    late = it.late
+                        .withRelatedVideos(
+                            remoteVideos = emptyList(),
+                            preferLocalTrailers = preferences.value.preferLocalTrailers,
+                        )
+                        .copy(
+                            seerrRecommendations = emptyList(),
+                            seerrSimilar = emptyList(),
+                            seerrSectionError = null,
+                            tmdbReviews = emptyList(),
+                        ),
                 )
             }
 
@@ -1137,7 +1161,7 @@ internal class DetailLoadOrchestrator(
                             legFailures[leg] = message
                             TmdbCompanionLeg.entries.mapNotNull { legFailures[it] }.joinToString(" · ")
                         }
-                        _state.update { it.copy(seerrSectionError = joined) }
+                        _state.update { it.copy(late = it.late.copy(seerrSectionError = joined)) }
                     },
                 ),
             )
@@ -1150,19 +1174,14 @@ internal class DetailLoadOrchestrator(
             when (landing) {
                 is TmdbCompanionLanding.Videos ->
                     it.copy(
-                        relatedVideos = landing.videos,
-                        // The merged trailer list re-merges with the
-                        // fresh remote leg, keeping whichever local entries
-                        // the `trailers` enrichment already wrote.
-                        trailers = mergeTrailerEntries(
-                            localTrailers = it.trailers.localTrailerItems(),
+                        late = it.late.withRelatedVideos(
                             remoteVideos = landing.videos,
                             preferLocalTrailers = preferences.value.preferLocalTrailers,
                         ),
                     )
-                is TmdbCompanionLanding.Reviews -> it.copy(tmdbReviews = landing.reviews)
-                is TmdbCompanionLanding.Recommendations -> it.copy(seerrRecommendations = landing.items)
-                is TmdbCompanionLanding.Similar -> it.copy(seerrSimilar = landing.items)
+                is TmdbCompanionLanding.Reviews -> it.copy(late = it.late.copy(tmdbReviews = landing.reviews))
+                is TmdbCompanionLanding.Recommendations -> it.copy(late = it.late.copy(seerrRecommendations = landing.items))
+                is TmdbCompanionLanding.Similar -> it.copy(late = it.late.copy(seerrSimilar = landing.items))
                 // This screen never requests the ratings leg (the ratings row
                 // renders from the loaded detail's own fields here).
                 is TmdbCompanionLanding.Ratings -> it
@@ -1212,6 +1231,209 @@ internal class DetailLoadOrchestrator(
         val detail = state.detail ?: return
         if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
         runEntriesSweep(detail.item.id)
+    }
+
+    /**
+     * Reorders one selected playlist occurrence. The selection is validated
+     * against the current complete snapshot and the token sent unchanged;
+     * the optimistic row change and busy flag are written here, and a failure
+     * or interrupted sweep triggers exactly one reread after settlement.
+     */
+    fun movePlaylistEntry(selection: PlaylistEditSelection, newIndex: Int) {
+        val repo = playlistRepository ?: return
+        val current = _state.value
+        val detail = current.detail ?: return
+        if (!canMutatePlaylist(current, detail) || playlistEditInFlight(current)) return
+        val plan = current.playlistState.planMove(selection, newIndex) ?: return
+        val itemId = detail.item.id
+        val epoch = playlistEditEpoch
+        _state.update { it.copy(playlistState = it.playlistState.applyMove(plan)) }
+        launchPlaylistEdit(
+            itemId = itemId,
+            epoch = epoch,
+            failureFallback = { strings.get(Res.string.detail_playlist_reorder_failed) },
+            reloadOnFailure = true,
+            reloadOnSuccess = plan.interruptedSweep,
+            write = { repo.movePlaylistItem(itemId, plan.entryId, plan.destinationIndex) },
+        )
+    }
+
+    /**
+     * Removes one selected playlist occurrence. The removal is by the unique
+     * edit token after the occurrence check; the snackbar's undo re-adds the
+     * item and rereads the list.
+     */
+    fun removePlaylistEntry(selection: PlaylistEditSelection) {
+        val repo = playlistRepository ?: return
+        val current = _state.value
+        val detail = current.detail ?: return
+        if (!canMutatePlaylist(current, detail) || playlistEditInFlight(current)) return
+        val plan = current.playlistState.planRemove(selection) ?: return
+        val itemId = detail.item.id
+        val epoch = playlistEditEpoch
+        _state.update { it.copy(playlistState = it.playlistState.applyRemove(plan)) }
+        launchPlaylistEdit(
+            itemId = itemId,
+            epoch = epoch,
+            failureFallback = { strings.get(Res.string.detail_playlist_remove_failed) },
+            reloadOnFailure = true,
+            reloadOnSuccess = plan.interruptedSweep,
+            onSuccess = {
+                emitMessage(
+                    DetailMessage.PlaylistItemRemoved(
+                        text = strings.get(Res.string.detail_playlist_removed, plan.selection.entry.item.name),
+                        undoLabel = strings.get(Res.string.detail_playlist_undo),
+                        itemId = plan.selection.entry.item.id,
+                    ),
+                )
+            },
+            write = { repo.removeItemsFromPlaylist(itemId, listOf(plan.entryId)) },
+        )
+    }
+
+    /** Re-adds one removed item (undo) and rereads the playlist; no original position is promised. */
+    fun restorePlaylistEntry(itemId: String) {
+        val repo = playlistRepository ?: return
+        val current = _state.value
+        val detail = current.detail ?: return
+        if (!canMutatePlaylist(current, detail) || playlistEditInFlight(current)) return
+        val playlistId = detail.item.id
+        val epoch = playlistEditEpoch
+        _state.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launchPlaylistEdit(
+            itemId = playlistId,
+            epoch = epoch,
+            failureFallback = { strings.get(Res.string.detail_playlist_restore_failed) },
+            reloadOnFailure = false,
+            reloadOnSuccess = true,
+            write = { repo.addItemsToPlaylist(playlistId, listOf(itemId)) },
+        )
+    }
+
+    /** Renames the current playlist; the save is rejected while another playlist edit is pending. */
+    fun renamePlaylist(name: String, overview: String) {
+        val repo = playlistRepository ?: return
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        val trimmedOverview = overview.trim().ifBlank { null }
+        val current = _state.value
+        val detail = current.detail ?: return
+        if (!canMutatePlaylist(current, detail) || playlistEditInFlight(current)) return
+        val playlistId = detail.item.id
+        val epoch = playlistEditEpoch
+        _state.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launchPlaylistEdit(
+            itemId = playlistId,
+            epoch = epoch,
+            failureFallback = { strings.get(Res.string.detail_playlist_rename_failed) },
+            reloadOnFailure = false,
+            reloadOnSuccess = false,
+            onSuccess = {
+                _state.update { state ->
+                    val cur = state.detail ?: return@update state
+                    if (cur.item.id != playlistId) return@update state
+                    state.copy(
+                        detail = cur.copy(
+                            item = cur.item.copy(name = trimmedName, overview = trimmedOverview),
+                        ),
+                    )
+                }
+            },
+            write = { repo.updatePlaylist(playlistId, name = trimmedName, overview = trimmedOverview) },
+        )
+    }
+
+    /** Deletes the current playlist and emits the one-shot deleted message. */
+    fun deletePlaylist() {
+        val repo = playlistRepository ?: return
+        val current = _state.value
+        val detail = current.detail ?: return
+        if (!canMutatePlaylist(current, detail) || playlistEditInFlight(current)) return
+        val playlistId = detail.item.id
+        val epoch = playlistEditEpoch
+        _state.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launchPlaylistEdit(
+            itemId = playlistId,
+            epoch = epoch,
+            failureFallback = { strings.get(Res.string.detail_playlist_delete_failed) },
+            reloadOnFailure = false,
+            reloadOnSuccess = false,
+            onSuccess = { emitMessage(DetailMessage.PlaylistDeleted) },
+            write = { repo.deletePlaylist(playlistId) },
+        )
+    }
+
+    private fun canMutatePlaylist(state: DetailUiState, detail: MediaDetail): Boolean =
+        detail.item.mediaType == MediaType.PLAYLIST &&
+            state.capabilities.remoteDiscovery &&
+            state.origin?.isLocal != true
+
+    private fun playlistEditInFlight(state: DetailUiState): Boolean =
+        playlistEditJob?.isActive == true || state.playlistState.isMutating
+
+    private fun isCurrentPlaylistEdit(itemId: String, epoch: Long): Boolean =
+        loadGuard.isCurrent(itemId) && playlistEditEpoch == epoch
+
+    /**
+     * Owns one playlist write's lifecycle: writes settle busy on every exit,
+     * stale completions are dropped, cancellation propagates, and a failure or
+     * interrupted sweep triggers one reread (never two).
+     */
+    private fun launchPlaylistEdit(
+        itemId: String,
+        epoch: Long,
+        failureFallback: suspend () -> String,
+        reloadOnFailure: Boolean,
+        reloadOnSuccess: Boolean,
+        onSuccess: (suspend () -> Unit)? = null,
+        write: suspend () -> Result<Unit>,
+    ) {
+        playlistEditJob = scope.launch {
+            var reload = false
+            var invalidateSnapshot = false
+            try {
+                val result = write()
+                val error = result.exceptionOrNull()
+                if (error is CancellationException) throw error
+                if (!isCurrentPlaylistEdit(itemId, epoch)) return@launch
+                if (error == null) {
+                    onSuccess?.invoke()
+                    reload = reloadOnSuccess
+                } else {
+                    emitMessage(DetailMessage.Text(UserErrorMessages.resolve(error, failureFallback())))
+                    reload = reloadOnFailure
+                    invalidateSnapshot = reloadOnFailure
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (isCurrentPlaylistEdit(itemId, epoch)) {
+                    emitMessage(DetailMessage.Text(UserErrorMessages.resolve(e, failureFallback())))
+                    reload = reloadOnFailure
+                    invalidateSnapshot = reloadOnFailure
+                }
+            } finally {
+                if (isCurrentPlaylistEdit(itemId, epoch)) {
+                    settlePlaylistEdit(reload, invalidateSnapshot)
+                }
+            }
+        }
+    }
+
+    /**
+     * Ends the in-flight edit: clears busy in the same write that invalidates
+     * the snapshot when a reread is owed, then opens the single sweep.
+     */
+    private fun settlePlaylistEdit(reload: Boolean, invalidateSnapshot: Boolean) {
+        _state.update { state ->
+            state.copy(
+                playlistState = state.playlistState.copy(
+                    isMutating = false,
+                    isCompleteSnapshot = if (invalidateSnapshot) false else state.playlistState.isCompleteSnapshot,
+                ),
+            )
+        }
+        if (reload) reloadPlaylistEntries()
     }
 
     /**

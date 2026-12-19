@@ -4,17 +4,17 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 
 ## Sections (`Read(offset, limit)` only your domain)
 
-- State sync (client side): lines 19–30
-- Plugin client: lines 31–38
-- Data layer: lines 39–54
-- Home: lines 55–76
-- Details: lines 77–98
-- Downloads: lines 99–114
-- Playback: lines 115–192
-- Admin (logs, plugins): lines 193–200
-- Settings: lines 201–218
-- Cross-feature: lines 219–281
-- Releases & self-update: lines 283–287
+- State sync (client side): lines 19–29
+- Plugin client: lines 31–37
+- Data layer: lines 39–57
+- Home: lines 59–79
+- Details: lines 81–105
+- Downloads: lines 107–121
+- Playback: lines 123–201
+- Admin (logs, plugins): lines 203–209
+- Settings: lines 211–227
+- Cross-feature: lines 229–307
+- Releases & self-update: lines 309–313
 
 ## State sync (client side)
 
@@ -79,6 +79,10 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 **HomeDiscovery slice rows** — the store's per-user read/restore rows derive from the spec tier; 42 of 47 derive, five hand-kept exclusions pinned by `HomeDiscoverySpecDerivationTest`. → CONTEXT.md "Home feature" (`HomeSectionPrefs`).
 
 ## Details
+
+**Playlist occurrence** — one appearance of a media item in a particular ordering of a playlist. Two appearances of the same item are distinct occurrences even when Jellyfin assigns them the same edit token.
+
+**Late detail content** — information that can arrive after a title opens and belongs only to the detail body or backdrop, such as trailers and reviews. Information needed by the screen as a whole remains part of the **Detail content state core**.
 
 **Detail section module** — everything one detail section knows behind one registry interface (Home row module pattern); `DetailSectionRegistryTest` pins exactly one owner per kind (**a kind claimed by two modules renders twice**) and admission somewhere in the every-family span (**an over-tightened row renders nothing**). → CONTEXT.md "Details feature".
 
@@ -223,6 +227,10 @@ Settings information-architecture vocabulary (ADR-0017; implemented).
 **Wizard mirror** — the restore wizard's step list stays derived from the same ONE entrance-declaration step axis that drives hub emission; regrouping the IA regroups the wizard by construction — **a hand-maintained second step taxonomy (including a per-surface twin axis) is the defect**.
 
 ## Cross-feature
+
+**Artwork handoff** — the link between the artwork actually displayed on a tapped card and its destination in the **Motion design system**. Two cards showing the same title can have different artwork and different places to return to.
+
+**JellyPlay link** — a destination expressed through the JellyPlay custom scheme or its HTTPS mirror. A Jellyfin, Seerr or TMDB web address is an external media URL, even when it leads to the same destination.
 
 **Screen-shape declaration** — each settings screen's ordered group list declared once as `PreferenceScreenGroup(idSet, advancedOnly, emittedRows, content)` on `PreferenceScreenScaffold`; the shell derives scroll adjustment, whole-group advanced gating, hidden-row count from it. Row emission bodies hand-written inside each group's one composable slot — **a row-grain slot registry remains rejected**. The search→screen deep-link contract is family-wide: catalog↔declaration totality is pinned for EVERY sub-screen route (a searchable domain in neither the declared map nor the named exemption list is a red test); a hub launcher route is a named exemption — its entrance rows route the leaves they open, and a launcher keeps at most ONE inline advanced group routed to itself (the declared hub exceptions). The contract test's exception arithmetic derives from named row sets beside the declarations — **hand-baked integer subtraction restating an exception set is the defect**; cross-pins pin the object, not a replica; `FusedRowsRatchetTest` pins row catalogs.
 

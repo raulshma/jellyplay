@@ -21,12 +21,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * Parsing goes through the shared [DeepLinkGrammar] — the same grammar the
  * Android shell's DeepLinkHandler builds and parses every link with, so a
  * link emitted anywhere (notifications, widgets, Discord Rich Presence,
- * share sheet) parses identically on desktop. The JVM side has no
- * android.net.Uri, so the host/path-segments/query-parameters extraction the
- * grammar's [DeepLinkGrammar.parseCustom]/[DeepLinkGrammar.parseWeb] expect
- * is reproduced here over java.net.URI (pure, pinned by DesktopLinkOpenTest):
- * strict URI syntax is DELIBERATE — clipboard junk and local file paths
- * (`show.m3u`, `movie.strm`, `C:\…`) fail the parse and fall to
+ * share sheet) parses identically on desktop. The JVM side validates and
+ * extracts the raw encoded path/query over java.net.URI; the grammar owns
+ * splitting and decoding (pure, pinned by DesktopLinkOpenTest): strict URI
+ * syntax is DELIBERATE — clipboard junk and local file paths (`show.m3u`,
+ * `movie.strm`, `C:\…`) fail the parse and fall to
  * [DesktopOpenLinkEvent.NoLinkFound] instead of half-parsing.
  *
  * SCOPE BOUNDARY: only LINKS open. Local
@@ -99,16 +98,15 @@ object DesktopLinkOpenPolicy {
         } catch (_: java.net.URISyntaxException) {
             return null
         }
-        val queryParameters = uri.rawQuery.queryParameters()
         return when (uri.scheme?.lowercase()) {
-            DeepLinkGrammar.SCHEME_CUSTOM -> DeepLinkGrammar.parseCustom(
+            DeepLinkGrammar.SCHEME_CUSTOM -> DeepLinkGrammar.parseEncodedCustom(
                 host = uri.host?.lowercase(),
-                pathSegments = uri.pathSegments(),
-                queryParameters = queryParameters,
+                encodedPath = uri.rawPath,
+                encodedQuery = uri.rawQuery,
             )
             DeepLinkGrammar.SCHEME_HTTPS ->
                 if (uri.host?.lowercase() == DeepLinkGrammar.HOST_WEB) {
-                    DeepLinkGrammar.parseWeb(uri.pathSegments(), queryParameters)
+                    DeepLinkGrammar.parseEncodedWeb(uri.rawPath, uri.rawQuery)
                 } else if (externalUrlConfig != null) {
                     ExternalMediaUrlParser.parse(trimmed, externalUrlConfig)
                 } else {
@@ -154,38 +152,6 @@ object DesktopLinkOpenPolicy {
      */
     fun targetRoute(target: DeepLinkTarget?): Route? = target.toRoute()
 
-    /** android.net.Uri.getPathSegments over java.net.URI's path (decoded, like Android's). */
-    private fun java.net.URI.pathSegments(): List<String> =
-        (path ?: "").removePrefix("/").split('/').filter { it.isNotEmpty() }.map { percentDecode(it) }
-
-    /** android.net.Uri.getQueryParameter over java.net.URI's raw query. */
-    private fun String?.queryParameters(): Map<String, String> {
-        if (this == null) return emptyMap()
-        return buildMap {
-            for (pair in split('&')) {
-                val name = pair.substringBefore('=', missingDelimiterValue = "").takeIf { it.isNotEmpty() }
-                    ?: continue
-                val value = pair.substringAfter('=', missingDelimiterValue = "")
-                put(percentDecode(name), percentDecode(value))
-            }
-        }
-    }
-
-    /**
-     * Percent-decoding the android.net.Uri way: `%XX` sequences decode
-     * (UTF-8), everything else — `+` included — stays literal (Uri.decode
-     * never treats `+` as space; form-encoding's `+`-is-space convention
-     * does not apply to URI paths/queries). Malformed sequences fall back to
-     * the raw text — classification must not throw on clipboard junk.
-     */
-    private fun percentDecode(raw: String): String {
-        if ('%' !in raw) return raw
-        return try {
-            java.net.URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            raw
-        }
-    }
 }
 
 /** Snackbar wording the scaffold shows for the no-route / no-link outcomes. */

@@ -169,6 +169,55 @@ class DeepLinkHandlerTest {
     }
 
     @Test
+    fun `encoded path segments decode once without splitting encoded slashes`() {
+        assertEquals(Route.MediaDetail("a/b"), parse("jellyplay://media/a%2Fb"))
+        assertEquals(Route.MediaDetail("a%2Fb"), parse("jellyplay://media/a%252Fb"))
+        assertEquals(Route.MediaDetail("C++"), parse("jellyplay://media/C++"))
+        assertEquals(Route.MediaDetail("MixedCase"), parse("jellyplay://media/MixedCase"))
+        assertEquals(
+            Route.MediaDetail("a/b"),
+            parse("https://raulshma.github.io/jellyplay/media/a%2Fb"),
+        )
+        assertEquals(
+            Route.MediaDetail("a%2Fb"),
+            parse("https://raulshma.github.io/jellyplay/media/a%252Fb"),
+        )
+        assertNull(parse("jellyplay://media/a%ZZ"))
+        assertNull(parse("https://raulshma.github.io/jellyplay/media/a%ZZ"))
+    }
+
+    @Test
+    fun `query decoding keeps plus, accepts percent-space, and uses the first duplicate name`() = runTest {
+        assertEquals(
+            DeepLinkResolution(Route.Search, "one"),
+            handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=one&q=two"))),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.Search, "C++"),
+            handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=C++"))),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.Search, "dune part 2"),
+            handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=dune%20part%202"))),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.Search, "a/b"),
+            handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=a%2Fb"))),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.Search, "a%2Fb"),
+            handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=a%252Fb"))),
+        )
+        assertEquals(
+            DeepLinkResolution(Route.Search, "one"),
+            handler.resolve(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://raulshma.github.io/jellyplay/search?q=one&q=two")),
+            ),
+        )
+        assertNull(handler.resolve(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=%ZZ"))))
+    }
+
+    @Test
     fun `play link parses item id and ticks or seconds`() {
         assertEquals(
             Route.VideoPlayer("item-1", startPositionTicks = 900_000_000L),
