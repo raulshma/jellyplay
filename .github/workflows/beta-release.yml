@@ -3,17 +3,26 @@ name: Beta Release
 # Android BETA lane (release-beta/v<x.y.z> branches): publishes the phone and
 # tv store APKs as a GitHub PRE-RELEASE tagged v<x.y.z>-beta.N.
 #
-# A beta is a release candidate of the next stable, offered only to devices
-# that turned on "Beta updates" (Settings → About). It installs over the
-# stable app: same applicationId, same release key, and a versionCode the
-# scheme places between the previous release and the coming stable
-# (app/build.gradle.kts — base - 98 + N). Nothing here reaches a device that
-# did not opt in:
+# A beta is a release candidate of the next stable, shipped as its OWN app:
+# JellyPlay Beta (ADR-0026). A beta version name on the release build type IS
+# the Beta app (app/build.gradle.kts — "App identity"): its own applicationId
+# (com.raulshma.jellyplay.beta / com.raulshma.jellyplay.tv.beta), its own name
+# and icon, and its own data. It installs BESIDE the stable app, never over
+# it, and nothing here reaches the stable app's updater:
 #  * prerelease:true + make_latest:false keep the release off
-#    /releases/latest, so the stable updater (release.yml's line) never
-#    offers it; the updater's beta channel reads the releases LIST instead.
+#    /releases/latest, which is all the stable updater reads.
 #  * release.yml's stable patch count ignores dashed tags, so betas never
 #    shift the stable's number and a stable cut may follow its betas freely.
+#
+# Who gets it: the Beta app's updater follows the beta line — the releases
+# LIST, beta tags only — so one beta install moves to the next beta and never
+# to the stable. A tester joins by installing the Beta app: an APK below, or
+# Obtainium on this repo a second time — a new app, pre-releases included and
+# release titles filtered to -beta\. (the notes preamble says how).
+#
+# The versionCode scheme (base - 98 + N) is unchanged: each beta still codes
+# below its stable, which keeps every Android build in the one code space and
+# the Beta app's own updates strictly forward.
 #
 # The ordinal bumps per push — a re-cut ships beta.N+1, like the desktop alpha
 # lane. Tags are immutable, and one version carries at most 97 betas (its
@@ -123,9 +132,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       # Keystore + gradlew — the shared release-signing prereqs
-      # (.github/actions/setup-gmd-runner). The betas are signed with the
-      # stable release key on purpose: that is what lets one install over the
-      # other.
+      # (.github/actions/setup-gmd-runner). The Beta app is signed with the
+      # project's release key like every other APK. It is a different package
+      # from the stable app, so the key is no longer what lets one install
+      # over the other — it only must not change under the Beta app's updates.
       - name: Setup GMD Runner
         uses: ./.github/actions/setup-gmd-runner
         with:
@@ -157,15 +167,26 @@ jobs:
         # − 98 + N). Passing a disagreeing code fails the build by design.
         run: ./gradlew assemble${{ matrix.flavor == 'phone' && 'PhoneStore' || 'TvStore' }}Release -PversionName="${{ needs.determine-version.outputs.apk_version }}" $BUILD_UNIVERSAL
 
-      - name: Verify APK versionCode
+      - name: Verify APK identity (application id, versionCode, versionName)
         env:
           APK_VERSION: ${{ needs.determine-version.outputs.apk_version }}
           expected_code: ${{ needs.determine-version.outputs.expected_code }}
+          # A beta is the Beta app — its own package (app/build.gradle.kts,
+          # "App identity"), per platform flavor.
+          expected_id: ${{ matrix.flavor == 'phone' && 'com.raulshma.jellyplay.beta' || 'com.raulshma.jellyplay.tv.beta' }}
         run: |
-          # The published tag is immutable and the code decides who can
-          # install over what — refuse to upload an APK whose manifest
-          # disagrees with the scheme. apkanalyzer ships with the runner
-          # image's Android command-line tools.
+          # Three manifest facts are pinned here, because each one decides
+          # what an install does:
+          #  - the application id must be the Beta app's. A beta built with
+          #    the stable app's id would install over every tester's stable
+          #    app — the exact outcome the separate Beta app exists to rule
+          #    out.
+          #  - the code follows the scheme: the tag is immutable and the code
+          #    decides who can install over what, so refuse to upload an APK
+          #    whose manifest disagrees with it.
+          #  - the name is the tag the release is published under.
+          # apkanalyzer ships with the runner image's Android command-line
+          # tools.
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           analyzer=$(ls -d "$sdk"/cmdline-tools/*/bin/apkanalyzer 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$analyzer" ]; then
@@ -182,8 +203,8 @@ jobs:
             name=$("$analyzer" manifest application-id "$apk")
             code=$("$analyzer" manifest version-code "$apk")
             version=$("$analyzer" manifest version-name "$apk")
-            if [ "$code" != "$expected_code" ] || [ "$version" != "$APK_VERSION" ]; then
-              echo "::error::$(basename "$apk") reports versionName=$version versionCode=$code — expected $APK_VERSION / $expected_code."
+            if [ "$name" != "$expected_id" ] || [ "$code" != "$expected_code" ] || [ "$version" != "$APK_VERSION" ]; then
+              echo "::error::$(basename "$apk") reports applicationId=$name versionName=$version versionCode=$code — expected $expected_id / $APK_VERSION / $expected_code."
               exit 1
             fi
             echo "$(basename "$apk"): $name $version ($code) OK"
@@ -258,9 +279,17 @@ jobs:
           # contract leads and the auto-generated change list follows.
           base_version="${APK_VERSION%-beta.*}"
           {
-            echo "**Beta build, for testers only.** This is a pre-release of $base_version. It installs over the stable app and keeps your data, but it may be less stable than a release."
+            echo "**Beta build, for testers only.** This is a pre-release of $base_version. It may be less stable than a release."
             echo
-            echo "It reaches only devices that turned on **Beta updates** (Settings → About). Once installed you cannot go back to the previous stable — you move forward to $base_version when it ships."
+            echo "**JellyPlay Beta is a separate app.** It installs next to the stable JellyPlay app, with its own name and icon, and starts with its own data: sign in again, or import a settings backup from the stable app (Settings → Backup & Restore). Your stable app and its data are left as they are."
+            echo
+            echo "The Beta app updates itself, and only from later betas — it never turns into the stable release. When $base_version ships, keep it for the next beta or uninstall it."
+            echo
+            # Single quotes: this paragraph has no runner input, and the regex
+            # ends in a backslash-dot.
+            echo 'To follow the betas in Obtainium, add this repository again as a new app with **Include prereleases** on and **Filter release titles by regex** set to `-beta\.`. If your existing JellyPlay entry there has pre-releases included, turn that option off: it cannot install these builds, because they are a different app.'
+            echo
+            echo "**On JellyPlay 0.12.0 or older with “Beta updates” turned on?** That version may offer this build as an in-app update. Installing it adds JellyPlay Beta as a second app and leaves your stable app in place; the prompt stops once you update to the latest stable or turn **Beta updates** off."
             if [ -n "$PREVIOUS_STABLE" ]; then
               echo
               echo "Full change list since $PREVIOUS_STABLE: https://github.com/raulshma/jellyplay/compare/$PREVIOUS_STABLE...$TAG"

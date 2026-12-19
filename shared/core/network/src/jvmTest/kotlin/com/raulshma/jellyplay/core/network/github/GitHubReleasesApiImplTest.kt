@@ -459,15 +459,15 @@ class GitHubReleasesApiImplTest {
     }
 
     // ---- The beta channel ----
-    // Opt-in devices follow the newest Android release overall, stables
-    // included, so a tester moves beta → beta → stable without ever being
-    // stranded. Everything else on the releases list — the desktop alpha
-    // lane's tags above all — is invisible to it.
+    // The Beta app (ADR-0026) follows the newest Android beta on the releases
+    // list. Stables are invisible to it — they are another package's
+    // releases — as is everything else on the list, the desktop alpha lane's
+    // tags above all.
 
     private fun release(tag: String?) = GitHubRelease(tagName = tag)
 
     @Test
-    fun `selectBetaChannelRelease picks the newest Android release whatever the list order`() {
+    fun `selectBetaChannelRelease picks the newest beta whatever the list order`() {
         val picked = GitHubReleasesApiImpl.selectBetaChannelRelease(
             listOf(
                 release("v0.11.18-beta.1"),
@@ -480,14 +480,22 @@ class GitHubReleasesApiImplTest {
     }
 
     @Test
-    fun `selectBetaChannelRelease prefers the stable over its own betas`() {
+    fun `selectBetaChannelRelease ignores the stable the betas were leading to`() {
         val picked = GitHubReleasesApiImpl.selectBetaChannelRelease(
             listOf(
                 release("v0.11.18-beta.7"),
                 release("v0.11.18"),
             ),
         )
-        assertEquals("v0.11.18", picked?.tagName)
+        assertEquals("v0.11.18-beta.7", picked?.tagName)
+    }
+
+    @Test
+    fun `selectBetaChannelRelease returns null when the page holds only stables`() {
+        val picked = GitHubReleasesApiImpl.selectBetaChannelRelease(
+            listOf(release("v0.11.18"), release("v0.11.17")),
+        )
+        assertNull(picked)
     }
 
     @Test
@@ -502,9 +510,9 @@ class GitHubReleasesApiImplTest {
     }
 
     @Test
-    fun `selectBetaChannelRelease ignores tags that are not Android release names`() {
+    fun `selectBetaChannelRelease ignores tags that are not Android beta names`() {
         // A would-be rc, an ordinal-less beta, a two-segment name, a blank
-        // tag, and the raw tag spelled with no version at all.
+        // tag, the raw tag spelled with no version at all, and a stable.
         val picked = GitHubReleasesApiImpl.selectBetaChannelRelease(
             listOf(
                 release("v0.11.18-rc.1"),
@@ -513,13 +521,14 @@ class GitHubReleasesApiImplTest {
                 release(""),
                 release(null),
                 release("v0.11.17"),
+                release("v0.11.17-beta.2"),
             ),
         )
-        assertEquals("v0.11.17", picked?.tagName)
+        assertEquals("v0.11.17-beta.2", picked?.tagName)
     }
 
     @Test
-    fun `selectBetaChannelRelease returns null when the page holds no Android release`() {
+    fun `selectBetaChannelRelease returns null when the page holds no beta`() {
         val picked = GitHubReleasesApiImpl.selectBetaChannelRelease(
             listOf(release("v0.11.19-alpha.1"), release(null)),
         )
@@ -551,20 +560,26 @@ class GitHubReleasesApiImplTest {
     private fun page(vararg entries: String): String =
         entries.joinToString(prefix = "[\n", separator = ",\n", postfix = "\n]")
 
-    /** A stable, its desktop alpha, and three betas of the next version — not in order. */
+    /**
+     * A stable, its desktop alpha, three betas of the next version, plus two
+     * out-of-range beta ordinals (0 and 98) — not in order.
+     */
     private val betaChannelPage = page(
         releaseJson("0.11.18-beta.3", prerelease = true),
         releaseJson("0.11.17-alpha.1", prerelease = true, apk = "jellyplay-desktop-linux-v0.11.17-alpha.1.deb"),
         releaseJson("0.11.18-beta.1", prerelease = true),
         releaseJson("0.11.17", prerelease = false),
         releaseJson("0.11.18-beta.2", prerelease = true),
+        releaseJson("0.11.18-beta.98", prerelease = true),
+        releaseJson("0.11.18-beta.0", prerelease = true),
     )
 
     @Test
-    fun `beta channel reads the releases list and offers the newest beta to a stable install`() = runBlocking {
+    fun `beta channel reads the releases list and offers the newest beta`() = runBlocking {
         val fixture = canned(betaChannelPage)
 
-        val info = fetchFrom(fixture.api, currentVersionName = "0.11.17", channel = UpdateChannel.BETA).getOrThrow()
+        // A Beta app on the previous version's last beta.
+        val info = fetchFrom(fixture.api, currentVersionName = "0.11.17-beta.4", channel = UpdateChannel.BETA).getOrThrow()
 
         assertEquals("0.11.18-beta.3", info.latestVersion)
         assertTrue(info.isUpdateAvailable)
@@ -596,28 +611,23 @@ class GitHubReleasesApiImplTest {
     }
 
     @Test
-    fun `beta channel rolls a beta install forward to the stable once it publishes`() = runBlocking {
+    fun `beta channel never rolls a beta install forward to the stable`() = runBlocking {
         val published = page(
             releaseJson("0.11.18", prerelease = false),
             releaseJson("0.11.18-beta.7", prerelease = true),
         )
+        val api = canned(published).api
 
-        val info = fetchFrom(canned(published).api, currentVersionName = "0.11.18-beta.7", channel = UpdateChannel.BETA).getOrThrow()
+        // Behind the last beta: offered that beta, not the stable above it.
+        val behind = fetchFrom(api, currentVersionName = "0.11.18-beta.6", channel = UpdateChannel.BETA).getOrThrow()
+        assertEquals("0.11.18-beta.7", behind.latestVersion)
+        assertTrue(behind.isUpdateAvailable)
 
-        assertEquals("0.11.18", info.latestVersion)
-        assertTrue(info.isUpdateAvailable)
-    }
-
-    @Test
-    fun `stable channel still offers the stable to a beta install once it publishes`() = runBlocking {
-        // The escape hatch for a device that sits on a beta with Beta updates
-        // off: /releases/latest is the stable, and it sorts above the beta.
-        val stable = releaseJson("0.11.18", prerelease = false)
-
-        val info = fetchFrom(canned(stable).api, currentVersionName = "0.11.18-beta.7").getOrThrow()
-
-        assertEquals("0.11.18", info.latestVersion)
-        assertTrue(info.isUpdateAvailable)
+        // On the last beta: up to date. The stable is the stable app's
+        // update — a different package.
+        val onLast = fetchFrom(api, currentVersionName = "0.11.18-beta.7", channel = UpdateChannel.BETA).getOrThrow()
+        assertEquals("0.11.18-beta.7", onLast.latestVersion)
+        assertFalse(onLast.isUpdateAvailable)
     }
 
     @Test
@@ -684,14 +694,22 @@ class GitHubReleasesApiImplTest {
     }
 
     @Test
-    fun `beta channel fails, without a security error, when the page holds no Android release`() = runBlocking {
+    fun `beta channel fails, without a security error, when the page holds no beta`() = runBlocking {
+        // No Android release at all, and a page of nothing but stables: the
+        // Beta app is told there is no beta for it — never handed a stable.
         val alphasOnly = page(
             releaseJson("0.11.19-alpha.1", prerelease = true, apk = "jellyplay-desktop-linux-v0.11.19-alpha.1.deb"),
         )
+        val stablesOnly = page(
+            releaseJson("0.11.18", prerelease = false),
+            releaseJson("0.11.17", prerelease = false),
+        )
 
-        val error = fetchFrom(canned(alphasOnly).api, channel = UpdateChannel.BETA).exceptionOrNull()
+        for (noBeta in listOf(alphasOnly, stablesOnly)) {
+            val error = fetchFrom(canned(noBeta).api, channel = UpdateChannel.BETA).exceptionOrNull()
 
-        assertIs<ApiException>(error)
-        assertTrue(error.message!!.contains("No Android release"), "unexpected message: $error")
+            assertIs<ApiException>(error)
+            assertTrue(error.message!!.contains("No beta release"), "unexpected message: $error")
+        }
     }
 }

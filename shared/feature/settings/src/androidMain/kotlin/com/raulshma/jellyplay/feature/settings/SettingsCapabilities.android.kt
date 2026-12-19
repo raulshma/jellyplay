@@ -21,5 +21,4 @@ internal actual val settingsCapabilities: SettingsCapabilities = SettingsCapabil
     supportsShellHooks = false,
     supportsPip = true,
     supportsDesktopMiniPip = false,
-    supportsBetaUpdates = true,
 )

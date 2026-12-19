@@ -321,10 +321,9 @@ private fun ColumnScope.UpdateAvailableContent(
 
 /**
  * The "this is a beta build" caption under a pre-release's version, in both
- * sheets that name a version: the offer and the install-ready prompt. The
- * user opted into betas to be seeing it at all — the caption keeps the
- * release's status visible at the two moments that matter (download,
- * install).
+ * sheets that name a version: the offer and the install-ready prompt. Updates
+ * on the Beta app's line carry a beta tag — the caption keeps the release's
+ * status visible at the two moments that matter (download, install).
  */
 @Composable
 private fun PrereleaseNotice() {

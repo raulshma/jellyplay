@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Beta app's identity (ADR-0026). Attached to the release variants only
+    when the version name is a beta (app/build.gradle.kts — "App identity").
+-->
+<resources>
+    <!-- The brand surface behind the launcher mark and the TV banner: a warm
+         dark amber where the stable app is near-black. -->
+    <color name="brand_surface">#FF3D1F0B</color>
+</resources>

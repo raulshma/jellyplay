@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.feature.settings
 
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.CancellationException
@@ -49,9 +48,6 @@ class AboutViewModel(
     var selfUpdateDownloadEnabled by composeState(false)
         private set
 
-    var selfUpdateChannel by composeState(UpdateChannel.DEFAULT)
-        private set
-
     var updateDismissPeriod by composeState(UpdateDismissPeriod.DEFAULT)
         private set
 
@@ -61,7 +57,6 @@ class AboutViewModel(
             experimentalStore.experimental.collect { prefs ->
                 selfUpdateCheckEnabled = prefs.selfUpdateCheckEnabled
                 selfUpdateDownloadEnabled = prefs.selfUpdateDownloadEnabled
-                selfUpdateChannel = prefs.selfUpdateChannel
                 updateDismissPeriod = prefs.updateDismissPeriod
             }
         }
@@ -108,15 +103,6 @@ class AboutViewModel(
 
     fun updateSelfUpdateDownloadPref(enabled: Boolean) {
         launch { experimentalStore.setSelfUpdateDownloadEnabled(enabled) }
-    }
-
-    /**
-     * Writes the update channel. The screen owns the join confirmation; this
-     * is the single writer, and the app shell's update coordinator reacts to
-     * the store change (it re-runs its launch-time check on the new line).
-     */
-    fun updateSelfUpdateChannel(channel: UpdateChannel) {
-        launch { experimentalStore.setSelfUpdateChannel(channel) }
     }
 
     fun updateDismissPeriodPref(period: UpdateDismissPeriod) {

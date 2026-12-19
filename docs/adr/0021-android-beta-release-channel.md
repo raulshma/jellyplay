@@ -1,6 +1,6 @@
 # 0021 — Android betas are opt-in pre-releases on the self-updater, ordered by a name-derived versionCode
 
-- **Status:** accepted
+- **Status:** accepted; amended 2026-12-20 by ADR-0026 (see the note below)
 - **Date:** 2026-12-06
 - **Scope:** `app` (`build.gradle.kts` version resolution, store flavor's
   `UpdateCoordinator`), `.github/workflows` (`beta-release.yml`, `release.yml`,
@@ -8,6 +8,20 @@
   tag predicates), `shared/core/network` (`GitHubReleasesApi` channel),
   `shared/core/data` (`AppUpdateRepository`), `shared/core/datastore`
   (`self_update_channel`), `shared/feature/settings` (About)
+
+> **Amendment (2026-12-20, ADR-0026 — the beta is its own app).** Discussion
+> #250 asked for a beta that leaves the stable install alone, and that is now
+> the shape: a beta version name on the release build type builds
+> **JellyPlay Beta** (`com.raulshma.jellyplay.beta`), installed beside the
+> stable app. Decisions 2 and 3 are superseded — the Beta app's channel keeps
+> `X.Y.Z-beta.N` tags only (a stable is not that package's update), and the
+> opt-in preference, its About toggle and the channel reactor are retired —
+> and the "separate beta applicationId" option below is the one that was
+> taken. Decision 1 (the name-derived `versionCode`), decision 4 (the
+> workflow) and decisions 5–6 stand unchanged; so does the last considered
+> option: a leftover beta APK is still discarded, never offered, by the
+> stable app. See
+> [0026-separate-beta-app-identity.md](0026-separate-beta-app-identity.md).
 
 ## Context
 

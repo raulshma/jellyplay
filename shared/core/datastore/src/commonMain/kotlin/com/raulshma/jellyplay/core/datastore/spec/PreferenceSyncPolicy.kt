@@ -6,7 +6,6 @@ import com.raulshma.jellyplay.core.datastore.security.PinRateLimiter
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.datastore.widget.WidgetDataStore
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryPreferenceSpecs
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalPreferenceSpecs
 
 /**
  * The user_prefs namespace's sync-exclusion policy, in one home so its two
@@ -15,9 +14,11 @@ import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalPreference
  * [EXCLUDED_PREFIXES] as its `excludedPrefixes` and [SYNC_EXCLUDED_KEYS] as
  * its `excludedKeys`, and the settings-catalog generator skips the same
  * prefixes plus [EXCLUDED_BOOKKEEPING_KEYS] and hard-errors on [EXCLUDED_KEYS]
- * (the denylist) so the catalog describes exactly what syncs. The owning
- * stores keep exporting their own [SecurityStore.SyncExcludedKeys]-style
- * sets — this object only assembles them.
+ * (the denylist) so the catalog describes exactly what syncs; [RETIRED_KEYS]
+ * rides only the adapter's [SYNC_EXCLUDED_KEYS] so a stale row from a retired
+ * store stays out of sync. The owning stores keep exporting their own
+ * [SecurityStore.SyncExcludedKeys]-style sets — this object only assembles
+ * them.
  */
 object PreferenceSyncPolicy {
 
@@ -52,11 +53,9 @@ object PreferenceSyncPolicy {
     /**
      * Install-global / per-device bookkeeping keys — spec rows that persist
      * under their RAW canonical names and describe state that must never roam:
-     * the home store's one-time migration/baseline markers, the playback
+     * the home store's one-time migration/baseline markers and the playback
      * store's per-device UX latches (see
-     * [PlaybackPreferenceSpecs.perDeviceRowNames]), and the experimental
-     * store's device-local update channel (see
-     * [ExperimentalPreferenceSpecs.perDeviceRowNames]).
+     * [PlaybackPreferenceSpecs.perDeviceRowNames]).
      *
      * Every OTHER spec row's storage is user state the prefs adapter mirrors
      * (per-user rows it carries ride the `u_<userId>::` namespacing grammar,
@@ -67,13 +66,6 @@ object PreferenceSyncPolicy {
      * its namespace migration past claiming that device's legacy keys;
      * `home_v3_upgrade_baseline_done=true` would skip its v3 baseline), while
      * a synced UX latch would silence another device's prompt.
-     *
-     * The update channel is the other flavor of "this device, not the user":
-     * not a latch but a CHOICE, and still wrong to roam. A synced `BETA`
-     * would offer pre-releases to every other install of the user, and a
-     * pre-release must reach only a device whose own user asked for it.
-     * (It does ride a backup restore — the slice travels whole; only live
-     * sync is excluded.)
      *
      * A separate face from [EXCLUDED_KEYS] on purpose: those are keys that
      * must never EXIST as spec rows (the generator hard-errors if one
@@ -86,17 +78,34 @@ object PreferenceSyncPolicy {
      */
     val EXCLUDED_BOOKKEEPING_KEYS: Set<String> =
         HomeDiscoveryPreferenceSpecs.globalMarkerKeys +
-            PlaybackPreferenceSpecs.perDeviceRowNames +
-            ExperimentalPreferenceSpecs.perDeviceRowNames
+            PlaybackPreferenceSpecs.perDeviceRowNames
+
+    /**
+     * Keys no store declares any more. A device that ran the older code still
+     * holds the row — a store only ever removes keys it owns — and the sync
+     * adapter mirrors every key it is not told to skip, declared or not: a
+     * retired key must stay excluded here for good, or its stale value would
+     * start roaming the very day it is retired.
+     *
+     *  - `self_update_channel` — the opt-in beta line's device-local channel
+     *    (ADR-0021), retired by ADR-0026: a build's release line is its own
+     *    now, and nothing reads the row.
+     *
+     * A separate face from [EXCLUDED_BOOKKEEPING_KEYS]: those are declared
+     * spec rows (reset coverage; the catalog walk skips them). A retired key
+     * reaches no spec list, so only the sync registration needs it.
+     */
+    val RETIRED_KEYS: Set<String> = setOf("self_update_channel")
 
     /**
      * The key-level set the sync adapter's registration consumes:
-     * [EXCLUDED_KEYS] plus [EXCLUDED_BOOKKEEPING_KEYS] — the sum named here
-     * so the adapter's exclusion and the generator's skip cannot drift the
-     * way two hand-summed expressions at the two call sites would. The
-     * generator itself skips ONLY [EXCLUDED_BOOKKEEPING_KEYS]: the
+     * [EXCLUDED_KEYS] plus [EXCLUDED_BOOKKEEPING_KEYS] plus [RETIRED_KEYS] —
+     * the sum named here so the adapter's exclusion and the generator's skip
+     * cannot drift the way two hand-summed expressions at the two call sites
+     * would. The generator itself skips ONLY [EXCLUDED_BOOKKEEPING_KEYS]: the
      * [EXCLUDED_KEYS] denylist must never reach it at all (it hard-errors
-     * there — those keys are not legal spec rows).
+     * there — those keys are not legal spec rows), and a retired key is no
+     * spec row either, so it never reaches the walk.
      */
-    val SYNC_EXCLUDED_KEYS: Set<String> = EXCLUDED_KEYS + EXCLUDED_BOOKKEEPING_KEYS
+    val SYNC_EXCLUDED_KEYS: Set<String> = EXCLUDED_KEYS + EXCLUDED_BOOKKEEPING_KEYS + RETIRED_KEYS
 }

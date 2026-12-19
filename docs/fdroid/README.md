@@ -34,12 +34,14 @@ The versioning scheme: committed `version.properties`
 `versionCode = base + abiIndex`: `arm64-v8a = +1`, `x86_64 = +2`
 (v0.12.0 → 120001 and 120002). GitHub releases sit on the same base
 ([ADR 0021](../adr/0021-android-beta-release-channel.md)): the stable `X.Y.Z`
-is `base`, and its betas (`X.Y.Z-beta.N`, the opt-in Android beta channel)
+is `base`, and its betas (`X.Y.Z-beta.N`, builds of the separate
+**JellyPlay Beta** app — [ADR-0026](../adr/0026-separate-beta-app-identity.md))
 are `base − 98 + N` — so an F-Droid install of one version sits above that
 version's betas and below every build of the next, and never meets a beta
-(the fdroid flavor has no self-updater, `NoopAppUpdateCoordinator`, and the
-metadata's `UpdateCheckMode` tag pattern, `^v[0-9]+\.[0-9]+\.[0-9]+$`, does
-not match beta tags).
+(the fdroid flavor has no self-updater, `NoopAppUpdateCoordinator`, the
+metadata's `UpdateCheckMode` tag pattern,
+`^v[0-9]+\.[0-9]+\.[0-9]+$`, does not match beta tags, and the fdroid
+variants are not built under a beta name).
 
 1. **Bump `version.properties` in the release commit** on the
    `release/vX.Y.Z` branch (name and code; the branch name still drives

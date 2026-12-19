@@ -61,7 +61,6 @@ import com.raulshma.jellyplay.core.model.TranscodeAudioCodecPreference
 import com.raulshma.jellyplay.core.model.TranscodeVideoCodecPreference
 import com.raulshma.jellyplay.core.model.TvOverscan
 import com.raulshma.jellyplay.core.model.TvUiScale
-import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.model.VideoPerformanceProfile
 import java.lang.reflect.Modifier
@@ -504,7 +503,6 @@ class SliceCategoryMergersTest {
         enabledExperimentalFeatures = setOf(ExperimentalFeature.HOME_CARD_CLIPPING),
         selfUpdateCheckEnabled = false,
         selfUpdateDownloadEnabled = true,
-        selfUpdateChannel = UpdateChannel.BETA,
         appLanguage = "de",
         showShareMediaOption = false,
         hideSearchHistory = true,
@@ -536,7 +534,6 @@ class SliceCategoryMergersTest {
             current.copy(
                 selfUpdateCheckEnabled = false,
                 selfUpdateDownloadEnabled = true,
-                selfUpdateChannel = UpdateChannel.BETA,
                 appLanguage = "de",
                 showShareMediaOption = false,
                 hideSearchHistory = true,

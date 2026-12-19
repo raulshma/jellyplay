@@ -2,9 +2,9 @@ package com.raulshma.jellyplay.core.datastore.experimental
 
 import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.datastore.spec.PreferencePlatformRule
+import com.raulshma.jellyplay.core.datastore.spec.PreferenceSyncPolicy
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
-import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,7 +107,6 @@ class ExperimentalPreferenceSpecsTest {
         assertBindsKey(ExperimentalStore.Keys.ENABLED_EXPERIMENTAL_FEATURES, ExperimentalPreferenceSpecs.MEDIA_CARD_PEEK.typedKey())
         assertBindsKey(ExperimentalStore.Keys.SELF_UPDATE_CHECK_ENABLED, ExperimentalPreferenceSpecs.SELF_UPDATE_CHECK_ENABLED.typedKey())
         assertBindsKey(ExperimentalStore.Keys.SELF_UPDATE_DOWNLOAD_ENABLED, ExperimentalPreferenceSpecs.SELF_UPDATE_DOWNLOAD_ENABLED.typedKey())
-        assertBindsKey(ExperimentalStore.Keys.SELF_UPDATE_CHANNEL, ExperimentalPreferenceSpecs.SELF_UPDATE_CHANNEL.typedKey())
         assertBindsKey(ExperimentalStore.Keys.APP_LANGUAGE, ExperimentalPreferenceSpecs.APP_LANGUAGE.typedKey())
         assertBindsKey(ExperimentalStore.Keys.SHOW_SHARE_MEDIA_OPTION, ExperimentalPreferenceSpecs.SHOW_SHARE_MEDIA_OPTION.typedKey())
         assertBindsKey(ExperimentalStore.Keys.HIDE_SEARCH_HISTORY, ExperimentalPreferenceSpecs.HIDE_SEARCH_HISTORY.typedKey())
@@ -117,9 +116,6 @@ class ExperimentalPreferenceSpecsTest {
         // Defaults mirror the store's read projection (ExperimentalSlice defaults).
         assertEquals(true, ExperimentalPreferenceSpecs.SELF_UPDATE_CHECK_ENABLED.default)
         assertEquals(false, ExperimentalPreferenceSpecs.SELF_UPDATE_DOWNLOAD_ENABLED.default)
-        // The stable default is what keeps a beta away from a device that
-        // never opted in.
-        assertEquals(UpdateChannel.STABLE, ExperimentalPreferenceSpecs.SELF_UPDATE_CHANNEL.default)
         assertNull(ExperimentalPreferenceSpecs.APP_LANGUAGE.default)
         assertEquals(true, ExperimentalPreferenceSpecs.SHOW_SHARE_MEDIA_OPTION.default)
         assertEquals(false, ExperimentalPreferenceSpecs.HIDE_SEARCH_HISTORY.default)
@@ -138,18 +134,14 @@ class ExperimentalPreferenceSpecsTest {
     }
 
     @Test
-    fun `perDeviceRowNames names declared search-less rows, the update channel among them`() {
-        assertEquals(setOf("self_update_channel"), ExperimentalPreferenceSpecs.perDeviceRowNames)
-
-        // An exclusion is only as good as the row it names: every name must be
-        // a declared row, and the row must have no settings-search entry of
-        // its own (the About screen owns the toggle).
-        val declared = ExperimentalPreferenceSpecs.all.map { it.keyName }
-        assertTrue(declared.containsAll(ExperimentalPreferenceSpecs.perDeviceRowNames))
-        assertNull(ExperimentalPreferenceSpecs.SELF_UPDATE_CHANNEL.search)
-
-        // `all` is the derivation source — a row missing from it would escape
-        // both the reset coverage and the catalog walk that skips it.
-        assertTrue(declared.contains("self_update_channel"))
+    fun `no spec declares the retired update channel row`() {
+        // ADR-0026 retired the opt-in beta line's device setting: a build's
+        // release line is its own. Its key must stay out of `all` — the
+        // derivation source for reset coverage and the catalog walk — and
+        // stay in the sync policy's retired face: the adapter mirrors every
+        // key it is not told to skip, and a device that ran the older code
+        // still holds the row.
+        assertTrue(ExperimentalPreferenceSpecs.all.none { it.keyName == "self_update_channel" })
+        assertTrue("self_update_channel" in PreferenceSyncPolicy.RETIRED_KEYS)
     }
 }

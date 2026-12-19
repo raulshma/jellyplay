@@ -31,14 +31,16 @@ interface GitHubReleasesApi {
      *
      * @param currentVersionName The installed version name (e.g. `1.2.3`).
      * @param flavor The running product flavor: `phone` or `tv`
-     *   (from `Build.FLAVOR`).
+     *   (from the `app_platform` resValue; `Build.FLAVOR` is empty outside
+     *   `:app`).
      * @param supportedAbis The device's preferred ABIs (from
      *   `Build.SUPPORTED_ABIS`), ordered most-preferred first.
      * @param channel Which release line to follow. [UpdateChannel.STABLE]
      *   reads `/releases/latest`, which never answers a pre-release.
      *   [UpdateChannel.BETA] reads the recent-releases list and takes the
-     *   newest Android release on it — stable or `X.Y.Z-beta.N` — behind the
-     *   same allow-list gates.
+     *   newest Android beta tag (`X.Y.Z-beta.N`, N in 1..97) — stable and
+     *   non-beta pre-releases are passed over — behind the same allow-list
+     *   gates.
      * @return Resolved update info, or failure on network/parse error.
      */
     suspend fun fetchLatestUpdate(
