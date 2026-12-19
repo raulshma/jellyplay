@@ -28,13 +28,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.ui.animation.isInteractionScaleSuppressed
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.preview.MediaPeekHandle
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
 import com.raulshma.jellyplay.core.ui.preview.rememberReleaseDismiss
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 /**
  * The card chrome layer — the ONE implementation of a media card's interaction
@@ -126,7 +126,7 @@ fun rememberCardChrome(
     // (LocalCardDisplayPreferences) is a further flatten: off = no press scale.
     val targetPressScale = when {
         !LocalCardDisplayPreferences.current.cardPressAnimations -> 1f
-        isMotionSuppressed() || LocalTvMode.current -> 1f
+        isInteractionScaleSuppressed() -> 1f
         isPressed -> pressScaleValue
         else -> 1f
     }

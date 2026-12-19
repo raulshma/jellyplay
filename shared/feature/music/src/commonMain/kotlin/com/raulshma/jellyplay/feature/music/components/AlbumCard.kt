@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.music.components
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,15 +31,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.shape
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
-import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
-import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
-import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
-import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
@@ -64,25 +57,14 @@ fun AlbumCard(
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val motionSuppressed = isMotionSuppressed()
     val pressProgress = rememberPressProgress(
         interactionSource = interactionSource,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
     )
     val hoverScale = rememberHoverScale(interactionSource)
     val decodeSize = rememberDpDecodeSize(114.dp)
-
-    val transitionsEnabled = artworkTransitionsEnabled()
-    val artworkKey = remember(itemId, imageUrl, transitionsEnabled) {
-        if (transitionsEnabled && !imageUrl.isNullOrBlank()) posterSharedElementKey(itemId) else null
-    }
-    val artwork = rememberCardArtwork(itemId, artworkKey, imageUrl.orEmpty())
-    val sharedModifier = rememberSharedElementModifier(
-        key = artwork.activeKey(),
-        crossfade = true,
-        overlayShape = albumShape,
-    )
-    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val sharedArtwork = rememberMusicCardArtwork(itemId, imageUrl, albumShape)
+    val clickIndication = suppressedPressIndication()
     val pressOverlayColor = MaterialTheme.colorScheme.onSurface
 
     Column(
@@ -101,7 +83,7 @@ fun AlbumCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    artwork.handOff(decodeSize, target = SharedArtworkHandoff.Target.CROSSFADE_POSTER)
+                    sharedArtwork.handOff(decodeSize)
                     onClick()
                 },
             )
@@ -154,15 +136,15 @@ fun AlbumCard(
                         contentDescription = name,
                         blurHash = blurHash,
                         placeholderIcon = Tabler.Outline.Disc,
-                        placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                        onDisplayedUrlChanged = if (artworkKey != null) artwork.onDisplayedUrlChanged else null,
+                        placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(sharedArtwork.artwork.returningUrl),
+                        onDisplayedUrlChanged = if (sharedArtwork.isShared) sharedArtwork.artwork.onDisplayedUrlChanged else null,
                         crossfade = false,
                         size = decodeSize,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(albumShape)
-                            .then(sharedModifier),
+                            .then(sharedArtwork.sharedModifier),
                     )
                 } else {
                     Text(

@@ -8,19 +8,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.lazyPlacementSpec
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
-
-/**
- * True when motion should be reduced — either Performance Mode or Reduce Motion
- * is enabled. Prefer this over checking a single flag so both settings are honored.
- *
- * Animations that resolve their spec through `MaterialTheme.motionScheme.*` already
- * honor both flags (the theme switches to `ReducedMotionScheme` when either is on);
- * this is for code that cannot route through the scheme — primarily
- * `rememberInfiniteTransition`/`Animatable` loops and bespoke effects.
- */
-@Composable
-@ReadOnlyComposable
-fun isReducedMotion(): Boolean = LocalReducedMotion.current
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 /**
  * The full suppression fold for target-gating code that cannot route
@@ -35,6 +23,18 @@ fun isReducedMotion(): Boolean = LocalReducedMotion.current
 @ReadOnlyComposable
 fun isMotionSuppressed(): Boolean =
     LocalReducedMotion.current || LocalThemeAppearance.current.motion.level == MotionLevel.INSTANT
+
+/**
+ * The interaction-scale gate: the full suppression fold ([isMotionSuppressed])
+ * OR TV (decision 15: no press scale on TV). Press, hover and card press
+ * targets all read this one spelling, so the TV arm cannot drift from the
+ * suppression arm — never a parallel `|| LocalTvMode.current` at a call site.
+ * Focus feedback deliberately stays off it: decision 15 keeps scale/border/
+ * glow focus feedback on TV, so focus scales gate on [isMotionSuppressed] alone.
+ */
+@Composable
+@ReadOnlyComposable
+fun isInteractionScaleSuppressed(): Boolean = isMotionSuppressed() || LocalTvMode.current
 
 @Composable
 fun performanceAwareScale(default: Float): Float {

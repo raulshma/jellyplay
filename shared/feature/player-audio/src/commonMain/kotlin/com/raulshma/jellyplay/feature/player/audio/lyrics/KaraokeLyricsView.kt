@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
 import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.model.LyricsLine
 
@@ -90,7 +90,7 @@ fun KaraokeLyricsView(
                 val emphasisModifier = Modifier.graphicsLayer {
                     val weight = lyricEmphasisWeight(activeIndexState.value, index)
                     alpha = upcomingAlpha + (activeAlpha - upcomingAlpha) * weight
-                    val lineScale = 1f + (InScreenTransitionTokens.KARAOKE_ACTIVE_SCALE - 1f) * weight
+                    val lineScale = 1f + (LyricEmphasisTokens.KARAOKE_ACTIVE_SCALE - 1f) * weight
                     scaleX = lineScale
                     scaleY = lineScale
                 }

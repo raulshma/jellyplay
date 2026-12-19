@@ -72,9 +72,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentCol
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.ui.animation.isInteractionScaleSuppressed
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -191,7 +191,7 @@ fun AccentColorPicker(
 
 @Composable
 private fun swatchTargetScale(isPressed: Boolean, isSelected: Boolean): Float = when {
-    isPressed && !isMotionSuppressed() && !LocalTvMode.current -> AnimationTokens.IconPressScale
+    isPressed && !isInteractionScaleSuppressed() -> AnimationTokens.IconPressScale
     !isMotionSuppressed() && isSelected -> AnimationTokens.TvFocusScaleHero
     else -> 1f
 }

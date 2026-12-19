@@ -284,6 +284,8 @@ Settled by Q1 (user answer "A", this grill session):
   Music album/artist and photo journeys keep the decision-6 fallback:
   their destinations have no plumbed shared element, so no stable
   identity exists to morph — recorded here, not silently dropped.
+  (Superseded for both legs — photo 2026-12-16, music 2026-12-19 — by
+  the dated updates under "Still deferred" below.)
   PersonDetail mixed-aspect cards likewise stay fallback.
 - **Stage 4 (players/TV/desktop)**: every player/home/onboarding/
   overflow/screensaver loop and chrome spec re-homed to tokens
@@ -333,7 +335,24 @@ Settled by Q1 (user answer "A", this grill session):
   source half, and library poster sources pair through the same key.
   The viewer's chrome also moved out of its `FadeThroughAnimatedContent`
   branch (the filmstrip's `BottomCenter` resolved at the top of the
-  screen inside the branch).
+  screen inside the branch). **Update 2026-12-19**: the music leg landed
+  in-tree, compile- and unit-verified only — no device pass is recorded
+  for it yet. The album, artist, clover-album, heart-artist and
+  recent-track cards, and the artist-detail album card, are the source
+  half: each registers `poster_<id>` through the feature's one
+  `rememberMusicCardArtwork` assembly over `rememberCardArtwork` (the
+  key only while artwork transitions are allowed and the URL is
+  non-blank) and hands off the tapped URL + decode size at tap time
+  (`CROSSFADE_POSTER` target). `AlbumDetailScreen` and
+  `ArtistDetailScreen` follow the detail shape on the destination side:
+  the handoff is the placeholder key, the shared hero layer is ungated
+  from the first frame and crossfades to the resolved backdrop/poster,
+  and the returning tile shows its handoff placeholder on pop. The
+  recent-track card pairs with the generic detail poster it already
+  navigated to. Music home's artist row now opens `Route.ArtistDetail`
+  through `MusicNavActions.onArtistClick` (it used to open the generic
+  `Route.MediaDetail`), so the artist card has a morph destination of
+  its own.
 - Risks carried knowingly: canonical navigation replacement (decision 4)
   is a visible behaviour change on every journey; container morphs
   (decision 6) are the highest-fragility surface (lazy recycling, image
@@ -462,7 +481,13 @@ changes — every item is an existing decision applied at a missed site):
   one composable `pressScaleTarget` helper gated on
   `isMotionSuppressed()` (reduced posture OR INSTANT level — decision
   17's fold; an INSTANT row previously still popped to the pressed
-  endpoint). Focus-scale tokens preserve each site's former declared
+  endpoint). **Update 2026-12-19**: the press/hover-scale helpers,
+  CardChrome's press arm and the swatch scale now gate on
+  `isInteractionScaleSuppressed()` — the decision-17 fold OR TV mode
+  (decision 15: no press scale on TV), folded once in core:ui instead
+  of `|| LocalTvMode.current` at each call site; focus feedback and the
+  restored indication keep the decision-17 fold alone. Focus-scale
+  tokens preserve each site's former declared
   value exactly (Emphasis/Close/OverlayButton/Compact/Fine tokens
   added for the 1.15/1.2/1.06/1.03/1.025 sites). The two explicit
   reduced-motion opt-outs are

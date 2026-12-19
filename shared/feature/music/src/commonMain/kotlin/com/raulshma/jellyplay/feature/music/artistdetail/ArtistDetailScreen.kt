@@ -4,7 +4,6 @@ import androidx.compose.animation.EnterExitState
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -72,14 +71,13 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
-import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
-import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
+import com.raulshma.jellyplay.feature.music.components.rememberMusicCardArtwork
+import com.raulshma.jellyplay.feature.music.components.suppressedPressIndication
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
@@ -371,25 +369,14 @@ private fun AlbumCard(
 ) {
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
-    val motionSuppressed = isMotionSuppressed()
     val pressProgress = rememberPressProgress(
         interactionSource = interactionSource,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
     )
     val hoverScale = rememberHoverScale(interactionSource)
-    val clickIndication = if (motionSuppressed) LocalIndication.current else null
     val decodeSize = rememberDpDecodeSize(cardWidth)
-
-    val transitionsEnabled = artworkTransitionsEnabled()
-    val artworkKey = remember(album.id, imageUrl, transitionsEnabled) {
-        if (transitionsEnabled && imageUrl.isNotBlank()) posterSharedElementKey(album.id) else null
-    }
-    val artwork = rememberCardArtwork(album.id, artworkKey, imageUrl)
-    val sharedModifier = rememberSharedElementModifier(
-        key = artwork.activeKey(),
-        crossfade = true,
-        overlayShape = ShapeCache.smooth8,
-    )
+    val sharedArtwork = rememberMusicCardArtwork(album.id, imageUrl, ShapeCache.smooth8)
+    val clickIndication = suppressedPressIndication()
 
     val detailBorder = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.rememberDetailCardBorder()
     val borderModifier = detailBorder?.let {
@@ -413,11 +400,7 @@ private fun AlbumCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    artwork.handOff(
-                        size = decodeSize,
-                        item = album,
-                        target = SharedArtworkHandoff.Target.CROSSFADE_POSTER,
-                    )
+                    sharedArtwork.handOff(decodeSize, album)
                     onClick()
                 },
             ),
@@ -433,14 +416,14 @@ private fun AlbumCard(
                 url = imageUrl,
                 contentDescription = album.name,
                 blurHash = album.blurHashes.primary,
-                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                onDisplayedUrlChanged = if (artworkKey != null) artwork.onDisplayedUrlChanged else null,
+                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(sharedArtwork.artwork.returningUrl),
+                onDisplayedUrlChanged = if (sharedArtwork.isShared) sharedArtwork.artwork.onDisplayedUrlChanged else null,
                 crossfade = false,
                 size = decodeSize,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(ShapeCache.smooth8)
-                    .then(sharedModifier),
+                    .then(sharedArtwork.sharedModifier),
                 contentScale = ContentScale.Crop,
             )
         }

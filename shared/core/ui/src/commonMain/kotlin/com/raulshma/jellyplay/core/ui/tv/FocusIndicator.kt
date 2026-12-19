@@ -112,10 +112,10 @@ private fun rememberTvFocusStateImpl(
     // Breathing fade alpha animation (TV only). On non-TV devices the breathing
     // fraction is always 0 so the effect is invisible; skip constructing the
     // infinite transition entirely to avoid a continuous animation coroutine
-    // driving recomposition on every focusable item. Also skip under reduce
-    // motion / performance mode. The transition only exists while the breathing
-    // fraction is above zero — reading it through derivedStateOf keeps the
-    // per-frame fraction updates out of composition.
+    // driving recomposition on every focusable item. Also skip under motion
+    // suppression (reduced posture or INSTANT level). The transition only
+    // exists while the breathing fraction is above zero — reading it through
+    // derivedStateOf keeps the per-frame fraction updates out of composition.
     val alphaProvider = if (isTv && !reducedMotion) {
         val breathingFraction = animateFloatAsState(
             targetValue = if (isFocused) 1f else 0f,

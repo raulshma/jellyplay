@@ -15,7 +15,7 @@ import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
  * instances (the previous split — scheme picked from raw parameters here,
  * flags surfaced as locals — let the two channels drift). These vals are plain
  * getters, so every read/provide through them targets the designsystem local;
- * there are no copies. Prefer core/ui's `isReducedMotion()` /
+ * there are no copies. Prefer core/ui's `isMotionSuppressed()` fold and
  * `performanceAware*` helpers (animation package) at call sites; new code may
  * import the locals from `core.designsystem.theme` directly.
  */

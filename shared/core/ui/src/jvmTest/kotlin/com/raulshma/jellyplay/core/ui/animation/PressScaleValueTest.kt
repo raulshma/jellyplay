@@ -10,14 +10,14 @@ class PressScaleValueTest {
     @Test
     fun notPressed_returnsOne() {
         // pressScaleValueForLogic(isPressed=false) == 1f regardless of default.
-        assertEquals(1f, pressScaleValueForLogic(isPressed = false, reducedMotion = false), 0.001f)
+        assertEquals(1f, pressScaleValueForLogic(isPressed = false, suppressed = false), 0.001f)
     }
 
     @Test
     fun pressed_returnsCardScale() {
         assertEquals(
             AnimationTokens.CardPressScale,
-            pressScaleValueForLogic(isPressed = true, reducedMotion = false),
+            pressScaleValueForLogic(isPressed = true, suppressed = false),
             0.001f,
         )
     }
@@ -26,7 +26,7 @@ class PressScaleValueTest {
     fun reducedMotion_alwaysOne() {
         assertEquals(
             1f,
-            pressScaleValueForLogic(isPressed = true, reducedMotion = true),
+            pressScaleValueForLogic(isPressed = true, suppressed = true),
             0.001f,
         )
     }
@@ -37,7 +37,7 @@ class PressScaleValueTest {
         // `defaultScale` here verbatim.
         assertEquals(
             0.97f,
-            pressScaleValueForLogic(isPressed = true, reducedMotion = false, defaultScale = 0.97f),
+            pressScaleValueForLogic(isPressed = true, suppressed = false, defaultScale = 0.97f),
             0.001f,
         )
     }
@@ -46,7 +46,7 @@ class PressScaleValueTest {
     fun notPressed_customScale_stillOne() {
         assertEquals(
             1f,
-            pressScaleValueForLogic(isPressed = false, reducedMotion = false, defaultScale = 0.97f),
+            pressScaleValueForLogic(isPressed = false, suppressed = false, defaultScale = 0.97f),
             0.001f,
         )
     }
@@ -56,7 +56,7 @@ class PressScaleValueTest {
         // The flatten posture wins over any custom pressed scale.
         assertEquals(
             1f,
-            pressScaleValueForLogic(isPressed = true, reducedMotion = true, defaultScale = 0.97f),
+            pressScaleValueForLogic(isPressed = true, suppressed = true, defaultScale = 0.97f),
             0.001f,
         )
     }

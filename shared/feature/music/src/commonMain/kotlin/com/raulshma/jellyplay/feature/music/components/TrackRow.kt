@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.feature.music.components
 
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,7 +54,6 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
 
@@ -77,12 +75,11 @@ fun TrackRow(
     onGoToArtist: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val motionSuppressed = isMotionSuppressed()
     val pressProgress = rememberPressProgress(
         interactionSource = interactionSource,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     )
-    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val clickIndication = suppressedPressIndication()
     val pressOverlayColor = MaterialTheme.colorScheme.onSurface
 
     var showMenu by remember { mutableStateOf(false) }

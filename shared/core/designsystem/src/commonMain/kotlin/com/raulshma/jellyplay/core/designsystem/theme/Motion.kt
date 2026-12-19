@@ -377,10 +377,13 @@ object NavTransitionTokens {
 }
 
 /**
- * In-screen state swap constants (ADR-0025 decision 10; consumed by core:ui's
- * `FadeThroughAnimatedContent`). Barely perceptible scale-in — smaller than
- * navigation's [NavTransitionTokens.FADE_THROUGH_SCALE] because an in-screen
- * swap has no shell context to re-anchor against.
+ * Scale constants for in-screen swaps (ADR-0025 decisions 8+10): the
+ * fade-through state swap consumed by core:ui's `FadeThroughAnimatedContent`,
+ * detail-backdrop and home-hero crossfades, confirmation-dialog
+ * entrance/exit and the favorite-heart swap. Specs still come from the
+ * motion scheme. The fade-through scale-in is barely perceptible — smaller
+ * than navigation's [NavTransitionTokens.FADE_THROUGH_SCALE] because an
+ * in-screen swap has no shell context to re-anchor against.
  */
 object InScreenTransitionTokens {
     const val FADE_THROUGH_SCALE: Float = 0.98f
@@ -399,8 +402,14 @@ object InScreenTransitionTokens {
 
     /** Favorite heart icon swap through-scale. */
     const val HEART_SWAP_SCALE: Float = 0.7f
+}
 
-    /** Active lyric emphasis scales (karaoke, companion, audio overlay). */
+/**
+ * Active-line emphasis scales for lyric rows (karaoke, companion dashboard,
+ * audio overlay). Each row derives its scale in draw phase as
+ * `1 + (ACTIVE_SCALE - 1) * [lyricEmphasisWeight]`.
+ */
+object LyricEmphasisTokens {
     const val KARAOKE_ACTIVE_SCALE: Float = 1.04f
     const val COMPANION_LYRIC_ACTIVE_SCALE: Float = 1.15f
     const val AUDIO_LYRIC_ACTIVE_SCALE: Float = 1.08f

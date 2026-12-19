@@ -5,7 +5,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,11 +43,6 @@ import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
-import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
-import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
-import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
-import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
@@ -76,17 +70,8 @@ fun ArtistCard(
     val hoverScale = rememberHoverScale(interactionSource)
     val decodeSize = rowCardDecodeSize(width = 360, aspectRatio = 1f)
 
-    val transitionsEnabled = artworkTransitionsEnabled()
-    val artworkKey = remember(itemId, imageUrl, transitionsEnabled) {
-        if (transitionsEnabled && !imageUrl.isNullOrBlank()) posterSharedElementKey(itemId) else null
-    }
-    val artwork = rememberCardArtwork(itemId, artworkKey, imageUrl.orEmpty())
-    val sharedModifier = rememberSharedElementModifier(
-        key = artwork.activeKey(),
-        crossfade = true,
-        overlayShape = CircleShape,
-    )
-    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val sharedArtwork = rememberMusicCardArtwork(itemId, imageUrl, CircleShape)
+    val clickIndication = suppressedPressIndication()
     val pressOverlayColor = MaterialTheme.colorScheme.onSurface
 
     val ringRotationState: State<Float>?
@@ -135,7 +120,7 @@ fun ArtistCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    artwork.handOff(decodeSize, target = SharedArtworkHandoff.Target.CROSSFADE_POSTER)
+                    sharedArtwork.handOff(decodeSize)
                     onClick()
                 },
             )
@@ -193,8 +178,8 @@ fun ArtistCard(
                     contentDescription = name,
                     blurHash = blurHash,
                     placeholderIcon = Tabler.Outline.User,
-                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                    onDisplayedUrlChanged = if (artworkKey != null) artwork.onDisplayedUrlChanged else null,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(sharedArtwork.artwork.returningUrl),
+                    onDisplayedUrlChanged = if (sharedArtwork.isShared) sharedArtwork.artwork.onDisplayedUrlChanged else null,
                     crossfade = false,
                     size = decodeSize,
                     contentScale = ContentScale.Crop,
@@ -202,7 +187,7 @@ fun ArtistCard(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(CircleShape)
-                        .then(sharedModifier),
+                        .then(sharedArtwork.sharedModifier),
                 )
             } else {
                 Text(

@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.music.components
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,16 +49,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
-import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
-import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
-import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
-import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -154,22 +147,11 @@ private fun RecentTrackCard(
     val focusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val playInteractionSource = remember { MutableInteractionSource() }
-    val motionSuppressed = isMotionSuppressed()
     val pressProgress = rememberPressProgress(interactionSource)
     val hoverScale = rememberHoverScale(interactionSource)
     val decodeSize = rememberDpDecodeSize(144.dp, 120.dp)
-
-    val transitionsEnabled = artworkTransitionsEnabled()
-    val artworkKey = remember(track.id, imageUrl, transitionsEnabled) {
-        if (transitionsEnabled && imageUrl.isNotEmpty()) posterSharedElementKey(track.id) else null
-    }
-    val artwork = rememberCardArtwork(track.id, artworkKey, imageUrl)
-    val sharedModifier = rememberSharedElementModifier(
-        key = artwork.activeKey(),
-        crossfade = true,
-        overlayShape = ShapeCache.smooth12,
-    )
-    val clickIndication = if (motionSuppressed) LocalIndication.current else null
+    val sharedArtwork = rememberMusicCardArtwork(track.id, imageUrl, ShapeCache.smooth12)
+    val clickIndication = suppressedPressIndication()
 
     Column(
         modifier = modifier
@@ -190,11 +172,7 @@ private fun RecentTrackCard(
                 interactionSource = interactionSource,
                 indication = clickIndication,
                 onClick = {
-                    artwork.handOff(
-                        size = decodeSize,
-                        item = track,
-                        target = SharedArtworkHandoff.Target.CROSSFADE_POSTER,
-                    )
+                    sharedArtwork.handOff(decodeSize, track)
                     onClick()
                 }
             )
@@ -212,15 +190,15 @@ private fun RecentTrackCard(
                     url = imageUrl,
                     contentDescription = track.name,
                     blurHash = track.blurHashes.primary,
-                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                    onDisplayedUrlChanged = if (artworkKey != null) artwork.onDisplayedUrlChanged else null,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(sharedArtwork.artwork.returningUrl),
+                    onDisplayedUrlChanged = if (sharedArtwork.isShared) sharedArtwork.artwork.onDisplayedUrlChanged else null,
                     crossfade = false,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(120.dp)
                         .clip(ShapeCache.smooth12)
-                        .then(sharedModifier),
+                        .then(sharedArtwork.sharedModifier),
                     size = decodeSize,
                 )
             }

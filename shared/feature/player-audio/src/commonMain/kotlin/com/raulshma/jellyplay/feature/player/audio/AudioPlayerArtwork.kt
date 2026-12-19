@@ -3,7 +3,8 @@ package com.raulshma.jellyplay.feature.player.audio
 import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
 import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -229,8 +230,8 @@ internal fun LyricsOverlay(
                                         else -> 0.15f
                                     }
                                     val scaleVal = 1f +
-                                        (InScreenTransitionTokens.AUDIO_LYRIC_ACTIVE_SCALE - 1f) *
-                                        (1f - distance).coerceIn(0f, 1f)
+                                        (LyricEmphasisTokens.AUDIO_LYRIC_ACTIVE_SCALE - 1f) *
+                                        lyricEmphasisWeight(activeIndexState.value, index)
                                     scaleX = scaleVal
                                     scaleY = scaleVal
                                 }

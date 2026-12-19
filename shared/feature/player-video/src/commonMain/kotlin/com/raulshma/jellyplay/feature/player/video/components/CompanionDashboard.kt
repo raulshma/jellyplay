@@ -1,6 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
 import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
@@ -623,7 +623,7 @@ fun SubtitlesTabContent(
                                 .graphicsLayer {
                                     val weight = lyricEmphasisWeight(activeIndexState.value, index)
                                     val scaleVal = 1f +
-                                        (InScreenTransitionTokens.COMPANION_LYRIC_ACTIVE_SCALE - 1f) * weight
+                                        (LyricEmphasisTokens.COMPANION_LYRIC_ACTIVE_SCALE - 1f) * weight
                                     scaleX = scaleVal
                                     scaleY = scaleVal
                                 },
