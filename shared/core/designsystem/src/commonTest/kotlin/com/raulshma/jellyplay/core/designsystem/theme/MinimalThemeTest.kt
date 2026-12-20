@@ -61,23 +61,26 @@ class MinimalThemeTest {
     fun `tokens are t3 code's unthemed default in both appearances`() {
         // The default theme overrides its own role map's canvas with pure
         // black and lifts messageSurface to #1e1e1e — the variant carries the
-        // shipped default, not the raw role map.
+        // shipped default, not the raw role map. The ladder/border steps were
+        // widened in the 2026-12-20 device-pass lift (see MinimalTheme.kt):
+        // surface #171717, messageSurface #282828, border #383838; hues,
+        // accent, error and text colours stay T3's.
         assertEquals(Color(0xFF000000), MinimalColors.darkCanvas)
-        assertEquals(Color(0xFF111111), MinimalColors.darkSurface)
+        assertEquals(Color(0xFF171717), MinimalColors.darkSurface)
         assertEquals(Color(0xFF000000), MinimalColors.darkSidebar)
-        assertEquals(Color(0xFF1E1E1E), MinimalColors.darkMessageSurface)
-        assertEquals(Color(0xFF191919), MinimalColors.darkBorder)
+        assertEquals(Color(0xFF282828), MinimalColors.darkMessageSurface)
+        assertEquals(Color(0xFF383838), MinimalColors.darkBorder)
         assertEquals(Color(0xFFF5F5F5), MinimalColors.darkText)
-        assertEquals(Color(0xFF818181), MinimalColors.darkMuted)
+        assertEquals(Color(0xFF9A9A9A), MinimalColors.darkMuted)
         assertEquals(Color(0xFF346BF1), MinimalColors.darkAccent)
 
         assertEquals(Color(0xFFFCFCFC), MinimalColors.lightCanvas)
         assertEquals(Color(0xFFFFFFFF), MinimalColors.lightSurface)
-        assertEquals(Color(0xFFFAFAFA), MinimalColors.lightSidebar)
-        assertEquals(Color(0xFFEBEBED), MinimalColors.lightMessageSurface)
-        assertEquals(Color(0xFFE4E4E7), MinimalColors.lightBorder)
+        assertEquals(Color(0xFFF3F3F6), MinimalColors.lightSidebar)
+        assertEquals(Color(0xFFDFDFE7), MinimalColors.lightMessageSurface)
+        assertEquals(Color(0xFFB9B9C2), MinimalColors.lightBorder)
         assertEquals(Color(0xFF27272A), MinimalColors.lightText)
-        assertEquals(Color(0xFF71717B), MinimalColors.lightMuted)
+        assertEquals(Color(0xFF63636E), MinimalColors.lightMuted)
         assertEquals(Color(0xFF1B4ED8), MinimalColors.lightAccent)
     }
 

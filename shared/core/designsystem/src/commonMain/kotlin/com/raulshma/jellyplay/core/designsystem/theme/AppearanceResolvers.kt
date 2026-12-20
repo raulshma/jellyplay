@@ -401,7 +401,11 @@ fun ThemeAppearance.fieldUnfocusedBorderColor(legacy: Color): Color =
  * variant's own scheme primary for the current appearance — the ambient/
  * artwork-derived scheme in home/detail/audio/music subtrees must not
  * recolour the accent (ADR-0023). NEUTRAL_CTA rows (Expressive) use the
- * design's constant neutral. SCHEME rows read the ambient primary.
+ * design's constant neutral in light; in dark the neutral pill read as a
+ * second secondary action beside the dark Details pill on device (POCO F1
+ * pass, 2026-12-20), so the dark arm fills with the sky accent — the same
+ * primaryContainer fill the player's transport already uses. SCHEME rows
+ * read the ambient primary.
  */
 @Composable
 @ReadOnlyComposable
@@ -409,7 +413,8 @@ fun ThemeAppearance.primaryActionColor(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (primaryAction.kind) {
         PrimaryActionKind.SCHEME -> scheme.primary
-        PrimaryActionKind.NEUTRAL_CTA -> ExpressiveColors.ctaNeutral
+        PrimaryActionKind.NEUTRAL_CTA ->
+            if (LocalIsLightTheme.current) ExpressiveColors.ctaNeutral else ExpressiveColors.accent
         PrimaryActionKind.VARIANT_PINNED ->
             pinnedScheme?.invoke(!LocalIsLightTheme.current)?.primary ?: scheme.primary
         PrimaryActionKind.SURFACE_STEP -> scheme.surfaceContainerHigh
@@ -423,7 +428,8 @@ fun ThemeAppearance.primaryActionContentColor(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (primaryAction.kind) {
         PrimaryActionKind.SCHEME -> scheme.onPrimary
-        PrimaryActionKind.NEUTRAL_CTA -> ExpressiveColors.onCtaNeutral
+        PrimaryActionKind.NEUTRAL_CTA ->
+            if (LocalIsLightTheme.current) ExpressiveColors.onCtaNeutral else ExpressiveColors.onAccent
         PrimaryActionKind.VARIANT_PINNED ->
             pinnedScheme?.invoke(!LocalIsLightTheme.current)?.onPrimary ?: scheme.onPrimary
         PrimaryActionKind.SURFACE_STEP -> scheme.onSurface

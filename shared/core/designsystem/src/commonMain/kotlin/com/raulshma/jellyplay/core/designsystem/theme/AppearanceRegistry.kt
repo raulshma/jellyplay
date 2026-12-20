@@ -174,7 +174,9 @@ private val ExpressiveAppearance = ThemeAppearance(
         cardFallbackShape = ShapeCache.smooth16,
     ),
     borders = BorderTokens(
-        card = CardBorderSpec(1.dp, BorderColorKind.OUTLINE, alpha = 0.4f),
+        // 0.55 alpha (device-pass lift): the design's 0.4 ghost edge vanished
+        // over dark artwork on phone displays.
+        card = CardBorderSpec(1.dp, BorderColorKind.OUTLINE, alpha = 0.55f),
         // Detail surfaces stay borderless: tonal steps carry them.
     ),
     elevation = ElevationTokens(shadow = 0.dp, tonal = 0.dp, card = 0.dp),
@@ -185,13 +187,15 @@ private val ExpressiveAppearance = ThemeAppearance(
         playerInset = ExpressiveSpacing.gutterXl,
     ),
     floatingChrome = FloatingChromeTokens(
-        surfaceAlpha = 0.90f,
+        // 0.94 (device-pass lift): at 0.90 the shadowless capsule dissolved
+        // into dark posters; the extra opacity keeps it findable.
+        surfaceAlpha = 0.94f,
         translucentAlpha = 0.8f,
         borderKind = ChromeBorderKind.GHOST,
         activeContainerKind = ChromeActiveContainerKind.SECONDARY_CONTAINER,
         activeContentKind = ChromeActiveContentKind.PRIMARY,
         utilityContentMuted = true,
-        iconSize = 20.dp,
+        iconSize = 22.dp,
         selectedLabelWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         showModeSwitch = true,
         flatCapsules = true,
@@ -204,8 +208,10 @@ private val ExpressiveAppearance = ThemeAppearance(
     ),
     primaryAction = PrimaryActionTokens(
         kind = PrimaryActionKind.NEUTRAL_CTA,
-        heroButtonHeight = 44.dp,
-        playButtonHeight = 48.dp,
+        // +4dp each (device-pass lift): at 44/48dp the primary actions read
+        // undersized beside their secondary pills.
+        heroButtonHeight = 48.dp,
+        playButtonHeight = 52.dp,
         iconSize = 20.dp,
         horizontalPadding = 24.dp,
         flatGradient = true,
@@ -256,9 +262,11 @@ private val MinimalAppearance = ThemeAppearance(
         selectionFill = SelectionFillKind.SURFACE_STEP,
         emphasizeSelectedWithBold = false,
         horizontalPadding = 12.dp,
-        verticalPadding = 6.dp,
-        badgeHorizontalPadding = 8.dp,
-        badgeVerticalPadding = 2.dp,
+        // Device-pass lift: 6dp vertical / 2dp badge padding read cramped at
+        // phone density; 8/4dp keeps the compact look with breathing room.
+        verticalPadding = 8.dp,
+        badgeHorizontalPadding = 10.dp,
+        badgeVerticalPadding = 4.dp,
         textKind = ChipTextKind.LABEL_LARGE,
     ),
     floatingChrome = FloatingChromeTokens(
@@ -268,13 +276,18 @@ private val MinimalAppearance = ThemeAppearance(
         activeContentKind = ChromeActiveContentKind.ON_SURFACE,
         utilityContentMuted = true,
         iconSize = 20.dp,
-        selectedLabelWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+        // SemiBold selected (device-pass lift): at Medium/Medium the current
+        // tab was carried by the label's presence alone — invisible on
+        // icon-only tabs. The lifted ladder step now backs the weight cue.
+        selectedLabelWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         unselectedLabelWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         flatCapsules = true,
-        capsuleHeight = 48.dp,
+        // 52dp capsule / 44dp utilities (device-pass lift): 48dp capsules
+        // with 40dp utility targets sat under the 48dp touch-target floor.
+        capsuleHeight = 52.dp,
         itemHorizontalPadding = 12.dp,
-        itemVerticalPadding = 6.dp,
-        utilityButtonSize = 40.dp,
+        itemVerticalPadding = 8.dp,
+        utilityButtonSize = 44.dp,
     ),
     typography = TypographyTokens(
         monoKind = MonoKind.MINIMAL,
@@ -287,7 +300,9 @@ private val MinimalAppearance = ThemeAppearance(
     ),
     primaryAction = PrimaryActionTokens(
         kind = PrimaryActionKind.VARIANT_PINNED,
-        heroButtonHeight = 40.dp,
+        // 44dp (device-pass lift): the 40dp hero Play read undersized and
+        // sat under the touch-target floor beside its 56dp detail row.
+        heroButtonHeight = 44.dp,
         // Detail row keeps the tall legacy height: Play and its beside-tiles
         // are 56dp matched, not compacted down to the tiles.
         playButtonHeight = 56.dp,
