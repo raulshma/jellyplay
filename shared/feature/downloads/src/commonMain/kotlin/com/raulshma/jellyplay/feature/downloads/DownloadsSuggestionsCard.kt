@@ -27,9 +27,10 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.X
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.AutoDownloadSuggestion
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
@@ -88,7 +89,7 @@ internal fun AutoDownloadSuggestionsCard(
                 )
             }
             Spacer(Modifier.size(8.dp))
-            Button(onClick = onDownloadAll, shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)) {
+            Button(colors = primaryButtonColors(), onClick = onDownloadAll, shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)) {
                 Icon(
                     imageVector = Tabler.Outline.Download,
                     contentDescription = null,

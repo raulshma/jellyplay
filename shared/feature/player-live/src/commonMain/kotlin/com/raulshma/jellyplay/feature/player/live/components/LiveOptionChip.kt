@@ -5,9 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 
 /**
  * Visual style for a [LiveOptionChip].
@@ -46,7 +46,7 @@ fun LiveOptionChip(
     when (style) {
         LiveOptionChipStyle.OVERLAY -> Row(
             modifier = modifier
-                .clip(RoundedCornerShape(50))
+                .clip(ShapeCache.smoothPill)
                 .background(
                     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                     else Color.White.copy(alpha = 0.15f)
@@ -74,16 +74,8 @@ fun LiveOptionChip(
                 )
             },
             shape = ShapeCache.smoothPill,
-            colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                selectedLabelColor = MaterialTheme.colorScheme.primary,
-            ),
-            border = FilterChipDefaults.filterChipBorder(
-                borderColor = Color.Transparent,
-                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                enabled = true,
-                selected = selected,
-            ),
+            colors = legacyAccentFilterChipColors(),
+            border = legacyAccentFilterChipBorder(selected = selected),
             modifier = modifier,
         )
     }

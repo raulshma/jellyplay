@@ -20,13 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_import_users
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_jellyfin_admin
@@ -34,6 +33,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautom
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_no_account
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_sync_watchlist
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Admin → Seerr Automations: the Jellyfin↔Seerr permission
@@ -65,7 +66,7 @@ fun AdminSeerrAutomationsScreen(
         ) {
             item(key = "admin-seerrautomation-actions") {
                 Row {
-                    Button(onClick = { viewModel.importUsers() }) {
+                    Button(colors = primaryButtonColors(), onClick = { viewModel.importUsers() }) {
                         Text(stringResource(Res.string.admin_seerrautomation_import_users))
                     }
                     TextButton(

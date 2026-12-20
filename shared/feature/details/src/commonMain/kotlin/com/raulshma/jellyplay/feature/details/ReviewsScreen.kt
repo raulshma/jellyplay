@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +43,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.USER_REVIEW_RATING_STEPS
 import com.raulshma.jellyplay.core.model.UserReview
+import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.model.seerr.TmdbImageUrls
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
-import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
@@ -67,8 +69,6 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_anilist_reviews_title
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_show_original
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_translate
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_average
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_body_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_cancel
@@ -79,6 +79,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_househo
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_write_review
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_review_rating
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_show_original
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_translate
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_reviews
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -385,6 +387,7 @@ private fun HouseholdReviewWriteDialog(
             LazyRow(modifier = Modifier.padding(top = 12.dp)) {
                 items(USER_REVIEW_RATING_STEPS) { step ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = rating == step,
                         onClick = { rating = if (rating == step) null else step; invalid = false },
                         label = { Text(formatFixed(step, 1)) },
@@ -398,12 +401,14 @@ private fun HouseholdReviewWriteDialog(
                 placeholder = { Text(stringResource(Res.string.detail_household_body_hint)) },
                 isError = invalid,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = houseTextFieldColors(),
             )
             Row(modifier = Modifier.padding(top = 16.dp)) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(Res.string.detail_household_cancel))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         if (rating == null && body.isBlank()) {
                             invalid = true

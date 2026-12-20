@@ -26,7 +26,10 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.BadgeHd
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Volume
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StreamType
@@ -56,7 +59,7 @@ internal fun MediaSourceInfoSection(
     totalSources: Int,
 ) {
     // Constant target — animateColorAsState was pure overhead (target never changes at runtime).
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val containerColor = settingsGroupContainerColor()
 
     Column(
         modifier = Modifier
@@ -240,9 +243,11 @@ private fun InfoGrid(entries: List<Pair<String, String>>) {
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
+                    style = LocalThemeAppearance.current.monoStyleOr(
+                        MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Medium,
+                        ),
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),

@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.MetadataRefreshOption
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.core_confirm
@@ -43,7 +45,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_refresh_metadata_
 import com.raulshma.jellyplay.core.ui.generated.resources.core_refresh_metadata_mode_replace_images_desc
 import com.raulshma.jellyplay.core.ui.generated.resources.core_refresh_metadata_title
 import org.jetbrains.compose.resources.stringResource
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 
 /**
  * The shared "Refresh metadata" mode picker (the jellyfin-web Identify-adjacent
@@ -143,7 +144,7 @@ fun RefreshMetadataSheet(
                     Text(stringResource(Res.string.core_cancel))
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onConfirm(selected) }) {
+                Button(colors = primaryButtonColors(), onClick = { onConfirm(selected) }) {
                     Text(stringResource(Res.string.core_confirm))
                 }
             }

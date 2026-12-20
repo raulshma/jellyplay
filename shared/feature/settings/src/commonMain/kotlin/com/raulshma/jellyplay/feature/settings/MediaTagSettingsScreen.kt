@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -40,13 +38,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.DeviceTv
+import com.composables.icons.tabler.outline.Movie
+import com.composables.icons.tabler.outline.Refresh
+import com.composables.icons.tabler.outline.Tag
+import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.model.MdbListScaleMode
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagAggregation
-import com.raulshma.jellyplay.core.model.MediaTagConfig
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagConditionalRule
+import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.MediaTagDensity
 import com.raulshma.jellyplay.core.model.MediaTagDistinctMode
 import com.raulshma.jellyplay.core.model.MediaTagLayout
@@ -54,7 +61,6 @@ import com.raulshma.jellyplay.core.model.MediaTagMinResolution
 import com.raulshma.jellyplay.core.model.MediaTagPreset
 import com.raulshma.jellyplay.core.model.MediaTagSpacing
 import com.raulshma.jellyplay.core.model.MediaType
-import com.raulshma.jellyplay.core.model.MdbListScaleMode
 import com.raulshma.jellyplay.core.model.TagLogo
 import com.raulshma.jellyplay.core.model.TagNamedRating
 import com.raulshma.jellyplay.core.model.TagStreamFacts
@@ -69,15 +75,6 @@ import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.DeviceTv
-import com.composables.icons.tabler.outline.Movie
-import com.composables.icons.tabler.outline.Refresh
-import com.composables.icons.tabler.outline.Tag
-import com.composables.icons.tabler.outline.Trash
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_media_tags
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_agg_best
@@ -107,9 +104,9 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_episode_layout
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_export
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_facets
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_hide_sdr
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_hidden_values
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_hdr_mode
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_hidden_values
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_hide_sdr
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_import_hint
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_import_invalid
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_language_priority
@@ -119,6 +116,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_layout_corners
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_layout_minimal
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_layout_summary
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_leaving_hide_watched
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_list_layout
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_locks_hint
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_locks_title
@@ -181,11 +179,13 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_spacing_tight
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_strict_language
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_text_overrides
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_leaving_hide_watched
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_transcode_probe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_transcode_probe_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_user_rating_dash
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_video_mode
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The studio's single open-editor slot (the collapsed dialog-state convention). */
 private enum class MediaTagEditor { RULES, LOCKS, IMPORT }
@@ -434,6 +434,7 @@ fun MediaTagSettingsScreen(
                 label = { Text(stringResource(Res.string.settings_mediatags_language_priority)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             OutlinedButton(
                 onClick = {
@@ -486,6 +487,7 @@ fun MediaTagSettingsScreen(
                 label = { Text(stringResource(Res.string.settings_mediatags_hidden_values)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             OutlinedButton(
                 onClick = {
@@ -502,6 +504,7 @@ fun MediaTagSettingsScreen(
                 label = { Text(stringResource(Res.string.settings_mediatags_text_overrides)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
+                colors = houseTextFieldColors(),
             )
             OutlinedButton(
                 onClick = {
@@ -633,6 +636,7 @@ fun MediaTagSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     maxLines = 12,
+                    colors = houseTextFieldColors(),
                 )
             }
             OutlinedButton(onClick = { openEditor = MediaTagEditor.IMPORT }) {
@@ -653,6 +657,7 @@ fun MediaTagSettingsScreen(
                             onValueChange = { ruleGenre = it },
                             label = { Text(stringResource(Res.string.settings_mediatags_rule_genre_hint)) },
                             singleLine = true,
+                            colors = houseTextFieldColors(),
                         )
                         ChipChoiceRow(
                             label = stringResource(Res.string.settings_mediatags_layout),
@@ -700,6 +705,7 @@ fun MediaTagSettingsScreen(
                             onValueChange = { locksText = it },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
+                            colors = houseTextFieldColors(),
                         )
                     }
                 },
@@ -732,6 +738,7 @@ fun MediaTagSettingsScreen(
                             label = { Text(stringResource(Res.string.settings_mediatags_import_hint)) },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 4,
+                            colors = houseTextFieldColors(),
                         )
                         importParsed?.let { parsed ->
                             val diff = importDiff
@@ -957,6 +964,7 @@ private fun <T> ChipChoiceRow(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { (value, text) ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = value == selected,
                     onClick = { onSelect(value) },
                     label = { Text(text) },
@@ -979,6 +987,7 @@ private fun <T> ChipChoiceRow(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { value ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = value == selected,
                     onClick = { onSelect(value) },
                     label = { Text(labelOf(value)) },

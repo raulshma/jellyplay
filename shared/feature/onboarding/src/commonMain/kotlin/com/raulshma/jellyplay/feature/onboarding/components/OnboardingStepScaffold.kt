@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 
 /** Horizontal breathing room between a step's card and the screen edges. */
 val OnboardingPageHorizontalPadding = 20.dp
@@ -78,8 +80,8 @@ fun OnboardingStepScaffold(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeCache.rounded24,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        color = settingsGroupContainerColor(),
+        tonalElevation = flatPanelElevation(1.dp),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),

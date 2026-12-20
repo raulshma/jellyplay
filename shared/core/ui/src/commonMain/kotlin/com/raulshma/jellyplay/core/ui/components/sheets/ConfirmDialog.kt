@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -20,11 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,10 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.animation.defaultEffectsSpec
@@ -264,8 +264,8 @@ internal fun ConfirmPanel(
             width = 1.dp,
             color = colorScheme.onSurface.copy(alpha = 0.08f),
         ),
-        shadowElevation = if (appearance.flatPanels) 0.dp else 8.dp,
-        tonalElevation = if (appearance.flatPanels) 0.dp else 3.dp,
+        shadowElevation = flatPanelElevation(8.dp),
+        tonalElevation = flatPanelElevation(3.dp),
     ) {
         Column(
             modifier = Modifier.padding(appearance.spacing.dialogPadding ?: 24.dp),
@@ -315,10 +315,12 @@ internal fun ConfirmPanel(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16),
-                    color = colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = colorScheme.onSurface.copy(alpha = 0.05f),
+                    color = settingsGroupContainerColor().copy(alpha = 0.6f),
+                    border = appearance.bundleBorder(
+                        BorderStroke(
+                            width = 1.dp,
+                            color = colorScheme.onSurface.copy(alpha = 0.05f),
+                        ),
                     ),
                 ) {
                     Column(
@@ -375,9 +377,8 @@ internal fun ConfirmPanel(
                         modifier = Modifier.focusRequester(confirmFocus),
                     ) {
                         if (confirmLoading) {
-                            CircularProgressIndicator(
+                            JellyPlayCircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
                                 color = btnColors.disabledContentColor,
                             )
                         } else {

@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +31,9 @@ import com.composables.icons.tabler.outline.DeviceDesktop
 import com.composables.icons.tabler.outline.DeviceMobile
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.PlayerStop
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.ui.components.NowPlayingBarHeights
 import com.raulshma.jellyplay.core.ui.components.NowPlayingBars
@@ -46,6 +44,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_active_sessions
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stop_session_cd
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_view_all
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ActiveSessionsSection(
@@ -59,9 +58,7 @@ fun ActiveSessionsSection(
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(

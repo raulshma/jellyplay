@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -45,7 +43,9 @@ import com.composables.icons.tabler.outline.AdjustmentsHorizontal
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronRight
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StorageBytesUnit
@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_downloa
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_arm_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_armed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_subtitles_all
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_subtitles_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_subtitles_none
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_estimated_size
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_local_subtitles
@@ -79,9 +80,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_size_mb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_size_unknown
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_stream_default_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_subtitle_track_format
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_subtitles_count
-import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Pre-download picker sheet: the storage confirmation (estimated size +
@@ -309,7 +309,7 @@ internal fun DownloadPickerSheet(
                     Text(stringResource(Res.string.detail_cancel))
                 }
                 Spacer(Modifier.size(8.dp))
-                Button(onClick = onConfirm, enabled = enoughSpace) {
+                Button(colors = primaryButtonColors(), onClick = onConfirm, enabled = enoughSpace) {
                     Text(stringResource(Res.string.detail_download_dialog_title))
                 }
             }

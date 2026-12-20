@@ -19,6 +19,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 
 /**
  * The bulk-selection bottom bar shared by every list screen's selection mode
@@ -75,7 +76,7 @@ fun SelectionActionBar(
         modifier = modifier,
         shape = ShapeCache.smooth12,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
+        shadowElevation = flatPanelElevation(8.dp),
     ) {
         Row(
             modifier = Modifier

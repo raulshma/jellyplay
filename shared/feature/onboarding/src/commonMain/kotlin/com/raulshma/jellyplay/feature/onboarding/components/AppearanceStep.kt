@@ -16,6 +16,7 @@ import com.composables.icons.tabler.outline.BrightnessUp
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Moon
 import com.composables.icons.tabler.outline.Palette
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.model.ColorStyle
 import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.ThemeMode
@@ -124,6 +125,7 @@ fun AppearanceStep(
 
             AccentColorPicker(
                 selectedSwatch = accentColorSwatch,
+                isDark = !LocalIsLightTheme.current,
                 onSwatchSelected = onAccentColorSwatchChange,
             )
 

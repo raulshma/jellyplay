@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,18 +23,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.TaskState
-import com.raulshma.jellyplay.feature.admin.tasks.TaskStatePresentation
-import com.raulshma.jellyplay.feature.admin.tasks.toColor
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_view_all
+import com.raulshma.jellyplay.feature.admin.tasks.TaskStatePresentation
+import com.raulshma.jellyplay.feature.admin.tasks.toColor
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RunningTasksCard(
@@ -51,9 +50,7 @@ fun RunningTasksCard(
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(

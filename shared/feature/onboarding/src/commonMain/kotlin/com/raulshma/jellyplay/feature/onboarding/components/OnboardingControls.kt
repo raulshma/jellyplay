@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
@@ -403,8 +403,9 @@ fun OnboardingToggleRow(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors = SwitchDefaults.colors(
-                disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+            colors = settingsSwitchColors(
+                disabledUncheckedThumbColor =
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
             ),
             modifier = Modifier.focusProperties { canFocus = false },

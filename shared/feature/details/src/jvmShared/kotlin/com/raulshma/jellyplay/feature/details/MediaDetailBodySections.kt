@@ -1,10 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.ui.components.detailScopedSharedElementKey
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,8 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -47,8 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,20 +59,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.BuildingBroadcastTower
-import com.composables.icons.tabler.filled.Category
 import com.composables.icons.tabler.filled.Tag
+import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.BuildingBroadcastTower
-import com.composables.icons.tabler.outline.Category
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Download
-import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerTrackNext
@@ -86,64 +79,71 @@ import com.composables.icons.tabler.outline.Star
 import com.composables.icons.tabler.outline.Tag
 import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.Users
-import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.dtddUnreportedTracked
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
-import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import com.raulshma.jellyplay.core.ui.components.EpisodeWatchedTag
 import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.components.PosterCard
-import com.raulshma.jellyplay.core.ui.components.formatDurationMs
-import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
-import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
-import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
-import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
-import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
-import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.OfflinePersonItem
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
+import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.ScopedIcon
+import com.raulshma.jellyplay.core.ui.components.detailScopedSharedElementKey
+import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
+import com.raulshma.jellyplay.core.ui.components.formatDurationMs
+import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
+import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.core.ui.navigation.Route
+import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
+import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
+import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
-import com.raulshma.jellyplay.core.ui.util.formatFileSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.ui.util.formatFileSize
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_finished_badge
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_format_comic
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_percent_progress
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_content_warnings_title
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_certified_fresh
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_letterboxd
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_wikidata_awards_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_done
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_not_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_search_topics
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_track_triggers
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_last
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_total
@@ -155,19 +155,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_cinema
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_digital
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_physical
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
-import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_finished_badge
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_format_comic
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_percent_progress
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_count
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_more_like_this_on_device
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
@@ -183,29 +173,32 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_more_options
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_down
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_up
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_reorder_handle
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_offline
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_reorder_handle
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_certified_fresh
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_airing_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast_crew
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_chapters
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_items
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_more_like_this
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_airing_next
-import com.composables.icons.tabler.outline.AlertTriangle
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_seerr_recommendations
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_section_error_title
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_seerr_similar
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_special_features
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_tracks
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_see_all
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_time_left_format
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_up_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_section_error_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_watched_badge
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_wikidata_awards_title
 import com.raulshma.jellyplay.feature.details.generated.resources.jellyplay_det_similar_badge
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * The detail body's per-family section renderers, decomposed out of the former
@@ -1304,7 +1297,7 @@ internal fun DetailHeaderChipsBlock(
                 dtddUnreportedTracked(state.core.late.dtddTrackedTriggers, contentWarnings).forEach { name ->
                     TagChip(
                         label = stringResource(Res.string.detail_dtdd_not_reported, name),
-                        containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
+                        containerColor = StatusColors.successDeep.copy(alpha = 0.85f),
                         contentColor = Color.White,
                         enabled = false,
                         compact = compactChips,
@@ -3299,6 +3292,7 @@ private fun DtddTrackedTriggersDialog(
                     label = { Text(stringResource(Res.string.detail_dtdd_search_topics)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    colors = houseTextFieldColors(),
                 )
                 LazyColumn(modifier = Modifier.height(320.dp).fillMaxWidth()) {
                     items(filtered, key = { it.id }) { topic ->

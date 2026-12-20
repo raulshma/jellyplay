@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.settings
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
 import com.raulshma.jellyplay.core.model.PersonRef
@@ -52,26 +53,23 @@ import com.raulshma.jellyplay.core.model.TmdbGenreRef
 import com.raulshma.jellyplay.core.model.TmdbGenres
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
-import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
-import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
+import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_add_discover_row
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_back
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_added_within
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_all
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_any
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_edit
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_enabled
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_filters
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_genres
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_libraries
@@ -82,28 +80,28 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disc
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_min_vote
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_movies
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_name
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_preview
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_preview_empty
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_people
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_people_search
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_people_selected
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_premiered_within
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_preview
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_preview_empty
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_save
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_seerr_filters
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_source
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_source_my_server
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_source_seerr
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_status
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_studios
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_sort
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_sort_popularity
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_sort_rating
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_sort_release_date
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_source_my_server
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_source_seerr
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_status
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_studios
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_tags
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_tv
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_years
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_enabled
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_upcoming
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_row_years
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Which picker sheet the discover-row editor has open, if any: the libraries /
@@ -238,6 +236,7 @@ fun DiscoverRowEditorScreen(
                     ) {
                         DiscoverRowSource.entries.forEach { source ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = row.source == source,
                                 onClick = { viewModel.updateRow { it.copy(source = source) } },
                                 label = { Text(discoverRowSourceLabel(source)) },
@@ -404,6 +403,7 @@ fun DiscoverRowEditorScreen(
                         singleLine = true,
                         placeholder = { Text(stringResource(Res.string.settings_discover_row_people_search)) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        colors = houseTextFieldColors(),
                     )
                     val currentRow = draft?.row ?: return@Column
                     val selected = currentRow.people
@@ -485,6 +485,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_media_types)) {
             filterableMediaTypes.forEach { type ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = filters.mediaTypes.selectsFilterSlot(type),
                     onClick = {
                         onUpdate { it.copy(filters = it.filters.withMediaTypeToggled(type)) }
@@ -497,6 +498,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_sort)) {
             SortOption.entries.forEach { sort ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = filters.sortBy == sort,
                     onClick = { onUpdate { it.copy(filters = it.filters.withSortBy(sort)) } },
                     label = { Text(sort.displayName) },
@@ -507,6 +509,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_status)) {
             PlayedStatus.entries.forEach { status ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = filters.playedStatus == status,
                     onClick = { onUpdate { it.copy(filters = it.filters.withPlayedStatus(status)) } },
                     label = { Text(status.displayName) },
@@ -517,6 +520,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_min_rating)) {
             DiscoverRowEditorChoices.ratingChipSteps.forEach { rating ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = filters.minRating == rating,
                     onClick = { onUpdate { it.copy(filters = it.filters.withMinRating(rating)) } },
                     label = { Text(if (rating == 0f) stringResource(Res.string.settings_discover_row_any) else "★ $rating") },
@@ -528,6 +532,7 @@ private fun JellyfinFilterGroups(
             FilterChipFlow(label = stringResource(Res.string.settings_discover_row_genres)) {
                 genres.take(24).forEach { genre ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = genre in filters.genres,
                         onClick = { onUpdate { it.copy(filters = it.filters.withGenreToggled(genre)) } },
                         label = { Text(genre) },
@@ -540,6 +545,7 @@ private fun JellyfinFilterGroups(
             FilterChipFlow(label = stringResource(Res.string.settings_discover_row_tags)) {
                 tags.take(20).forEach { tag ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = tag in filters.tags,
                         onClick = { onUpdate { it.copy(filters = it.filters.withTagToggled(tag)) } },
                         label = { Text(tag) },
@@ -550,12 +556,14 @@ private fun JellyfinFilterGroups(
         // Years
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_years)) {
             FilterChip(
+                colors = houseFilterChipColors(),
                 selected = filters.years.isEmpty(),
                 onClick = { onUpdate { it.copy(filters = it.filters.withYears(emptyList())) } },
                 label = { Text(stringResource(Res.string.settings_discover_row_any)) },
             )
             DiscoverRowEditorChoices.yearRanges.forEach { range ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = filters.years.toSet() == range.toSet(),
                     onClick = { onUpdate { it.copy(filters = it.filters.withYears(range.toList())) } },
                     label = { Text("${range.first}–${range.last}") },
@@ -566,6 +574,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_added_within)) {
             DiscoverRowEditorChoices.addedWithinDays.forEach { days ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = row.addedWithinDays == days,
                     onClick = { onUpdate { it.copy(addedWithinDays = days) } },
                     label = { Text(days?.let { "$it d" } ?: stringResource(Res.string.settings_discover_row_any)) },
@@ -576,6 +585,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_premiered_within)) {
             DiscoverRowEditorChoices.premieredWithinYears.forEach { years ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = row.premieredWithinYears == years,
                     onClick = { onUpdate { it.copy(premieredWithinYears = years) } },
                     label = { Text(years?.let { "$it y" } ?: stringResource(Res.string.settings_discover_row_any)) },
@@ -602,6 +612,7 @@ private fun SeerrFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_media)) {
             SeerrRowMedia.entries.forEach { media ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = f.media == media,
                     onClick = { onUpdate { it.copy(seerrFilters = it.seerrFilters.copy(media = media)) } },
                     label = {
@@ -618,6 +629,7 @@ private fun SeerrFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_genres)) {
             TmdbGenres.forMedia(f.media).forEach { genre ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = f.genres.any { it.id == genre.id },
                     onClick = {
                         onUpdate {
@@ -632,6 +644,7 @@ private fun SeerrFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_min_vote)) {
             DiscoverRowEditorChoices.ratingChipSteps.forEach { vote ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = f.minVoteAverage == vote,
                     onClick = {
                         onUpdate { it.copy(seerrFilters = it.seerrFilters.copy(minVoteAverage = vote)) }
@@ -643,6 +656,7 @@ private fun SeerrFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_sort)) {
             SeerrRowSort.entries.forEach { sort ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = f.sort == sort,
                     onClick = { onUpdate { it.copy(seerrFilters = it.seerrFilters.copy(sort = sort)) } },
                     label = { Text(seerrRowSortLabel(sort)) },
@@ -779,6 +793,7 @@ private fun EditorInlineTextField(value: String, onValueChange: (String) -> Unit
         onValueChange = onValueChange,
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        colors = houseTextFieldColors(),
     )
 }
 

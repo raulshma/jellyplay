@@ -1,9 +1,6 @@
 package com.raulshma.jellyplay.feature.music.playlists
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +25,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,13 +34,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import androidx.compose.ui.text.style.TextOverflow
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.data.error.UserErrorMessages
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.Playlist
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
+import com.raulshma.jellyplay.core.ui.components.ConfirmTone
+import com.raulshma.jellyplay.core.ui.components.ErrorScreen
+import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
+import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus
+import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
+import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.music.collection.MusicCollectionKind
 import com.raulshma.jellyplay.feature.music.collection.SimpleListCollection
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
@@ -60,7 +81,6 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_more_optio
 import com.raulshma.jellyplay.feature.music.generated.resources.music_name_label
 import com.raulshma.jellyplay.feature.music.generated.resources.music_new_playlist
 import com.raulshma.jellyplay.feature.music.generated.resources.music_open
-import com.raulshma.jellyplay.feature.music.generated.resources.music_failed_load
 import com.raulshma.jellyplay.feature.music.generated.resources.music_playlist_create_failed
 import com.raulshma.jellyplay.feature.music.generated.resources.music_playlist_delete_failed
 import com.raulshma.jellyplay.feature.music.generated.resources.music_playlist_not_deletable
@@ -69,31 +89,8 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_playlist_t
 import com.raulshma.jellyplay.feature.music.generated.resources.music_playlist_update_failed
 import com.raulshma.jellyplay.feature.music.generated.resources.music_playlists
 import com.raulshma.jellyplay.feature.music.generated.resources.music_save
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
-import com.raulshma.jellyplay.core.ui.components.ConfirmTone
-import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
-import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
-import com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus
-import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
-import com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.data.error.UserErrorMessages
-import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Standalone playlists route — the deliberate chassis exception among the
@@ -366,6 +363,7 @@ private fun PlaylistNameDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(nameFocusRequester),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
@@ -375,6 +373,7 @@ private fun PlaylistNameDialog(
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
             }
         },

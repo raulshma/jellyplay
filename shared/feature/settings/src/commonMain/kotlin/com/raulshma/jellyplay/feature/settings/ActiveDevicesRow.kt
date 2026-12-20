@@ -34,8 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,16 +43,18 @@ import com.composables.icons.tabler.outline.DeviceMobile
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.Message
 import com.composables.icons.tabler.outline.PlayerPause
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.model.SessionInfo
+import com.raulshma.jellyplay.core.model.buildItemFillImageUrl
+import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.NowPlayingBarHeights
 import com.raulshma.jellyplay.core.ui.components.NowPlayingBars
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberNowPlayingBarHeights
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.SessionInfo
-import com.raulshma.jellyplay.core.model.buildItemFillImageUrl
-import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_active_devices
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
@@ -67,6 +67,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send_message_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send_message_to
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_unknown
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ActiveDevicesRow(
@@ -83,7 +84,7 @@ internal fun ActiveDevicesRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth24)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .padding(vertical = 16.dp),
     ) {
         Row(
@@ -406,6 +407,7 @@ private fun SendMessageDialog(
                     label = { Text(stringResource(Res.string.settings_header_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = text,
@@ -414,6 +416,7 @@ private fun SendMessageDialog(
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
             }
         },

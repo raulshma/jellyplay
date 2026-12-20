@@ -25,8 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
 import com.raulshma.jellyplay.core.model.UserAccessSchedule
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -53,6 +53,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_schedule_w
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_schedule_weekend
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_start_time
 import java.util.Locale
+import org.jetbrains.compose.resources.stringResource
 
 private val DAYS = listOf(
     "Sunday",
@@ -181,6 +182,7 @@ private fun ScheduleAdderDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DAYS.forEach { serial ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = day == serial,
                             onClick = { day = serial },
                             label = { Text(dayLabel(serial)) },

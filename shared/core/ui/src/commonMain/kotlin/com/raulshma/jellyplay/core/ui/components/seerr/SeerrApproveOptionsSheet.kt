@@ -27,7 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.seerr.SeerrApproveOptions
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrServiceDetail
@@ -215,9 +219,20 @@ private fun ApproveOptionsForm(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                                selectedLabelColor = colorScheme.primary,
-                                containerColor = colorScheme.onSurface.copy(alpha = 0.08f),
+                                selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = true,
+                                    legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                                    legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                                ),
+                                selectedLabelColor = LocalThemeAppearance.current.chipContentColor(
+                                    selected = true,
+                                    legacySelectedContent = colorScheme.primary,
+                                ),
+                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = false,
+                                    legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                                    legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                                ),
                                 labelColor = colorScheme.onSurfaceVariant,
                             ),
                             border = null,
@@ -250,6 +265,7 @@ private fun ApproveOptionsForm(
             }
             Spacer(Modifier.width(12.dp))
             Button(
+                colors = primaryButtonColors(),
                 onClick = {
                     // Only departures from the request as it stands ride the
                     // edit — an untouched sheet sends no overrides at all and

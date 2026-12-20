@@ -37,6 +37,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.selectionWashColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
@@ -178,8 +179,11 @@ internal fun TvFocusableOptionRow(
             .tvFocusIndicator(focusState, shape)
             .clip(shape)
             .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
+                LocalThemeAppearance.current.selectionWashColor(
+                    selected = selected,
+                    legacyUnselected = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                    legacySelected = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                )
             )
             .then(focusState.focusModifier)
             .then(focusRequesterModifier)

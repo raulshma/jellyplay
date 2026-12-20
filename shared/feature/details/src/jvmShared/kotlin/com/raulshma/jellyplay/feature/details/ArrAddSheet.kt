@@ -5,15 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,6 +26,8 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesType
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
@@ -41,9 +42,6 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_min
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_min_in_cinemas
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_min_pre_release
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_min_released
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_anime
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_daily
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_standard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_minimum_availability
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_monitored
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_quality_profile
@@ -53,6 +51,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_sea
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_season_folder
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_series_type
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_server
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_anime
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_daily
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_type_standard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_radarr
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_sonarr
 import org.jetbrains.compose.resources.stringResource
@@ -113,6 +114,7 @@ internal fun ArrAddSheet(
                         ChipRow {
                             state.options.forEach { option ->
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = state.selectedServerId == option.serverId,
                                     onClick = { holder.selectServer(option.serverId) },
                                     label = { Text(option.serverName) },
@@ -128,6 +130,7 @@ internal fun ArrAddSheet(
                             ChipRow {
                                 selected.qualityProfiles.forEach { profile ->
                                     FilterChip(
+                                        colors = houseFilterChipColors(),
                                         selected = state.qualityProfileId == profile.id,
                                         onClick = { holder.selectQualityProfile(profile.id) },
                                         label = { Text(profile.name) },
@@ -144,6 +147,7 @@ internal fun ArrAddSheet(
                                         " · " + stringResource(Res.string.detail_arr_free_space, it.formatBytes())
                                     }.orEmpty()
                                     FilterChip(
+                                        colors = houseFilterChipColors(),
                                         selected = state.rootFolderPath == folder.path,
                                         onClick = { holder.selectRootFolder(folder.path) },
                                         label = {
@@ -164,6 +168,7 @@ internal fun ArrAddSheet(
                         ChipRow {
                             ArrMinimumAvailability.entries.forEach { availability ->
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = state.minimumAvailability == availability,
                                     onClick = { holder.setMinimumAvailability(availability) },
                                     label = { Text(stringResource(minimumAvailabilityLabel(availability))) },
@@ -175,6 +180,7 @@ internal fun ArrAddSheet(
                         ChipRow {
                             ArrSeriesType.entries.forEach { seriesType ->
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = state.seriesType == seriesType,
                                     onClick = { holder.setSeriesType(seriesType) },
                                     label = { Text(stringResource(seriesTypeLabel(seriesType))) },
@@ -275,6 +281,6 @@ private fun ArrAddSwitchRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(colors = settingsSwitchColors(), checked = checked, onCheckedChange = onCheckedChange)
     }
 }

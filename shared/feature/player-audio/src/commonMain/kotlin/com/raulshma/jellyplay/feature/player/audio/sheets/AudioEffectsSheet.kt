@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.player.audio.sheets
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,12 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,11 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.ReverbPreset
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
@@ -60,6 +62,7 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_eff
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_effects_virtualizer
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_menu_equalizer
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_open
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -110,7 +113,7 @@ internal fun AudioEffectsSheet(
             }
 
             item {
-                androidx.compose.material3.HorizontalDivider()
+                androidx.compose.material3.HorizontalDivider(color = fadedOutlineVariantColor())
             }
 
             item {
@@ -128,6 +131,7 @@ internal fun AudioEffectsSheet(
                         TextButton(onClick = onOpenEqualizer) { Text(stringResource(Res.string.audio_open)) }
                         Spacer(Modifier.width(4.dp))
                         androidx.compose.material3.Switch(
+                            colors = settingsSwitchColors(),
                             checked = state.equalizerEnabled,
                             onCheckedChange = { onToggleEqualizer() },
                         )
@@ -160,6 +164,7 @@ internal fun AudioEffectsSheet(
                             }
                         }
                         androidx.compose.material3.Switch(
+                            colors = settingsSwitchColors(),
                             checked = state.bassBoostEnabled,
                             onCheckedChange = { onToggleBassBoost() },
                         )
@@ -177,16 +182,8 @@ internal fun AudioEffectsSheet(
                                     label = { Text(strength.displayName, style = MaterialTheme.typography.labelSmall) },
                                     modifier = Modifier.height(28.dp),
                                     shape = ShapeCache.smoothPill,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                        selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        borderColor = Color.Transparent,
-                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                        enabled = true,
-                                        selected = isSelected,
-                                    ),
+                                    colors = legacyAccentFilterChipColors(),
+                                    border = legacyAccentFilterChipBorder(selected = isSelected),
                                 )
                             }
                         }
@@ -234,6 +231,7 @@ internal fun AudioEffectsSheet(
                         )
                     }
                     androidx.compose.material3.Switch(
+                        colors = settingsSwitchColors(),
                         checked = state.virtualizerEnabled,
                         onCheckedChange = { onToggleVirtualizer() },
                     )
@@ -271,16 +269,8 @@ internal fun AudioEffectsSheet(
                             onClick = { onReverbPreset(preset) },
                             label = { Text(preset.displayName, style = MaterialTheme.typography.labelSmall) },
                             shape = ShapeCache.smoothPill,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                selectedLabelColor = MaterialTheme.colorScheme.primary,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                borderColor = Color.Transparent,
-                                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                enabled = true,
-                                selected = isSelected,
-                            ),
+                            colors = legacyAccentFilterChipColors(),
+                            border = legacyAccentFilterChipBorder(selected = isSelected),
                         )
                     }
                 }
@@ -311,6 +301,7 @@ internal fun AudioEffectsSheet(
                             }
                         }
                         androidx.compose.material3.Switch(
+                            colors = settingsSwitchColors(),
                             checked = state.dialogueBoostEnabled,
                             onCheckedChange = { onToggleDialogueBoost() },
                         )
@@ -326,16 +317,8 @@ internal fun AudioEffectsSheet(
                                     label = { Text(strength.displayName, style = MaterialTheme.typography.labelSmall) },
                                     modifier = Modifier.height(28.dp),
                                     shape = ShapeCache.smoothPill,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                        selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        borderColor = Color.Transparent,
-                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                        enabled = true,
-                                        selected = isSelected,
-                                    ),
+                                    colors = legacyAccentFilterChipColors(),
+                                    border = legacyAccentFilterChipBorder(selected = isSelected),
                                 )
                             }
                         }
@@ -368,6 +351,7 @@ internal fun AudioEffectsSheet(
                             }
                         }
                         androidx.compose.material3.Switch(
+                            colors = settingsSwitchColors(),
                             checked = state.nightModeEnabled,
                             onCheckedChange = { onToggleNightMode() },
                         )
@@ -383,16 +367,8 @@ internal fun AudioEffectsSheet(
                                     label = { Text(strength.displayName, style = MaterialTheme.typography.labelSmall) },
                                     modifier = Modifier.height(28.dp),
                                     shape = ShapeCache.smoothPill,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                        selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        borderColor = Color.Transparent,
-                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                        enabled = true,
-                                        selected = isSelected,
-                                    ),
+                                    colors = legacyAccentFilterChipColors(),
+                                    border = legacyAccentFilterChipBorder(selected = isSelected),
                                 )
                             }
                         }
@@ -507,6 +483,7 @@ internal fun AudioEffectsSheet(
                         }
                     }
                     androidx.compose.material3.Switch(
+                        colors = settingsSwitchColors(),
                         checked = state.autoEqByGenre,
                         onCheckedChange = { onAutoEqByGenre(it) },
                     )

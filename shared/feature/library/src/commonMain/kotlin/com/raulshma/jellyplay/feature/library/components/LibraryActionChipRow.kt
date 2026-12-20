@@ -11,14 +11,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
@@ -27,9 +23,9 @@ import com.composables.icons.tabler.outline.LayoutGrid
 import com.composables.icons.tabler.outline.List
 import com.composables.icons.tabler.outline.Resize
 import com.composables.icons.tabler.outline.Stack2
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -39,6 +35,7 @@ import com.raulshma.jellyplay.feature.library.generated.resources.library_grid_v
 import com.raulshma.jellyplay.feature.library.generated.resources.library_list_view
 import com.raulshma.jellyplay.feature.library.generated.resources.library_masonry_view
 import com.raulshma.jellyplay.feature.library.generated.resources.library_thumb_view
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The labeled action row that replaces the former unlabeled floating toolbar.
@@ -129,10 +126,10 @@ private fun LibraryActionChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {    val isLight = LocalIsLightTheme.current
+) {
     val bgColor = LocalThemeAppearance.current.chipContainerColor(
         selected = false,
-        legacyUnselected = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+        legacyUnselected = glassChipWashColor(),
     )
     val contentColor = MaterialTheme.colorScheme.onSurface
 

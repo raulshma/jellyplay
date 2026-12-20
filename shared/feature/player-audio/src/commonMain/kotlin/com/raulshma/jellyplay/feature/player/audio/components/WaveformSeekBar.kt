@@ -34,7 +34,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
@@ -221,7 +220,7 @@ fun WaveformSeekBar(
                 Text(
                     text = tooltipTime,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier
                         .offset(x = with(LocalDensity.current) { tooltipX.toDp() })
                         .onGloballyPositioned { tooltipWidthPx = it.size.width.toFloat() }

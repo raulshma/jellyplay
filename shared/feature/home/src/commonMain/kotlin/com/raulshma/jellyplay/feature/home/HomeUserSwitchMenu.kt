@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.disabledContentColor
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.model.buildUserImageUrl
 import com.raulshma.jellyplay.core.ui.components.UserAvatar
@@ -138,7 +139,7 @@ internal fun UserSwitchTvRow(option: UserSwitchOption) {
         enabled = !option.isCurrent,
         shape = ShapeCache.smooth12,
         color = Color.Transparent,
-        contentColor = if (option.isCurrent) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        contentColor = if (option.isCurrent) disabledContentColor()
         else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.focusIndicator().fillMaxWidth(),
     ) {

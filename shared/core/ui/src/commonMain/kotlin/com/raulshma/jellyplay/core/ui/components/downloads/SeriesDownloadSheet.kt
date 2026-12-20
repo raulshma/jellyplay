@@ -23,8 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,19 +39,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronRight
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Radar
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.SeasonEpisodeRowTints
+import com.raulshma.jellyplay.core.ui.components.SeasonHeaderRow
+import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.rememberMultiEpisodeSelectionForDownload
+import com.raulshma.jellyplay.core.ui.components.seasonDividerItem
+import com.raulshma.jellyplay.core.ui.components.seasonEpisodeItems
+import com.raulshma.jellyplay.core.ui.components.seasonHeaderItem
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.detail_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.detail_deselect_all
@@ -70,15 +78,9 @@ import com.raulshma.jellyplay.core.ui.generated.resources.download_sheet_policy_
 import com.raulshma.jellyplay.core.ui.generated.resources.download_sheet_policy_default
 import com.raulshma.jellyplay.core.ui.generated.resources.download_sheet_policy_instant
 import com.raulshma.jellyplay.core.ui.generated.resources.download_sheet_policy_never
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.components.SeasonEpisodeRowTints
-import com.raulshma.jellyplay.core.ui.components.SeasonHeaderRow
-import com.raulshma.jellyplay.core.ui.components.SheetHeader
-import com.raulshma.jellyplay.core.ui.components.rememberMultiEpisodeSelectionForDownload
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.components.seasonDividerItem
-import com.raulshma.jellyplay.core.ui.components.seasonEpisodeItems
-import com.raulshma.jellyplay.core.ui.components.seasonHeaderItem
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The host-supplied half of the sheet's auto-download section: the arm
@@ -398,7 +400,6 @@ fun SeriesDownloadSheet(
                                     SeasonEpisodeRowTints(
                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                                         nameColor = MaterialTheme.colorScheme.onSurface,
-                                        checkboxColors = CheckboxDefaults.colors(),
                                     )
                                 }
                             },
@@ -436,6 +437,7 @@ fun SeriesDownloadSheet(
                 Text(stringResource(Res.string.detail_cancel))
             }
             Button(
+                colors = primaryButtonColors(),
                 onClick = { onDownload(selection.toSelectedMap(), selectedPolicy) },
                 enabled = totalSelectedCount > 0 && !isDownloading,
                 shape = ShapeCache.smoothPill,
@@ -524,6 +526,7 @@ private fun PolicyChip(
     modifier: Modifier = Modifier,
 ) {
     FilterChip(
+        colors = houseFilterChipColors(),
         selected = selected,
         onClick = onClick,
         label = {

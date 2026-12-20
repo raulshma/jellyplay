@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,8 +34,10 @@ import com.composables.icons.tabler.outline.ChevronRight
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.OfflineSyncState
 import com.raulshma.jellyplay.core.model.SyncStatus
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_close
@@ -198,9 +199,8 @@ internal fun ResyncBannerRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (progress) {
-            CircularProgressIndicator(
+            JellyPlayCircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
                 color = tint,
             )
         } else {
@@ -299,9 +299,8 @@ internal fun ResyncSheet(
             when (resyncState) {
                 is ResyncUiState.Working -> resyncStatusText(resyncState)?.let { text ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                        )
+                        JellyPlayCircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), )
                         Spacer(Modifier.width(12.dp))
                         Text(text, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -318,6 +317,7 @@ internal fun ResyncSheet(
 
             if (syncState?.needsResync == true && resyncState !is ResyncUiState.Working) {
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = onResync,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

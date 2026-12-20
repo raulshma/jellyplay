@@ -51,6 +51,7 @@ import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Volume2
 import com.composables.icons.tabler.outline.VolumeOff
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.disabledContentColor
 import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
@@ -386,7 +387,7 @@ private fun TvOptionItem(
         shape = ShapeCache.smooth12,
         color = if (isFocused) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         contentColor = if (isFocused) MaterialTheme.colorScheme.onPrimaryContainer
-        else if (!enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        else if (!enabled) disabledContentColor()
         else MaterialTheme.colorScheme.onSurface,
         interactionSource = interactionSource,
         modifier = Modifier.focusIndicator().fillMaxWidth(),

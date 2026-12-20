@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.defaultContentSizeSpec
 import com.raulshma.jellyplay.core.designsystem.theme.defaultSpatialSpring
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
@@ -87,7 +88,9 @@ fun RowScope.SeasonEpisodeMetaLabels(episode: MediaItem, nameColor: Color) {
 data class SeasonEpisodeRowTints(
     val selectedContainerColor: Color,
     val nameColor: Color,
-    val checkboxColors: CheckboxColors,
+    // Null = M3 defaults (resolved at the row); sheets with semantic
+    // selection ink (error/tertiary) pass their own.
+    val checkboxColors: CheckboxColors? = null,
 )
 
 /**
@@ -142,7 +145,7 @@ fun SeasonEpisodeRow(
                 checked = selected,
                 onCheckedChange = null,
                 enabled = enabled,
-                colors = tints.checkboxColors,
+                colors = tints.checkboxColors ?: CheckboxDefaults.colors(),
             )
             Spacer(Modifier.width(8.dp))
             SeasonEpisodeMetaLabels(episode = episode, nameColor = tints.nameColor)
@@ -256,7 +259,7 @@ fun LazyListScope.seasonDividerItem(seasonId: String) {
     item(key = "season-$seasonId-divider", contentType = "divider") {
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+            color = fadedOutlineVariantColor(),
         )
     }
 }

@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.ui.components.DotLabel
@@ -75,8 +77,8 @@ internal fun IssueListItem(
             .clip(ShapeCache.smooth16)
             .clickable(onClick = onClick),
         shape = ShapeCache.smooth16,
-        color = colorScheme.surfaceContainer.copy(alpha = 0.6f),
-        tonalElevation = 1.dp,
+        color = groupedItemContainerColor(),
+        tonalElevation = flatPanelElevation(1.dp),
     ) {
         Row(
             modifier = Modifier

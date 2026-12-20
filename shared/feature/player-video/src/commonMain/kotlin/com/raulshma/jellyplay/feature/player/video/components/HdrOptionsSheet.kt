@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -43,16 +42,24 @@ import com.composables.icons.tabler.outline.Contrast2
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.SunHigh
 import com.composables.icons.tabler.outline.Video
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.ExoHdrToneMappingMode
 import com.raulshma.jellyplay.core.model.HdrFormatPreference
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.feature.player.video.engine.HdrPlaybackMode
+import com.raulshma.jellyplay.feature.player.video.engine.HdrPlaybackModeInfo
+import com.raulshma.jellyplay.feature.player.video.engine.hdrLabelFor
+import com.raulshma.jellyplay.feature.player.video.engine.resolveDetectedDisplayLabel
+import com.raulshma.jellyplay.feature.player.video.engine.resolveHdrPlaybackMode
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_hdr_format_auto
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_hdr_format_dv_only
@@ -61,11 +68,6 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_hdr_format_preference_caption
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_hdr_format_preference_section
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_hdr_format_sdr_only
-import com.raulshma.jellyplay.feature.player.video.engine.HdrPlaybackMode
-import com.raulshma.jellyplay.feature.player.video.engine.HdrPlaybackModeInfo
-import com.raulshma.jellyplay.feature.player.video.engine.hdrLabelFor
-import com.raulshma.jellyplay.feature.player.video.engine.resolveDetectedDisplayLabel
-import com.raulshma.jellyplay.feature.player.video.engine.resolveHdrPlaybackMode
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -422,6 +424,7 @@ private fun HdrPassthroughToggleRow(
             )
         }
         Switch(
+            colors = settingsSwitchColors(),
             checked = enabled,
             onCheckedChange = onChange,
         )
@@ -445,15 +448,7 @@ private fun HdrChip(
             )
         },
         shape = ShapeCache.smoothPill,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            borderColor = Color.Transparent,
-            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-            enabled = true,
-            selected = selected,
-        ),
+        colors = legacyAccentFilterChipColors(),
+        border = legacyAccentFilterChipBorder(selected = selected),
     )
 }

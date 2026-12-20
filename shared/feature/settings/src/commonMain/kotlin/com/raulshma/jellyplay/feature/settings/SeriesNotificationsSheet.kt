@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.settings
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -37,10 +34,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.size.Size
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.BellOff
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -49,13 +47,13 @@ import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_empty
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_remove_cd
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_restore_all
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_restore_all_message
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The "Series notifications" management sheet — the notification
@@ -215,8 +213,8 @@ private fun SeriesNotificationRow(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .tvFocusIndicator(removeFocusState, RoundedCornerShape(8.dp))
-                    .clip(RoundedCornerShape(8.dp))
+                    .tvFocusIndicator(removeFocusState, ShapeCache.smooth8)
+                    .clip(ShapeCache.smooth8)
                     .then(removeFocusState.focusModifier)
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center,

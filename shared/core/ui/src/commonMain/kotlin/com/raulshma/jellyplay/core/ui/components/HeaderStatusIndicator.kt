@@ -1,10 +1,4 @@
 package com.raulshma.jellyplay.core.ui.components
-import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_error
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_loading
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_local_network
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_offline
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_server_unreachable
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -14,25 +8,30 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.HeaderStatusSizeSpringSpec
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
-import com.raulshma.jellyplay.core.model.NetworkStatus
-import com.raulshma.jellyplay.core.model.ServerHealth
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.HeaderStatusSizeSpringSpec
+import com.raulshma.jellyplay.core.model.NetworkStatus
+import com.raulshma.jellyplay.core.model.ServerHealth
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_error
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_loading
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_local_network
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_offline
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_cd_server_unreachable
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Represents the status to display in the header indicator area.
@@ -128,10 +127,9 @@ fun HeaderStatusIndicator(
                 // Plain circular spinner (V-18): the morphing expressive
                 // LoadingIndicator read as an unidentified grey blob beside
                 // screen titles at this size.
-                androidx.compose.material3.CircularProgressIndicator(
+                JellyPlayCircularProgressIndicator(
                     modifier = Modifier.size(20.dp).padding(horizontal = 2.dp),
                     color = tint,
-                    strokeWidth = 2.dp,
                 )
             }
             is HeaderStatus.Error -> {

@@ -79,8 +79,6 @@ internal fun MainContent(
     audioPlaybackManager: ShellAudioSurface,
 ) {
     val homeMode = navPrefs.homeMode
-    val isSoothing = com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme.current
-    val isMonochrome = com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme.current
 
     // `true` once per fresh ViewModel (state-loss restore): process death,
     // "Don't keep activities", or low-memory eviction — every case where the

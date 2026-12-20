@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
@@ -21,6 +20,8 @@ import com.composables.icons.tabler.outline.Cpu
 import com.composables.icons.tabler.outline.Pointer
 import com.composables.icons.tabler.outline.Stack
 import com.composables.icons.tabler.outline.Subtitles
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.ManagedUserPolicy
 import com.raulshma.jellyplay.core.model.SyncPlayAccessOption
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
@@ -36,6 +37,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_remote_bit
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_remote_bitrate_limit_desc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_streaming
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_streaming_desc
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Profile-tab permission toggles and options that have no home in the existing
@@ -102,6 +104,7 @@ fun ProfilePermissionsSection(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SyncPlayAccessOption.entries.forEach { option ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = policy.syncPlayAccess == option,
                         onClick = { onPolicyChange(policy.copy(syncPlayAccess = option)) },
                         label = { Text(option.syncPlayLabel()) },
@@ -128,6 +131,7 @@ fun ProfilePermissionsSection(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = houseTextFieldColors(),
             )
         }
     }

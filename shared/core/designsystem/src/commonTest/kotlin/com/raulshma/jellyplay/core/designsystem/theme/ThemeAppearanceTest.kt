@@ -30,8 +30,10 @@ import kotlin.test.assertTrue
  *  - the pure resolver folds (shape slots, grouped shapes, transport,
  *    border specs) match the pre-token per-site branches role-for-role.
  *
- * Composable resolvers (chip colours, mono style, primary-action fill)
- * are exercised through the features' jvmTest lanes, not here.
+ * Composable resolvers without pure twins (mono style, primary-action
+ * fill) are exercised through the features' jvmTest lanes, not here;
+ * resolvers with pure twins (chip folds, transport folds, flat-panel
+ * elevation) are pinned here through those twins.
  */
 class ThemeAppearanceTest {
 
@@ -421,5 +423,129 @@ class ThemeAppearanceTest {
         assertNull(ThemeVariant.EXPRESSIVE.appearance.backgroundBrush())
         assertTrue(ThemeVariant.SYNTHWAVE.appearance.backgroundBrush() != null)
         assertTrue(ThemeVariant.AURORA.appearance.backgroundBrush() != null)
+    }
+
+    @Test
+    fun `chip folds resolve per selection fill kind`() {
+        val legacyUnselected = Color(0xFF000001)
+        val legacySelected = Color(0xFF000002)
+        val legacyUnselectedContent = Color(0xFF000003)
+        val legacySelectedContent = Color(0xFF000004)
+        val surfaceContainer = Color(0xFF000005)
+        val surfaceContainerHighest = Color(0xFF000006)
+        val onSurface = Color(0xFF000007)
+
+        // STANDARD is the ACCENT row: legacy values pass through untouched.
+        val standard = ThemeVariant.STANDARD.appearance
+        assertEquals(
+            legacySelected,
+            standard.chipContainerColorFor(true, legacyUnselected, legacySelected, surfaceContainer, surfaceContainerHighest),
+        )
+        assertEquals(
+            legacyUnselected,
+            standard.chipContainerColorFor(false, legacyUnselected, legacySelected, surfaceContainer, surfaceContainerHighest),
+        )
+        assertEquals(
+            legacySelectedContent,
+            standard.chipContentColorFor(true, legacyUnselectedContent, legacySelectedContent, onSurface),
+        )
+        assertEquals(
+            legacyUnselectedContent,
+            standard.chipContentColorFor(false, legacyUnselectedContent, legacySelectedContent, onSurface),
+        )
+        assertEquals(legacySelected, standard.chipSelectedBorderColor(legacySelected))
+        assertEquals(
+            legacySelected,
+            standard.selectionWashColorFor(true, legacyUnselected, legacySelected, surfaceContainerHighest),
+        )
+        assertEquals(
+            legacyUnselected,
+            standard.selectionWashColorFor(false, legacyUnselected, legacySelected, surfaceContainerHighest),
+        )
+
+        // Minimal is the SURFACE_STEP row: scheme steps win, legacy fills rest.
+        val minimal = ThemeVariant.MINIMAL.appearance
+        assertEquals(
+            surfaceContainerHighest,
+            minimal.chipContainerColorFor(true, legacyUnselected, legacySelected, surfaceContainer, surfaceContainerHighest),
+        )
+        assertEquals(
+            surfaceContainer,
+            minimal.chipContainerColorFor(false, legacyUnselected, legacySelected, surfaceContainer, surfaceContainerHighest),
+        )
+        assertEquals(
+            onSurface,
+            minimal.chipContentColorFor(true, legacyUnselectedContent, legacySelectedContent, onSurface),
+        )
+        assertEquals(
+            onSurface,
+            minimal.chipContentColorFor(false, legacyUnselectedContent, legacySelectedContent, onSurface),
+        )
+        assertEquals(Color.Transparent, minimal.chipSelectedBorderColor(legacySelected))
+        assertEquals(
+            surfaceContainerHighest,
+            minimal.selectionWashColorFor(true, legacyUnselected, legacySelected, surfaceContainerHighest),
+        )
+        assertEquals(
+            legacyUnselected,
+            minimal.selectionWashColorFor(false, legacyUnselected, legacySelected, surfaceContainerHighest),
+        )
+    }
+
+    @Test
+    fun `transport folds resolve per transport kind`() {
+        val primary = Color(0xFF000001)
+        val primaryContainer = Color(0xFF000002)
+        val onPrimary = Color(0xFF000003)
+        val onPrimaryContainer = Color(0xFF000004)
+
+        // Expressive morphs to the container pair; STANDARD (legacy circle)
+        // and Minimal (accent rounded) stay on the scheme primary pair.
+        val expressive = ThemeVariant.EXPRESSIVE.appearance
+        assertEquals(primaryContainer, expressive.transportFillColorFor(primaryContainer, primary))
+        assertEquals(
+            onPrimaryContainer,
+            expressive.transportContentColorFor(onPrimaryContainer, onPrimary),
+        )
+        val standard = ThemeVariant.STANDARD.appearance
+        assertEquals(primary, standard.transportFillColorFor(primaryContainer, primary))
+        assertEquals(onPrimary, standard.transportContentColorFor(onPrimaryContainer, onPrimary))
+        val minimal = ThemeVariant.MINIMAL.appearance
+        assertEquals(primary, minimal.transportFillColorFor(primaryContainer, primary))
+        assertEquals(onPrimary, minimal.transportContentColorFor(onPrimaryContainer, onPrimary))
+    }
+
+    @Test
+    fun `flat panel elevation folds to zero only on flat rows`() {
+        assertEquals(0.dp, ThemeVariant.MINIMAL.appearance.flatPanelElevationFor(1.dp))
+        assertEquals(1.dp, ThemeVariant.STANDARD.appearance.flatPanelElevationFor(1.dp))
+        assertEquals(1.dp, ThemeVariant.EXPRESSIVE.appearance.flatPanelElevationFor(1.dp))
+        // Customized row: a non-Minimal appearance whose border bundle sets
+        // a panel hairline flattens too (flatPanels derives from the token).
+        val customized = ThemeAppearance(
+            variant = ThemeVariant.STANDARD,
+            borders = BorderTokens(panelHairlineWidth = 1.dp),
+        )
+        assertEquals(0.dp, customized.flatPanelElevationFor(1.dp))
+    }
+
+    @Test
+    fun `backdrop ink contrasts the base tone`() {
+        assertEquals(Color.Black, backdropInkColor(Color.White))
+        assertEquals(Color.White, backdropInkColor(Color.Black))
+    }
+
+    @Test
+    fun `glass chip wash resolves per light posture`() {
+        assertEquals(Color.Black.copy(alpha = 0.06f), glassChipWashColorFor(isLight = true))
+        assertEquals(Color.White.copy(alpha = 0.12f), glassChipWashColorFor(isLight = false))
+    }
+
+    @Test
+    fun `panel shadow shows only for light non-flat rows`() {
+        assertTrue(panelShadowVisibleFor(isLightTheme = true, flatPanels = false))
+        assertTrue(!panelShadowVisibleFor(isLightTheme = true, flatPanels = true))
+        assertTrue(!panelShadowVisibleFor(isLightTheme = false, flatPanels = false))
+        assertTrue(!panelShadowVisibleFor(isLightTheme = false, flatPanels = true))
     }
 }

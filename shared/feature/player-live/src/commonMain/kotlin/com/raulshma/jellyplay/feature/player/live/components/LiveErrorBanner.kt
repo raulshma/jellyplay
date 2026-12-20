@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -39,13 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.LiveStreamOption
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.feature.player.live.generated.resources.Res
@@ -55,6 +55,7 @@ import com.raulshma.jellyplay.feature.player.live.generated.resources.live_error
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_error_show_details
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_error_try_different_method
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_retry
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Full-screen overlay shown while a live stream buffers or after it fails.
@@ -109,7 +110,7 @@ fun LiveErrorBanner(
                     var expanded by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(ShapeCache.smoothPill)
                             .clickable { expanded = !expanded }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +143,7 @@ fun LiveErrorBanner(
                                 .fillMaxWidth()
                                 .heightIn(max = 160.dp)
                                 .verticalScroll(rememberScrollState())
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(ShapeCache.smooth12)
                                 .background(Color.Black.copy(alpha = 0.4f))
                                 .padding(12.dp),
                         )
@@ -150,6 +151,7 @@ fun LiveErrorBanner(
                 }
 
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = onRetry,
                     modifier = Modifier
                         .fillMaxWidth()

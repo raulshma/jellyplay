@@ -1,9 +1,17 @@
 package com.raulshma.jellyplay.core.designsystem.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -27,14 +35,22 @@ object StatusColors {
     val pendingLight = Color(0xFFFFB74D)
     val requested = Color(0xFF42A5F5)
     val success = Color(0xFF4CAF50)
+    /** Deep success green for light surfaces / saturated fills (passes where [success] fails on white). */
+    val successDeep = Color(0xFF2E7D32)
     val warning = Color(0xFFFF9800)
+    /** Deep warning orange for saturated fills (transcode badges). */
+    val warningDeep = Color(0xFFEF6C00)
     val error = Color(0xFFEF5350)
+    /** Saturated broadcast red for LIVE pills (white ink on it passes in every theme). */
+    val liveRed = Color(0xFFFF0000)
     val info = Color(0xFF42A5F5)
     val debug = Color(0xFF78909C)
 }
 
 object RatingColors {
     val star = Color(0xFFFFC107)
+    /** Community-score amber drawn over video/artwork (player OSD + pause overlay share it). */
+    val starOnMedia = Color(0xFFFFCA28)
 }
 
 object HdrColors {
@@ -63,6 +79,15 @@ data class ExtendedColors(
 
 fun isLightColor(color: Color): Boolean =
     (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f
+
+/**
+ * Ink for content drawn directly on an artwork/backdrop gradient: black on a
+ * light backdrop tone, white on a dark one. Fixed white is illegible whenever
+ * the artwork (or the light-theme fallback) runs pale, and scheme `onSurface`
+ * vanishes on the opposite stop — every on-artwork ink fold resolves here.
+ */
+fun backdropInkColor(base: Color): Color =
+    if (isLightColor(base)) Color.Black else Color.White
 
 /** WCAG relative luminance of an sRGB color (alpha ignored — callers blend first). */
 internal fun relativeLuminance(color: Color): Double {
@@ -157,12 +182,38 @@ fun accentWashContentColor(
  * which separates in every scheme (pinned by SettingsContainerContrastTest).
  * Every Settings switch must resolve its colors here — a second hand-fold of
  * this triple at a new site is the defect.
+ *
+ * Display-only switches (`onCheckedChange = null`) render through their
+ * DISABLED palette, so a site whose disabled thumb/track is deliberate
+ * passes it through the parameters instead of restating `SwitchDefaults`
+ * at the screen (which the switch-colors ratchet arm bans).
  */
 @Composable
-fun settingsSwitchColors(): SwitchColors = SwitchDefaults.colors(
-    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+fun settingsSwitchColors(
+    disabledUncheckedThumbColor: Color? = null,
+    disabledUncheckedTrackColor: Color? = null,
+): SwitchColors {
+    val defaults = SwitchDefaults.colors()
+    return SwitchDefaults.colors(
+        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        disabledUncheckedThumbColor =
+            disabledUncheckedThumbColor ?: defaults.disabledUncheckedThumbColor,
+        disabledUncheckedTrackColor =
+            disabledUncheckedTrackColor ?: defaults.disabledUncheckedTrackColor,
+    )
+}
+
+/**
+ * The one primary-action button paint: [primaryActionColor] fill with its
+ * paired content ink (neutral CTA on Expressive, pinned or surface-step
+ * elsewhere), so a screen never hand-folds the pair per button.
+ */
+@Composable
+fun primaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = LocalThemeAppearance.current.primaryActionColor(),
+    contentColor = LocalThemeAppearance.current.primaryActionContentColor(),
 )
 
 val MaterialTheme.extendedColors: ExtendedColors
@@ -230,6 +281,134 @@ fun settingsGroupContainerColor(): Color =
     MaterialTheme.colorScheme.surfaceContainerLow
 
 /**
+ * The one house card paint: the [settingsGroupContainerColor] panel step.
+ * Cards that need a custom content ink pass it through their own
+ * `CardDefaults.cardColors(...)` instead.
+ */
+@Composable
+fun settingsGroupCardColors(): CardColors = CardDefaults.cardColors(
+    containerColor = settingsGroupContainerColor(),
+)
+
+/**
+ * The translucent glass wash behind resting chips/pills/tags on themed surfaces:
+ * black at 6% in light mode, white at 12% in dark mode. The fold behind the
+ * standard chip resting fill — a second hand-fold of this pair at a new site
+ * is the defect (GLOSSARY "Appearance tokens"). Sites whose legacy wash
+ * differs (e.g. `onSurface` at 8%, Black 5%/White 10%) pass their own pair
+ * explicitly as `legacyUnselected`; silently canonicalising them here would
+ * restyle those sites (ADR-0024 decision 3).
+ */
+@Composable
+@ReadOnlyComposable
+fun glassChipWashColor(): Color = glassChipWashColorFor(LocalIsLightTheme.current)
+
+/** Pure twin of [glassChipWashColor] for tests. */
+fun glassChipWashColorFor(isLight: Boolean): Color =
+    if (isLight) Color.Black.copy(alpha = 0.06f)
+    else Color.White.copy(alpha = 0.12f)
+
+/**
+ * The one house filter-chip paint: container/content resolved through the
+ * chip appearance tokens with the [glassChipWashColor] wash as the legacy
+ * ACCENT resting fill, so a screen never hand-folds the four-part
+ * `chipContainerColor`/`chipContentColor` quartet per chip. Sites whose
+ * selected fill or content departs from the defaults (transparent resting
+ * fills, custom selected washes) keep their explicit long form.
+ */
+@Composable
+fun houseFilterChipColors(
+    legacyUnselected: Color = glassChipWashColor(),
+) = FilterChipDefaults.filterChipColors(
+    containerColor = LocalThemeAppearance.current.chipContainerColor(
+        selected = false,
+        legacyUnselected = legacyUnselected,
+    ),
+    labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+    selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+        selected = true,
+        legacyUnselected = legacyUnselected,
+    ),
+    selectedLabelColor = LocalThemeAppearance.current.chipContentColor(selected = true),
+)
+
+/**
+ * The legacy accent paint shared by the player picker chips (quality,
+ * speed, aspect, render, decoder, HDR, playback-mode, subtitle-style,
+ * audio-effects, equalizer, live-option): a transparent resting fill,
+ * the scheme primary at 18% when selected, primary label ink, and a
+ * primary-at-40% selected border — every value resolved through the chip
+ * appearance tokens so SURFACE_STEP rows restyle while ACCENT rows keep
+ * the pre-token paints byte-for-byte. Sites whose legacy wash differs
+ * (the Seerr sheets' `onSurface` at 8% / primary at 20%) keep their
+ * explicit long form, as with [houseFilterChipColors].
+ */
+@Composable
+fun legacyAccentFilterChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+        selected = true,
+        legacyUnselected = Color.Transparent,
+        legacySelected = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+    ),
+    selectedLabelColor = LocalThemeAppearance.current.chipContentColor(
+        selected = true,
+        legacySelectedContent = MaterialTheme.colorScheme.primary,
+    ),
+)
+
+/** The selected border paired with [legacyAccentFilterChipColors]. */
+@Composable
+fun legacyAccentFilterChipBorder(
+    selected: Boolean,
+    enabled: Boolean = true,
+): BorderStroke = FilterChipDefaults.filterChipBorder(
+    borderColor = Color.Transparent,
+    selectedBorderColor = LocalThemeAppearance.current.chipSelectedBorderColor(
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+    ),
+    enabled = enabled,
+    selected = selected,
+)
+
+/**
+ * M3's disabled-content alpha (`onSurface` at 38%) — [disabledContentColor]'s
+ * pair constant, named so alpha-only consumers (a disabled tile's background
+ * tint) never recover it by constructing a throwaway [Color].
+ */
+const val DISABLED_CONTENT_ALPHA: Float = 0.38f
+
+/**
+ * The one house text-field paint: focused/unfocused borders resolved through
+ * the field appearance tokens, so a screen never repeats the two-resolver
+ * pair per field. Sites with container paints keep their explicit long form;
+ * a site whose only departure is the legacy unfocused wash passes it as
+ * [legacyUnfocused]; null (the default) delegates to
+ * `fieldUnfocusedBorderColor`'s own default — the historical
+ * `outlineVariant` at 50% — so the wash value lives in exactly one fold.
+ */
+@Composable
+fun houseTextFieldColors(
+    legacyUnfocused: Color? = null,
+): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = LocalThemeAppearance.current.fieldFocusedBorderColor(),
+    unfocusedBorderColor = if (legacyUnfocused != null) {
+        LocalThemeAppearance.current.fieldUnfocusedBorderColor(legacyUnfocused)
+    } else {
+        LocalThemeAppearance.current.fieldUnfocusedBorderColor()
+    },
+)
+
+/**
+ * The one disabled-content ink: `onSurface` at M3's 38% disabled alpha.
+ * Every disabled row, label and tint resolves here — a second hand-fold of
+ * the 0.38f pair at a new site is the defect.
+ */
+@Composable
+@ReadOnlyComposable
+fun disabledContentColor(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+
+/**
  * Hairline border used by search fields, the profile banner, and similar outlined surfaces.
  *
  * `onSurface` at low alpha reads fine in dark mode but vanishes against light surfaces; there we
@@ -241,6 +420,17 @@ fun settingsGroupContainerColor(): Color =
 fun hairlineBorderColor(): Color =
     if (LocalIsLightTheme.current) MaterialTheme.colorScheme.outlineVariant
     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+
+/**
+ * The faded outline-variant ink: `outlineVariant` at 30% — sheet section
+ * dividers and hairline chip/tag borders both resolve here (a divider-named
+ * fold governing a chip border would silently retune with divider tuning).
+ * Divider sites whose legacy alpha differs (0.4f/0.5f) keep their explicit
+ * pair under the faded-divider census instead of canonicalising to 30%.
+ */
+@Composable
+@ReadOnlyComposable
+fun fadedOutlineVariantColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
 
 /**
  * A [Modifier.border] of [hairlineBorderColor] at [width] along [shape], applied only in light

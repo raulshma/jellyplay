@@ -1,10 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
-import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -27,10 +22,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.TransportKind
-import com.raulshma.jellyplay.core.designsystem.theme.transportShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,35 +29,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filter
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
+import com.raulshma.jellyplay.core.designsystem.theme.transportContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.transportFillColor
+import com.raulshma.jellyplay.core.designsystem.theme.transportShape
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.ChapterInfo
 import com.raulshma.jellyplay.core.model.ControlLayout
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.MediaSegment
+import com.raulshma.jellyplay.core.model.MediaStream
+import com.raulshma.jellyplay.core.model.PlaybackMode
 import com.raulshma.jellyplay.core.model.PlayerSeekBarStyle
 import com.raulshma.jellyplay.core.model.StreamingQuality
-import com.raulshma.jellyplay.core.model.PlaybackMode
-import com.raulshma.jellyplay.feature.player.video.PlatformCastButton
-import com.raulshma.jellyplay.feature.player.video.session.CastRouteButton
-import com.raulshma.jellyplay.feature.player.video.rememberIsPortraitOrientation
 import com.raulshma.jellyplay.core.ui.animation.horizontalFadingEdges
+import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.raulshma.jellyplay.core.ui.player.PlayerIconButton
 import com.raulshma.jellyplay.core.ui.player.playerBottomControlsEnter
 import com.raulshma.jellyplay.core.ui.player.playerBottomControlsExit
@@ -78,12 +73,20 @@ import com.raulshma.jellyplay.core.ui.player.playerTopControlsExit
 import com.raulshma.jellyplay.core.ui.player.playerTopScrim
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.ifElse
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
-import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
-import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
+import com.raulshma.jellyplay.feature.player.video.AbRepeatState
+import com.raulshma.jellyplay.feature.player.video.HdrSheetModule
+import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
+import com.raulshma.jellyplay.feature.player.video.PlatformCastButton
+import com.raulshma.jellyplay.feature.player.video.PlayerSheet
+import com.raulshma.jellyplay.feature.player.video.TrackOption
+import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
+import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
+import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
+import com.raulshma.jellyplay.feature.player.video.engine.SpatialAudioState
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_back
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_current_time
@@ -96,36 +99,12 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_play
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_previous_episode
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_rotate_screen
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import com.raulshma.jellyplay.feature.player.video.AbRepeatState
-import com.raulshma.jellyplay.feature.player.video.HdrSheetModule
-import com.raulshma.jellyplay.feature.player.video.PlayerSheet
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.model.MediaStream
-import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
-import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
-import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
-import com.raulshma.jellyplay.feature.player.video.engine.SpatialAudioState
-import com.raulshma.jellyplay.feature.player.video.TrackOption
-
+import com.raulshma.jellyplay.feature.player.video.rememberIsPortraitOrientation
+import com.raulshma.jellyplay.feature.player.video.session.CastRouteButton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Effects-family bundle for [PlayerControls] (the VideoEffectsController
@@ -740,8 +719,6 @@ internal fun PlayerControls(
                     // primaryContainer; Minimal takes T3's primary button
                     // (accent fill, variant 2xl radius); legacy circle else.
                     val appearance = LocalThemeAppearance.current
-                    val expressiveTransport =
-                        appearance.player.transportKind == TransportKind.PRIMARY_CONTAINER_MORPH
                     val transportShape = appearance.transportShape(transport.isPlaying)
                     FilledIconButton(
                         onClick = transport.onPlayPause,
@@ -752,16 +729,8 @@ internal fun PlayerControls(
                             .ifElse(isTv, Modifier.focusRequester(tvPlayPauseFocusRequester)),
                         shape = transportShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (expressiveTransport) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            contentColor = if (expressiveTransport) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onPrimary
-                            },
+                            containerColor = appearance.transportFillColor(),
+                            contentColor = appearance.transportContentColor(),
                         ),
                     ) {
                         Icon(

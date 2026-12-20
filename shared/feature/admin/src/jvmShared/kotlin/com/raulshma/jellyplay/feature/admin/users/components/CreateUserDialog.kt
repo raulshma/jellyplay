@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -22,6 +22,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_create
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_name
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_new_user_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_password_optional
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CreateUserDialog(
@@ -51,6 +52,7 @@ fun CreateUserDialog(
                     label = { Text(stringResource(Res.string.admin_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth())
                 PasswordTextField(

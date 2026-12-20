@@ -1,16 +1,19 @@
 package com.raulshma.jellyplay.feature.settings
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import com.raulshma.jellyplay.core.model.LibraryFolder
-import com.raulshma.jellyplay.core.model.NotificationPreferences
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -18,54 +21,41 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
-import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.CheckFrequency
+import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.model.LibraryNotificationConfig
+import com.raulshma.jellyplay.core.model.NotificationPreferences
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_check_frequency
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disabled
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_done
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_notifications
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_items_count
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_libraries
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_libraries_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_monitored_libraries
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_no_libraries_found
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_notification_lights
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_notifications
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_notifications_checking
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_ok
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quiet_end
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quiet_hours
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quiet_hours_end
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quiet_hours_start
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quiet_start
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_respect_system_dnd
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_series_notifications_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_sound
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_system_notification_settings
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_vibrate
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 private fun formatMinutes(minutes: Int): String {
     val hours = minutes / 60
@@ -507,6 +497,7 @@ private fun QuietHoursTimeSheet(
             TimePicker(state = timePickerState)
             Spacer(Modifier.height(24.dp))
             Button(
+                colors = primaryButtonColors(),
                 onClick = {
                     onConfirm(timePickerState.hour * 60 + timePickerState.minute)
                 },

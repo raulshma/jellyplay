@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,12 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -27,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.model.DevicePerformanceTier
 import com.raulshma.jellyplay.core.model.PlaybackMode
 import com.raulshma.jellyplay.core.model.PlayerType
@@ -310,16 +309,8 @@ fun PlaybackModeSheet(
                                 )
                             },
                             shape = ShapeCache.smoothPill,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                selectedLabelColor = MaterialTheme.colorScheme.primary,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                borderColor = Color.Transparent,
-                                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                enabled = true,
-                                selected = isSelected,
-                            ),
+                            colors = legacyAccentFilterChipColors(),
+                            border = legacyAccentFilterChipBorder(selected = isSelected),
                         )
                     }
                 }
@@ -383,16 +374,8 @@ fun PlaybackModeSheet(
                                     }
                                 },
                                 shape = ShapeCache.smoothPill,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    borderColor = Color.Transparent,
-                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                    enabled = true,
-                                    selected = isSelected,
-                                ),
+                                colors = legacyAccentFilterChipColors(),
+                                border = legacyAccentFilterChipBorder(selected = isSelected),
                             )
                         }
                     }
@@ -447,16 +430,8 @@ private fun EngineChips(
                     )
                 },
                 shape = ShapeCache.smoothPill,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    borderColor = Color.Transparent,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                    enabled = true,
-                    selected = isSelected,
-                ),
+                colors = legacyAccentFilterChipColors(),
+                border = legacyAccentFilterChipBorder(selected = isSelected),
             )
         }
     }

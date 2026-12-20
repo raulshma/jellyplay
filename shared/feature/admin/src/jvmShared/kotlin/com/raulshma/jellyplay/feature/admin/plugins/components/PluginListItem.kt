@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -25,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +32,8 @@ import com.composables.icons.tabler.outline.Puzzle
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.PluginInfo
 import com.raulshma.jellyplay.core.model.PluginStatus
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugin_version
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_uninstall_cd
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PluginListItem(
@@ -74,9 +75,7 @@ fun PluginListItem(
                 ) { onClick(plugin.id, plugin.name) }
                 else Modifier
             ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         shape = ShapeCache.smooth16,
     ) {
         Row(
@@ -138,6 +137,7 @@ fun PluginListItem(
             Spacer(Modifier.width(8.dp))
 
             Switch(
+                colors = settingsSwitchColors(),
                 checked = isEnabled,
                 onCheckedChange = { checked ->
                     if (checked) onEnable(plugin) else onDisable(plugin)

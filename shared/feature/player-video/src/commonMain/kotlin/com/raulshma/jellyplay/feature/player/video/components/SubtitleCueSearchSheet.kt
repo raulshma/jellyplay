@@ -1,8 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,12 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +64,13 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -201,7 +201,7 @@ internal fun SubtitleCueSearchSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = ShapeCache.smoothPill,
                     color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Row(
@@ -220,9 +220,11 @@ internal fun SubtitleCueSearchSheet(
                                 Res.string.player_video_subtitle_cue_search_heard_at,
                                 SubtitleCueSearch.formatCueTimestampMs(heardAtMs),
                             ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold,
+                            style = LocalThemeAppearance.current.monoStyleOr(
+                                MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                             ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.testTag("subtitle_cue_search_heard_at"),
@@ -231,12 +233,12 @@ internal fun SubtitleCueSearchSheet(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = ShapeCache.smoothPill,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
                         text = formatDelayLabelMs(currentDelayMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                        style = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)),
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -311,7 +313,8 @@ internal fun SubtitleCueSearchSheet(
                     } else null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {}),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ShapeCache.smooth12,
+                    colors = houseTextFieldColors(),
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -353,7 +356,7 @@ when (extracted) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            JellyPlayCircularProgressIndicator(modifier = Modifier.size(28.dp))
                             Text(
                                 text = stringResource(Res.string.player_video_subtitle_cue_search_loading),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -451,7 +454,7 @@ private fun CueSearchRow(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = ShapeCache.smooth12,
         color = if (isNearest) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
@@ -472,8 +475,8 @@ private fun CueSearchRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .tvFocusIndicator(rowFocus, RoundedCornerShape(8.dp))
-                    .clip(RoundedCornerShape(8.dp))
+                    .tvFocusIndicator(rowFocus, ShapeCache.smooth8)
+                    .clip(ShapeCache.smooth8)
                     .then(rowFocus.focusModifier)
                     .focusable()
                     .onKeyEvent { event ->
@@ -497,15 +500,17 @@ private fun CueSearchRow(
                 ) {
                     Text(
                         text = SubtitleCueSearch.formatCueTimestampMs(indexed.startMs),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
                         ),
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "→ $delayText",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        style = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)),
                         color = if (computed.wasClamped) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -561,7 +566,7 @@ private fun NoticeCard(
     testTag: String,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = ShapeCache.smooth12,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
             .fillMaxWidth()

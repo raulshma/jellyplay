@@ -38,12 +38,12 @@ import com.composables.icons.tabler.outline.PlayerStop
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.Sun
 import com.composables.icons.tabler.outline.Volume2
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_start
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_stop
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_brightness
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_chapter_pages_left
-import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_minutes_left
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_minutes_left_chapter
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_page_indicator
@@ -57,6 +57,7 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speec
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speech_start
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speech_stop
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_title_fallback
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc
 import com.raulshma.jellyplay.feature.player.video.chrome.controlsAutoHideTimeoutMs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -545,7 +546,7 @@ internal fun SettingsSwitchRow(label: String, checked: Boolean, onChange: (Boole
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(colors = settingsSwitchColors(), checked = checked, onCheckedChange = onChange)
     }
 }
 

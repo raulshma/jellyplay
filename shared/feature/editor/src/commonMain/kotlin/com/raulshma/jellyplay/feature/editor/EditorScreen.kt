@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -20,7 +19,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,11 +29,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.components.ConfirmAction
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorBanner
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.downloads.RefreshMetadataSheet
 import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
@@ -43,16 +48,9 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.feature.editor.components.ImagesTab
 import com.raulshma.jellyplay.feature.editor.components.MetadataTab
 import com.raulshma.jellyplay.feature.editor.components.SubtitlesTab
-import kotlinx.coroutines.launch
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.editor.generated.resources.Res
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_default_title
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_discard_action
@@ -66,6 +64,8 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_saving
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_tab_images
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_tab_metadata
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_tab_subtitles
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -211,9 +211,8 @@ internal fun EditorScreen(
                     .tvFocusIndicator(saveFocusState, ShapeCache.smooth12),
             ) {
                 if (saving) {
-                    CircularProgressIndicator(
+                    JellyPlayCircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 } else {

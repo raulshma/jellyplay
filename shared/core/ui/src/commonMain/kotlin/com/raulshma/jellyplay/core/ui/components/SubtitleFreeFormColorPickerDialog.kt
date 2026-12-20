@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -26,9 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_apply
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_cancel
@@ -38,8 +37,9 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_invalid_
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_picker_title
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_saturation
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_value
-import com.raulshma.jellyplay.core.ui.tv.components.TvOrTouchSlider
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.components.TvOrTouchSlider
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Free-form subtitle color picker: HSV sliders plus a hex text field
@@ -132,6 +132,7 @@ fun SubtitleFreeFormColorPickerDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
                 HsvSliderRow(

@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
@@ -79,7 +78,6 @@ internal fun AlphabetJumpRail(
     activeLetter: Char? = null,
 ) {
     if (letters.isEmpty()) return
-    val isLight = LocalIsLightTheme.current
     val appearance = LocalThemeAppearance.current
     val railShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12)
     // Near-opaque dock backing (V-16): at white@0.08 the rail was a ghost

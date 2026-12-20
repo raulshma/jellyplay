@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +38,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.ManagedUser
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -50,6 +49,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_administrator
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_delete_user_cd
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_status_disabled
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun UserRow(
@@ -74,7 +74,7 @@ fun UserRow(
             .fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = ShapeCache.smooth16,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = settingsGroupCardColors(),
     ) {
         Row(
             modifier = Modifier

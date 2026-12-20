@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.widget.config
 
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -41,16 +39,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayTheme
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.LibraryRecommendationsSource
 import com.raulshma.jellyplay.core.model.SeerrWidgetSource
 import com.raulshma.jellyplay.core.model.WidgetConfig
+import com.raulshma.jellyplay.di.KoinViewModelFactory
 import com.raulshma.jellyplay.widget.ContinueWatchingWidget
 import com.raulshma.jellyplay.widget.LibraryRecommendationsWidget
 import com.raulshma.jellyplay.widget.NowPlayingWidget
 import com.raulshma.jellyplay.widget.SeerrRecommendationsWidget
-import com.raulshma.jellyplay.widget.WidgetWorkScheduler
 import com.raulshma.jellyplay.widget.WidgetKoin
-import com.raulshma.jellyplay.di.KoinViewModelFactory
+import com.raulshma.jellyplay.widget.WidgetWorkScheduler
 import kotlinx.coroutines.launch
 
 /**
@@ -236,7 +238,7 @@ private fun ConfigScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider()
+        HorizontalDivider(color = fadedOutlineVariantColor())
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -285,6 +287,7 @@ private fun ConfigScreen(
             }
         }
         Button(
+            colors = primaryButtonColors(),
             onClick = onSave,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -353,7 +356,7 @@ private fun SwitchRow(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(colors = settingsSwitchColors(), checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

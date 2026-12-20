@@ -1,15 +1,10 @@
 package com.raulshma.jellyplay.feature.settings
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -41,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -51,34 +43,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.lightModePanelShadow
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.model.buildUserImageUrl
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
-import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
-import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
-import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
-import com.raulshma.jellyplay.core.designsystem.theme.shape
-import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
-import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
-import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
-import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
-import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_admin_badge
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_connected_server
@@ -88,6 +82,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_powe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_power_user_mode_desc
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_placeholder
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_switch_user
+import org.jetbrains.compose.resources.stringResource
 
 /** The settings-root entrance scalar (decision 9): ONE Animatable for the
  * whole pane, provided by SettingsBrowsePane; sections read it through
@@ -176,7 +171,7 @@ internal fun SettingsProfileBanner(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, bannerShape) else Modifier)
+            .lightModePanelShadow(bannerShape)
             .clip(bannerShape)
             .background(settingsGroupContainerColor())
             .then(
@@ -267,7 +262,7 @@ internal fun SettingsProfileBanner(
                             .clip(CircleShape)
                             // Light-aware green: #4CAF50 measured 2.78:1 on light
                             // group fills; the deeper step passes on white.
-                            .background(if (isLight) Color(0xFF2E7D32) else Color(0xFF4CAF50)),
+                            .background(if (isLight) StatusColors.successDeep else StatusColors.available),
                     )
                     Text(
                         text = serverAddress?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_connected_server),
@@ -317,7 +312,6 @@ internal fun PowerUserModeCard(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isLight = LocalIsLightTheme.current
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
@@ -346,7 +340,7 @@ internal fun PowerUserModeCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, cardShape) else Modifier)
+            .lightModePanelShadow(cardShape)
             .pressScale(
                 interactionSource = interactionSource,
                 defaultScale = AnimationTokens.CompactRowPressScale,

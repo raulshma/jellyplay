@@ -43,12 +43,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertTriangle
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -57,10 +60,7 @@ import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.message.asText
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -85,12 +85,13 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_parent
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_profile
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown_error
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_user_fallback
-import com.raulshma.jellyplay.core.ui.message.asText
 import com.raulshma.jellyplay.feature.admin.users.detail.components.AccessTab
 import com.raulshma.jellyplay.feature.admin.users.detail.components.AccountTab
 import com.raulshma.jellyplay.feature.admin.users.detail.components.ParentalControlTab
 import com.raulshma.jellyplay.feature.admin.users.detail.components.ProfileTab
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -284,7 +285,7 @@ when (extracted) {
                         BottomAppBar(modifier = Modifier.fillMaxWidth()) {
                             TextButton(onClick = viewModel::discard, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(Res.string.admin_discard)) }
                             Spacer(Modifier.weight(1f))
-                            Button(onClick = viewModel::save, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(Res.string.admin_save_changes)) }
+                            Button(colors = primaryButtonColors(), onClick = viewModel::save, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(Res.string.admin_save_changes)) }
                         }
                     }
                 }
@@ -322,7 +323,6 @@ private fun UserEditTabBar(
                 ),
                 width = androidx.compose.ui.unit.Dp.Unspecified,
                 height = 6.dp,
-                color = MaterialTheme.colorScheme.primary,
                 shape = ShapeCache.smoothPill,
             )
         },

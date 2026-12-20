@@ -46,8 +46,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
-import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
-import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -242,10 +241,7 @@ internal fun MusicHomeSpotlight(
                         down = downFocusRequester
                     },
                 shape = appearance.shape(AppearanceShape.SMALL, ButtonDefaults.shape),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = appearance.pinnedOrSchemePrimary(),
-                    contentColor = appearance.pinnedOrSchemeOnPrimary(),
-                ),
+                colors = primaryButtonColors(),
             ) {
                 Icon(
                     imageVector = Tabler.Outline.PlayerPlay,

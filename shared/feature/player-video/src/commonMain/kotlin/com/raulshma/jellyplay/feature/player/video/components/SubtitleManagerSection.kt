@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,24 +39,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.CultureInfo
 import com.raulshma.jellyplay.core.model.RemoteSubtitleInfo
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleSearchResult
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.SheetTabRow
 import com.raulshma.jellyplay.core.ui.components.SubtitleResultMetadata
+import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
 import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
+import com.raulshma.jellyplay.core.ui.tv.TvFocusState
+import com.raulshma.jellyplay.core.ui.tv.ifElse
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
+import com.raulshma.jellyplay.feature.player.video.SubtitleDownloadState
+import com.raulshma.jellyplay.feature.player.video.SubtitleDownloadStatus
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_change_file
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_download
@@ -74,24 +86,16 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_search_failed
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_select_file
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_downloaded_device_only
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_save_to_server
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_provider_all
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_save_to_server
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_taking_a_while
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_unknown
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_upload
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_uploading
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_use
-import com.raulshma.jellyplay.feature.player.video.SubtitleDownloadState
-import com.raulshma.jellyplay.feature.player.video.SubtitleDownloadStatus
 import com.raulshma.jellyplay.feature.player.video.state.providerSubtitleRowKey
-import com.raulshma.jellyplay.core.ui.components.SheetTabRow
-import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
-import com.raulshma.jellyplay.core.ui.tv.TvFocusState
-import com.raulshma.jellyplay.core.ui.tv.ifElse
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 // Tab labels render from player_video_* resources (the sheet's localized
 // vocabulary); the enum only routes focus and content.
@@ -433,8 +437,10 @@ private fun SubtitleDownloadItem(
                 subtitle.format?.let {
                     Text(
                         it.uppercase(),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -902,6 +908,7 @@ private fun ProviderFilterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilterChip(
+            colors = houseFilterChipColors(),
             selected = selected == null,
             onClick = { onSelect(null) },
             label = { Text(stringResource(Res.string.player_video_subtitle_provider_all)) },
@@ -1073,6 +1080,7 @@ private fun UploadTab(
         }
 
         androidx.compose.material3.Button(
+            colors = primaryButtonColors(),
             onClick = {
                 selectedFile?.let { uriStr ->
                     onUpload(uriStr, selectedFileName, selectedLanguage, isForced, isHearingImpaired)
@@ -1155,6 +1163,7 @@ private fun LanguageDropdown(
                 label = { Text(label) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             Box {
                 IconButton(onClick = { expanded = !expanded }) {

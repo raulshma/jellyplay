@@ -21,11 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_counts
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_empty
@@ -40,6 +40,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_ti
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_top_dismissed
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_top_watched
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_top_watchlisted
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Admin Catch Up activity: the household feed with
@@ -127,21 +129,25 @@ fun AdminCatchUpScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.actionFilter == null,
                             onClick = { viewModel.setActionFilter(null) },
                             label = { Text(stringResource(Res.string.admin_catchup_filter_all)) },
                         )
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.actionFilter == CatchUpAction.WATCHED,
                             onClick = { viewModel.setActionFilter(CatchUpAction.WATCHED) },
                             label = { Text(stringResource(Res.string.admin_catchup_filter_watched)) },
                         )
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.actionFilter == CatchUpAction.DISMISSED,
                             onClick = { viewModel.setActionFilter(CatchUpAction.DISMISSED) },
                             label = { Text(stringResource(Res.string.admin_catchup_filter_dismissed)) },
                         )
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.actionFilter == CatchUpAction.WATCHLISTED,
                             onClick = { viewModel.setActionFilter(CatchUpAction.WATCHLISTED) },
                             label = { Text(stringResource(Res.string.admin_catchup_filter_watchlisted)) },
@@ -153,6 +159,7 @@ fun AdminCatchUpScreen(
                         label = { Text(stringResource(Res.string.admin_catchup_search_hint)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        colors = houseTextFieldColors(),
                     )
                 }
             }

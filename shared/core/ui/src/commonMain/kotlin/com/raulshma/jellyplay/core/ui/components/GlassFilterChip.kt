@@ -6,15 +6,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
 import com.raulshma.jellyplay.core.ui.feedback.rememberSelectionTickHaptic
 
 /**
@@ -31,7 +30,6 @@ fun GlassFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isLight = LocalIsLightTheme.current
     val appearance = LocalThemeAppearance.current
     val selectionTick = rememberSelectionTickHaptic()
     // Selection fill is the row's chip token: Minimal selects with T3's
@@ -39,7 +37,7 @@ fun GlassFilterChip(
     // reserved for primary actions and progress.
     val bgColor = appearance.chipContainerColor(
         selected = selected,
-        legacyUnselected = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+        legacyUnselected = glassChipWashColor(),
     )
     val textColor = appearance.chipContentColor(selected)
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,8 +68,8 @@ fun FloatingPlayerOverlay(
             .height(72.dp)
             .clip(ShapeCache.smooth16),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
-        tonalElevation = 3.dp,
+        shadowElevation = flatPanelElevation(8.dp),
+        tonalElevation = flatPanelElevation(3.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

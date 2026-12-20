@@ -17,34 +17,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
-import com.raulshma.jellyplay.core.ui.components.ConfirmTone
-import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,23 +47,33 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.size.Size as CoilSize
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.ImageInfo
 import com.raulshma.jellyplay.core.model.PendingConfirmation
 import com.raulshma.jellyplay.core.model.RemoteImageInfo
-import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
+import com.raulshma.jellyplay.core.ui.components.ConfirmTone
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
-import com.raulshma.jellyplay.feature.editor.EditorUiState
-import coil3.size.Size as CoilSize
+import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.editor.EditorFilePicker
 import com.raulshma.jellyplay.feature.editor.EditorLoadPhase
 import com.raulshma.jellyplay.feature.editor.EditorPickedFile
 import com.raulshma.jellyplay.feature.editor.EditorUiEvent
+import com.raulshma.jellyplay.feature.editor.EditorUiState
 import com.raulshma.jellyplay.feature.editor.EditorViewModel
-import com.raulshma.jellyplay.feature.editor.rememberImageFilePicker
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.editor.generated.resources.Res
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_action_cancel
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_image_type_art
@@ -112,6 +112,9 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_s
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_source_url
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_upload
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_upload_title
+import com.raulshma.jellyplay.feature.editor.rememberImageFilePicker
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Images tab's ONE sheet slot — replaces the former parallel
@@ -423,8 +426,18 @@ private fun ImageUploadSheet(
             Text(stringResource(Res.string.editor_images_upload_title), style = MaterialTheme.typography.headlineSmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedTab == 0, onClick = { selectedTab = 0 }, label = { Text(stringResource(Res.string.editor_images_source_file)) })
-                FilterChip(selected = selectedTab == 1, onClick = { selectedTab = 1 }, label = { Text(stringResource(Res.string.editor_images_source_url)) })
+                FilterChip(
+                    colors = houseFilterChipColors(),
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    label = { Text(stringResource(Res.string.editor_images_source_file)) },
+                )
+                FilterChip(
+                    colors = houseFilterChipColors(),
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    label = { Text(stringResource(Res.string.editor_images_source_url)) },
+                )
             }
 
             ImageTypeSelector(
@@ -456,6 +469,7 @@ private fun ImageUploadSheet(
                     Text(if (stage.file != null) stringResource(Res.string.editor_images_change_file) else stringResource(Res.string.editor_images_select_image))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         stage.file?.let { file ->
                             onUploadFile(file, selectedImageType)
@@ -474,6 +488,7 @@ private fun ImageUploadSheet(
                     label = { Text(stringResource(Res.string.editor_images_image_url)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    colors = houseTextFieldColors(),
                 )
                 if (imageUrl.isNotBlank()) {
                     MediaImage(
@@ -489,6 +504,7 @@ private fun ImageUploadSheet(
                     )
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = { onUploadUrl(imageUrl, selectedImageType) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = imageUrl.isNotBlank(),
@@ -555,6 +571,7 @@ private fun ImageBrowseSheet(
                             .fillMaxWidth()
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerExpanded) },
+                        colors = houseTextFieldColors(),
                     )
                     jellyPlayExposedDropdownMenu(
                         expanded = providerExpanded,
@@ -790,6 +807,7 @@ private fun ImageTypeSelector(
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             label = { Text(stringResource(Res.string.editor_images_image_type)) },
+            colors = houseTextFieldColors(),
         )
         jellyPlayExposedDropdownMenu(
             expanded = expanded,

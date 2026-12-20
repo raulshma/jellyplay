@@ -1,14 +1,9 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.PauseScreensaverMode
@@ -110,10 +109,11 @@ internal fun PauseIdleOverlay(
             ) {
                 Text(
                     text = rememberWallClockTimeString(),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = LocalThemeAppearance.current.monoStyleOr(
+                        MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace),
+                    ),
                     color = playerOnScrim().copy(alpha = 0.85f),
                     fontWeight = FontWeight.Light,
-                    fontFamily = FontFamily.Monospace,
                 )
             }
         }

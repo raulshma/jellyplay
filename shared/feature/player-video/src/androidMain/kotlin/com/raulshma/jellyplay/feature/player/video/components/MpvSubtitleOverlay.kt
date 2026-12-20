@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.SubtitleEdgeType
 import com.raulshma.jellyplay.core.model.SubtitleRenderDefaults
 import com.raulshma.jellyplay.core.model.SubtitleStyle
@@ -130,7 +130,7 @@ internal fun MpvSubtitleOverlay(
                 Modifier
                     .background(
                         color = effectiveStyle.backgroundColor.copy(alpha = effectiveStyle.backgroundAlpha),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = ShapeCache.smooth6,
                     )
                     // Box padding tracks the matched glyph size (≈0.5em/0.18em,
                     // the ratios the previous fixed 12dp/4dp held at 24sp).

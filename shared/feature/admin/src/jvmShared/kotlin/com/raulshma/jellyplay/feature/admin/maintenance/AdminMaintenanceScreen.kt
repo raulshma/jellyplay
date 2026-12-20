@@ -23,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.MaintenanceLockMode
 import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -30,16 +33,14 @@ import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_active
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_clear
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_daily_end
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_daily_start
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_duration_30m
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_duration_1h
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_duration_2h
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_duration_30m
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_duration_open
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_inactive
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_lock_accounts
@@ -51,6 +52,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenanc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_mode_manual
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_save
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Admin → Maintenance Mode: the live window state plus manual /
@@ -131,6 +134,7 @@ fun AdminMaintenanceScreen(
                     LazyRow(modifier = Modifier.padding(top = 8.dp)) {
                         items(MaintenanceMode.entries) { option ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = mode == option,
                                 onClick = { mode = option },
                                 label = {
@@ -158,6 +162,7 @@ fun AdminMaintenanceScreen(
                     LazyRow(modifier = Modifier.padding(top = 8.dp)) {
                         items(MaintenanceLockMode.entries) { option ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = lockMode == option,
                                 onClick = { lockMode = option },
                                 label = {
@@ -182,12 +187,14 @@ fun AdminMaintenanceScreen(
                         placeholder = { Text(stringResource(Res.string.admin_maintenance_message_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        colors = houseTextFieldColors(),
                     )
 
                     if (mode == MaintenanceMode.MANUAL) {
                         LazyRow(modifier = Modifier.padding(top = 12.dp)) {
                             items(listOf(30L, 60L, 120L, null)) { preset ->
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = durationMinutes == preset,
                                     onClick = { durationMinutes = preset },
                                     label = {
@@ -215,6 +222,7 @@ fun AdminMaintenanceScreen(
                                 singleLine = true,
                                 isError = timeInvalid,
                                 modifier = Modifier.weight(1f),
+                                colors = houseTextFieldColors(),
                             )
                             OutlinedTextField(
                                 value = dailyEnd,
@@ -223,12 +231,14 @@ fun AdminMaintenanceScreen(
                                 singleLine = true,
                                 isError = timeInvalid,
                                 modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                colors = houseTextFieldColors(),
                             )
                         }
                     }
 
                     Row(modifier = Modifier.padding(top = 20.dp)) {
                         Button(
+                            colors = primaryButtonColors(),
                             onClick = {
                                 if (mode == MaintenanceMode.MANUAL) {
                                     viewModel.applyManual(message, lockMode, durationMinutes)

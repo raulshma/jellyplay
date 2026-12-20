@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +49,7 @@ import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationStyle
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.model.PlatformKind
 import com.raulshma.jellyplay.core.model.currentPlatform
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationColor
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationSpec
@@ -65,11 +65,11 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_downl
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error_cannot_open
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_preparing_locations
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_title_fallback
-import okio.Path
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import okio.Path
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 /**
  * The reflowable reader renderer (split from ReaderContent.kt alongside its
@@ -205,12 +205,12 @@ private fun DesktopBootStrip(
                 color = Color.White.copy(alpha = 0.7f),
             )
             if (progress != null) {
-                LinearProgressIndicator(
+                JellyPlayLinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                LinearProgressIndicator(modifier = Modifier.weight(1f))
+                JellyPlayLinearProgressIndicator(modifier = Modifier.weight(1f))
             }
         }
     }

@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.auth
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -22,14 +20,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
-import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,19 +36,38 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.model.PublicUser
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.PasswordTextField
+import com.raulshma.jellyplay.core.ui.components.UserAvatar
+import com.raulshma.jellyplay.core.ui.components.avatarColorPair
+import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
+import com.raulshma.jellyplay.core.ui.message.UiMessage
+import com.raulshma.jellyplay.core.ui.message.asText
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_error_username_required
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_maintenance_heading
@@ -62,24 +77,8 @@ import com.raulshma.jellyplay.feature.auth.generated.resources.auth_sign_in
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_sign_in_title
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_signing_in
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_username
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.PublicUser
-import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.UserAvatar
-import com.raulshma.jellyplay.core.ui.components.avatarColorPair
-import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
-import com.raulshma.jellyplay.core.ui.message.UiMessage
-import com.raulshma.jellyplay.core.ui.message.asText
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -333,6 +332,7 @@ fun LoginScreen(
                         .focusRequester(usernameFocusRequester)
                         .semantics { contentType = ContentType.Username },
                     isError = error?.field == LoginFieldError.USERNAME,
+                    colors = houseTextFieldColors(),
                 )
             }
 
@@ -372,7 +372,7 @@ fun LoginScreen(
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        shape = ShapeCache.smooth8,
                     ) {
                         Text(
                             error!!.message.asText(),
@@ -396,6 +396,7 @@ fun LoginScreen(
             ) {
                 val signInFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = { submit() },
                     enabled = !isLoggingIn,
                     modifier = Modifier.fillMaxWidth()

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
@@ -102,6 +103,7 @@ private fun PlaylistFormDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(nameFocusRequester),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
@@ -112,6 +114,7 @@ private fun PlaylistFormDialog(
                     maxLines = 4,
                     enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
             }
         },

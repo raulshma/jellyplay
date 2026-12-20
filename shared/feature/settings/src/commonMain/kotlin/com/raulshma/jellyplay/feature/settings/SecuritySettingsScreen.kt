@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,36 +19,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.launch
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_4_digit_pin
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_allow_remote_control
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorization_failed
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorize
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorize_device
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorize_quick_connect
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorize_quick_connect_message
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_authorizing
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_auto_lock_timer
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_on
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm_pin
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_confirm
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_confirm_title
@@ -59,25 +53,20 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_stop_heading
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_off
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_on
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm_pin
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disable_pin_lock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disable_pin_message
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disabled
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_biometric_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_biometric_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_incorrect_pin
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_1_minute
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_10_minutes
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_1_minute
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_30_seconds
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_5_minutes
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_immediately
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_off
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_no_pin_set
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_biometric_on
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_for_player_lock
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_lock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_locked
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_must_be_4_digits
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_on
@@ -88,12 +77,14 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_quic
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_control
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_control_off
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_control_on
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_display_content
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_require_pin_player
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_security
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_set_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_set_pin_lock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_slide_to_unlock
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * How a bespoke dialog exited — the input for
@@ -700,6 +691,7 @@ val biometricGate = rememberBiometricGate()
                         isError = setPinDialog.error != null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = houseTextFieldColors(),
                     )
                     Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.OutlinedTextField(
@@ -715,6 +707,7 @@ val biometricGate = rememberBiometricGate()
                         isError = setPinDialog.error != null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = houseTextFieldColors(),
                     )
                     AnimatedVisibility(
                         visible = setPinDialog.error != null,
@@ -787,6 +780,7 @@ val biometricGate = rememberBiometricGate()
                         isError = disablePinDialog.error != null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = houseTextFieldColors(),
                     )
                     AnimatedVisibility(
                         visible = disablePinDialog.error != null,
@@ -882,6 +876,7 @@ val biometricGate = rememberBiometricGate()
                         enabled = SecurityDialogRules.qcEntryEnabled(qc),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = houseTextFieldColors(),
                     )
                     AnimatedVisibility(
                         visible = qc is QuickConnectAuthorizePhase.Failed,

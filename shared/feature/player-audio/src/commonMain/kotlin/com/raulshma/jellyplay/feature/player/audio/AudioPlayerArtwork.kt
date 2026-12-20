@@ -1,11 +1,5 @@
 package com.raulshma.jellyplay.feature.player.audio
 
-import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
-import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,19 +49,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.defaultContentSizeSpec
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
@@ -85,6 +82,8 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyr
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyrics_source_embedded
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_reset
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_search
+import kotlin.math.abs
+import org.jetbrains.compose.resources.stringResource
 
 // Constant inputs, so the edge scrim isn't re-allocated on every lyrics tick
 // that recomposes the overlay.
@@ -267,7 +266,6 @@ internal fun LyricsOverlay(
                             Surface(
                                 shape = ShapeCache.smooth8,
                                 color = Color.Black.copy(alpha = 0.6f),
-                                tonalElevation = 0.dp,
                                 modifier = Modifier
                                     .padding(bottom = 6.dp)
                                     .width(220.dp),
@@ -297,10 +295,6 @@ internal fun LyricsOverlay(
                                         valueRange =
                                             com.raulshma.jellyplay.core.data.playback.AudioLyricsManager.MIN_OFFSET_MS.toFloat()..
                                                 com.raulshma.jellyplay.core.data.playback.AudioLyricsManager.MAX_OFFSET_MS.toFloat(),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                        ),
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -573,7 +567,7 @@ internal fun SwipeTrackCard(
         modifier = modifier
             .width(260.dp)
             .height(80.dp)
-            .shadow(12.dp, ShapeCache.smooth16),
+            .shadow(flatPanelElevation(12.dp), ShapeCache.smooth16),
     ) {
         Row(
             modifier = Modifier

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
@@ -61,6 +62,7 @@ internal fun CreateCollectionDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(nameFocusRequester),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.height(4.dp))
             }

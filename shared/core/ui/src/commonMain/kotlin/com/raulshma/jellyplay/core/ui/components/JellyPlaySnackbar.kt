@@ -27,7 +27,12 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertCircle
 import com.composables.icons.tabler.outline.InfoCircle
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 
 /**
  * The canonical app-wide snackbar host. Renders every snackbar with the shared
@@ -98,12 +103,13 @@ fun JellyPlaySnackbarContent(
         Tabler.Outline.InfoCircle
     }
 
+    val appearance = LocalThemeAppearance.current
     Surface(
-        shape = ShapeCache.smoothPill,
+        shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
         color = containerColor,
         contentColor = contentColor,
-        shadowElevation = 6.dp,
-        border = BorderStroke(width = 1.dp, color = borderColor),
+        shadowElevation = flatPanelElevation(6.dp),
+        border = appearance.bundleBorder(BorderStroke(width = 1.dp, color = borderColor)),
         modifier = modifier
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .widthIn(max = 480.dp),

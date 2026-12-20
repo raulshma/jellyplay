@@ -1,11 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
-import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,32 +22,34 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.request.ImageRequest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalArtworkColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.backdropInkColor
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
+import com.raulshma.jellyplay.core.model.LyricsLine
+import com.raulshma.jellyplay.core.model.MediaItem as JellyfinMediaItem
+import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
-import com.raulshma.jellyplay.feature.player.video.rememberIsPortraitOrientation
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.LocalArtworkColors
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.LyricsLine
-import com.raulshma.jellyplay.core.model.PersonInfo
-import com.raulshma.jellyplay.core.model.MediaItem as JellyfinMediaItem
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import com.raulshma.jellyplay.feature.player.video.TrackOption
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_audio_stream
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_cast_and_crew
@@ -77,34 +75,9 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_synopsis
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_unknown
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_volume
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import com.raulshma.jellyplay.feature.player.video.TrackOption
-import kotlinx.coroutines.delay
+import com.raulshma.jellyplay.feature.player.video.rememberIsPortraitOrientation
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,6 +140,13 @@ fun CompanionDashboard(
         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "bgEnd"
     )
+    // Ink derives from the backdrop tone, never fixed white: a light artwork
+    // gradient (or the light-theme scheme fallback) would swallow white text
+    // whole. Every ink/border in this file reads this pair — threaded down to
+    // the sub-composables as `ink` so header and tab content cannot disagree
+    // mid-animation (animated base here, artwork target in the leaves).
+    val ink = backdropInkColor(animatedBgEnd)
+    val inkSecondary = ink.copy(alpha = 0.7f)
 
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
@@ -218,7 +198,7 @@ fun CompanionDashboard(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 // Header Bar
-                item { CompanionHeaderRow(isConnecting = isConnecting, onToggleOrientation = onToggleOrientation, onDisconnect = onDisconnect) }
+                item { CompanionHeaderRow(isConnecting = isConnecting, onToggleOrientation = onToggleOrientation, onDisconnect = onDisconnect, ink = ink, inkSecondary = inkSecondary) }
 
                 // Poster & Metadata Stack
                 item {
@@ -235,7 +215,7 @@ fun CompanionDashboard(
                             modifier = Modifier
                                 .size(width = 135.dp, height = 202.dp)
                                 .clip(ShapeCache.smooth16)
-                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))), ShapeCache.smooth16)
+                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, ink.copy(alpha = 0.12f))), ShapeCache.smooth16)
                         )
 
                         Spacer(Modifier.height(16.dp))
@@ -245,14 +225,14 @@ fun CompanionDashboard(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
-                            color = Color.White
+                            color = ink
                         )
                         if (subtitle.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = inkSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -273,7 +253,8 @@ fun CompanionDashboard(
                             onSeekBack = onSeekBack,
                             onSeekForward = onSeekForward,
                             onSeekTo = onSeekTo,
-                            onVolumeChange = onVolumeChange
+                            onVolumeChange = onVolumeChange,
+                            ink = ink, inkSecondary = inkSecondary
                         )
                     }
                 }
@@ -287,7 +268,6 @@ fun CompanionDashboard(
                         indicator = { tabPositions ->
                             TabRowDefaults.SecondaryIndicator(
                                 Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                color = MaterialTheme.colorScheme.primary
                             )
                         },
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -315,20 +295,21 @@ fun CompanionDashboard(
                             .padding(16.dp)
                             .clip(ShapeCache.smooth24)
                             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f))
-                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth24)
+                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, ink.copy(alpha = 0.08f))), ShapeCache.smooth24)
                             .heightIn(min = 250.dp, max = 500.dp)
                     ) {
                         when (selectedTab) {
-                            0 -> OverviewTabContent(overview = overview, people = people, personPortraitUrl = personPortraitUrl)
+                            0 -> OverviewTabContent(overview = overview, people = people, personPortraitUrl = personPortraitUrl, ink = ink, inkSecondary = inkSecondary)
                             1 -> SubtitlesTabContent(
                                 lyricsLines = lyricsLines,
                                 castPositionFlow = castPositionFlow,
                                 audioTracks = audioTracks,
                                 subtitleTracks = subtitleTracks,
                                 onSelectAudioTrack = onSelectAudioTrack,
-                                onSelectSubtitleTrack = onSelectSubtitleTrack
+                                onSelectSubtitleTrack = onSelectSubtitleTrack,
+                                ink = ink, inkSecondary = inkSecondary
                             )
-                            2 -> EpisodesTabContent(episodes = episodes, onPlayEpisode = onPlayEpisode, episodePosterUrl = episodePosterUrl)
+                            2 -> EpisodesTabContent(episodes = episodes, onPlayEpisode = onPlayEpisode, episodePosterUrl = episodePosterUrl, ink = ink, inkSecondary = inkSecondary)
                         }
                     }
                 }
@@ -342,7 +323,7 @@ fun CompanionDashboard(
                     .navigationBarsPadding()
             ) {
                 // Header Bar
-                CompanionHeaderRow(isConnecting = isConnecting, onToggleOrientation = onToggleOrientation, onDisconnect = onDisconnect)
+                CompanionHeaderRow(isConnecting = isConnecting, onToggleOrientation = onToggleOrientation, onDisconnect = onDisconnect, ink = ink, inkSecondary = inkSecondary)
 
                 // Main Details and Metadata View
                 Row(
@@ -361,7 +342,7 @@ fun CompanionDashboard(
                         modifier = Modifier
                             .size(width = 90.dp, height = 135.dp)
                             .clip(ShapeCache.smooth16)
-                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))), ShapeCache.smooth16)
+                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, ink.copy(alpha = 0.12f))), ShapeCache.smooth16)
                     )
 
                     Column(
@@ -373,14 +354,14 @@ fun CompanionDashboard(
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            color = Color.White
+                            color = ink
                         )
                         if (subtitle.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -396,7 +377,6 @@ fun CompanionDashboard(
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = MaterialTheme.colorScheme.primary
                         )
                     },
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -423,19 +403,20 @@ fun CompanionDashboard(
                         .padding(16.dp)
                         .clip(ShapeCache.smooth24)
                         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f))
-                        .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth24)
+                        .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, ink.copy(alpha = 0.08f))), ShapeCache.smooth24)
                 ) {
                     when (selectedTab) {
-                        0 -> OverviewTabContent(overview = overview, people = people, personPortraitUrl = personPortraitUrl)
+                        0 -> OverviewTabContent(overview = overview, people = people, personPortraitUrl = personPortraitUrl, ink = ink, inkSecondary = inkSecondary)
                         1 -> SubtitlesTabContent(
                             lyricsLines = lyricsLines,
                             castPositionFlow = castPositionFlow,
                             audioTracks = audioTracks,
                             subtitleTracks = subtitleTracks,
                             onSelectAudioTrack = onSelectAudioTrack,
-                            onSelectSubtitleTrack = onSelectSubtitleTrack
+                            onSelectSubtitleTrack = onSelectSubtitleTrack,
+                            ink = ink, inkSecondary = inkSecondary
                         )
-                        2 -> EpisodesTabContent(episodes = episodes, onPlayEpisode = onPlayEpisode, episodePosterUrl = episodePosterUrl)
+                        2 -> EpisodesTabContent(episodes = episodes, onPlayEpisode = onPlayEpisode, episodePosterUrl = episodePosterUrl, ink = ink, inkSecondary = inkSecondary)
                     }
                 }
 
@@ -449,7 +430,8 @@ fun CompanionDashboard(
                     onSeekBack = onSeekBack,
                     onSeekForward = onSeekForward,
                     onSeekTo = onSeekTo,
-                    onVolumeChange = onVolumeChange
+                    onVolumeChange = onVolumeChange,
+                    ink = ink, inkSecondary = inkSecondary
                 )
             }
         }
@@ -461,6 +443,8 @@ fun OverviewTabContent(
     overview: String,
     people: List<PersonInfo>,
     personPortraitUrl: (PersonInfo) -> String,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -481,9 +465,8 @@ fun OverviewTabContent(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = overview,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        lineHeight = 22.sp
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                        color = ink.copy(alpha = 0.85f)
                     )
                 }
             }
@@ -525,7 +508,7 @@ fun OverviewTabContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
-                                    color = Color.White
+                                    color = ink
                                 )
                                 person.role?.let { role ->
                                     Text(
@@ -534,7 +517,7 @@ fun OverviewTabContent(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = inkSecondary
                                     )
                                 }
                             }
@@ -554,6 +537,8 @@ fun SubtitlesTabContent(
     subtitleTracks: List<TrackOption>,
     onSelectAudioTrack: (TrackOption) -> Unit,
     onSelectSubtitleTrack: (TrackOption) -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     // Collect the cast position tick at this leaf — the derivedStateOf below
     // already gates recomposition to active-line crossings, but receiving the
@@ -602,7 +587,7 @@ fun SubtitlesTabContent(
                     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "companionLyricActiveLineIndex",
                 )
-                val inactiveLyricColor = Color.White.copy(alpha = 0.7f)
+                val inactiveLyricColor = inkSecondary
                 val activeLyricColor = MaterialTheme.colorScheme.primary
                 val lyricStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
 
@@ -674,7 +659,7 @@ fun SubtitlesTabContent(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(8.dp))
-                            TrackSelectorGroup(tracks = audioTracks, onSelect = onSelectAudioTrack)
+                            TrackSelectorGroup(tracks = audioTracks, onSelect = onSelectAudioTrack, ink = ink, inkSecondary = inkSecondary)
                         }
                     }
 
@@ -687,7 +672,7 @@ fun SubtitlesTabContent(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(8.dp))
-                            TrackSelectorGroup(tracks = subtitleTracks, onSelect = onSelectSubtitleTrack)
+                            TrackSelectorGroup(tracks = subtitleTracks, onSelect = onSelectSubtitleTrack, ink = ink, inkSecondary = inkSecondary)
                         }
                     }
                 }
@@ -700,6 +685,8 @@ fun SubtitlesTabContent(
 fun TrackSelectorGroup(
     tracks: List<TrackOption>,
     onSelect: (TrackOption) -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -723,13 +710,13 @@ fun TrackSelectorGroup(
                         text = track.label.ifBlank { stringResource(Res.string.player_video_unknown) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (track.isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (track.isSelected) MaterialTheme.colorScheme.primary else Color.White
+                        color = if (track.isSelected) MaterialTheme.colorScheme.primary else ink
                     )
                     track.language?.let { lang ->
                         Text(
                             text = lang.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = inkSecondary
                         )
                     }
                 }
@@ -752,6 +739,8 @@ fun EpisodesTabContent(
     episodes: List<JellyfinMediaItem>,
     onPlayEpisode: (String) -> Unit,
     episodePosterUrl: (JellyfinMediaItem) -> String,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     if (episodes.isEmpty()) {
         Box(
@@ -761,7 +750,7 @@ fun EpisodesTabContent(
             Text(
                 stringResource(Res.string.player_video_no_episodes_found),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = inkSecondary
             )
         }
     } else {
@@ -800,7 +789,7 @@ fun EpisodesTabContent(
                             text = stringResource(Res.string.player_video_episode_title, episode.episodeNumber ?: 0, episode.name),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -808,7 +797,7 @@ fun EpisodesTabContent(
                             Text(
                                 text = overview,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = inkSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -831,6 +820,8 @@ fun CompanionControlBar(
     onSeekForward: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onVolumeChange: (Float) -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     // Collect the high-frequency cast position tick here, at the leaf that
     // actually renders the slider + time labels, instead of receiving a
@@ -845,7 +836,7 @@ fun CompanionControlBar(
             .fillMaxWidth()
             .clip(ShapeCache.smooth32)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f))
-            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth32)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, ink.copy(alpha = 0.08f))), ShapeCache.smooth32)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -858,8 +849,8 @@ fun CompanionControlBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formattedPosition, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formattedDuration, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formattedPosition, style = MaterialTheme.typography.labelMedium, color = inkSecondary)
+            Text(formattedDuration, style = MaterialTheme.typography.labelMedium, color = inkSecondary)
         }
 
         // Scrub-then-commit: the drag publishes only the local
@@ -884,9 +875,7 @@ fun CompanionControlBar(
                 onSeekTo(dragPositionMs.toLong())
             },
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -906,7 +895,7 @@ fun CompanionControlBar(
                 Icon(
                     imageVector = if (localVolume <= 0.01f) Tabler.Outline.Volume3 else Tabler.Outline.Volume,
                     contentDescription = stringResource(Res.string.player_video_volume),
-                    tint = Color.White,
+                    tint = ink,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(6.dp))
@@ -931,7 +920,7 @@ fun CompanionControlBar(
                 Icon(
                     imageVector = Tabler.Outline.PlayerSkipBack,
                     contentDescription = stringResource(Res.string.player_video_seek_backward_10s),
-                    tint = Color.White,
+                    tint = ink,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -965,7 +954,7 @@ fun CompanionControlBar(
                 Icon(
                     imageVector = Tabler.Outline.PlayerSkipForward,
                     contentDescription = stringResource(Res.string.player_video_seek_forward_30s),
-                    tint = Color.White,
+                    tint = ink,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -991,6 +980,8 @@ private fun CompanionHeaderRow(
     isConnecting: Boolean,
     onToggleOrientation: () -> Unit,
     onDisconnect: () -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     Row(
         modifier = Modifier
@@ -1013,13 +1004,13 @@ private fun CompanionHeaderRow(
                 Text(
                     text = if (isConnecting) stringResource(Res.string.player_video_cast_connecting_device) else stringResource(Res.string.player_video_cast_connected_streaming),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = inkSecondary
                 )
                 Text(
                     text = stringResource(Res.string.player_video_companion),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = ink
                 )
             }
         }
@@ -1034,7 +1025,7 @@ private fun CompanionHeaderRow(
                 onClick = onToggleOrientation,
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    contentColor = ink
                 ),
                 modifier = Modifier.size(36.dp)
                     .then(rotateFocusState.focusModifier)
@@ -1070,3 +1061,4 @@ private fun CompanionHeaderRow(
         }
     }
 }
+

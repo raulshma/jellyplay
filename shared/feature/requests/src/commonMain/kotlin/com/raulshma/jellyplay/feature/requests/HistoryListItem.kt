@@ -19,7 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadOutcome
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryEntry
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
@@ -65,8 +67,8 @@ internal fun HistoryListItem(entry: ArrHistoryEntry) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeCache.smooth16,
-        color = colorScheme.surfaceContainer.copy(alpha = 0.6f),
-        tonalElevation = 1.dp,
+        color = groupedItemContainerColor(),
+        tonalElevation = flatPanelElevation(1.dp),
     ) {
         Row(
             modifier = Modifier

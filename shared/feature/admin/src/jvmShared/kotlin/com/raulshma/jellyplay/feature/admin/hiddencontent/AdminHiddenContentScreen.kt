@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.admin.hiddencontent
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Eye
 import com.composables.icons.tabler.outline.EyeOff
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
@@ -35,8 +37,6 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_clear_all
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_clear_confirm_message
@@ -53,6 +53,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_sco
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_search_hint
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_unhide_cd
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Admin → Hidden Content: cross-user hidden-list management.
@@ -95,6 +97,7 @@ fun AdminHiddenContentScreen(
                 LazyRow {
                     items(state.users, key = { user -> user.id }) { user ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.selectedUserId == user.id,
                             onClick = { viewModel.selectUser(user.id) },
                             label = { Text(user.name.ifBlank { user.id }) },
@@ -111,6 +114,7 @@ fun AdminHiddenContentScreen(
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = state.editUnlocked,
                             onClick = { viewModel.setEditUnlocked(!state.editUnlocked) },
                             label = { Text(stringResource(Res.string.admin_hidden_edit)) },
@@ -136,6 +140,7 @@ fun AdminHiddenContentScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 16.dp),
+                            colors = houseTextFieldColors(),
                         )
                     }
                     items(state.searchResults, key = { item -> "search-${item.id}" }) { item ->
@@ -212,6 +217,7 @@ fun AdminHiddenContentScreen(
                     if (state.editUnlocked) {
                         item(key = "admin-hidden-clear") {
                             Button(
+                                colors = primaryButtonColors(),
                                 onClick = { viewModel.openClearConfirm() },
                                 modifier = Modifier.padding(top = 16.dp),
                             ) {

@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +69,12 @@ import com.composables.icons.tabler.outline.Shield
 import com.composables.icons.tabler.outline.Sparkles
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.fieldFocusedBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.fieldUnfocusedBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import androidx.compose.ui.graphics.Color
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
@@ -438,7 +443,7 @@ private fun ShortcutFilterRow(
     horizontalPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val isLight = LocalIsLightTheme.current
+    val appearance = LocalThemeAppearance.current
     LazyRow(
         modifier = modifier.fillMaxWidth().tvFocusGroupRestorer(),
         contentPadding = PaddingValues(horizontal = horizontalPadding),
@@ -451,16 +456,13 @@ private fun ShortcutFilterRow(
                 is ShortcutFilter.Category -> categories[filter.category]?.size ?: 0
             }
 
-            val containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)
-            }
-            val contentColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
+            val containerColor = appearance.chipContainerColor(
+                selected = isSelected,
+                legacyUnselected =
+                    if (LocalIsLightTheme.current) Color.Black.copy(alpha = 0.06f)
+                    else Color.White.copy(alpha = 0.10f),
+            )
+            val contentColor = appearance.chipContentColor(isSelected)
 
             ExpressiveChipContainer(
                 onClick = { onFilterSelected(filter) },
@@ -485,7 +487,7 @@ private fun ShortcutFilterRow(
                         modifier = Modifier
                             .clip(ShapeCache.smoothPill)
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
+                                if (isSelected) contentColor.copy(alpha = 0.22f)
                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
                             .padding(horizontal = 6.dp, vertical = 1.dp),
@@ -568,8 +570,10 @@ private fun ShortcutSearchBar(
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = groupedItemContainerColor(),
             unfocusedContainerColor = groupedItemContainerColor(),
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = hairlineBorderColor(),
+            focusedBorderColor = LocalThemeAppearance.current.fieldFocusedBorderColor(),
+            unfocusedBorderColor = LocalThemeAppearance.current.fieldUnfocusedBorderColor(
+                hairlineBorderColor(),
+            ),
         ),
     )
 }

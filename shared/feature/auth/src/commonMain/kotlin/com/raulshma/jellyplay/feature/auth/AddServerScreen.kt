@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.auth
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,18 +31,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.message.asText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,13 +51,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.model.DiscoveredServer
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.message.asText
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_add_server_subtitle
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_add_server_title
@@ -91,22 +107,8 @@ import com.raulshma.jellyplay.feature.auth.generated.resources.auth_stop
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_tls_trust_body
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_tls_trust_confirm
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_tls_trust_title
-import com.raulshma.jellyplay.core.model.DiscoveredServer
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -253,14 +255,14 @@ fun AddServerScreen(
                             verticalAlignment = CenterVertically,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         ) {
-                            HorizontalDivider(modifier = Modifier.weight(1f))
+                            HorizontalDivider(color = fadedOutlineVariantColor(), modifier = Modifier.weight(1f))
                             Text(
                                 stringResource(Res.string.auth_or_enter_manually),
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            HorizontalDivider(modifier = Modifier.weight(1f))
+                            HorizontalDivider(color = fadedOutlineVariantColor(), modifier = Modifier.weight(1f))
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -361,7 +363,7 @@ private fun ScanningRow(onStop: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(groupedItemContainerColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -491,7 +493,7 @@ private fun DiscoveryFailedRow(onRetry: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(groupedItemContainerColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Icon(
@@ -525,7 +527,7 @@ private fun NoServersRow(onRetry: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(groupedItemContainerColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
@@ -557,7 +559,7 @@ private fun DiscoveredServerItem(
             .fillMaxWidth()
             .focusIndicator(shape)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(groupedItemContainerColor())
             .clickable(onClick = onClick, enabled = !isConnecting)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = CenterVertically,
@@ -663,12 +665,14 @@ private fun ManualEntrySection(
             ),
             modifier = Modifier.fillMaxWidth().focusRequester(addressFocusRequester),
             enabled = !connecting,
+            colors = houseTextFieldColors(),
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         val connectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         Button(
+            colors = primaryButtonColors(),
             onClick = onConnect,
             enabled = !connecting && uiState.manualAddress.isNotBlank() && isAddressValid,
             modifier = Modifier.fillMaxWidth()
@@ -733,6 +737,7 @@ private fun LocalNetworkRationaleBanner(onAllow: () -> Unit) {
             Spacer(modifier = Modifier.width(12.dp))
             val allowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
             Button(
+                colors = primaryButtonColors(),
                 onClick = onAllow,
                 modifier = Modifier
                     .then(allowFocusState.focusModifier)

@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -35,10 +34,12 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bookmark
 import com.composables.icons.tabler.outline.Filter
 import com.composables.icons.tabler.outline.Inbox
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
@@ -226,7 +227,12 @@ when (extracted) {
 
 @Composable
 private fun DiscoverFeedChip(selected: Boolean, label: String, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
+    FilterChip(
+        colors = houseFilterChipColors(),
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+    )
 }
 
 /** The results grid with near-end paging (the last items approaching the viewport loads the next page). */

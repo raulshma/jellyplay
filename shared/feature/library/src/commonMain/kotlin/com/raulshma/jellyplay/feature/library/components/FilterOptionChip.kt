@@ -10,22 +10,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.chipBadgeColor
 import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_filters
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A chip in the pinned filter row. Shows a [label] and, when the
@@ -47,13 +46,12 @@ fun FilterOptionChip(
     highlight: Boolean = false,
 ) {
     val isActive = selectedCount > 0 || highlight
-    val isLight = LocalIsLightTheme.current
     val appearance = LocalThemeAppearance.current
     // Selection fill is the row's chip token (see GlassFilterChip); the
     // count badge follows the same quiet ink on surface-step rows.
     val bgColor = appearance.chipContainerColor(
         selected = isActive,
-        legacyUnselected = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+        legacyUnselected = glassChipWashColor(),
     )
     val contentColor = appearance.chipContentColor(isActive)
     val badgeColor = appearance.chipBadgeColor(

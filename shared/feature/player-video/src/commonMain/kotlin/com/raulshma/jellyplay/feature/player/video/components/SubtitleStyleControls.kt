@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,13 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +39,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,10 +47,16 @@ import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Subtitles
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.AssOverrideMode
 import com.raulshma.jellyplay.core.model.SubtitleBorderStyle
 import com.raulshma.jellyplay.core.model.SubtitleColor
@@ -63,11 +64,13 @@ import com.raulshma.jellyplay.core.model.SubtitleEdgeType
 import com.raulshma.jellyplay.core.model.SubtitleStyle
 import com.raulshma.jellyplay.core.ui.components.SubtitleFreeFormColorPickerDialog
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.components.DpadSlider
 import com.raulshma.jellyplay.core.ui.tv.components.TvOrTouchSlider
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSubtitleOwnership
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvUserSubtitleKeys
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ass_basic_notice
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ass_embedded_notice
@@ -110,11 +113,8 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_shadow_offset
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_offset
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_vertical_position
-
-import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
-import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSubtitleOwnership
-import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvUserSubtitleKeys
 import kotlin.math.roundToLong
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Which subtitle field's free-form color picker dialog is open — the ONE
@@ -286,6 +286,7 @@ fun SubtitleStyleControls(
                     )
                 }
                 Switch(
+                    colors = settingsSwitchColors(),
                     checked = currentStyle.applyCustomStyle,
                     onCheckedChange = if (isTv) null else { checked ->
                         overrideEnabled = checked
@@ -697,6 +698,7 @@ fun SubtitleStyleControls(
             ) {
                 val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = false,
                     onClick = { onReset() },
                     label = { Text(stringResource(Res.string.player_video_reset), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium) },
@@ -885,8 +887,10 @@ private fun MpvConfigKeyPill(
 ) {
     Text(
         key,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontFamily = FontFamily.Monospace,
+        style = LocalThemeAppearance.current.monoStyleOr(
+            MaterialTheme.typography.labelSmall.copy(
+                fontFamily = FontFamily.Monospace,
+            ),
         ),
         color = contentColor,
         modifier = Modifier
@@ -974,16 +978,8 @@ internal fun SubtitleStyleChip(
             )
         },
         shape = ShapeCache.smoothPill,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            borderColor = Color.Transparent,
-            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-            enabled = enabled,
-            selected = selected,
-        ),
+        colors = legacyAccentFilterChipColors(),
+        border = legacyAccentFilterChipBorder(selected = selected, enabled = enabled),
         modifier = Modifier
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, ShapeCache.smoothPill)),

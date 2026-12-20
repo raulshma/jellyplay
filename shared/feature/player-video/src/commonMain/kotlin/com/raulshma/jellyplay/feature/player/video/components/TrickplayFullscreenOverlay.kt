@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
 import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
@@ -62,9 +64,10 @@ internal fun TrickplayFullscreenOverlay(
             Text(
                 text = formatDurationMs(positionMs, paddedMinutes = true),
                 color = playerOnScrim().copy(alpha = 0.7f),
-                style = MaterialTheme.typography.headlineMedium,
+                style = LocalThemeAppearance.current.monoStyleOr(
+                    MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
+                ),
                 fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -81,17 +84,19 @@ internal fun TrickplayFullscreenOverlay(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = formatDurationMs(positionMs, paddedMinutes = true),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                        ),
                         color = playerOnScrim(),
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
                     )
                     if (durationMs > 0) {
                         Text(
                             text = " / " + formatDurationMs(durationMs, paddedMinutes = true),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = LocalThemeAppearance.current.monoStyleOr(
+                                MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
+                            ),
                             color = playerOnScrim().copy(alpha = 0.65f),
-                            fontFamily = FontFamily.Monospace,
                         )
                     }
                 }

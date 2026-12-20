@@ -1,8 +1,8 @@
 package com.raulshma.jellyplay.feature.admin.statistics.detail
 
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -31,37 +26,35 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Share
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.MusicStatistics
 import com.raulshma.jellyplay.core.model.PlaybackReportingStatus
-import com.raulshma.jellyplay.core.model.UserDetailPage
-import com.raulshma.jellyplay.feature.admin.statistics.rememberStatisticsExport
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
@@ -69,18 +62,6 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.feature.admin.statistics.components.ActivityBarChart
-import com.raulshma.jellyplay.feature.admin.statistics.components.ComparisonCard
-import com.raulshma.jellyplay.feature.admin.statistics.components.CompletionRing
-import com.raulshma.jellyplay.feature.admin.statistics.components.HorizontalBreakdownChart
-import com.raulshma.jellyplay.feature.admin.statistics.components.PieChart
-import com.raulshma.jellyplay.feature.admin.statistics.components.StreakCard
-import com.raulshma.jellyplay.feature.admin.statistics.components.SummaryStatCard
-import com.raulshma.jellyplay.feature.admin.statistics.components.TrendLineChart
-import com.raulshma.jellyplay.feature.admin.statistics.components.WatchTimeCard
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Share
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_activity_30_days
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_by_genre
@@ -107,7 +88,20 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_top_tracks
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_top_watched
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_user_statistics_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_watch_time_trend
+import com.raulshma.jellyplay.feature.admin.statistics.components.ActivityBarChart
+import com.raulshma.jellyplay.feature.admin.statistics.components.ComparisonCard
+import com.raulshma.jellyplay.feature.admin.statistics.components.CompletionRing
+import com.raulshma.jellyplay.feature.admin.statistics.components.HorizontalBreakdownChart
+import com.raulshma.jellyplay.feature.admin.statistics.components.PieChart
+import com.raulshma.jellyplay.feature.admin.statistics.components.StreakCard
+import com.raulshma.jellyplay.feature.admin.statistics.components.SummaryStatCard
+import com.raulshma.jellyplay.feature.admin.statistics.components.TrendLineChart
+import com.raulshma.jellyplay.feature.admin.statistics.components.WatchTimeCard
+import com.raulshma.jellyplay.feature.admin.statistics.rememberStatisticsExport
+import java.util.Locale
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -344,9 +338,7 @@ when (extracted) {
 private fun UserHeaderCard(state: UserDetailState) {
     Card(
         shape = ShapeCache.smooth28,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Row(
@@ -419,9 +411,7 @@ private fun StatsSummaryRow(state: UserDetailState) {
 private fun ActivityChartCard(state: UserDetailState) {
     Card(
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -440,9 +430,7 @@ private fun ActivityChartCard(state: UserDetailState) {
 private fun TrendLineChartCard(state: UserDetailState) {
     Card(
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -474,9 +462,7 @@ private fun TrendLineChartCard(state: UserDetailState) {
 private fun GenrePieChartCard(state: UserDetailState) {
     Card(
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -511,9 +497,7 @@ private fun Top5Section(state: UserDetailState) {
 private fun TopItemWithRank(item: com.raulshma.jellyplay.core.model.UserTopItem, rank: Int) {
     Card(
         shape = ShapeCache.smooth12,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Row(
@@ -523,7 +507,7 @@ private fun TopItemWithRank(item: com.raulshma.jellyplay.core.model.UserTopItem,
             // Medal tint is drawn at low alpha over the card surface, so the digit text must
             // contrast with the *effective* composited color rather than the raw medal tone.
             // Gold/silver are bright and fail against the pale tint they produce on light surfaces.
-            val cardSurface = MaterialTheme.colorScheme.surfaceContainerLow
+            val cardSurface = settingsGroupContainerColor()
             val medalColor = when (rank) {
                 1 -> Color(0xFFFFD700)
                 2 -> Color(0xFFC0C0C0)
@@ -594,9 +578,7 @@ private fun TopItemWithRank(item: com.raulshma.jellyplay.core.model.UserTopItem,
 private fun MusicStatsSection(musicStats: MusicStatistics) {
     Card(
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -742,9 +724,7 @@ private fun BreakdownCard(
 
     Card(
         shape = ShapeCache.smooth20,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -915,9 +895,7 @@ private fun BreakdownList(
 private fun TopItemRow(item: com.raulshma.jellyplay.core.model.UserTopItem) {
     Card(
         shape = ShapeCache.smooth12,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Row(

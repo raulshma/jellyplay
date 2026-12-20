@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,13 +32,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.PlaybackActivityPoint
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_chart_monthly
@@ -54,6 +52,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unit_hours
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unit_minutes
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_watched_less
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_watched_more
+import org.jetbrains.compose.resources.stringResource
 
 // Statistics chart composables: Canvas drawing, color assignment, and the
 // animation shells. Every pure decision they render — label-admission
@@ -246,9 +245,7 @@ fun SummaryStatCard(
 
     androidx.compose.material3.Card(
         shape = ShapeCache.smooth16,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = modifier,
     ) {
         Column(
@@ -557,9 +554,7 @@ fun WatchTimeCard(
 
     Card(
         shape = ShapeCache.smooth20,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = modifier,
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -673,9 +668,7 @@ fun StreakCard(
 
     Card(
         shape = ShapeCache.smooth20,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = modifier,
     ) {
         Row(
@@ -748,9 +741,7 @@ fun ComparisonCard(
 
     Card(
         shape = ShapeCache.smooth20,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         modifier = modifier,
     ) {
         Row(

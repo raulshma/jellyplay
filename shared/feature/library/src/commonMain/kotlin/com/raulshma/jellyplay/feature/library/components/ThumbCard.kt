@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,20 +24,22 @@ import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.MediaCardSurface
+import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagLayout
 import com.raulshma.jellyplay.core.model.effectiveFor
-import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
-import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
-import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
-import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
 import com.raulshma.jellyplay.core.ui.components.clickModifier
 import com.raulshma.jellyplay.core.ui.components.displayTitle
 import com.raulshma.jellyplay.core.ui.components.jellyFocusIndicator
+import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.components.rememberCardChrome
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -113,8 +113,8 @@ fun ThumbCard(
                         onLongPress = onQuickActionsLongPress,
                     )
                 ),
+            colors = settingsGroupCardColors(),
             shape = cardShape,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -203,14 +203,12 @@ fun ThumbCard(
                     )
                 }
                 if (showProgress) {
-                    LinearProgressIndicator(
+                    JellyPlayLinearProgressIndicator(
                         progress = { progressPercent.coerceIn(0f, 1f) },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .height(3.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = Color.Transparent,
                     )
                 }
             }

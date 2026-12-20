@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Checkbox
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -28,16 +28,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,29 +41,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.PendingConfirmation
 import com.raulshma.jellyplay.core.model.RemoteSubtitleInfo
 import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleSearchResult
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.SubtitleResultMetadata
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.formatIntPattern
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
 import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.feature.editor.EditorLoadPhase
 import com.raulshma.jellyplay.feature.editor.EditorPickedFile
 import com.raulshma.jellyplay.feature.editor.EditorUiEvent
-import com.raulshma.jellyplay.feature.editor.EditorUiState
 import com.raulshma.jellyplay.feature.editor.EditorViewModel
-import com.raulshma.jellyplay.feature.editor.EditorLoadPhase
 import com.raulshma.jellyplay.feature.editor.ProviderSubtitleDownloadPhase
 import com.raulshma.jellyplay.feature.editor.ProviderSubtitleSearchPhase
 import com.raulshma.jellyplay.feature.editor.formatStringPattern
-import com.raulshma.jellyplay.feature.editor.rememberSubtitleFilePicker
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.editor.generated.resources.Res
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_action_cancel
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_field_language
@@ -97,6 +101,8 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitle
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitles_unknown
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitles_upload
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitles_upload_title
+import com.raulshma.jellyplay.feature.editor.rememberSubtitleFilePicker
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Subtitles tab's ONE sheet slot — replaces the former parallel
@@ -337,6 +343,7 @@ private fun SubtitleUploadSheet(
                         .harnessClickTarget("editor-subtitles-language-field"),
                     singleLine = true,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                    colors = houseTextFieldColors(),
                 )
                 jellyPlayExposedDropdownMenu(
                     expanded = langExpanded,
@@ -364,6 +371,7 @@ private fun SubtitleUploadSheet(
             }
 
             androidx.compose.material3.Button(
+                colors = primaryButtonColors(),
                 onClick = {
                     stage.file?.let { file ->
                         onUploadFile(file, stage.nameOrDefault, selectedLanguage, isForced, isHearingImpaired)
@@ -434,6 +442,7 @@ private fun RemoteSubtitleSearchSheet(
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                        colors = houseTextFieldColors(),
                     )
                     jellyPlayExposedDropdownMenu(
                         expanded = langExpanded,
@@ -606,31 +615,59 @@ private fun RemoteSubtitleCard(
                 if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (subtitle.isHashMatch) {
-                        androidx.compose.material3.AssistChip(
+                        AssistChip(
                             onClick = {},
                             label = { Text(stringResource(Res.string.editor_subtitles_perfect_match), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(24.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = false,
+                                    legacyUnselected = glassChipWashColor(),
+                                ),
+                                labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+                            ),
                         )
                     }
                     if (subtitle.isForced) {
-                        androidx.compose.material3.AssistChip(
+                        AssistChip(
                             onClick = {},
                             label = { Text(stringResource(Res.string.editor_subtitles_label_forced), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(24.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = false,
+                                    legacyUnselected = glassChipWashColor(),
+                                ),
+                                labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+                            ),
                         )
                     }
                     if (subtitle.isHearingImpaired) {
-                        androidx.compose.material3.AssistChip(
+                        AssistChip(
                             onClick = {},
                             label = { Text(stringResource(Res.string.editor_subtitles_label_hi), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(24.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = false,
+                                    legacyUnselected = glassChipWashColor(),
+                                ),
+                                labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+                            ),
                         )
                     }
                     if (subtitle.isMachineTranslated == true) {
-                        androidx.compose.material3.AssistChip(
+                        AssistChip(
                             onClick = {},
                             label = { Text(stringResource(Res.string.editor_subtitles_label_mt), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(24.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                    selected = false,
+                                    legacyUnselected = glassChipWashColor(),
+                                ),
+                                labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+                            ),
                         )
                     }
                 }

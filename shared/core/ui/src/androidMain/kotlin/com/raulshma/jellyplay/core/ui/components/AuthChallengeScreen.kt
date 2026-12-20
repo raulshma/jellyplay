@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +32,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.compose.foundation.layout.heightIn
 import androidx.fragment.app.FragmentActivity
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Fingerprint
 import com.composables.icons.tabler.outline.Lock
 import com.composables.icons.tabler.outline.LockAccess
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_auth_biometric_prompt
@@ -51,15 +53,11 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_auth_unlock_sc
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_auth_use_biometric
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_auth_use_pin
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_auth_use_screen_lock
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AuthChallengeScreen(
@@ -369,7 +367,7 @@ fun AuthChallengeScreen(
             Surface(
                 shape = ShapeCache.smooth28,
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
+                tonalElevation = flatPanelElevation(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(dialogPadding),

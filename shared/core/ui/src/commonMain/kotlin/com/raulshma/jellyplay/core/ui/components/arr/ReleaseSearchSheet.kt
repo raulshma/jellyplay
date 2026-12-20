@@ -15,18 +15,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,8 +35,12 @@ import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Magnet
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
 import com.raulshma.jellyplay.core.model.arr.GrabPhase
@@ -54,14 +56,14 @@ import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.StatusPill
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.arrRelease_grab
 import com.raulshma.jellyplay.core.ui.generated.resources.arrRelease_unknown_error
+import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_approved
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_cache_miss_body
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_dismiss_error
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_empty
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_full_season
-import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_dismiss_error
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_anyway
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_message
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_rejected_message
@@ -334,6 +336,7 @@ private fun SortChip(
     onSelect: (ReleaseSort) -> Unit,
 ) {
     FilterChip(
+        colors = houseFilterChipColors(),
         selected = selected == sort,
         onClick = { onSelect(sort) },
         label = { Text(stringResource(label), style = MaterialTheme.typography.labelMedium) },
@@ -354,17 +357,16 @@ private fun ReleaseRow(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeCache.smooth12,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = release.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        ),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

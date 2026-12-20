@@ -64,7 +64,6 @@ import com.raulshma.jellyplay.feature.home.generated.resources.sync_event_start
 import com.raulshma.jellyplay.feature.home.generated.resources.sync_event_progress
 import com.raulshma.jellyplay.feature.home.generated.resources.sync_event_played
 import com.raulshma.jellyplay.feature.home.generated.resources.sync_event_favorite
-import com.raulshma.jellyplay.feature.home.generated.resources.sync_details_title
 import com.raulshma.jellyplay.feature.home.generated.resources.sync_close
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 

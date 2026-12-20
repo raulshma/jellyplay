@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
@@ -128,9 +129,6 @@ fun SeerrCollectionRequestSheet(
                         Checkbox(
                             checked = allPicked,
                             onCheckedChange = { onToggleAll(it == true) },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = MaterialTheme.colorScheme.primary,
-                            ),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -139,7 +137,7 @@ fun SeerrCollectionRequestSheet(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(color = fadedOutlineVariantColor())
                     slot.collection.parts.forEach { part ->
                         CollectionPartRow(
                             part = part,
@@ -162,6 +160,7 @@ fun SeerrCollectionRequestSheet(
                 }
                 Spacer(Modifier.width(12.dp))
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = onRequest,
                     enabled = ready != null && ready.selection.isNotEmpty(),
                     shape = ShapeCache.smooth12,
@@ -210,7 +209,6 @@ private fun CollectionPartRow(
             Checkbox(
                 checked = picked,
                 onCheckedChange = onToggle,
-                colors = CheckboxDefaults.colors(checkedColor = colorScheme.primary),
             )
         } else {
             Spacer(Modifier.width(48.dp))

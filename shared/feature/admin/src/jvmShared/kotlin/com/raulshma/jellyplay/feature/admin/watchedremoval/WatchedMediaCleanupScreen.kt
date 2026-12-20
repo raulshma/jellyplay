@@ -21,8 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -35,21 +35,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.Search
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.MediaCleanupConfig
 import com.raulshma.jellyplay.core.model.MediaItemStub
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.feature.admin.mediacleanup.MediaCleanupScreenScaffold
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_cleanup_configuration
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_dry_run
@@ -67,9 +71,9 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_episo
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_movie
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_music_video
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_watched_cleanup_title
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.feature.admin.mediacleanup.MediaCleanupScreenScaffold
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun WatchedMediaCleanupScreen(
@@ -125,7 +129,7 @@ private fun WatchedItemCard(
         shape = ShapeCache.smooth12,
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.surfaceContainerLow,
+            else settingsGroupContainerColor(),
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -228,7 +232,7 @@ private fun WatchedConfigurationTab(
         item {
             Card(
                 shape = ShapeCache.smooth20,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = settingsGroupCardColors(),
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(stringResource(Res.string.admin_cleanup_configuration), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -244,6 +248,7 @@ private fun WatchedConfigurationTab(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         allTypes.forEach { (type, typeRes) ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = config.includeItemTypes.contains(type),
                                 onClick = {
                                     val newTypes = if (config.includeItemTypes.contains(type)) config.includeItemTypes - type else config.includeItemTypes + type
@@ -277,21 +282,21 @@ private fun WatchedConfigurationTab(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(Res.string.admin_keep_favorites), style = MaterialTheme.typography.bodyMedium)
                         }
-                        Switch(checked = config.keepFavorites, onCheckedChange = { onConfigChange(config.copy(keepFavorites = it)) })
+                        Switch(colors = settingsSwitchColors(), checked = config.keepFavorites, onCheckedChange = { onConfigChange(config.copy(keepFavorites = it)) })
                     }
 
                     Spacer(Modifier.height(12.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.admin_include_partially_watched), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Switch(checked = config.includePartiallyWatched, onCheckedChange = { onConfigChange(config.copy(includePartiallyWatched = it)) })
+                        Switch(colors = settingsSwitchColors(), checked = config.includePartiallyWatched, onCheckedChange = { onConfigChange(config.copy(includePartiallyWatched = it)) })
                     }
 
                     Spacer(Modifier.height(12.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.admin_dry_run), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Switch(checked = config.dryRun, onCheckedChange = { onConfigChange(config.copy(dryRun = it)) })
+                        Switch(colors = settingsSwitchColors(), checked = config.dryRun, onCheckedChange = { onConfigChange(config.copy(dryRun = it)) })
                     }
                 }
             }

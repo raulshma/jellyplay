@@ -1,8 +1,5 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.ui.components.episodeThumbSharedElementKey
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -35,9 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,43 +70,47 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
-import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
-import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.model.EpisodeStreamInfo
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MissingEpisodeReason
 import com.raulshma.jellyplay.core.model.hasDisplayableBadges
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsAllowed
-import com.raulshma.jellyplay.core.ui.components.MediaCardProgressOverlay
-import com.raulshma.jellyplay.core.ui.components.clickModifier
-import com.raulshma.jellyplay.core.ui.components.formatRelativeTime
-import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
-import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.MediaCardProgressOverlay
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsAllowed
+import com.raulshma.jellyplay.core.ui.components.clickModifier
+import com.raulshma.jellyplay.core.ui.components.episodeThumbSharedElementKey
+import com.raulshma.jellyplay.core.ui.components.formatRelativeTime
+import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
+import com.raulshma.jellyplay.core.ui.components.rememberCardChrome
+import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
 import com.raulshma.jellyplay.core.ui.preview.rememberReleaseDismiss
-import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.components.rememberCardChrome
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_airs_date_format
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_season_options
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_cards_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_list_label
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_season_options
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_oldest_first
@@ -121,11 +120,11 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_swit
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_cd
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_watched
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_missing_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_empty_description
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_empty_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_format
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_seasons
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_time_left_format
@@ -861,7 +860,7 @@ internal fun SeasonsSectionHeader(
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .size(24.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
+                                    .clip(ShapeCache.smooth6),
                                 contentScale = ContentScale.Crop,
                                 // The chip renders at 24 dp — decode at
                                 // 2× density instead of the 384² default
@@ -1249,7 +1248,7 @@ internal fun EpisodeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .clip(ShapeCache.smoothTop16)
                 .then(sharedThumbnailModifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -1995,8 +1994,8 @@ internal fun AnimeEpisodeBadge(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         shape = ShapeCache.smooth12,
-        shadowElevation = 2.dp,
-        tonalElevation = 1.dp,
+        shadowElevation = flatPanelElevation(2.dp),
+        tonalElevation = flatPanelElevation(1.dp),
     ) {
         Text(
             text = label,

@@ -1,11 +1,5 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,9 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,11 +35,16 @@ import com.composables.icons.tabler.outline.Power
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Server
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 import com.raulshma.jellyplay.core.model.SystemInfo
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restart
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restarting
@@ -56,7 +52,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_libra
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_progress_pct
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scanning_library
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown
-import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ServerHeroHeader(
@@ -306,12 +302,12 @@ private fun ScanLibraryButton(
                 .height(6.dp)
                 .clip(ShapeCache.smooth4)
             if (progress != null) {
-                LinearProgressIndicator(
+                JellyPlayLinearProgressIndicator(
                     progress = { (progress / 100.0).toFloat() },
                     modifier = progressModifier,
                 )
             } else {
-                LinearProgressIndicator(modifier = progressModifier)
+                JellyPlayLinearProgressIndicator(modifier = progressModifier)
             }
         }
     }

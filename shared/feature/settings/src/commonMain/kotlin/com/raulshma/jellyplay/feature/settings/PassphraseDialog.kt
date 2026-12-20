@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,9 +37,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Lock
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.primaryActionContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
@@ -194,8 +197,8 @@ private fun PassphrasePanel(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     ),
                 ),
-                shadowElevation = 8.dp,
-                tonalElevation = 3.dp,
+                shadowElevation = flatPanelElevation(8.dp),
+                tonalElevation = flatPanelElevation(3.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -303,16 +306,12 @@ private fun PassphrasePanel(
                             onClick = { onConfirm(passphrase.toCharArray()) },
                             enabled = confirmEnabled,
                             shape = ShapeCache.smoothPill,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
+                            colors = primaryButtonColors(),
                         ) {
                             if (isBusy) {
-                                CircularProgressIndicator(
+                                JellyPlayCircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = LocalThemeAppearance.current.primaryActionContentColor(),
                                 )
                             } else {
                                 Text(confirmText, fontWeight = FontWeight.Bold)

@@ -4,7 +4,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -44,10 +43,7 @@ fun TvOrTouchSlider(
     steps: Int = 0,
     dpadStep: Float = (valueRange.endInclusive - valueRange.start) / 20f,
     onValueChangeFinished: (() -> Unit)? = null,
-    colors: SliderColors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-    ),
+    colors: SliderColors = SliderDefaults.colors(),
     focusRequester: FocusRequester? = null,
 ) {
     if (isTv) {

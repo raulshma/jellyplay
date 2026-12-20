@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +22,8 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.List
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.datastore.reader.ReadingLayout
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_animated_turns
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_behavior
@@ -76,11 +77,13 @@ internal fun PagedSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = direction == ReadingDirection.LTR,
                     onClick = { onSetDirection(ReadingDirection.LTR) },
                     label = { Text(stringResource(Res.string.book_reader_direction_ltr)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = direction == ReadingDirection.RTL,
                     onClick = { onSetDirection(ReadingDirection.RTL) },
                     label = { Text(stringResource(Res.string.book_reader_direction_rtl)) },
@@ -92,11 +95,13 @@ internal fun PagedSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = layout == ReadingLayout.SINGLE,
                     onClick = { onSetLayout(ReadingLayout.SINGLE) },
                     label = { Text(stringResource(Res.string.book_reader_layout_single)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = layout == ReadingLayout.DOUBLE,
                     onClick = { onSetLayout(ReadingLayout.DOUBLE) },
                     label = { Text(stringResource(Res.string.book_reader_layout_double)) },
@@ -108,16 +113,19 @@ internal fun PagedSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = fitMode == ReaderFitMode.FIT_WIDTH,
                     onClick = { onSetFitMode(ReaderFitMode.FIT_WIDTH) },
                     label = { Text(stringResource(Res.string.book_reader_fit_width)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = fitMode == ReaderFitMode.FIT_PAGE,
                     onClick = { onSetFitMode(ReaderFitMode.FIT_PAGE) },
                     label = { Text(stringResource(Res.string.book_reader_fit_page)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = fitMode == ReaderFitMode.ORIGINAL,
                     onClick = { onSetFitMode(ReaderFitMode.ORIGINAL) },
                     label = { Text(stringResource(Res.string.book_reader_fit_original)) },

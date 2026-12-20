@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Book
+import com.composables.icons.tabler.outline.ArrowRight
 import com.composables.icons.tabler.outline.Book2
 import com.composables.icons.tabler.outline.CircleCheck
 import com.composables.icons.tabler.outline.Home
@@ -32,8 +31,8 @@ import com.composables.icons.tabler.outline.LayoutNavbar
 import com.composables.icons.tabler.outline.Message2
 import com.composables.icons.tabler.outline.RowInsertBottom
 import com.composables.icons.tabler.outline.Sparkles
-import com.composables.icons.tabler.outline.ArrowRight
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.WhatsNewCategory
 import com.raulshma.jellyplay.core.model.WhatsNewEntry
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
@@ -61,7 +60,7 @@ fun WhatsNewEntryCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeCache.smooth16,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = settingsGroupContainerColor(),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

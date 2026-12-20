@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.home
 
-import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,16 +33,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.CatchUpDeckFilters
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.CenteredBringIntoView
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_details
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_dismiss
@@ -59,6 +58,9 @@ import com.raulshma.jellyplay.feature.home.generated.resources.catchup_title
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_undo
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_watched
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_watchlist
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Catch Up deck: one unwatched card at a time — Right/swipe-right
@@ -95,16 +97,19 @@ fun CatchUpScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = filters.includeMovies,
                         onClick = { viewModel.setFilters(filters.copy(includeMovies = !filters.includeMovies)) },
                         label = { Text(stringResource(Res.string.catchup_filter_movies)) },
                     )
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = filters.includeShows,
                         onClick = { viewModel.setFilters(filters.copy(includeShows = !filters.includeShows)) },
                         label = { Text(stringResource(Res.string.catchup_filter_shows)) },
                     )
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = filters.unwatchedOnly,
                         onClick = { viewModel.setFilters(filters.copy(unwatchedOnly = !filters.unwatchedOnly)) },
                         label = { Text(stringResource(Res.string.catchup_filter_unwatched)) },
@@ -200,7 +205,7 @@ fun CatchUpScreen(
                                 OutlinedButton(onClick = { viewModel.onUndo() }) {
                                     Text(stringResource(Res.string.catchup_undo))
                                 }
-                                Button(onClick = { viewModel.onWatched() }) {
+                                Button(colors = primaryButtonColors(), onClick = { viewModel.onWatched() }) {
                                     Text(stringResource(Res.string.catchup_watched))
                                 }
                             }

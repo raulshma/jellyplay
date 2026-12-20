@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.calendar
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +19,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,10 +68,13 @@ import com.composables.icons.tabler.outline.LayoutList
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.X
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.CalendarFirstDayOfWeek
 import com.raulshma.jellyplay.core.model.CalendarPresentationMode
 import com.raulshma.jellyplay.core.model.CalendarViewMode
@@ -82,6 +83,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.FeatureDisabledState
@@ -135,6 +137,7 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_pick
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_prefs_cd
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_prev_month_cd
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_refresh_cd
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_releases_count
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_toggle
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_credits
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_episodes
@@ -142,8 +145,6 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shok
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_parodies
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_specials
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_trailers
-import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_releases_count
-import org.jetbrains.compose.resources.pluralStringResource
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_12h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_24h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_format_label
@@ -153,6 +154,7 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_view
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_view_day
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_view_month
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_view_week
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -160,7 +162,7 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.onDay
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -561,6 +563,7 @@ when (extracted) {
             )
             DatePickerDialog(
                 onDismissRequest = { showDatePicker = false },
+                colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -921,6 +924,7 @@ private fun CombinableFilterChipsRow(
         if (filterState.hasActiveRules) {
             item(key = "clearFilters") {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = false,
                     onClick = onClear,
                     leadingIcon = { Icon(Tabler.Outline.X, contentDescription = null, modifier = Modifier.size(14.dp)) },
@@ -981,6 +985,7 @@ private fun ShokoFilterChipsRow(
         if (showShoko) {
             items(typeChips, key = { it.first }) { (type, label) ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = type !in excludedTypes,
                     onClick = { onToggleType(type) },
                     label = { Text(label) },
@@ -1137,7 +1142,7 @@ private fun MonthCalendarGrid(
                                 color = when {
                                     isSelected -> MaterialTheme.colorScheme.primaryContainer
                                     count > 0 -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                    else -> settingsGroupContainerColor()
                                 },
                                 border = if (isToday) {
                                     LocalThemeAppearance.current.bundleBorder(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary))

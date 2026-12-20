@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +57,8 @@ import com.composables.icons.tabler.outline.Database
 import com.composables.icons.tabler.outline.FileImport
 import com.composables.icons.tabler.outline.Lock
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.network.api.JellyPlaySnapshot
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -65,6 +66,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -115,7 +117,6 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_snapsh
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_snapshot_preview_short
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_file_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_file_title
-import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_server_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_server_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_server_unavailable_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.wizard_source_server_unavailable_title
@@ -868,7 +869,7 @@ private fun WizardLoadingLine() {
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        JellyPlayCircularProgressIndicator(modifier = Modifier.size(18.dp))
         Text(
             text = stringResource(Res.string.wizard_loading),
             style = MaterialTheme.typography.bodySmall,
@@ -920,7 +921,7 @@ private fun WizardCheckboxRow(title: String, checked: Boolean, onToggle: () -> U
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth20)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .clickable(onClick = onToggle)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -950,7 +951,7 @@ private fun WizardSourceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth20)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1021,7 +1022,7 @@ private fun WizardGroupCard(
             .fillMaxWidth()
             .then(if (indent) Modifier.padding(start = 20.dp) else Modifier)
             .clip(ShapeCache.smooth20)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(settingsGroupContainerColor()),
     ) {
         Row(
             modifier = Modifier
@@ -1181,7 +1182,7 @@ private fun SecretsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth20)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1220,7 +1221,7 @@ private fun SecretsCard(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 if (phase is SecretsPhase.Unlocking) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    JellyPlayCircularProgressIndicator(modifier = Modifier.size(18.dp))
                 } else {
                     Text(stringResource(Res.string.settings_import_secrets_unlock_button))
                 }
@@ -1240,6 +1241,7 @@ private fun SecretsCard(
             )
             Spacer(Modifier.height(8.dp))
             Button(
+                colors = primaryButtonColors(),
                 onClick = onApply,
                 shape = ShapeCache.smoothPill,
                 modifier = Modifier.align(Alignment.End),

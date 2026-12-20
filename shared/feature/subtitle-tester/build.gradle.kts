@@ -30,6 +30,8 @@ kotlin {
         // androidMain); the jvm target comes from the convention plugin.
 
         commonMain.dependencies {
+            // Theme appearance resolvers for the tester's fields/sheets.
+            implementation(project(":shared:core:designsystem"))
             implementation(project(":shared:core:model"))
             implementation(project(":shared:core:ui"))
             // SubtitleLanguageStore (Koin-native in datastoreCommonModule).

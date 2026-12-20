@@ -1,7 +1,4 @@
 package com.raulshma.jellyplay.core.ui.components
-import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_hide_password
-import com.raulshma.jellyplay.core.ui.generated.resources.core_show_password
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -18,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.Shape
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -28,6 +24,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Eye
 import com.composables.icons.tabler.outline.EyeOff
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_hide_password
+import com.raulshma.jellyplay.core.ui.generated.resources.core_show_password
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Shared masked text field with optional visibility toggle (eye icon).
@@ -66,6 +67,8 @@ fun PasswordTextField(
         modifier
     }
 
+    val textFieldColors = houseTextFieldColors()
+
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -82,6 +85,7 @@ fun PasswordTextField(
             imeAction = imeAction,
         ),
         keyboardActions = keyboardActions,
+        colors = textFieldColors,
         shape = shape,
         trailingIcon = if (showVisibilityToggle) {
             {

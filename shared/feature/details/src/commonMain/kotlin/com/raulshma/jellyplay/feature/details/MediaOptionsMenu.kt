@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,25 +28,24 @@ import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
 import com.composables.icons.tabler.outline.Bookmark
 import com.composables.icons.tabler.outline.Clock
-import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Eye
-
 import com.composables.icons.tabler.outline.EyeOff
+import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.ListDetails
 import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Pencil
-import com.composables.icons.tabler.outline.Playlist
-import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.PlayerTrackPrev
+import com.composables.icons.tabler.outline.Playlist
+import com.composables.icons.tabler.outline.Plus
+import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Share
 import com.composables.icons.tabler.outline.Stack2
 import com.composables.icons.tabler.outline.Trash
-import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.WaveSine
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -56,58 +56,58 @@ import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
-import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
+import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_collection
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_playlist
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_radarr
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_sonarr
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_delete_downloads
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download_series
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_downloading
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_downloading_percent
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_downloading_series
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_edit
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_detail_up_next
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_identify
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_last
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_next
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_with_prerolls
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_identify
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_instant_mix
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_keep
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_mark
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_postpone
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_request_removal
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_visibility
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_instant_mix
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_radarr
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_sonarr
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_movie
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_series
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_merge_versions
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_last
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_with_prerolls
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_refresh_metadata
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_report_issue
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_start_radio
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_share
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_show_detail_up_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_show_in_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_show_in_next_up
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_start_radio
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_technical_info
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_version
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_visibility
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_watch_party
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename
@@ -174,9 +174,11 @@ internal fun MediaOptionGlyph(
             ) {
                 Text(
                     text = badge,
-                    fontSize = 10.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
                     color = androidx.compose.ui.graphics.Color.White,
                 )
             }

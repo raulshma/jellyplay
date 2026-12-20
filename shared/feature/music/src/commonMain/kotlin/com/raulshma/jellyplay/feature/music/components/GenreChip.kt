@@ -11,9 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
 import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
 import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
 
@@ -55,7 +55,7 @@ fun GenreChip(
         shape = ShapeCache.smooth12,
         border = SuggestionChipDefaults.suggestionChipBorder(
             enabled = true,
-            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+            borderColor = fadedOutlineVariantColor(),
         ),
     )
 }

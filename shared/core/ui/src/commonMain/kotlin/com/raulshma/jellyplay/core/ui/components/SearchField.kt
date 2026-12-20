@@ -1,6 +1,4 @@
 package com.raulshma.jellyplay.core.ui.components
-import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_clear
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -8,11 +6,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
@@ -20,9 +16,11 @@ import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.fieldFocusedBorderColor
-import com.raulshma.jellyplay.core.designsystem.theme.fieldUnfocusedBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_clear
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The shared single-line search field used by the Requests, Devices and Logs
@@ -78,12 +76,7 @@ fun SearchField(
         } else null,
         singleLine = true,
         shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = appearance.fieldFocusedBorderColor(),
-            unfocusedBorderColor = appearance.fieldUnfocusedBorderColor(
-                colorScheme.outlineVariant.copy(alpha = 0.5f),
-            ),
-        ),
+        colors = houseTextFieldColors(),
         textStyle = MaterialTheme.typography.bodyMedium,
     )
 }

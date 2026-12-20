@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.update
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +41,10 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Download
 import com.raulshma.jellyplay.R
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isPreReleaseVersion
@@ -53,10 +54,10 @@ import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicato
 import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.feature.settings.WhatsNewEntryCard
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.settings.WhatsNewEntryCard
 
 /**
  * Bottom sheet (mobile) / dialog (TV) driving the self-update flow. Renders
@@ -310,6 +311,7 @@ private fun ColumnScope.UpdateAvailableContent(
         ) { Text(stringResource(R.string.update_later)) }
         Spacer(Modifier.width(8.dp))
         Button(
+            colors = primaryButtonColors(),
             onClick = onDownload,
             enabled = !noApk,
             modifier = Modifier.focusIndicator(),
@@ -384,6 +386,7 @@ private fun AutoDownloadCompactToggle(
             )
         }
         Switch(
+            colors = settingsSwitchColors(),
             checked = checked,
             enabled = enabled,
             onCheckedChange = if (isTv || !enabled) null else onCheckedChange,
@@ -473,6 +476,7 @@ private fun DownloadedContent(
         }
         Spacer(Modifier.width(8.dp))
         Button(
+            colors = primaryButtonColors(),
             onClick = onInstall,
             modifier = Modifier.focusIndicator(),
         ) { Text(stringResource(R.string.update_install)) }

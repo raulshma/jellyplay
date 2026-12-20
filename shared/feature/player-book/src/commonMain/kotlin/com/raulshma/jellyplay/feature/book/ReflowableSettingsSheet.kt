@@ -15,7 +15,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import com.composables.icons.tabler.outline.Minus
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.core.datastore.reader.ReaderFontFamily
 import com.raulshma.jellyplay.core.datastore.reader.ReaderTheme
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_speed
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_behavior
@@ -108,16 +109,19 @@ internal fun ReflowableSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.DARK,
                     onClick = { onSetTheme(ReaderTheme.DARK) },
                     label = { Text(stringResource(Res.string.book_reader_theme_dark)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.SEPIA,
                     onClick = { onSetTheme(ReaderTheme.SEPIA) },
                     label = { Text(stringResource(Res.string.book_reader_theme_sepia)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.LIGHT,
                     onClick = { onSetTheme(ReaderTheme.LIGHT) },
                     label = { Text(stringResource(Res.string.book_reader_theme_light)) },
@@ -152,21 +156,25 @@ internal fun ReflowableSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = typography.fontFamily == ReaderFontFamily.SYSTEM,
                     onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SYSTEM)) },
                     label = { Text(stringResource(Res.string.book_reader_font_system)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = typography.fontFamily == ReaderFontFamily.SERIF,
                     onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SERIF)) },
                     label = { Text(stringResource(Res.string.book_reader_font_serif)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = typography.fontFamily == ReaderFontFamily.SANS,
                     onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SANS)) },
                     label = { Text(stringResource(Res.string.book_reader_font_sans)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = typography.fontFamily == ReaderFontFamily.MONO,
                     onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.MONO)) },
                     label = { Text(stringResource(Res.string.book_reader_font_mono)) },

@@ -8,13 +8,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Adjustments
 import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Star
 import com.composables.icons.tabler.outline.UserCheck
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.ManagedUserPolicy
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
@@ -31,6 +31,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_des
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_identity
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_identity_desc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_name
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GeneralSection(
@@ -49,6 +50,7 @@ fun GeneralSection(
             label = { Text(stringResource(Res.string.admin_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            colors = houseTextFieldColors(),
         )
         UserEditSection(
             title = stringResource(Res.string.admin_identity),

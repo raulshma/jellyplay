@@ -22,7 +22,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.seerr.IssueModal
 import com.raulshma.jellyplay.core.model.seerr.IssueSubmission
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
@@ -125,7 +130,7 @@ fun SeerrIssueReportSheet(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     ReportHeader(title = title, subtitle = subtitle, posterUrl = posterUrl)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(color = fadedOutlineVariantColor())
                     ReportsSection(
                         reports = state.reports,
                         onOpenIssue = onOpenIssue,
@@ -343,7 +348,7 @@ private fun ReportForm(
     var message by remember(formKey) { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+        HorizontalDivider(color = fadedOutlineVariantColor())
         Text(
             text = stringResource(Res.string.core_ui_seerr_issue_report_new),
             style = MaterialTheme.typography.labelLarge,
@@ -362,9 +367,20 @@ private fun ReportForm(
                     enabled = !sending,
                     label = { Text(seerrIssueTypeLabel(option), style = MaterialTheme.typography.bodySmall) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                        selectedLabelColor = colorScheme.primary,
-                        containerColor = colorScheme.onSurface.copy(alpha = 0.08f),
+                        selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+                            selected = true,
+                            legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                            legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                        ),
+                        selectedLabelColor = LocalThemeAppearance.current.chipContentColor(
+                            selected = true,
+                            legacySelectedContent = colorScheme.primary,
+                        ),
+                        containerColor = LocalThemeAppearance.current.chipContainerColor(
+                            selected = false,
+                            legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                            legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                        ),
                         labelColor = colorScheme.onSurfaceVariant,
                     ),
                     border = null,
@@ -403,10 +419,7 @@ private fun ReportForm(
             minLines = 2,
             maxLines = 5,
             shape = ShapeCache.smooth12,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = colorScheme.primary,
-                unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
-            ),
+            colors = houseTextFieldColors(),
             textStyle = MaterialTheme.typography.bodyMedium,
         )
         if (submission is IssueSubmission.Failed) {
@@ -426,6 +439,7 @@ private fun ReportForm(
                 Spacer(Modifier.width(8.dp))
             }
             Button(
+                colors = primaryButtonColors(),
                 onClick = {
                     onReport(
                         type,
@@ -467,10 +481,7 @@ private fun IssueNumberField(
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = ShapeCache.smooth12,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colorScheme.primary,
-            unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
+        colors = houseTextFieldColors(),
         textStyle = MaterialTheme.typography.bodyMedium,
     )
 }

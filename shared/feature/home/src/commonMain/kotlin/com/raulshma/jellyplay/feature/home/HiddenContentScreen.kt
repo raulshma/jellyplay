@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.home
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +45,12 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
 import com.composables.icons.tabler.outline.Eye
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
@@ -67,9 +67,6 @@ import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_collapse_all_cd
 import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_empty
@@ -96,6 +93,9 @@ import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_un
 import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_unhide_all_title
 import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_unhide_cd
 import com.raulshma.jellyplay.feature.home.generated.resources.hidden_content_unknown
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Settings → Home → Hidden Content: the unified management screen for every
@@ -204,9 +204,11 @@ fun HiddenContentScreen(
                                 placeholder = { Text(stringResource(Res.string.hidden_content_search_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
+                                colors = houseTextFieldColors(),
                             )
                             Row(modifier = Modifier.padding(top = 8.dp)) {
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = state.scopedOnly,
                                     onClick = { viewModel.setScopedOnly(!state.scopedOnly) },
                                     label = { Text(stringResource(Res.string.hidden_content_scoped_only)) },

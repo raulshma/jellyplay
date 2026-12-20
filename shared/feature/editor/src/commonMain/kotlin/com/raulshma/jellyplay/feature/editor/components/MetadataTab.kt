@@ -24,24 +24,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,18 +48,21 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
 import com.raulshma.jellyplay.feature.editor.EditorLoadPhase
 import com.raulshma.jellyplay.feature.editor.EditorUiEvent
 import com.raulshma.jellyplay.feature.editor.EditorViewModel
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.editor.generated.resources.Res
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_action_add
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_action_cancel
@@ -144,6 +144,8 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_section_
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_status_continuing
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_status_ended
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_status_unreleased
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -198,18 +200,21 @@ internal fun MetadataTab(
                 onValueChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(name = it) }) },                label = { Text(stringResource(Res.string.editor_field_title)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             OutlinedTextField(
                 value = form.originalTitle,
                 onValueChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(originalTitle = it) }) },                label = { Text(stringResource(Res.string.editor_field_original_title)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             OutlinedTextField(
                 value = form.sortName,
                 onValueChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(sortName = it) }) },                label = { Text(stringResource(Res.string.editor_field_sort_title)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             OutlinedTextField(
                 value = form.overview,
@@ -217,6 +222,7 @@ internal fun MetadataTab(
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 4,
                 maxLines = 8,
+                colors = houseTextFieldColors(),
             )
             if (mediaType == MediaType.MOVIE || mediaType == MediaType.SERIES) {
                 OutlinedTextField(
@@ -224,6 +230,7 @@ internal fun MetadataTab(
                     onValueChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(tagline = it) }) },                    label = { Text(stringResource(Res.string.editor_field_tagline)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    colors = houseTextFieldColors(),
                 )
             }
         }
@@ -238,6 +245,7 @@ internal fun MetadataTab(
                 isError = communityInvalid,
                 supportingText = if (communityInvalid) { { Text(stringResource(Res.string.editor_field_must_be_number)) } } else null,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = houseTextFieldColors(),
             )
             if (mediaType == MediaType.MOVIE) {
                 val criticInvalid = form.criticRating.isNotEmpty() && form.criticRating.toFloatOrNull() == null
@@ -249,6 +257,7 @@ internal fun MetadataTab(
                     isError = criticInvalid,
                     supportingText = if (criticInvalid) { { Text(stringResource(Res.string.editor_field_must_be_number)) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = houseTextFieldColors(),
                 )
             }
 
@@ -264,6 +273,7 @@ internal fun MetadataTab(
                     modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                     singleLine = true,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = officialExpanded) },
+                    colors = houseTextFieldColors(),
                 )
                 jellyPlayExposedDropdownMenu(
                     expanded = officialExpanded,
@@ -291,6 +301,7 @@ internal fun MetadataTab(
                     modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                     singleLine = true,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = customExpanded) },
+                    colors = houseTextFieldColors(),
                 )
                 jellyPlayExposedDropdownMenu(
                     expanded = customExpanded,
@@ -318,6 +329,7 @@ internal fun MetadataTab(
                 isError = yearInvalid,
                 supportingText = if (yearInvalid) { { Text(stringResource(Res.string.editor_field_must_be_number)) } } else null,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = houseTextFieldColors(),
             )
             OutlinedTextField(
                 value = form.premiereDate,
@@ -325,6 +337,7 @@ internal fun MetadataTab(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = { Text(stringResource(Res.string.editor_date_format_hint)) },
+                colors = houseTextFieldColors(),
             )
             if (mediaType == MediaType.SERIES) {
                 OutlinedTextField(
@@ -333,6 +346,7 @@ internal fun MetadataTab(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text(stringResource(Res.string.editor_date_format_hint)) },
+                    colors = houseTextFieldColors(),
                 )
                 val runtimeInvalid = form.runtimeMinutes.isNotEmpty() && form.runtimeMinutes.toIntOrNull() == null
                 OutlinedTextField(
@@ -343,6 +357,7 @@ internal fun MetadataTab(
                     isError = runtimeInvalid,
                     supportingText = if (runtimeInvalid) { { Text(stringResource(Res.string.editor_field_must_be_number)) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = houseTextFieldColors(),
                 )
             }
             if (mediaType == MediaType.EPISODE) {
@@ -355,6 +370,7 @@ internal fun MetadataTab(
                     isError = indexInvalid,
                     supportingText = if (indexInvalid) { { Text(stringResource(Res.string.editor_field_must_be_number)) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = form.parentIndexNumber,
@@ -362,6 +378,7 @@ internal fun MetadataTab(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = houseTextFieldColors(),
                 )
             }
         }
@@ -392,6 +409,7 @@ internal fun MetadataTab(
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
+                        colors = houseTextFieldColors(),
                     )
                     jellyPlayExposedDropdownMenu(
                         expanded = statusExpanded,
@@ -419,6 +437,7 @@ internal fun MetadataTab(
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = displayExpanded) },
+                        colors = houseTextFieldColors(),
                     )
                     jellyPlayExposedDropdownMenu(
                         expanded = displayExpanded,
@@ -440,6 +459,7 @@ internal fun MetadataTab(
                     onValueChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(airTime = it) }) },                    label = { Text(stringResource(Res.string.editor_field_air_time)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    colors = houseTextFieldColors(),
                 )
 
                 Text(stringResource(Res.string.editor_field_air_days), style = MaterialTheme.typography.titleSmall)
@@ -450,6 +470,7 @@ internal fun MetadataTab(
                     val dayKeys = dayLabel.map { it.first }
                     dayLabel.forEach { (day, labelRes) ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = day in form.airDays,
                             onClick = {
                                 val newDays = if (day in form.airDays) {
@@ -511,6 +532,7 @@ internal fun MetadataTab(
                         label = { Text(extId.name) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        colors = houseTextFieldColors(),
                     )
                 }
             }
@@ -523,6 +545,7 @@ internal fun MetadataTab(
             ) {
                 Text(stringResource(Res.string.editor_lock_all_metadata), modifier = Modifier.weight(1f))
                 Switch(
+                    colors = settingsSwitchColors(),
                     checked = form.lockData,
                     onCheckedChange = { viewModel.onEvent(EditorUiEvent.UpdateField { s -> s.copy(lockData = it) }) },                )
             }
@@ -662,6 +685,7 @@ private fun EditableChipGroup(
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(stringResource(Res.string.editor_add_new_placeholder)) },
                 singleLine = true,
+                colors = houseTextFieldColors(),
             )
             IconButton(
                 onClick = {
@@ -781,6 +805,7 @@ private fun PersonEditorDialog(
                     label = { Text(stringResource(Res.string.editor_field_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    colors = houseTextFieldColors(),
                 )
                 val personTypes = listOf("Actor", "Director", "Writer", "Producer", "Composer", "GuestStar", "Conductor", "Lyricist", "Arranger")
                 var typeExpanded by remember { mutableStateOf(false) }
@@ -795,6 +820,7 @@ private fun PersonEditorDialog(
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
+                        colors = houseTextFieldColors(),
                     )
                     jellyPlayExposedDropdownMenu(
                         expanded = typeExpanded,
@@ -815,6 +841,7 @@ private fun PersonEditorDialog(
                         label = { Text(stringResource(Res.string.editor_field_role)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        colors = houseTextFieldColors(),
                     )
                 }
             }
