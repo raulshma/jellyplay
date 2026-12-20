@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
 import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
+import com.raulshma.jellyplay.core.designsystem.theme.playerSettleSpec
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -108,9 +109,11 @@ fun StillWatchingOverlay(
 
     // Dialog-scale chrome fade (ADR-0025 decisions 8+12): the scheme's
     // effects tokens collapse it under suppression, no local guard needed.
+    // Enter scale rides the player settle token (video-player amendment
+    // P5: overlay entrances settle expressively); exit stays fast.
     val chromeFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val enter: EnterTransition =
-        fadeIn(chromeFade) + scaleIn(initialScale = PlayerOverlayTokens.STILL_WATCHING_SCALE, animationSpec = chromeFade)
+        fadeIn(chromeFade) + scaleIn(initialScale = PlayerOverlayTokens.STILL_WATCHING_SCALE, animationSpec = playerSettleSpec<Float>())
     val exit: ExitTransition =
         fadeOut(chromeFade) + scaleOut(targetScale = PlayerOverlayTokens.STILL_WATCHING_SCALE, animationSpec = chromeFade)
 
