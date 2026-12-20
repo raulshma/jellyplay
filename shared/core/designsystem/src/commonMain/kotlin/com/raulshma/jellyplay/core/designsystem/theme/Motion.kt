@@ -238,6 +238,62 @@ fun modalSheetSpec(): FiniteAnimationSpec<Float> = modalSheetSpec(
 )
 
 /**
+ * Settle spec for video-player chrome and overlay entrances (ADR-0025
+ * video-player amendment P2/P3/P5): the spatial leg of a chrome slide
+ * or an overlay scale-in. Values track each level scheme's default
+ * spatial spring (RESTRAINED NoBouncy/Medium, EXPRESSIVE
+ * LowBouncy/Medium) — pinned by `PlayerMotionTokensTest` — so routing
+ * chrome through this token changes nothing visually today; the token
+ * exists so the player's expressive settle is a named, pinned role
+ * instead of a raw scheme-slot read. INSTANT snaps.
+ */
+@Suppress("UNCHECKED_CAST")
+fun <T> playerSettleSpec(level: MotionLevel): FiniteAnimationSpec<T> = when (level) {
+    MotionLevel.INSTANT -> snap()
+    MotionLevel.RESTRAINED -> spring<Any>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMedium,
+    ) as FiniteAnimationSpec<T>
+    MotionLevel.EXPRESSIVE -> spring<Any>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMedium,
+    ) as FiniteAnimationSpec<T>
+}
+
+/** Composable settle fold: dial spec, snapping under the reduced posture. */
+@Composable
+fun <T> playerSettleSpec(): FiniteAnimationSpec<T> = playerSettleSpec(
+    if (LocalReducedMotion.current) MotionLevel.INSTANT
+    else LocalThemeAppearance.current.motion.level,
+)
+
+/**
+ * Press-feedback spec for video-player transport controls (amendment
+ * P2/P5): a fast-effects tween at every level — never the bouncy
+ * spatial springs — snapping under INSTANT/reduced posture. Values
+ * track each level scheme's fast-effects slot (pinned by
+ * `PlayerMotionTokensTest`).
+ */
+fun playerPressSpec(level: MotionLevel): FiniteAnimationSpec<Float> = when (level) {
+    MotionLevel.INSTANT -> snap()
+    MotionLevel.RESTRAINED -> tween(
+        durationMillis = 250,
+        easing = FastInvokeEasing,
+    )
+    MotionLevel.EXPRESSIVE -> tween(
+        durationMillis = ExpressiveMotionTokens.STATE_CHANGE_MILLIS,
+        easing = ExpressiveEmphasizedEasing,
+    )
+}
+
+/** Composable press fold: dial spec, snapping under the reduced posture. */
+@Composable
+fun playerPressSpec(): FiniteAnimationSpec<Float> = playerPressSpec(
+    if (LocalReducedMotion.current) MotionLevel.INSTANT
+    else LocalThemeAppearance.current.motion.level,
+)
+
+/**
  * Spring for shared-element bounds transforms (ADR-0025 decisions 3+6):
  * physical match on EXPRESSIVE (the former behavior), calm no-bounce
  * glide on RESTRAINED. Use as
