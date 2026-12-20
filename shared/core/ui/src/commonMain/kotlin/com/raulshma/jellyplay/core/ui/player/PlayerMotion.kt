@@ -72,13 +72,17 @@ fun playerBottomControlsExit(animated: Boolean = true) = fadeOut(
 fun playerButtonPressSpec(): AnimationSpec<Float> =
     MaterialTheme.motionScheme.defaultSpatialSpec()
 
+/**
+ * Tempered zone (ADR-0025 decision 12): seek geometry animates in direct
+ * response to press/drag/focus while the finger is down, so it must never
+ * ride the EXPRESSIVE dial's bouncy spatial springs — a spring-lagged,
+ * overshooting thumb/track reads as input lag mid-scrub. The fast-effects
+ * slot — the gesture-feedback precedent in player-video — still
+ * collapses to zero under reduced motion via the one fold.
+ */
 @Composable
 fun playerSeekbarDpSpec(): AnimationSpec<Dp> =
-    MaterialTheme.motionScheme.fastSpatialSpec()
-
-@Composable
-fun playerSeekbarSpec(): AnimationSpec<Float> =
-    MaterialTheme.motionScheme.fastSpatialSpec()
+    MaterialTheme.motionScheme.fastEffectsSpec()
 
 @Composable
 fun playerCrossfadeSpec(): AnimationSpec<Float> =

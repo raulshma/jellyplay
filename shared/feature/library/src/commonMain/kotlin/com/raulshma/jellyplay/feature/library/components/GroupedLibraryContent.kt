@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryGrouper
@@ -119,6 +121,8 @@ fun GroupedLibraryContent(
     /** The tag-aware artwork resolver — posters/backdrops carry the item's image tag. */
     resolver: ArtworkUrls,
     onFocusedItemChange: ((MediaItem?) -> Unit)? = null,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per row). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
     /** Bumped by the host on completed refreshes; resets the cursor and re-grabs focus on TV. */
     refreshGeneration: Int = 0,
@@ -205,11 +209,19 @@ fun GroupedLibraryContent(
                     fallbackUrls = fallbackUrls,
                     blurHash = item.blurHashes.primary,
                     onClick = memoizedClick,
-                    modifier = itemModifier,
+                    modifier = itemModifier.detailEntrance(
+                        progress = entranceProgress, itemIndex = idx,
+                    ),
                     sharedElementKey = posterSharedElementKey(item.id),
                 )
             } else {
-                GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                Box(
+                    modifier = Modifier.detailEntrance(
+                        progress = entranceProgress, itemIndex = idx,
+                    ),
+                ) {
+                    GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                }
             }
         }
     } else {
@@ -283,10 +295,17 @@ fun GroupedLibraryContent(
                                     focusedRowIdx = idx
                                     onFocusedItemChange?.invoke(item)
                                 }
-                            },
+                            }
+                            .detailEntrance(progress = entranceProgress, itemIndex = idx),
                     )
                 } else {
-                    GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                    Box(
+                        modifier = Modifier.detailEntrance(
+                            progress = entranceProgress, itemIndex = idx,
+                        ),
+                    ) {
+                        GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                    }
                 }
             }
         }

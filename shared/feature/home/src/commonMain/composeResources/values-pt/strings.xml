@@ -171,6 +171,7 @@
     <string name="hidden_content_undo">Desfazer</string>
     <string name="hidden_content_unknown">Título desconhecido</string>
     <string name="activity_title">Atividade</string>
+    <string name="activity_loading">Carregando atividade…</string>
     <string name="activity_empty">Nenhuma atividade da casa ainda. Títulos assistidos, favoritados e avaliados aparecerão aqui.</string>
     <string name="activity_day_today">Hoje</string>
     <string name="activity_day_yesterday">Ontem</string>
@@ -203,4 +204,4 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Fechar</string>
     <string name="activity_empty_title">Ainda sem atividade</string>
-    </resources>
+</resources>

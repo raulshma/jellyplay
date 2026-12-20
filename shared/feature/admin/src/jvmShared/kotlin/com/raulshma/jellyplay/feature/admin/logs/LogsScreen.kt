@@ -71,6 +71,7 @@ import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
@@ -81,7 +82,7 @@ import com.raulshma.jellyplay.core.model.ActivityLogSeverity
 import com.raulshma.jellyplay.core.model.LogFile
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
@@ -114,6 +115,9 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_log_fi
 
 /** Duration for which newly appended log lines stay highlighted. */
 private const val LOG_HIGHLIGHT_DURATION_MS = 4_000L
+
+/** Highlight ticker cadence (~30 Hz) while any line's decay is animating. */
+private const val LOG_HIGHLIGHT_TICK_MS = 33L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -263,6 +267,12 @@ private fun LogFilesTab(
     bottomPadding: androidx.compose.ui.unit.Dp,
     listFocusRequester: FocusRequester,
 ) {
+    // Suppression reads the ONE fold once for the whole tab: under
+    // reduced motion the highlight is static (full alpha while fresh,
+    // gone at expiry) — no animated decay and no ticker redraws (the
+    // ticker sleeps to the soonest expiry instead).
+    val motionSuppressed = isMotionSuppressed()
+
     // The panel phase is the ONE decision: every non-idle arm names its file
     // (the old `selectedLogFileName ?: loading` fallback was the torn
     // triple's tell), only Loading draws the progress bar, and only Loaded
@@ -375,20 +385,35 @@ private fun LogFilesTab(
                     }
                 }
 
+                // ONE ticker scalar for the whole list (ADR-0025 decisions
+                // 9/19): while any line is highlighted it advances nowMs
+                // at LOG_HIGHLIGHT_TICK_MS; each line reads it inside
+                // drawBehind (draw phase, no recomposition, no per-line
+                // animator) and shapes the decay with the designsystem
+                // AlphaEasing token. Under suppression the highlight is
+                // static, so the ticker sleeps straight to the soonest
+                // expiry (one redraw per expiry, no 30 Hz repaint). The
+                // former per-line animateFloatAsState × N lines — and the
+                // per-line animateItem placement on every poll append
+                // (a recorded decision-9 exception: placement animation
+                // fought tail-follow scrolling on thousand-line logs;
+                // ADR-0025 implementation record) — are gone.
                 var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-                LaunchedEffect(lines) {
-                    val expiries = lines
-                        .asSequence()
-                        .filter { it.isNew }
-                        .map { it.addedTime + LOG_HIGHLIGHT_DURATION_MS }
-                        .distinct()
-                        .sorted()
-                        .toList()
-                    if (expiries.isEmpty()) return@LaunchedEffect
+                LaunchedEffect(lines, motionSuppressed) {
+                    if (lines.none { it.isNew }) return@LaunchedEffect
                     nowMs = System.currentTimeMillis()
-                    for (expiry in expiries) {
-                        val waitMs = expiry - System.currentTimeMillis()
-                        if (waitMs > 0L) delay(waitMs)
+                    while (lines.any { it.isNew && nowMs < it.addedTime + LOG_HIGHLIGHT_DURATION_MS }) {
+                        if (motionSuppressed) {
+                            val soonestExpiryMs = lines
+                                .filter { it.isNew }
+                                .minOf { it.addedTime + LOG_HIGHLIGHT_DURATION_MS }
+                            delay(
+                                (soonestExpiryMs - System.currentTimeMillis())
+                                    .coerceAtLeast(LOG_HIGHLIGHT_TICK_MS),
+                            )
+                        } else {
+                            delay(LOG_HIGHLIGHT_TICK_MS)
+                        }
                         nowMs = System.currentTimeMillis()
                     }
                 }
@@ -407,12 +432,6 @@ private fun LogFilesTab(
                         contentType = { "logLine" },
                     ) { line ->
                         val annotatedLine = remember(line.text) { annotatedLogLine(parseLogLineSpans(line.text)) }
-                        val isHighlighted = line.isNew && nowMs < line.addedTime + LOG_HIGHLIGHT_DURATION_MS
-                        val highlightState = animateFloatAsState(
-                            targetValue = if (isHighlighted) 0.15f else 0.0f,
-                            animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
-                            label = "lineHighlightAlpha"
-                        )
                         val highlightColor = MaterialTheme.colorScheme.primary
 
                         Text(
@@ -422,11 +441,23 @@ private fun LogFilesTab(
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
-                                .animateItem(placementSpec = lazyItemPlacementSpec())
                                 .fillMaxWidth()
                                 .drawBehind {
-                                    val alpha = highlightState.value
-                                    if (alpha > 0f) drawRect(highlightColor.copy(alpha = alpha))
+                                    if (line.isNew) {
+                                        val remainingMs =
+                                            line.addedTime + LOG_HIGHLIGHT_DURATION_MS - nowMs
+                                        if (remainingMs > 0) {
+                                            val fade = if (motionSuppressed) {
+                                                1f
+                                            } else {
+                                                AlphaEasing.transform(
+                                                    (remainingMs.toFloat() / LOG_HIGHLIGHT_DURATION_MS)
+                                                        .coerceIn(0f, 1f),
+                                                )
+                                            }
+                                            drawRect(highlightColor.copy(alpha = 0.15f * fade))
+                                        }
+                                    }
                                 }
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )

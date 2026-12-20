@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.components.PosterCard
@@ -80,6 +81,8 @@ internal fun LibraryListContent(
     /** The tag-aware artwork resolver — posters/backdrops carry the item's image tag. */
     resolver: ArtworkUrls,
     onFocusedItemChange: (MediaItem) -> Unit,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per item). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     // TvFocusablePagingColumn supplies the TV focus contract
@@ -118,7 +121,11 @@ internal fun LibraryListContent(
             val fallbackUrls = remember(item, resolver) {
                 item.seriesImageFallback { resolver.seriesPoster(it) }
             }
-            Box(modifier = itemModifier) {
+            Box(
+                modifier = itemModifier.detailEntrance(
+                    progress = entranceProgress, itemIndex = index,
+                ),
+            ) {
                 LibraryListItem(
                     item = item,
                     title = item.displayTitle(),
@@ -148,6 +155,8 @@ internal fun LibraryThumbContent(
     /** The tag-aware artwork resolver — thumb cards pick backdrop vs poster by blurhash. */
     resolver: ArtworkUrls,
     onFocusedItemChange: (MediaItem) -> Unit,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per item). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     // 16:9 landscape grid — wider cells than the poster grid
@@ -178,7 +187,11 @@ internal fun LibraryThumbContent(
             val fallbackUrls = remember(item, resolver) {
                 item.seriesImageFallback { resolver.seriesPoster(it) }
             }
-            Box(modifier = itemModifier) {
+            Box(
+                modifier = itemModifier.detailEntrance(
+                    progress = entranceProgress, itemIndex = index,
+                ),
+            ) {
                 ThumbCard(
                     item = item,
                     imageUrl = remember(item, resolver) {
@@ -220,6 +233,8 @@ internal fun LibraryGridContent(
     resolver: ArtworkUrls,
     photoFolderChildUrlsFor: (String) -> Flow<List<String>>,
     onFocusedItemChange: (MediaItem) -> Unit,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per item). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     TvFocusableGrid(
@@ -263,7 +278,11 @@ internal fun LibraryGridContent(
                     { item: MediaItem -> resolver.seriesPoster(item) }
                 },
             )
-            Box(modifier = itemModifier) {
+            Box(
+                modifier = itemModifier.detailEntrance(
+                    progress = entranceProgress, itemIndex = index,
+                ),
+            ) {
                 PosterCard(
                     item = item,
                     imageUrl = cardImage.imageUrl,
@@ -303,6 +322,8 @@ internal fun LibraryMasonryContent(
     /** The tag-aware artwork resolver — episodes resolve through the series art slots. */
     resolver: ArtworkUrls,
     onFocusedItemChange: (MediaItem) -> Unit,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per item). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     // Staggered grid — posters keep their own aspect ratio and
@@ -372,7 +393,8 @@ internal fun LibraryMasonryContent(
                                 masonryFocusedIndex = index
                                 onFocusedItemChange(item)
                             }
-                        },
+                        }
+                        .detailEntrance(progress = entranceProgress, itemIndex = index),
                 ) {
                     PosterCard(
                         item = item,

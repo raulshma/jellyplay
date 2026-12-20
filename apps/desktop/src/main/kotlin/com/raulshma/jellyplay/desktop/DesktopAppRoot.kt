@@ -241,6 +241,7 @@ internal fun DesktopAppRoot(
             }
             SignedOutAuthHost(
                 savedStateConfiguration = desktopNavSavedStateConfiguration(),
+                supportsPredictivePop = false,
                 content = { authNavigator, backStackDepth, display ->
                     Box(
                         Modifier

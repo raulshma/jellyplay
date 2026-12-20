@@ -170,6 +170,7 @@
     <string name="hidden_content_undo">Rückgängig</string>
     <string name="hidden_content_unknown">Unbekannter Titel</string>
     <string name="activity_title">Aktivität</string>
+    <string name="activity_loading">Aktivität wird geladen…</string>
     <string name="activity_empty">Noch keine Haushaltsaktivität. Gesehene, favorisierte und bewertete Titel erscheinen hier.</string>
     <string name="activity_day_today">Heute</string>
     <string name="activity_day_yesterday">Gestern</string>
@@ -202,4 +203,4 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Schließen</string>
     <string name="activity_empty_title">Noch keine Aktivität</string>
-    </resources>
+</resources>

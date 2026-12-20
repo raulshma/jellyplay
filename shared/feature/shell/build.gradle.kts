@@ -21,6 +21,11 @@ kotlin {
             implementation(project(":shared:core:model"))
             // Navigation vocabulary: Route / NavKey / Navigator.
             implementation(project(":shared:core:ui"))
+            // Motion vocabulary for the signed-out host's NavDisplay specs:
+            // LocalThemeAppearance's MotionLevel + LocalPerformanceConfig.
+            // core:ui carries designsystem as implementation, so the edge
+            // must be declared here.
+            implementation(project(":shared:core:designsystem"))
             // RealtimeSessionController.create's transport/receiver/identity
             // collaborators (RealtimeConnection, RemoteControlReceiver,
             // ServerIdentityStore). The module stays repository-free at the

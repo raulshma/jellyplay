@@ -1,14 +1,10 @@
 package com.raulshma.jellyplay.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -16,53 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
-import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
 import com.raulshma.jellyplay.core.ui.animation.NavDirection
-import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
-import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.animation.resolveNavTransition
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.currentNavAnimatedContentScope
 import com.raulshma.jellyplay.core.ui.navigation.Route
-import com.raulshma.jellyplay.core.ui.navigation.toNavRouteClass
 import com.raulshma.jellyplay.feature.player.live.navigation.livePlayerSection
 import com.raulshma.jellyplay.feature.shell.navigation.shellEntryProvider
 import com.raulshma.jellyplay.feature.subtitle.tester.navigation.subtitleTesterSection
-
-/**
- * One [ContentTransform] resolver for all three [NavDisplay] transition
- * specs — forward, pop and predictive pop differ only in [NavDirection].
- * The former local `resolveTransition` body (plus its three pasted copies)
- * collapsed into this file-level extension; it only uses the passed
- * [motionScheme]/[reducedMotion], so it is safe to call from the
- * non-composable spec lambdas.
- */
-private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition(
-    motionScheme: MotionScheme,
-    level: MotionLevel,
-    temperFast: Boolean,
-    reducedMotion: Boolean,
-    direction: NavDirection,
-): ContentTransform {
-    val targetRoute = targetState.entries.lastOrNull()?.contentKey as? Route
-    val initialRoute = initialState.entries.lastOrNull()?.contentKey as? Route
-    val context = NavTransitionContext(
-        targetClass = targetRoute.toNavRouteClass,
-        initialClass = initialRoute.toNavRouteClass,
-        direction = direction,
-        isReducedMotion = reducedMotion,
-        // ADR-0025 decision 15: TV has no predictive pop — remote back is a
-        // commit. The policy falls back to the committed pop transform.
-        supportsPredictivePop = !temperFast,
-    )
-    val kind = DefaultNavTransitionPolicy.kind(context)
-    val transition = kind.toTransition(motionScheme, level, temperFast)
-    return transition.enter togetherWith transition.exit
-}
 
 @Composable
 internal fun MainNavDisplay(
@@ -179,10 +139,16 @@ internal fun MainNavDisplay(
         onBack = { navigator.goBack() },
         entryDecorators = entryDecorators + listOf(paddingDecorator, sharedElementScopeDecorator),
         transitionSpec = {
-            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.FORWARD)
+            resolveNavTransition(
+                motionScheme, motionLevel, isTv, reducedMotion,
+                supportsPredictivePop = !isTv, NavDirection.FORWARD,
+            )
         },
         popTransitionSpec = {
-            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.POP)
+            resolveNavTransition(
+                motionScheme, motionLevel, isTv, reducedMotion,
+                supportsPredictivePop = !isTv, NavDirection.POP,
+            )
         },
         // Nav3 scrubs the returned transform by gesture progress (the
         // progress Int is deliberately unused — its own default predictive
@@ -190,7 +156,10 @@ internal fun MainNavDisplay(
         // mechanism (ADR-0025 decision 5). TV receives the committed POP
         // transform via supportsPredictivePop = false.
         predictivePopTransitionSpec = { _ ->
-            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.PREDICTIVE_POP)
+            resolveNavTransition(
+                motionScheme, motionLevel, isTv, reducedMotion,
+                supportsPredictivePop = !isTv, NavDirection.PREDICTIVE_POP,
+            )
         },
         entryProvider = shellSections.entryProvider,
         modifier = modifier,

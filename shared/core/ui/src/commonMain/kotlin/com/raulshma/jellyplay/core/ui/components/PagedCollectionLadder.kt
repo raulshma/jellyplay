@@ -69,6 +69,22 @@ fun LoadState.refreshSnapshot(itemCount: Int): PagedRefreshSnapshot =
     )
 
 /**
+ * The data-arrival gate behind the paged ladders' first-load entrance
+ * (ADR-0025 decision 9): the reveal opens only once the refresh has
+ * *settled* on a real first item. `itemCount` alone is not arrival —
+ * placeholder-enabled sources count not-yet-loaded slots during the
+ * first load, so a count-only gate runs (and settles) the scalar before
+ * any real item composes. A settled-empty collection opens the gate
+ * (the scalar settles unused on the Empty rung).
+ */
+fun pagedEntranceReady(
+    refresh: PagedRefreshPhase,
+    itemCount: Int,
+    hasFirstRealItem: Boolean,
+): Boolean =
+    refresh == PagedRefreshPhase.SETTLED && (itemCount == 0 || hasFirstRealItem)
+
+/**
  * The list-sourced twin of [pagedCollectionRung] — the same rung vocabulary
  * over plain list collection state (a `List` plus loading/error flags, e.g.
  * the music module's SimpleListCollection genres/playlists tabs). Declared

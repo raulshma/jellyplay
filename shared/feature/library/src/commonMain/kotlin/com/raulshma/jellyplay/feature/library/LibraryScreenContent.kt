@@ -249,12 +249,14 @@ internal fun LibraryContentSection(
             PagedCollectionRung.Content -> {
                 // Shared-scalar reveal for the first content arrival
                 // (loading/empty rungs compose above until data
-                // exists, so this branch is fresh exactly then).
+                // exists, so this branch is fresh exactly then). The
+                // scalar is read PER ITEM inside each view-mode content
+                // (detailEntrance itemIndex — capped EXPRESSIVE stagger,
+                // synchronous on other levels/TV), not here on the
+                // whole-box: one scalar, per-item draw-phase remap.
                 val gridEntrance = rememberDetailEntrance()
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .detailEntrance(progress = { gridEntrance.value }),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     // Deliberately NOT core:ui's PagedCollectionGrid (the
                     // renderer — the rung DECISIONS above already ride the
@@ -332,6 +334,7 @@ internal fun LibraryContentSection(
                                     onItemClick = onItemClick,
                                     resolver = artworkUrls,
                                     onFocusedItemChange = { item -> quickActionIntake.tvFocusedItem = item },
+                                    entranceProgress = { gridEntrance.value },
                                 )
                             } else when (activeMode) {
                                 LibraryViewMode.LIST -> LibraryListContent(
@@ -342,6 +345,7 @@ internal fun LibraryContentSection(
                                     onItemClick = onItemClick,
                                     resolver = artworkUrls,
                                     onFocusedItemChange = { item -> quickActionIntake.tvFocusedItem = item },
+                                    entranceProgress = { gridEntrance.value },
                                 )
                                 LibraryViewMode.THUMB -> LibraryThumbContent(
                                     pagedItems = pagedItems,
@@ -353,6 +357,7 @@ internal fun LibraryContentSection(
                                     onItemClick = onItemClick,
                                     resolver = artworkUrls,
                                     onFocusedItemChange = { item -> quickActionIntake.tvFocusedItem = item },
+                                    entranceProgress = { gridEntrance.value },
                                 )
                                 LibraryViewMode.GRID -> LibraryGridContent(
                                     pagedItems = pagedItems,
@@ -365,6 +370,7 @@ internal fun LibraryContentSection(
                                     resolver = artworkUrls,
                                     photoFolderChildUrlsFor = photoFolderChildUrlsFor,
                                     onFocusedItemChange = { item -> quickActionIntake.tvFocusedItem = item },
+                                    entranceProgress = { gridEntrance.value },
                                 )
                                 LibraryViewMode.MASONRY -> LibraryMasonryContent(
                                     pagedItems = pagedItems,
@@ -376,6 +382,7 @@ internal fun LibraryContentSection(
                                     onItemClick = onItemClick,
                                     resolver = artworkUrls,
                                     onFocusedItemChange = { item -> quickActionIntake.tvFocusedItem = item },
+                                    entranceProgress = { gridEntrance.value },
                                 )
                             }
                         } // close CompositionLocalProvider

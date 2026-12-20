@@ -44,6 +44,8 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.feature.editor.components.ImagesTab
 import com.raulshma.jellyplay.feature.editor.components.MetadataTab
 import com.raulshma.jellyplay.feature.editor.components.SubtitlesTab
@@ -229,12 +231,21 @@ internal fun EditorScreen(
         val pagerState = rememberPagerState(pageCount = { 3 })
         val scope = rememberCoroutineScope()
 
+        // First-load reveal (ADR-0025 decision 9): ONE entrance scalar
+        // gated on the item landing, read in the draw phase over the
+        // whole tab/pager column — no per-tab or per-field animation
+        // state. Page-to-page motion stays the pager's own
+        // finger-tracked swipe (functional, exempt from suppression);
+        // wrapping the pager in AnimatedContent would fight it.
+        val entrance = rememberDetailEntrance(start = uiState.mediaDetail != null)
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .tvFocusRestorer()
                 .focusGroup()
-                .focusRequester(contentFocusRequester),
+                .focusRequester(contentFocusRequester)
+                .detailEntrance(progress = { entrance.value }),
         ) {
             // Every failure the editor can surface renders here: action
             // failures (upload / save / delete / refresh / provider-download

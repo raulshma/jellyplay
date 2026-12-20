@@ -3,6 +3,8 @@ package com.raulshma.jellyplay.core.ui.components
 import androidx.paging.LoadState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Pins the collection ladder's pure decisions — the refresh rung the
@@ -69,5 +71,35 @@ class PagedCollectionLadderTest {
     fun loadStateMapping_constructibleArmsMatchTheirPhase() {
         assertEquals(PagedRefreshPhase.LOADING, LoadState.Loading.toPagedRefreshPhase())
         assertEquals(PagedRefreshPhase.ERROR, LoadState.Error(RuntimeException("boom")).toPagedRefreshPhase())
+    }
+
+    @Test
+    fun entranceGate_opensOnlyOnSettledArrivalWithRealFirstItem() {
+        // In-flight first load: placeholder counts alone never open the gate
+        // (the scalar would settle before any real item composes).
+        assertFalse(
+            pagedEntranceReady(PagedRefreshPhase.LOADING, itemCount = 5, hasFirstRealItem = false),
+        )
+        assertFalse(
+            pagedEntranceReady(PagedRefreshPhase.LOADING, itemCount = 5, hasFirstRealItem = true),
+        )
+        // Settled empty collection: opens (the scalar settles unused on the
+        // Empty rung — and a later non-empty re-mount gets a fresh reveal).
+        assertTrue(
+            pagedEntranceReady(PagedRefreshPhase.SETTLED, itemCount = 0, hasFirstRealItem = false),
+        )
+        // Settled with pages counted but the first slot still a placeholder:
+        // closed until the first real item lands.
+        assertFalse(
+            pagedEntranceReady(PagedRefreshPhase.SETTLED, itemCount = 5, hasFirstRealItem = false),
+        )
+        // Settled arrival with a real first item: opens.
+        assertTrue(
+            pagedEntranceReady(PagedRefreshPhase.SETTLED, itemCount = 5, hasFirstRealItem = true),
+        )
+        // Refresh error: closed — the error rung owns the screen.
+        assertFalse(
+            pagedEntranceReady(PagedRefreshPhase.ERROR, itemCount = 0, hasFirstRealItem = false),
+        )
     }
 }

@@ -2,10 +2,11 @@
 
 Status: Accepted (design record — grill-with-docs session closed on explicit
 user acceptance, Q21 = A; stages 1–4 implemented in-tree on the same
-acceptance ("Implement complete"), see "Implementation record"). Facts in
-"Context" were verified against the tree at `dev/v0.12.0` (9efbf2559).
+acceptance ("Implement complete")). "Context" is the verified
+pre-implementation baseline at `dev/v0.12.0` (9efbf2559); the landed
+state is recorded under "Implementation record" below.
 
-## Context (verified current state, not decisions)
+## Context (baseline at acceptance, not decisions)
 
 JellyPlay already runs a Material 3 motion scheme; this effort completes and
 unifies it rather than introducing it.
@@ -67,33 +68,24 @@ Settled by Q1 (user answer "A", this grill session):
   checklist is a completion dependency. **Accepted** — Q21 = A (this
   grill session); this record is Final, with pointers landed in
   `CONTEXT.md`, `GLOSSARY.md`, and `CODING_STANDARDS.md`.
-- **Staged implementation (deferred proposals, NOT approved by accepting
-  this ADR)**: (1) tokens + navigation, (2) shared components,
-  (3) per-feature audits, (4) player / TV / desktop passes. Each stage
-  returns for its own approval before any code work starts. Accepting
-  this record never approves a later stage.
+- **Staged implementation**: (1) tokens + navigation, (2) shared
+  components, (3) per-feature audits, (4) player / TV / desktop passes —
+  implemented in-tree on the same acceptance; see "Implementation
+  record".
 
-## Decision tree (open branches, in dependency order)
+## Decision tree (settled in the grill, in dependency order)
 
-1. Scope boundary and staging (Q1).
-2. Expressiveness philosophy — SETTLED (decision 2): expressiveness is a
-   variant-dialed appearance token, not one global baseline.
-3. Token layer — SETTLED (decision 3): named motion tokens, one home in
-   designsystem; features/core:ui consume, never declare.
-4. Navigation and layout — PARTLY SETTLED (decisions 4–5): canonical M3
-   transition vocabulary + progress-driven predictive pop. Open
-   sub-decisions: sheet/dialog entrances (with branch 6), desktop window
-   transitions (branch 8). Sheet/dialog entrances settled (decision 8).
-5. Shared-element / container-transform coverage — SETTLED (decision 6).
-6. Component interactions — SETTLED (decisions 7–11).
-7. Player surfaces — SETTLED (decisions 12–14).
-8. TV and desktop divergence — SETTLED (decisions 15–16).
-9. Accessibility and performance gates — SETTLED (decisions 17, 19).
-10. Theme-variant interaction — SETTLED (decisions 2, 17–18): discrete
-    three-level dial on the appearance row; EXPRESSIVE row = expressive,
-    MINIMAL = instant, other eight rows = restrained.
-11. Governance — SETTLED (decisions 19–20): shrinking-allowlist ratchet,
-   pure test pins, document pointers at Final, device-QA pass in stage 4.
+1. Scope boundary and staging (decision 1).
+2. Expressiveness philosophy (decision 2).
+3. Token layer (decision 3).
+4. Navigation and layout (decisions 4–5).
+5. Shared-element / container-transform coverage (decision 6).
+6. Component interactions (decisions 7–11).
+7. Player surfaces (decisions 12–14).
+8. TV and desktop divergence (decisions 15–16).
+9. Accessibility and performance gates (decisions 17, 19).
+10. Theme-variant interaction (decisions 2, 17–18).
+11. Governance (decisions 19–20).
 
 ## Settled decisions
 
@@ -259,309 +251,139 @@ Settled by Q1 (user answer "A", this grill session):
     At Final: `CONTEXT.md`, `GLOSSARY.md`, and `CODING_STANDARDS.md`
     pointers land per the scope contract.
 
-## Implementation record (stages 1–4, landed in-tree)
+## Implementation record (current state)
 
-- **Stage 1 (tokens + navigation)**: `MotionLevel` { RESTRAINED,
-  EXPRESSIVE, INSTANT } replaces `MotionKind`; `RestrainedMotionScheme`
-  preserves the former default character byte-for-byte,
-  `ExpressiveLevelMotionScheme` carries bounce springs + token-duration
-  emphasized effects; named role tokens `sharedAxisSpec(level)`,
-  `modalSpringSpec(level)`, `sharedElementBoundsSpec(level)` in
-  `Motion.kt`; customization gains EXPRESSIVE (spec row, settings label
-  in 9 locales, catalog regenerated); canonical nav kinds (shared-axis X,
-  fade-through, vertical modal, fade) behind the same pure policy fold;
-  TV tempers via fast tokens; predictive pop returns the shared-axis pop
-  transform — Nav3 scrubs it by gesture progress (verified against the
-  1.2.2 default spec, which ignores the progress Int the same way).
-- **Stage 2 (components)**: `AnimationTokens` moved to designsystem (one
-  home); lazy placement spec resolves through the scheme; TV focus
-  scales are class tokens (`TvFocusScale*`) at all ~100 former literal
-  sites; `CardChrome` already defaults to token + scheme.
-- **Stage 3 (per-feature morphs)**: detail-bound `PosterCard` hosts that
-  lacked keys (CatchUp, LeavingSoon, Favorites, StudioDetail, franchise,
-  related/similar/collection rows, newsletter) now pass
-  `poster_<id>`, matching `DetailBody`. TV scope is null by construction.
-  Music album/artist and photo journeys keep the decision-6 fallback:
-  their destinations have no plumbed shared element, so no stable
-  identity exists to morph — recorded here, not silently dropped.
-  (Superseded for both legs — photo 2026-12-16, music 2026-12-19 — by
-  the dated updates under "Still deferred" below.)
-  PersonDetail mixed-aspect cards likewise stay fallback.
-- **Stage 4 (players/TV/desktop)**: every player/home/onboarding/
-  overflow/screensaver loop and chrome spec re-homed to tokens
-  (`loopTweenSpec`/`fadeTweenSpec`/`delayedTweenSpec` +
-  `LoopMotionTokens`); PauseIdle no longer composes its transition under
-  suppression; desktop NavDisplay wired to the same policy/mapper plus a
-  `SharedTransitionLayout`; screensaver follows decisions 13–14.
-- **Governance**: `MotionTokenRatchetTest` (core:ui jvmTest) — zero
-  spec literals outside `Motion.kt` as landed; the allowlist is empty,
-  so any future literal fails CI with no seeded residue to hide behind.
-- **Still deferred, honestly**: the stage-4 device-QA pass (decision 19)
-  initially had NOT run — no device in the implementing session;
-  predictive scrub and container morphs were compile/unit-verified
-  only. **Update 2026-12-14**: the pass ran on a POCO F1 —
-  headline result at capture time: the card → detail morph did
-  **not** run (destination entry never provided the nav
-  `AnimatedVisibilityScope`; the library source registered under
-  its inner view-mode scope; the destination poster's entrance
-  started after the nav transition). **Fixed the same evening and
-  re-verified on device**: a `NavEntryDecorator`
-  now provides the nav scope for every entry (phone + desktop),
-  the library re-provides it over its view-mode switcher (instant
-  mode swap while shared elements are live), both detail posters
-  render ungated from the first frame, and a tap-time artwork
-  handoff (`SharedArtworkHandoff`) carries the tile's exact URL +
-  decode size into the destination placeholder key. Cold/warm
-  forward, back pop (4× slow-motion capture), and the landscape
-  rail morph all show intermediate-bounds flight frames; tab
-  fade-through, push shared-axis, and the wide-card fallback PASS;
-  predictive scrub remains unverified (3-button nav device).
-  Music/photo morph plumbing (above) remains future work under the
-  fallback rule. **Update 2026-12-16**: the photo leg landed and was
-  re-verified on the POCO F1 — album tile → photo viewer now flies at
-  intermediate bounds. It took more than the detail pattern: both
-  sides registered the same key in the same `SharedTransitionLayout`
-  yet `boundsTransform` never fired, because the phone shell hosted
-  full-screen routes in a separate `FullScreenContent` NavDisplay —
-  the push was an instant host swap across two `NavDisplay`s, which
-  no shared-element transition can span. The phone shell now runs
-  ONE NavDisplay (full-screen routes render inside `PhoneContent`
-  with chrome folded off; TV keeps the bare host, desktop was already
-  single-host), which also makes the decision-4 plain-fade kind for
-  full-screen hosts actually run. The viewer destination follows the
-  detail shape (ungated shared layer from the first frame, tap-time
-  handoff as the placeholder key, shared key following the current
-  photo across sibling swipes); the album `PhotoGridCard` is the
-  source half, and library poster sources pair through the same key.
-  The viewer's chrome also moved out of its `FadeThroughAnimatedContent`
-  branch (the filmstrip's `BottomCenter` resolved at the top of the
-  screen inside the branch). **Update 2026-12-19**: the music leg landed
-  in-tree, compile- and unit-verified only — no device pass is recorded
-  for it yet. The album, artist, clover-album, heart-artist and
-  recent-track cards, and the artist-detail album card, are the source
-  half: each registers `poster_<id>` through the feature's one
-  `rememberMusicCardArtwork` assembly over `rememberCardArtwork` (the
-  key only while artwork transitions are allowed and the URL is
-  non-blank) and hands off the tapped URL + decode size at tap time
-  (`CROSSFADE_POSTER` target). `AlbumDetailScreen` and
-  `ArtistDetailScreen` follow the detail shape on the destination side:
-  the handoff is the placeholder key, the shared hero layer is ungated
-  from the first frame and crossfades to the resolved backdrop/poster,
-  and the returning tile shows its handoff placeholder on pop. The
-  recent-track card pairs with the generic detail poster it already
-  navigated to. Music home's artist row now opens `Route.ArtistDetail`
-  through `MusicNavActions.onArtistClick` (it used to open the generic
-  `Route.MediaDetail`), so the artist card has a morph destination of
-  its own.
-- Risks carried knowingly: canonical navigation replacement (decision 4)
-  is a visible behaviour change on every journey; container morphs
-  (decision 6) are the highest-fragility surface (lazy recycling, image
-  identity) and are guarded by the fallback rule.
+Stages 1–4 landed in-tree; the dated stage/review/completeness records
+that stood here were condensed 2026-12-20 into the current-state notes
+below. Decision numbers cite "Settled decisions" above.
 
-## Post-landing review fixes (two-axis code review of ee0a6e4e2)
-
-A Standards + Spec review of the landing commit found real defects;
-all confirmed below are fixed in-tree (no decision changes):
-
-- **Suppression bypass (decisions 13/14/17)**: `fadeTweenSpec`/
-  `delayedTweenSpec` took bare durations and never consulted the
-  scheme, silently dropping the onboarding `snap()` guards and the
-  overflow-menu/dream-scrim collapse. Both constructors now take the
-  `MotionScheme` and collapse under `ReducedMotionScheme`; the timed
-  skip countdown moved to the new `functionalTweenSpec` — the sole
-  non-collapsing constructor, for decision-12 functional progress.
-- **INSTANT override leg (decision 5)**: the policy's INSTANT kind
-  routed through scheme specs, so `navTransitionsInstant`-only users
-  (scheme not reduced) got animated fades. INSTANT now snaps
-  unconditionally in the mapper.
-- **Predictive tabs (decision 5)**: `PREDICTIVE_POP` between tabs
-  returned fade-through; it now returns plain FADE (non-hierarchical
-  hosts do not scrub). Pinned in `NavTransitionPolicyTest`.
-- **Bounds token unwired (decision 6)**: `MediaCardScaffold`,
-  `DetailBody`, and `rememberSharedElementModifier` passed no
-  `boundsTransform`, so card→detail morphs ran the library default
-  under suppression. All three now pass
-  `sharedElementBoundsSpec(level)` collapsed via `LocalReducedMotion`.
-- **Stagger (decision 9)**: implemented as the pure
-  `detailStaggerProgress` remap of the shared scalar (capped offset,
-  first batch only), `@Composable detailEntrance` reading the dial,
-  `itemIndex` plumbed at the collection grid, downloads rows, and
-  syncplay groups. Pinned in `DetailEntranceStaggerTest`.
-- **No-clip default (decision 11)**: `contentSizeSpringSpec(level)`
-  resolves the dial; `animateContentSizeNoClip`'s default follows it.
-- **Ratchet hole (decisions 3/20)**: the guard missed generic
-  `tween<Float>(`/`spring<IntSize>(` constructors and conditional
-  durations — the "zero literals" claim above was false as landed.
-  Regex widened; residue migrated (HomeHero ×2, HeaderStatusIndicator,
-  HorizontalEdgePullRefresh ×3, MediaPreviewOverlay peek).
-  `FADE_THROUGH_SCALE` moved to designsystem (`NavTransitionTokens`);
-  the three level schemes now share one `DelegatingMotionScheme`.
-- Assessed and left standing (judgement calls, no defect): the
-  shell/desktop resolver duplication (per-shell seam — `Scene`/`NavKey`
-  types cannot move into core:ui commonMain under the metadata
-  constraint documented in `SharedTransition.kt`, and the `temperFast`
-  fork differs); the per-role `when (level)` tables in `Motion.kt`;
-  the resolver parameter tuple. The staged single-commit shape is
-  endorsed by decision 1's scope contract.
-- Verification: designsystem and core:ui `jvmTest` (incl. widened
-  ratchet, stagger and predictive pins), core:ui `testAndroidHostTest`,
-  home/onboarding/details/downloads/syncplay/library/player-book/
-  player-video `jvmTest`, and app phone + TV unit tests all pass.
-  The stage-4 device-QA deferral above is unchanged.
-
-## Completeness pass (post-audit gap closure)
-
-A deep all-screen audit after the review fixes found the seam/entrance/
-scale/morph leftovers below; all are now closed in-tree (no decision
-changes — every item is an existing decision applied at a missed site):
-
-- **Library-default specs (decisions 3/10/17)**: every spec-less
-  `fadeIn()`/`expandVertically()`/slide/scale call (~63 sites), every
-  `AnimatedVisibility` missing its exit leg (37 sites), the 7 spec-less
-  `animate*AsState` calls, the one spec-less `animateItem()`
-  (DownloadsScreen), and Coil crossfades now carry explicit scheme specs.
-  The loader's process-fixed default is the named
-  `ImageCrossfadeTokens.RESTRAINED_MILLIS` (core:model — the loader's
-  layer); composable sites pass the level-folded `imageCrossfadeMillis()`
-  per request, gated on the resolved posture's image-crossfade row
-  (`rememberArtworkRequest` for direct-`AsyncImage` sites that observe
-  load state). `MediaImage`'s boolean `crossfade` intent param stays —
-  the gate lives inside it, as before.
-- **Loading→content seams (decision 10)**: new shared
-  `FadeThroughAnimatedContent` (the `UiStateAnimatedContent` profile,
-  generalized to any derived face; `UiStateAnimatedContent` delegates to
-  it) adopted at ~50 seams: the paged-collection chassis (covers
-  Favorites/Studio/Genre/MusicBrowse/PhotoAlbum), both LiveTV tab
-  scaffolds, library outer+inner rungs, the detail overlay, home
-  surface/content, search surface (via its existing chassis), and the
-  per-screen loading/empty/error guards across details (cast/reviews/
-  collection/seerr/manage×2/media-info), music (album/artist/mood/
-  smart/home/playlists — refresh now keeps content visible instead of
-  blanking to the spinner), livetv detail/EPG, downloads (the null-rows
-  arm is a real loading face), arrqueue, calendar, requests, newsletter,
-  insights heatmap, settings (licenses/users), the admin family
-  (gate, dashboard, devices, backups, tasks, users, transcodes,
-  analytics incl. its inner face, user detail/statistics, plugins
-  incl. tab loading and the catalog/repositories early-return faces),
-  auth (server list, user selection), photo viewer, book search sheet,
-  app-update sheet, SyncPlay (outer error/content face, groups face,
-  and the in-group switch), CatchUp (incl. deck-card advance), the
-  admin Logs/MediaCleanup tab seams, and the desktop phase gate. The
-  phone root gates (lock gate, launch-phase gate) deliberately swap
-  instantly instead: the lock gate must fail closed with no browse
-  content composed while locked, and a launch-phase fade would compose
-  two whole shells (auth host + main content) simultaneously. Every
-  adopted seam branches on the AnimatedContent snapshot parameter
-  (never re-derives the face from live state inside the lambda — that
-  renders the new face in both slots), with sealed-state sites keyed
-  by branch class so payload refreshes never replay the transition.
-  In-list empty states (shortcuts, admin catch-up) fade on insert.
-  **Structural exception**: the RestoreWizard step seam stays a bare
-  `when` — its steps are `LazyListScope` emitters (multi-item emission
-  cannot live inside `AnimatedContent`), so fade-through there would
-  require collapsing each step into a single eager item and losing
-  lazy virtualization on long diffs. Its apply-error item fades in.
-- **Entrances (decision 9)**: settings root + Seerr settings, server/
-  user management rows, auth server/user rows, admin `StaggeredSection`
-  (deleted), welcome tiles, search cells (per-generation scalar), and
-  person-detail filmography cells (seen-set observer deleted) all ride
-  the one-scalar `detailEntrance`. MediaDetail's local driver is
-  replaced by designsystem's scalar; the `detail_stagger_style`
-  preference now rides as the fold's `stepFraction` input (expressive
-  dial only — restrained stays synchronous per decision 9), with the
-  capped offset unchanged. (The DownloadsScreen null-rows arm renders
-  blank as originally pinned — never the empty state — rather than a
-  spinner; the fade still covers empty→content.)
-- **Press/focus scales (decisions 7/15/17)**: ~50 hand-rolled press
-  targets now fold through `pressScaleValueForLogic` with named
-  `AnimationTokens` values (Row/CompactRow/Icon/SmallControl/
-  IconButton/PressExpand/EpisodeCard/Micro press scales added);
-  `pressScale(defaultScale = literal)` sites tokenized; selected-icon
-  and drawer scales gated. All hand-rolled targets fold through the
-  one composable `pressScaleTarget` helper gated on
-  `isMotionSuppressed()` (reduced posture OR INSTANT level — decision
-  17's fold; an INSTANT row previously still popped to the pressed
-  endpoint). **Update 2026-12-19**: the press/hover-scale helpers,
-  CardChrome's press arm and the swatch scale now gate on
-  `isInteractionScaleSuppressed()` — the decision-17 fold OR TV mode
-  (decision 15: no press scale on TV), folded once in core:ui instead
-  of `|| LocalTvMode.current` at each call site; focus feedback and the
-  restored indication keep the decision-17 fold alone. Focus-scale
-  tokens preserve each site's former declared
-  value exactly (Emphasis/Close/OverlayButton/Compact/Fine tokens
-  added for the 1.15/1.2/1.06/1.03/1.025 sites). The two explicit
-  reduced-motion opt-outs are
-  removed per decision 17 (EpisodeCard's
-  `pressScaleOverridesReducedMotion` + hard-null indication, ThumbCard's
-  hard-null indication) — taps keep feedback via the scheme-flattened
-  scale and the restored indication. Remaining `focusedScale=` literals
-  are tokenized to their surface class with values preserved; note
-  `TvFocusState`'s scale arm
-  is deliberately dead (`scale = 1f` in its impl — border/glow/breathing
-  carry TV focus, inside decision 15's scale/border/glow menu), so
-  tokenizing them is consistency, not a behaviour change.
-- **Loops (decision 13)**: the audio waveform's hand-rolled phase loop
-  freezes at its last phase under the full suppression fold
-  (`isMotionSuppressed()`: reduced posture OR INSTANT level; seek/drag
-  progress untouched, decision 12), and `enableMarqueeOnFocus`
-  short-circuits under the same fold at the helper with unconditional
-  hook order (all 18 call sites).
-- **Morph/shape leftovers (decisions 6/8/11/12)**: the portrait detail
-  poster now carries the `poster_<id>` shared element (phone morphs were
-  dead); search suggestions use `poster_<id>` (was the unmatched
-  `suggestion_`); the LiveTV channel logo morphs card→detail (the
-  destination header gained the logo slot it lacked); grouped-library
-  list rows and offline cards (library + search) pass their keys;
-  person-detail posters key non-episode items (16:9 episode stills keep
-  the decision-6 fallback); ThumbCard keys only its poster-artwork case
-  (backdrop thumbs keep the fallback — a backdrop morphing into the
-  portrait poster would be a wrong morph; `WideMediaCard` is keyless
-  for the same reason); all six mini-player↔audio-player element sites
-  plus both container bounds now ride `sharedElementBoundsSpec()`
-  (composable fold, snapping under suppression); player gesture
-  feedback scales ride the fast effects tween, never the bouncy spatial
-  spring (decision 12 tempered zone); SyncPlay group switches
-  fade through (was slide); the tier-2 player sheet enters on the new
-  `modalSheetSpec()` token with a fade leg tracking its travel, exits
-  on the fast effects tween (decision 8).
-- **Ratchet extended (decision 20)**: `MotionTokenRatchetTest` now also
-  balanced-scans every `AnimatedVisibility` (both legs),
-  `AnimatedContent` (transitionSpec), `animate*AsState` (incl. generic
-  `animateFloatAsState<Float>(` and `animateValueAsState`) /
-  `Transition.animate*` / `animateContentSize` (animationSpec),
-  `animateItem` (placementSpec), and enter/exit primitive (top-level
-  animationSpec or positional spec — named-arg-only calls such as a
-  bare `slideInVertically(initialOffsetY = ...)` are violations), and
-  line-bans Coil `crossfade(true)`, literal press/focus scale targets,
-  and per-index stagger delays. Spec checks read top-level argument
-  parts (never substring search), char literals are stripped before
-  balanced extraction, and scan floors are per-root. Pure pins added
-  for `imageCrossfadeMillis` and the `stepFraction` stagger input.
-- Verification: designsystem, core:ui (jvmTest incl. extended ratchet +
-  `testAndroidHostTest`), core:data, home, music, onboarding, details
-  (+`compileAndroidMain`), library, search, livetv, photos, downloads,
-  arrqueue, calendar, requests, settings, admin (+`compileAndroidMain`),
-  insights, auth, syncplay, editor, shortcuts, player-audio,
-  player-book, player-live, player-video `jvmTest`, app phone + TV unit
-  tests, and desktop tests all pass. The stage-4 device-QA pass ran
-  2026-12-14 on a POCO F1: it caught
-  the card → detail morph not running (entry-scope wiring + destination
-  gating); the fix (nav-scope decorator, ungated detail posters, tap
-  artwork handoff) landed the same evening and re-verified on device —
-  cold/warm/back/landscape flights all captured at intermediate bounds.
-  Predictive scrub still unverified (3-button nav device).
-
-## Home artwork follow-up (2026-12-17)
-
-A Home section and item together identify the tapped card. A matching
-poster shares its image with the detail poster. Wide cards now share bounds
-with the backdrop, and compact book covers share bounds with the full-bleed
-cover. When the artwork differs, as with a series poster and an episode
-still, the two images dissolve within those moving bounds. This supersedes
-the earlier wide-card and episode fallback for these rows. Without a stable
-source the normal screen transition still applies.
-
-Navigation artwork follows the shared-axis travel token on both legs, so
-its overlay settles with the screen. Only the artwork changes bounds.
-Controls, labels and scrims stay in their respective screens. A restored
-Home skips its initial feed reveal so the target row stays in place.
+- **Levels and tokens (decisions 2–3, 18)**: `MotionLevel` { RESTRAINED,
+  EXPRESSIVE, INSTANT } replaced `MotionKind` on the appearance row;
+  customization gains EXPRESSIVE beside STANDARD/INSTANT (INSTANT rows
+  stay locked instant). `RestrainedMotionScheme` preserves the former
+  default character; `ExpressiveLevelMotionScheme` carries bounce
+  springs + token-duration emphasized effects; the three level schemes
+  share one `DelegatingMotionScheme`. Named role tokens live in
+  designsystem `Motion.kt` (`sharedAxisSpec`, `modalSpringSpec`,
+  `sharedElementBoundsSpec`, `contentSizeSpringSpec`, `modalSheetSpec`,
+  loop specs in `LoopMotionTokens`, `FADE_THROUGH_SCALE` in
+  `NavTransitionTokens`); `AnimationTokens` is designsystem-homed.
+  `functionalTweenSpec` is the sole non-collapsing constructor, for
+  decision-12 functional progress.
+- **Navigation (decisions 4–5, 15–16)**: canonical kinds behind the pure
+  policy fold; INSTANT snaps unconditionally in the mapper; predictive
+  pop between tabs is plain FADE (non-hierarchical hosts never scrub);
+  predictive pop returns the shared-axis pop transform and Nav3 scrubs
+  it by gesture progress (the progress Int is unused, matching
+  Nav3 1.2.2). All three NavDisplay hosts — phone/TV shell, desktop
+  scaffold, signed-out auth host — funnel through the one
+  `resolveNavTransition` in core:ui commonMain (`Scene` is in
+  `androidx.navigation3.scene`; the metadata-empty package in
+  `SharedTransition.kt` is `androidx.navigation3.ui`, whose rationale
+  stands). TV tempers to fast tokens with no predictive pop; desktop
+  commits back (no predictive pop). The phone shell runs ONE NavDisplay
+  (full-screen routes inside `PhoneContent` with chrome folded off), so
+  the decision-4 plain-fade kind actually runs there; desktop hosts
+  `SharedTransitionLayout` likewise. A `NavEntryDecorator` provides the
+  nav `AnimatedVisibilityScope` for every entry (phone + desktop) —
+  shared-element morphs spanning hosts are impossible without it.
+- **Hosts and census guard (decisions 17, 20)**: the signed-out host
+  wires all three specs through the shared resolver (it previously ran
+  Nav3 library defaults). `SignedOutAuthHostNavTransitionGuardTest`
+  discovers the host census dynamically and asserts each spec funnels
+  through the resolver (balanced per-spec extraction); new hosts join
+  automatically.
+- **Suppression (decisions 13–14, 17)**: one fold everywhere —
+  `motionSchemeFor` at theme level, `isMotionSuppressed()` at call
+  sites, `isInteractionScaleSuppressed()` (fold OR TV) for press/hover
+  scales. Loop constructors take the scheme and collapse under
+  `ReducedMotionScheme`; PauseIdle composes no transition under
+  suppression. Functional progress and finger-tracked manipulation
+  never suppress (decisions 12, 17).
+- **Components (decisions 7, 15)**: tier-1 components keep Google motion
+  dial-driven; tier-2 press/focus scales fold through
+  `pressScaleValueForLogic` / `pressScaleTarget` with named
+  `AnimationTokens` per surface class — no press scale on TV.
+  `TvFocusState`'s scale arm is deliberately dead (`scale = 1f`;
+  border/glow/breathing carry TV focus, inside decision 15's menu).
+- **Entrances and seams (decisions 9–10)**: the one-scalar
+  `detailEntrance` + `rememberDetailEntrance` (gated on data arrival)
+  and pure `detailStaggerProgress` (capped offset, first batch only)
+  cover first-mount reveals; paged ladders gate on settled refresh +
+  first real item (`pagedEntranceReady`); where a chassis owns no
+  per-item grain (preference inline path, bespoke bodies) the reveal is
+  screen-level per `Motion.kt`'s `detailEntrance` KDoc.
+  Loading→content swaps ride `FadeThroughAnimatedContent`
+  (`UiStateAnimatedContent` delegates to it), branching on the
+  AnimatedContent snapshot parameter — never live state re-derived
+  inside the lambda — with sealed-state sites keyed by branch class.
+  Exceptions: the RestoreWizard step seam stays a bare `when` (steps
+  are `LazyListScope` emitters; collapsing them would lose lazy
+  virtualization), and the phone lock/launch root gates swap instantly
+  (fail-closed lock; no double-shell composition). The Downloads
+  null-rows arm renders blank as pinned, never the empty state.
+- **Morphs (decision 6)**: artwork morphs via `poster_<id>` shared
+  elements + tap-time `SharedArtworkHandoff` (URL + decode size as the
+  placeholder key) with ungated destination layers from the first
+  frame: card→detail (incl. Home wide-card backdrop bounds, compact
+  book-cover bounds, and dissolve-within-bounds when artwork differs —
+  the 2026-12-17 follow-up superseding the wide/book-episode
+  fallbacks there), search suggestions, LiveTV channel logo,
+  grouped-library/offline rows, person-detail non-episode posters,
+  Music album/artist/recent cards, photo album→viewer (key follows the
+  current photo across sibling swipes), and mini-player ↔ audio-player
+  bounds on `sharedElementBoundsSpec()`. Navigation artwork follows
+  the shared-axis travel token on both legs; controls/labels/scrims
+  stay in their screens. A restored Home skips its initial feed
+  reveal. Fallback (no morph, never a wrong morph) where identity is
+  unstable: backdrop thumbs / `WideMediaCard` (a backdrop morphing
+  into a portrait poster would be wrong), 16:9 episode stills, and any
+  source without a settled key/artwork. Music/photo destinations
+  follow the detail shape (handoff placeholder, ungated hero
+  crossfading to resolved artwork).
+- **Players and loops (decisions 12–14)**: chrome on effects tokens;
+  seek press/settle morph rides the fast-effects token
+  (gesture-feedback precedent) while scrub position stays 1:1 direct
+  tracking; gesture feedback scales ride the fast-effects tween, never
+  the bouncy spring. The tier-2 player sheet enters on
+  `modalSheetSpec()` with a tracking fade leg and exits on the
+  fast-effects tween. All loops are `LoopMotionTokens` (decorative
+  freeze / informational degrade / functional indicate under
+  suppression); the audio waveform freezes at its last phase and
+  marquee short-circuits under the fold. SyncPlay group switches fade
+  through.
+- **Exceptions to decision letters (current standing)**: decision 9 —
+  admin log tail-follow lists carry no `animateItem` placement (poll
+  appends pop in; placement fought tail-follow on thousand-line logs);
+  the one-scalar draw-phase highlight keeps an `AlphaEasing`-shaped
+  decay and sleeps to expiry under suppression. Decision 12 — see seek
+  morph above. Decision 10 — RestoreWizard + phone root gates above.
+- **Assessed, left standing**: per-role `when (level)` tables in
+  `Motion.kt`; the resolver parameter tuple; library
+  `entranceProgress` parameter threading (screen-owned scalar to the
+  five view-mode contents, defaulted `{ 1f }` — a CompositionLocal
+  would hide the same coupling).
+- **Ratchet (decision 20)**: `MotionTokenRatchetTest` balanced-scans
+  AnimatedVisibility (both legs), AnimatedContent (transitionSpec),
+  animate*AsState (incl. generic constructors), Transition.animate*,
+  animateContentSize, animateItem (placementSpec), and enter/exit
+  primitives for top-level specs; line-bans Coil `crossfade(true)`,
+  literal press/focus scales, and per-index stagger delays. Allowlist
+  is empty and only shrinks; growing it requires amending this ADR.
+  Pure pins cover level folds, token resolution, policy kinds, stagger,
+  and the paged entrance gate. Verification lanes are enumerated in
+  `AGENTS.md`, not pinned here.
+- **Device QA (decision 19)**: POCO F1 passes — 2026-12-14 card→detail
+  morph fix re-verified at intermediate bounds (cold/warm/back/
+  landscape); 2026-12-16 photo album→viewer leg re-verified;
+  2026-12-20 closure-build re-smoke (settings leaves rendered
+  complete, pid stable, logcat clean;
+  `docs/e2e/device-motion-pass.md`). Music leg (2026-12-19) is
+  compile/unit-verified only. Still unverified: predictive scrub feel
+  (3-button-nav device), TV pass, signed-out transitions on device,
+  player surfaces, and on-device reach of the activity feed and admin
+  logs.
+- **Risks carried knowingly**: canonical navigation replacement
+  (decision 4) is a visible behaviour change on every journey;
+  container morphs (decision 6) are the highest-fragility surface
+  (lazy recycling, image identity), guarded by the fallback rule.
