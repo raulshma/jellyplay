@@ -4,7 +4,10 @@ Status: Accepted (design record — grill-with-docs session closed on explicit
 user acceptance, Q21 = A; stages 1–4 implemented in-tree on the same
 acceptance ("Implement complete")). "Context" is the verified
 pre-implementation baseline at `dev/v0.12.0` (9efbf2559); the landed
-state is recorded under "Implementation record" below.
+state is recorded under "Implementation record" below. Amended
+2026-12-20 for the video player (grill Q1–Q9 = A, explicitly accepted):
+see "Amendment — Video player" below; implementation staged, not yet
+landed.
 
 ## Context (baseline at acceptance, not decisions)
 
@@ -381,9 +384,97 @@ below. Decision numbers cite "Settled decisions" above.
   `docs/e2e/device-motion-pass.md`). Music leg (2026-12-19) is
   compile/unit-verified only. Still unverified: predictive scrub feel
   (3-button-nav device), TV pass, signed-out transitions on device,
-  player surfaces, and on-device reach of the activity feed and admin
-  logs.
+  player surfaces on TV/desktop (phone leg verified 2026-12-20 — see
+  the video-player amendment's implementation status), and on-device
+  reach of the activity feed and admin logs.
 - **Risks carried knowingly**: canonical navigation replacement
   (decision 4) is a visible behaviour change on every journey;
   container morphs (decision 6) are the highest-fragility surface
   (lazy recycling, image identity), guarded by the fallback rule.
+
+## Amendment — Video player (2026-12-20, grill Q1–Q9 accepted)
+
+Scope: **player-video only**. Decisions 12–14 stand unchanged for the
+audio, live, and book players. Verified baseline at acceptance:
+zero `tween(`/`spring(` spec literals in player-video (ratchet-enforced),
+chrome/sheets/loops already on tokens, exactly three infinite loops
+(cast pulse, pause-idle, seek ripple, all `LoopMotionTokens`), and the
+player/TV device-QA items still open above. JellyPlay's EXPRESSIVE
+level stays custom (LowBouncy spatial springs + emphasized tween
+effects) — Google's all-spring `MotionScheme.expressive()` (spatial
+damping 0.8/0.6/0.8 · stiffness 380/800/200; effects springs damping
+1.0 · stiffness 1600/3800/800) was considered and rejected app-wide
+(P3).
+
+- **P1 (Q1 = A) — amendment vehicle**: this section is the single
+  motion authority's player extension; no standalone ADR, no
+  close-out-only pass. Implementation lands in separately approved
+  stages (P9); acceptance of this amendment approves no stage.
+- **P2 (Q2 = A) — hybrid expressiveness**: supersedes decision 12's
+  blanket tempering *for the video player* while keeping its
+  functional core. Under EXPRESSIVE, chrome entrances/exits, sheet
+  settles, the play/pause morph, and overlay entrances carry visible
+  spring character; transport press, seek-bar press/settle, and
+  gesture feedback stay on fast effects and never bounce; scrub
+  tracking stays 1:1 while touching. RESTRAINED/INSTANT rows are
+  unaffected (dial-gated).
+- **P3 (Q3 = A) — custom level retained**: the player consumes
+  `ExpressiveLevelMotionScheme` through named player role tokens in
+  designsystem `Motion.kt` resolved from the level (the
+  `modalSheetSpec(level)` shape). No scheme swap, no player-subtree
+  scheme override (second scheme authority).
+- **P4 (Q4 = A) — fade entry/exit stands**: navigation into/out of the
+  player stays plain fade; no artwork→video container morph (the
+  surface is not presenting frames at tap time — decision 6's
+  wrong-morph fallback); PiP stays platform-owned (decision 14);
+  video mini-player reclaim stays a session handoff, no visual morph.
+- **P5 (Q5 = A) — full per-surface contract codified**: chrome fade ±
+  slide with expressive spatial settle and fast-effects auto-hide
+  exit; transport/seek fast-effects (no bounce); gestures unchanged
+  (fast-effects tweens, draw-phase glow, 1:1); sheets
+  `modalSheetSpec()` in / fast-effects out, bespoke sheets aligned to
+  the same tokens; overlays fade ± scale with expressive settle,
+  exits faster than entrances, countdowns/functional progress never
+  suppressed; TV (decision 15) and desktop (decision 16) shapes stand.
+- **P6 (Q6 = A) — loop classes stand**: cast pulse informational,
+  pause-idle + seek ripple decorative, buffering functional
+  (decision 13 classes for the player's three loops). Expressive
+  enrichment stays within existing loop tokens; no new loops; nothing
+  un-freezes under suppression.
+- **P7 (Q7 = A) — one fold stands**: decision 17 precedence restated
+  for the player; expressive settles collapse through token
+  resolution, no call-site guards, no player motion preference, no
+  exemption from the performance/reduce-motion leg.
+- **P8 (Q8 = A) — three-layer verification**: ratchet over the new
+  tokens (designsystem home), pure pins for every new level→token
+  fold, and a device pass per `docs/e2e/device-qa-protocol.md`
+  (phone EXPRESSIVE on/off, scrub/gesture feel, sheets/overlays; TV
+  pass; desktop smoke) with qualitative jank in `docs/e2e/` — closing
+  the open player/TV items above. Highest-risk check: scrub/gesture
+  feel and chrome settle on low-end/TV hardware. Decision 19 stands
+  (no numeric fps budget).
+- **P9 (Q9 = A) — staging/rollout**: (1) player role tokens + pure
+  pins (no visible change); (2) player consumption + player lanes
+  green, implementation record above updated; (3) device QA + report.
+  Each stage separately approved; rollback is a token revert per
+  stage; the variant dial is the gate (no feature flag). Concrete
+  per-role values are stage-1 implementation detail under P2/P3,
+  pinned by tests where they are pure folds.
+
+*Implementation status (2026-12-20)*: stages 1–2 implemented in-tree —
+`playerSettleSpec`/`playerPressSpec` role tokens in designsystem
+`Motion.kt` pinned by `PlayerMotionTokensTest`; core:ui chrome/play
+entrances and the still-watching enter scale ride the settle token;
+`playerButtonPressSpec` rides the press token (fast-effects, never
+bouncy). Verified green: designsystem + core:ui (ratchet) `jvmTest`,
+player-video `jvmTest` + `testAndroidHostTest` (plus player-live
+`jvmTest` and `:apps:desktop:test` green as continuation lanes).
+Stage 3 phone leg executed 2026-12-20 on a POCO F1 (Standard +
+Expressive chrome reveal recordings, scrub, volume gesture, overflow
+menu, subtitles sheet — all settle clean; see
+`docs/e2e/device-motion-player-pass.md`). TV pass and desktop visual
+smoke remain pending, so the TV and desktop items in the
+Implementation record above stay open for those legs. Audited and left unchanged as already compliant: next-episode
+/ segment-skip / buffering-pill spatial legs, gesture feedback, the
+sheets chassis (incl. SyncPlay + playback-info mounts), and the
+lock/loading/error instant functional mounts.
