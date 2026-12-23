@@ -116,7 +116,8 @@ and standalone (non-series) Jellyfin books are only marked read when you
 ask (for example **Mark as finished** on the detail screen). **Comics**
 (CBZ, CBR, CB7, CBT, and raw image folders) also have **Auto-mark as read**
 switched on by default: reaching the last page, passing the threshold
-(95% progress by default), or tapping **Continue** on the chapter
+(95% progress by default, adjustable with the **Auto-mark read threshold**
+slider in the comic settings sheet), or tapping **Continue** on the chapter
 transition card marks the book read — on the server for Jellyfin series
 books, or on this device only for Local Library chapters. Turn **Auto-mark
 as read** off in the comic settings sheet if you prefer manual marking;
@@ -237,7 +238,7 @@ and tuned for paged manga as well as long vertical webtoon strips.
   - **Right to left** — paged RTL (manga).
   - **Webtoon** — seamless vertical strip with zero spacing between pages
     (`Webtoon` mode always uses 0 px gap).
-  - **Webtoon with gaps** — vertical strip with adjustable **Page spacing**
+  - **Webtoon with page gaps** — vertical strip with adjustable **Page spacing**
     (default 8 dp) from the **Webtoon** section.
 - **Automatic mode detection** — when no override applies, embedded
   `ComicInfo.xml` metadata is read first (`<Web>Yes</Web>` → Webtoon;

@@ -548,7 +548,7 @@ Decision numbers cite "Settled decisions (D1–D16)" above.
       `ReadingStatsViewModel` and `LocalLibraryViewModel` combine a local-midnight
       `dayTick` so badges/streaks roll over at midnight.
 
-### Approved implementation adjustments & deferred Low items
+### Approved implementation adjustments & resolved Low items
 
 - **EPUB custom font serving (adjustment to spec wording):** `reader.js`
   `injectCustomFontStyle` injects `@font-face { src: url(...) }` from
@@ -573,18 +573,22 @@ Decision numbers cite "Settled decisions (D1–D16)" above.
 - **`BookReaderViewModel` ceiling:** `BookReaderViewModelOwnershipTest` stays at
   `≤ 45` (verified at exactly 45); new comic/session orchestration lives in
   `ComicReaderController` owned by composition (`remember` + `DisposableEffect`).
-- **Deferred Low polish (explicitly out of the High/Medium fix scope):**
+- **Deferred Low items — resolved in `df4035b7f`:**
   - **L1 UI copy/layout polish:** folder-path line on `LocalSeriesDetailScreen`,
-    formatted `Continue Ch. X` label, clearer `Webtoon with gaps` chip label,
-    and overflow-menu placement in Local Library chrome.
-  - **L2 SVG root lightbox:** `reader.js` `findTappableImage` matches `<img>` and
-    `<image>` elements (so SVG `<image>` children work and `<a href>` images
-    navigate normally), but a bare `<svg>` root element is not matched yet.
-  - **L3 Auto-mark threshold slider:** `autoMarkReadThresholdPct` is persisted
-    and coerced to `50..100` (`ReaderStore.DEFAULT_AUTO_MARK_READ_THRESHOLD_PCT
-    = 95`) and drives auto-mark, but has no UI slider yet.
-  - **L4 Incremental `chapter0Ci` fallback:** `LocalLibraryScanner` resolves
-    chapter-0 ComicInfo via `ordered.firstNotNullOfOrNull { it.comicInfo }`; on
-    an incremental scan where chapter 0 is unchanged (no fresh ComicInfo read)
-    and carries no parsed ComicInfo object, series title can fall back to
-    `existingS?.title` instead of a later chapter's `ComicInfo`.
+    formatted `Continue Ch. X` label, clearer `Webtoon with page gaps` chip
+    label, and overflow-menu placement in Local Library chrome (the filter
+    menus anchor to the full-width bar, not to chips inside the scrolling
+    `LazyRow`).
+  - **L2 SVG root lightbox:** `reader.js` `findTappableImage` also matches bare
+    `<svg>` roots (`<img>`/`<image>` behavior unchanged); `imageSourceOf`
+    serializes a namespaced clone to a capped `data:image/svg+xml` URL for the
+    lightbox, with alt text falling back to the `<title>` child.
+  - **L3 Auto-mark threshold slider:** `autoMarkReadThresholdPct` (persisted,
+    coerced `50..100`, `ReaderStore.DEFAULT_AUTO_MARK_READ_THRESHOLD_PCT = 95`)
+    now has a slider in the comic settings sheet, shown while auto-mark is on
+    (global-only axis via `ComicReaderController.setAutoMarkReadThresholdPct`).
+  - **L4 Incremental `chapter0Ci` fallback:** `LocalLibraryScanner` picks the
+    first chapter `ComicInfo` carrying non-blank Series/Title metadata, so a
+    blank parsed object — or an incremental chapter 0 with no fresh read — no
+    longer shadows later chapters' metadata with `existingS?.title`; the Web
+    flag resolves from the first chapter CI that declares one.
