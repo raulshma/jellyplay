@@ -75,4 +75,24 @@ class EpubFootnoteScriptTest {
         assertTrue("navigateToTarget()" in handle, "unresolvable cross-chapter notes must fall back to navigation")
         assertTrue(".catch(function () {" in handle, "cross-chapter load failures must be caught and navigated")
     }
+
+    @Test
+    fun `bare svg roots are tappable lightbox images serialized to a data url`() {
+        val findBlock = readerJs.substring(
+            readerJs.indexOf("    function findTappableImage(target) {"),
+            readerJs.indexOf("    function postImageTapDataUrl"),
+        )
+        assertTrue("tag === 'svg'" in findBlock, "findTappableImage must match bare <svg> roots, not only <img>/<image>")
+
+        val sourceBlock = readerJs.substring(
+            readerJs.indexOf("    function imageSourceOf(node, tag) {"),
+            readerJs.indexOf("    function handleImageTap(ev) {"),
+        )
+        assertTrue("tag === 'svg'" in sourceBlock, "imageSourceOf must special-case svg roots (they have no src)")
+        assertTrue("XMLSerializer" in sourceBlock, "svg roots must serialize via XMLSerializer")
+        assertTrue("data:image/svg+xml" in sourceBlock, "serialized svg must become an svg data url for the lightbox")
+
+        val handle = readerJs.substring(readerJs.indexOf("    function handleImageTap(ev) {"))
+        assertTrue("querySelector('title')" in handle, "svg lightbox alt must fall back to the <title> child text")
+    }
 }

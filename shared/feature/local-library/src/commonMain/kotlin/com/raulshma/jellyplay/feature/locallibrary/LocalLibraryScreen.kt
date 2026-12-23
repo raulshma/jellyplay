@@ -439,26 +439,30 @@ private fun LocalLibraryFilterBar(
     onSourceFilterChange: (String?) -> Unit,
     onSortChange: (LocalLibrarySort) -> Unit,
 ) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(
-            items = LocalReadingStatusFilter.entries,
-            key = { it.name },
-            contentType = { "status_filter" },
-        ) { filter ->
-            GlassFilterChip(
-                label = readingStatusLabel(filter),
-                selected = query.statusFilter == filter,
-                onClick = { onStatusFilterChange(filter) },
-            )
-        }
+    // The overflow menus anchor to this full-width bar rather than to chips
+    // inside the horizontally scrolling LazyRow: a chip's window position
+    // follows the row's scroll state, which would make menu placement vary
+    // with where the row happens to be scrolled to.
+    Box(modifier = Modifier.fillMaxWidth()) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(
+                items = LocalReadingStatusFilter.entries,
+                key = { it.name },
+                contentType = { "status_filter" },
+            ) { filter ->
+                GlassFilterChip(
+                    label = readingStatusLabel(filter),
+                    selected = query.statusFilter == filter,
+                    onClick = { onStatusFilterChange(filter) },
+                )
+            }
 
-        if (sources.isNotEmpty()) {
-            item(key = "source_filter", contentType = "source_filter") {
-                Box {
+            if (sources.isNotEmpty()) {
+                item(key = "source_filter", contentType = "source_filter") {
                     GlassFilterChip(
                         label = query.sourceFilter?.let { source ->
                             stringResource(Res.string.local_library_source_prefix, source)
@@ -466,33 +470,10 @@ private fun LocalLibraryFilterBar(
                         selected = query.sourceFilter != null,
                         onClick = { onOpenMenuChange(LocalLibraryFilterMenu.Source) },
                     )
-                    DropdownMenu(
-                        expanded = openMenu == LocalLibraryFilterMenu.Source,
-                        onDismissRequest = { onOpenMenuChange(null) },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.local_library_filter_source_all)) },
-                            onClick = {
-                                onOpenMenuChange(null)
-                                onSourceFilterChange(null)
-                            },
-                        )
-                        sources.forEach { source ->
-                            DropdownMenuItem(
-                                text = { Text(source) },
-                                onClick = {
-                                    onOpenMenuChange(null)
-                                    onSourceFilterChange(source)
-                                },
-                            )
-                        }
-                    }
                 }
             }
-        }
 
-        item(key = "sort_filter", contentType = "sort_filter") {
-            Box {
+            item(key = "sort_filter", contentType = "sort_filter") {
                 GlassFilterChip(
                     label = stringResource(
                         Res.string.local_library_sort_prefix,
@@ -501,25 +482,49 @@ private fun LocalLibraryFilterBar(
                     selected = query.sort != LocalLibrarySort.TITLE,
                     onClick = { onOpenMenuChange(LocalLibraryFilterMenu.Sort) },
                 )
-                DropdownMenu(
-                    expanded = openMenu == LocalLibraryFilterMenu.Sort,
-                    onDismissRequest = { onOpenMenuChange(null) },
-                ) {
-                    LocalLibrarySort.entries.forEach { sort ->
-                        DropdownMenuItem(
-                            text = { Text(librarySortLabel(sort)) },
-                            onClick = {
-                                onOpenMenuChange(null)
-                                onSortChange(sort)
-                            },
-                        )
-                    }
+            }
+        }
+
+        if (sources.isNotEmpty()) {
+            DropdownMenu(
+                expanded = openMenu == LocalLibraryFilterMenu.Source,
+                onDismissRequest = { onOpenMenuChange(null) },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.local_library_filter_source_all)) },
+                    onClick = {
+                        onOpenMenuChange(null)
+                        onSourceFilterChange(null)
+                    },
+                )
+                sources.forEach { source ->
+                    DropdownMenuItem(
+                        text = { Text(source) },
+                        onClick = {
+                            onOpenMenuChange(null)
+                            onSourceFilterChange(source)
+                        },
+                    )
                 }
+            }
+        }
+
+        DropdownMenu(
+            expanded = openMenu == LocalLibraryFilterMenu.Sort,
+            onDismissRequest = { onOpenMenuChange(null) },
+        ) {
+            LocalLibrarySort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(librarySortLabel(sort)) },
+                    onClick = {
+                        onOpenMenuChange(null)
+                        onSortChange(sort)
+                    },
+                )
             }
         }
     }
 }
-
 @Composable
 private fun LocalSeriesPosterCard(
     series: LocalSeries,

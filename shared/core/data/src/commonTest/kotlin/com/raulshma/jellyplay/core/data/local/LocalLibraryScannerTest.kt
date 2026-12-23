@@ -320,6 +320,55 @@ class LocalLibraryScannerTest {
     }
 
     @Test
+    fun `blank chapter 0 ComicInfo does not shadow later chapter series metadata`() = runTest {
+        val rootUri = "tree:blank-ch0-ci"
+        val root = addRoot(rootUri, "comics", RootLayoutMode.MIHON_LOCAL)
+        val folder = dir(rootUri, "Folder Name")
+        val ch1 = file(folder, "ch1.cbz")
+        val ch2 = file(folder, "ch2.cbz")
+        // Chapter 0 carries a valid but metadata-empty ComicInfo.xml: it parses
+        // to a non-null ComicInfo with no Series/Title, which must not stop the
+        // scan from reaching chapter 1's real series metadata.
+        metaByUri[ch1] = cbzBytes(comicInfoXml = "<ComicInfo><Number>1</Number></ComicInfo>")
+        metaByUri[ch2] = cbzBytes(
+            comicInfoXml = "<ComicInfo><Series>Later Real Series</Series><Title>Episode Two</Title></ComicInfo>",
+        )
+
+        scanner().scanRoot(root.id)
+
+        val s = seriesRows.values.single { !it.missing }
+        assertEquals("Later Real Series", s.title)
+    }
+
+    @Test
+    fun `incremental chapter 0 without ComicInfo falls through to later chapter metadata`() = runTest {
+        val rootUri = "tree:incremental-later-ci"
+        val root = addRoot(rootUri, "comics", RootLayoutMode.MIHON_LOCAL)
+        val folder = dir(rootUri, "Folder Name")
+        val ch1 = file(folder, "ch1.cbz", size = 1_000L, mtime = 100L)
+        val ch2 = file(folder, "ch2.cbz", size = 1_000L, mtime = 100L)
+        metaByUri[ch1] = cbzBytes()
+        metaByUri[ch2] = cbzBytes()
+
+        val s = scanner()
+        s.scanRoot(root.id)
+        assertEquals("Folder Name", seriesRows.values.single { !it.missing }.title)
+
+        // Chapter 0 stays unchanged (incremental: no fresh ComicInfo read);
+        // chapter 1 is replaced by a version carrying ComicInfo metadata.
+        val touched = treeEntryMap[ch2]!!.copy(lastModifiedMs = 200L)
+        treeEntryMap[ch2] = touched
+        treeEntries[folder] = treeEntries[folder]!!.map { if (it.name == "ch2.cbz") touched else it }
+        metaByUri[ch2] = cbzBytes(
+            comicInfoXml = "<ComicInfo><Series>Discovered Later</Series><Title>Episode Two</Title></ComicInfo>",
+        )
+
+        s.scanRoot(root.id)
+
+        assertEquals("Discovered Later", seriesRows.values.single { !it.missing }.title)
+    }
+
+    @Test
     fun `generic walk handles root as series nested volumes and raw image dirs without fromFileName on dirs`() = runTest {
         val rootUri = "tree:comics-generic"
         val root = addRoot(rootUri, "Comics", RootLayoutMode.AUTO)

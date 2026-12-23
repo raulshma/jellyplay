@@ -139,6 +139,15 @@ class ComicReaderControllerTest {
         harness.advance()
         assertFalse(harness.controller.profile.value.autoMarkRead)
 
+        // Threshold is a global-only axis: the controller delegates to
+        // preferences (which clamps into 50..100) and the profile fold reads it back.
+        harness.controller.setAutoMarkReadThresholdPct(80)
+        assertEquals(80, harness.preferences.snapshot.value.global.autoMarkReadThresholdPct)
+        harness.advance()
+        assertEquals(80, harness.controller.profile.value.autoMarkReadThresholdPct)
+        harness.controller.setAutoMarkReadThresholdPct(10)
+        assertEquals(ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT, harness.preferences.snapshot.value.global.autoMarkReadThresholdPct)
+
         harness.close()
         harness.advance()
     }

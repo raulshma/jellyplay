@@ -360,4 +360,12 @@ class LocalLibraryFilterPolicyTest {
         assertEquals("12", LocalLibraryFilterPolicy.formatDecimalCompact(12.0))
         assertEquals("0", LocalLibraryFilterPolicy.formatDecimalCompact(0.0))
     }
+
+    @Test
+    fun continueChapterLabel_formatsNumberOrNullWhenUnknown() {
+        assertEquals("12", LocalLibraryFilterPolicy.continueChapterLabel(chapter("c12", chapterNumber = 12.0)))
+        assertEquals("1.5", LocalLibraryFilterPolicy.continueChapterLabel(chapter("c15", chapterNumber = 1.5)))
+        assertEquals(null, LocalLibraryFilterPolicy.continueChapterLabel(chapter("cn", chapterNumber = null)))
+        assertEquals(null, LocalLibraryFilterPolicy.continueChapterLabel(null))
+    }
 }

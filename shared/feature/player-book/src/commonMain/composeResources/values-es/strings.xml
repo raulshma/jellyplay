@@ -152,4 +152,6 @@
     <string name="book_reader_delete_custom_font">Eliminar fuente personalizada</string>
     <string name="book_reader_custom_fonts">Fuentes personalizadas</string>
     <string name="book_reader_custom_font_default">Fuente predeterminada</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>

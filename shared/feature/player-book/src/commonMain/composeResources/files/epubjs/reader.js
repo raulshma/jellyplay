@@ -792,7 +792,7 @@
         while (node && node.nodeType === 1) {
             var tag = String(node.tagName || node.localName || '').toLowerCase();
             if (tag === 'a' && node.getAttribute && node.getAttribute('href') !== null) return null;
-            if (tag === 'img' || tag === 'image') return node;
+            if (tag === 'img' || tag === 'image' || tag === 'svg') return node;
             node = node.parentNode;
         }
         return null;
@@ -806,6 +806,28 @@
     }
 
     function imageSourceOf(node, tag) {
+        if (tag === 'svg') {
+            // A bare <svg> root has no src to fetch or rasterize: serialize a
+            // namespaced clone (with viewBox dimensions when width/height are
+            // absent, else standalone images render at the 300x150 default)
+            // into the same capped data-url channel the lightbox already eats.
+            // External references inside will not load in that context — shapes
+            // and text still render, which is the lightbox's job.
+            try {
+                var stamp = node.cloneNode(true);
+                stamp.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                stamp.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+                var vb = node.viewBox && node.viewBox.baseVal;
+                if (vb && vb.width > 0 && vb.height > 0) {
+                    if (!stamp.getAttribute('width')) stamp.setAttribute('width', String(vb.width));
+                    if (!stamp.getAttribute('height')) stamp.setAttribute('height', String(vb.height));
+                }
+                var serialized = new XMLSerializer().serializeToString(stamp);
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized);
+            } catch (ignored) {
+                return '';
+            }
+        }
         if (tag === 'image') {
             var href = node.getAttribute('href') ||
                 (node.getAttributeNS ? node.getAttributeNS('http://www.w3.org/1999/xlink', 'href') : '') || '';
@@ -820,6 +842,10 @@
         consumeSpecialTap(ev);
         var tag = String(node.tagName || node.localName || '').toLowerCase();
         var alt = String(node.getAttribute('alt') || node.getAttribute('aria-label') || '');
+        if (!alt && tag === 'svg') {
+            var titleEl = node.querySelector ? node.querySelector('title') : null;
+            if (titleEl && titleEl.textContent) alt = String(titleEl.textContent).trim();
+        }
         var src = imageSourceOf(node, tag);
         if (!src) return true;
         if (src.indexOf('data:') === 0) {

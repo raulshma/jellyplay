@@ -692,6 +692,8 @@ internal class ComicReaderController(
 
     // Global-only axes (not carried on SeriesReaderProfile).
 
+    fun setAutoMarkReadThresholdPct(pct: Int) = preferences.setAutoMarkReadThresholdPct(pct)
+
     fun setPanToTurnPage(enabled: Boolean) = preferences.setPanToTurnPage(enabled)
 
     fun setVolumeKeyPaging(enabled: Boolean) = preferences.setVolumeKeyPaging(enabled)

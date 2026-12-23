@@ -152,4 +152,6 @@
     <string name="book_reader_delete_custom_font">移除自定义字体</string>
     <string name="book_reader_custom_fonts">自定义字体</string>
     <string name="book_reader_custom_font_default">默认字体</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>

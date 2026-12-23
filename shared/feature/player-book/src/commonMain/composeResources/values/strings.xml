@@ -97,7 +97,7 @@
     <string name="book_reader_mode_ltr">Left to right</string>
     <string name="book_reader_mode_rtl">Right to left</string>
     <string name="book_reader_mode_webtoon">Webtoon</string>
-    <string name="book_reader_mode_webtoon_gaps">Webtoon with gaps</string>
+    <string name="book_reader_mode_webtoon_gaps">Webtoon with page gaps</string>
     <string name="book_reader_spread_mode">Page spread</string>
     <string name="book_reader_spread_single">Single page</string>
     <string name="book_reader_spread_double">Double page</string>
@@ -141,6 +141,7 @@
     <string name="book_reader_orientation_landscape">Landscape</string>
     <string name="book_reader_keep_screen_on">Keep screen on</string>
     <string name="book_reader_auto_mark_read">Auto-mark as read</string>
+    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
     <string name="book_reader_chapter_transition">Chapter transition card</string>
     <string name="book_reader_preload_next">Preload next chapter</string>
     <string name="book_reader_lightbox_close">Close image viewer</string>

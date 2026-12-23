@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_animated_turns
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_mark_read
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_mark_threshold
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_background_auto
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_background_black
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_background_dark_gray
@@ -343,6 +344,15 @@ internal fun ComicReaderSettingsSheet(
                 checked = profile.autoMarkRead,
                 onChange = { controller.setAutoMarkRead(scope, it) },
             )
+            if (profile.autoMarkRead) {
+                CommitSliderRow(
+                    label = stringResource(Res.string.book_reader_auto_mark_threshold),
+                    value = profile.autoMarkReadThresholdPct,
+                    range = ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT..ReaderStore.MAX_AUTO_MARK_READ_THRESHOLD_PCT,
+                    valueCaption = { "$it%" },
+                    onCommit = { controller.setAutoMarkReadThresholdPct(it) },
+                )
+            }
             SettingsSwitchRow(
                 label = stringResource(Res.string.book_reader_chapter_transition),
                 checked = profile.showChapterTransition,

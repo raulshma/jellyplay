@@ -137,6 +137,14 @@ object LocalLibraryFilterPolicy {
         return readCount.toFloat() / series.chapterCount
     }
 
+    /**
+     * Formatted chapter number for the detail screen's Continue button
+     * ("Continue Ch. 12"), or null when the chapter carries no number (the
+     * button then falls back to the plain Continue label).
+     */
+    fun continueChapterLabel(chapter: LocalChapter?): String? =
+        chapter?.chapterNumber?.let { formatDecimalCompact(it) }
+
     /** Renders `1.0` as `"1"` and `1.5` as `"1.5"` without locale decimal commas. */
     fun formatDecimalCompact(value: Double): String {
         val rounded = value.toLong()

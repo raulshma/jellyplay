@@ -229,7 +229,18 @@ class LocalLibraryScanner(
                     b.volumeNumber, b.chapterNumber, b.unit.entry.name,
                 )
             }
-            val chapter0Ci = ordered.firstNotNullOfOrNull { it.comicInfo }
+            // First chapter ComicInfo that actually carries series metadata. A
+            // valid but empty ComicInfo.xml parses to a non-null blank object;
+            // stopping there would shadow later chapters' real Series/Title and
+            // fall back to the previous series row (or folder hint) instead.
+            // Incremental drafts carry no ComicInfo at all, so they are skipped
+            // the same way. The Web flag resolves separately (first chapter CI
+            // that declares one) so a Web-only chapter 0 is not lost.
+            val chapterCis = ordered.mapNotNull { it.comicInfo }
+            val chapter0Ci = chapterCis.firstOrNull { ci ->
+                !ci.series.isNullOrBlank() || !ci.title.isNullOrBlank()
+            }
+            val firstWebCi = chapterCis.firstOrNull { it.web != null }
             val seriesTitle = firstNonBlank(
                 seriesRootCi?.series,
                 seriesRootCi?.title,
@@ -286,7 +297,7 @@ class LocalLibraryScanner(
                 comicInfoManga = firstNonBlank(seriesRootCi?.manga, chapter0Ci?.manga, existingS?.comicInfoManga),
                 comicInfoWeb = when {
                     seriesRootCi?.web != null -> seriesRootCi.isWebYes
-                    chapter0Ci?.web != null -> chapter0Ci.isWebYes
+                    firstWebCi != null -> firstWebCi.isWebYes
                     else -> existingS?.comicInfoWeb ?: false
                 },
                 coverCacheKey = existingS?.coverCacheKey,

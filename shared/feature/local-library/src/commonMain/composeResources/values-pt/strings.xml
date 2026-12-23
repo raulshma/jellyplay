@@ -103,4 +103,6 @@
     <string name="local_library_reading_stats_chapters">Capítulos: %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="local_library_continue_chapter">Continue Ch. %1$s</string>
 </resources>

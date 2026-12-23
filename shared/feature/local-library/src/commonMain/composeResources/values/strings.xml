@@ -15,6 +15,7 @@
     <string name="local_library_clear_search">Clear search</string>
     <string name="local_library_clear_selection">Clear selection</string>
     <string name="local_library_continue">Continue</string>
+    <string name="local_library_continue_chapter">Continue Ch. %1$s</string>
     <string name="local_library_continue_reading">Continue Reading</string>
     <string name="local_library_default_folder_name">Folder</string>
     <string name="local_library_detected_layout_label">Detected: %1$s</string>

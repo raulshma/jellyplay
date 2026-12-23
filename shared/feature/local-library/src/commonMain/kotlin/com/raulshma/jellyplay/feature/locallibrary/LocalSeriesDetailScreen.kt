@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_chapters_header
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_clear_selection
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_continue
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_continue_chapter
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_format_coming_soon
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_format_folder
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_mark_all_read
@@ -340,6 +341,17 @@ private fun LocalSeriesHeaderContent(
             }
         }
 
+        series.relativePath.takeIf { it.isNotBlank() }?.let { path ->
+            Text(
+                text = path,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
         series.authors?.takeIf { it.isNotBlank() }?.let { authors ->
             Text(
                 text = authors,
@@ -388,6 +400,11 @@ private fun LocalSeriesHeaderContent(
         }
 
         val canOpenNext = nextChapter != null && !nextChapter.missing && nextChapter.format.isReadable
+        val continueChapter = if (series.lastReadAtMs != null) {
+            LocalLibraryFilterPolicy.continueChapterLabel(nextChapter)
+        } else {
+            null
+        }
         Button(
             onClick = onReadClick,
             enabled = canOpenNext,
@@ -400,13 +417,13 @@ private fun LocalSeriesHeaderContent(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(
-                    if (series.lastReadAtMs != null) {
-                        Res.string.local_library_continue
-                    } else {
-                        Res.string.local_library_read
-                    },
-                ),
+                text = if (continueChapter != null) {
+                    stringResource(Res.string.local_library_continue_chapter, continueChapter)
+                } else if (series.lastReadAtMs != null) {
+                    stringResource(Res.string.local_library_continue)
+                } else {
+                    stringResource(Res.string.local_library_read)
+                },
             )
         }
 
