@@ -1,6 +1,6 @@
 # ADR-0027: Local Library (Mihon-Compatible) & Manga/Manhwa Reader
 
-- **Status:** Accepted (design & implementation specification — 5-round `/grill-me` session confirmed 2026-12-23; implementation not yet started)
+- **Status:** Accepted (implemented — 5-round `/grill-me` session confirmed 2026-12-23; all 5 phases landed — see [Implementation record (current state)](#implementation-record-current-state))
 - **Date:** 2026-12-23
 - **Scope:** `:shared:core:model`, `:shared:core:database`, `:shared:core:datastore`, `:shared:core:data`, `:shared:core:ui`, `:shared:feature:local-library` (new), `:shared:feature:player-book`, `:shared:feature:insights`, `:shared:feature:settings`, `:shared:feature:shell`, `:app`
 - **Related ADRs:** [ADR-0003](./0003-local-first-reader-marks.md) (local-first reader marks), [ADR-0006](./0006-test-lane-selection.md) (test-lane selection), [ADR-0013](./0013-distribution-flavor-dimension.md) (store vs fdroid flavors), [ADR-0014](./0014-fdroid-reproducible-binaries.md) (F-Droid reproducibility)
@@ -417,3 +417,174 @@ Per `AGENTS.md`, run at most two heavy Gradle lanes together, include every `:sh
 | Always show Local Library tab or inject onto Jellyfin Home | Clutters navigation for video-only Jellyfin users; hiding the tab until ≥ 1 folder is configured keeps the shell clean while keeping signed-out access discoverable. |
 | Guess sibling chapters by filename on Jellyfin 10.x | Fragile on arbitrary flat book folders; Jellyfin 12+ already exposes Series/`parentId` grouping. |
 | Delete reading history automatically on root removal | Surprising data loss when users temporarily unmount or reorganize folders; two-option prompt defaults to preserving history. |
+
+## Implementation record (current state)
+
+All five phases landed on `dev/v0.12.1` and a full two-axis review (Standards +
+Spec over `origin/dev/v0.12.1...HEAD`) closed with High/Medium fixes applied.
+Decision numbers cite "Settled decisions (D1–D16)" above.
+
+- **Commits & plugin pin:** Phase 1 storage/zero-copy CBZ core `f3bb7486c`;
+  Phase 2 Local Library feature & conditional tab `97f140cdf`; Phase 3 manga &
+  manhwa reader + chapter chaining `4377a4dad`; Phase 4 raw folders, CBT & CB7
+  `b0ff744d0`; Phase 5 Reading Stats, PDF & EPUB upgrades `9a4fb7b5e`;
+  settings-catalog submodule bumps `b0bf0c4f7` and `a0dd57ee5`. The parent
+  gitlink pins `jellyfin-plugin-jellyplay` commit
+  `374b000c16cb562879a1cef60c7fc6121a9d8300` on plugin `origin/main`
+  (cherry-picked onto `f0d28f0`, keeping plugin `0.12.0.0` manifest/csproj
+  version and the byte-identical settings catalog with comic/PDF keys).
+  Two-axis review High/Medium closeout fixes landed in `55b76aedb`
+  (local commit on `dev/v0.12.1`).
+- **Room schema:** `JELLY_PLAY_DATABASE_VERSION = 67` (migration `66 → 67`
+  adds `local_library_roots`, `local_series`, `local_chapters`,
+  `local_page_metrics_cache`, `reading_sessions`; contiguous migration chain
+  pinned by `allMigrations_coversContiguousRange`). The `v66` mention in
+  *Context (verified baseline)* is the pre-implementation baseline.
+- **Verification after review fixes:** touched-module lanes green headless
+  (`55b76aedb`): `:shared:core:database:jvmTest`, `:shared:core:datastore:jvmTest`,
+  `:shared:core:data:jvmTest`, `:shared:feature:local-library:jvmTest`,
+  `:shared:feature:insights:jvmTest`, `:shared:feature:player-book:jvmTest`
+  (558 tests), `:shared:feature:shell:jvmTest`, `compileAndroidMain` +
+  `testAndroidHostTest` for `:shared:core:data`/`:shared:feature:player-book`,
+  `checkSettingsCatalog` (527 entries) and `checkStrings` (31 roots), plus
+  `:app:compilePhoneFdroidDebugKotlin` with zero `junrar` on
+  `phoneFdroidDebugRuntimeClasspath` (the fdroid `aboutlibraries.json` is the
+  store set minus the junrar/Play-services entries). Headless JVM runs used
+  `DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/jp-nonexistent-dbus-socket` with
+  `--no-daemon` so `DesktopSecureKeyValueStorage` cannot block on a locked
+  GNOME keyring D-Bus prompt during `DataKoinModulesTest`.
+- **Review closeout highlights (`55b76aedb`):**
+  - **Install-local `prefs` map fields (D15):** `PlaybackOutboxRepositoryImpl`
+    and `BookmarksSyncRepositoryImpl` already dropped `local:*` via
+    `LocalBookKeys.isLocal`, and `books`/`reader` sync paths filter `local:*`;
+    the remaining leak was inside `prefs` JSON map carriers
+    (`reader_reading_directions`→`directions`, `reader_reading_layouts`→`layouts`,
+    `reader_per_book_appearance`→`appearances`, `reader_last_cfis`→`cfis`).
+    `PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS` now declares those
+    inner fields once; `JellyPlayPreferencesSyncAdapter` strips `local:*` inner
+    keys in `snapshot()`/`markSynced` (emitting `{"field":{}}` when only local
+    entries exist), merges remote `applyRemote` values with local `local:*`
+    entries winning (and drops remote `local:*`), and preserves local-only
+    entries on `deleteRemote`. `SYNC_EXCLUDED_KEYS` and `perDeviceRowNames` are
+    unchanged.
+  - **Global vs scoped writes:** `ComicReaderController.setMode` writes global
+    `comicMode` and `setLayout` writes `layout` + `autoSpread`
+    (`DOUBLE`→`ALWAYS`, otherwise `OFF`) globally, never planting per-book
+    `reader_reading_directions` / `reader_reading_layouts` rows.
+    `ComicReaderSettingsSheet` `Double page` selection reflects
+    `autoSpread == ALWAYS || (autoSpread == OFF && layout == DOUBLE)`.
+  - **Session & extraction cache lifecycle:** `ComicReaderController` opens
+    sessions and runs `readComicInfo` on `ioDispatcher`. Initial open+attach is
+    one atomic `NonCancellable` section that publishes under `sessionLock` or
+    closes the late handle if `close()` already ran; `preloadNextChapter` opens
+    through `openSessionCancellableIo` (closes the captured handle on
+    `CancellationException` from `withContext` exit while keeping tile preload
+    outside `NonCancellable` for prompt cancellation). `close()` is non-blocking
+    and idempotent. `ArchiveExtractionCache.clearAll`/`cacheSizeBytes` hop to
+    `ioDispatcher`; prune uses consistent `pruneLock → stateLock` order with
+    `evictingSlots` claims under `stateLock` and prunes outside `stateLock`.
+  - **Non-seekable SAF fallback cache:** `AndroidSafArchiveOpener`
+    materializes to `<uriPrefix>_<contentKey><ext>` keyed by `sha256(uri)` prefix
+    and `(uri, effectiveSize, modified)`. Warm hits are trusted only when
+    `modified > 0` and byte size matches; unknown `modified` always streams a
+    fresh copy atomically over the target. Post-copy size is verified, stale
+    same-URI revisions are deleted, and global LRU pruning runs last.
+  - **Region tiles & protected viewport:** `ComicTileLoader` decodes via
+    `PageRegionDecoder.decodeRegion` keyed by book/page/width/metrics +
+    `fingerprint` + crop flag + `SplitHalf` (full-page `COMIC_MAX_DECODE_EDGE =
+    4000` remains only on the non-region fallback in `ComicArchiveDocument`).
+    `ByteBudgetedTileCache`/`ComicTileCacheRegistry` `protectedKeys` protect
+    visible viewport tiles from `trim` and critical-trim eviction
+    (`onTrimMemory` trims to 50% on `UI_HIDDEN`/`RUNNING_MODERATE`/`RUNNING_LOW`,
+    evicts non-protected entries on critical/moderate/complete/background).
+  - **Fingerprint-scoped crops & PDF crops:** `LocalPageMetricsRepository.updateCropRect`
+    takes `fingerprint` and `putAll` uses `LocalPageMetricsCacheDao.putAllPreservingCrops`
+    so null-crop inheritance and conflict handling never cross fingerprints.
+    PDF emits `Ready` immediately with empty `pageAspects` and loads page
+    aspects in batches of 32 on `ioDispatcher`-backed `pageSize` probes.
+    Border-crop scan order is pure near-anchor first (`pdfBorderCropScanOrder`),
+    is not restarted by page turns (`currentPage` is not a `LaunchedEffect` key;
+    `onPageChanged` re-anchors the scanner before its same-page early return),
+    yields between batches, and probes with `useCache = false` so probe bitmaps
+    never evict display pages. `sourceFingerprint` is non-blank (`size:mtime` or
+    `uri:` fallback locally; cached file `size:mtime` for Jellyfin PDFs).
+    `pdfContentUriOrNull` restores okio-collapsed `content:/` URIs so Android
+    PDF outlines load via `ContentResolver.openInputStream` on `content://`.
+  - **Cover cache self-heal:** `LocalCoverCache.coverExists` (optimistic default
+    `= true`, `AndroidLocalCoverCache` checks `isFile` with path-traversal
+    rejection on `ioDispatcher`) lets `LocalLibraryScanner.buildCoverTask` skip
+    unchanged-fingerprint cover writes only when the file is actually on disk;
+    `coverFilePath` is pure path math with no `mkdirs`. `clearCaches` also calls
+    `LocalLibraryRepository.clearAllCoverRefs()` (zero-default interface
+    member), and `LocalCoverBox` sets Coil `diskCacheKey` with `coverFingerprint`
+    and callers `remember(series.coverCacheKey)` the resolved path.
+  - **Series siblings & chaining order:** `JellyfinBookSeriesSiblings` paginates
+    with `startIndex`/`SIBLING_LIMIT = 500` (filtering `MediaType.BOOK && !isVirtual`,
+    propagating failures) instead of truncating at one page.
+    `JellyfinChapterSequenceProvider` orders chainable Jellyfin siblings by
+    non-null `indexNumber` ascending (nulls last), then
+    `LocalChapterNameParser.naturalCompare(name)`, then `id`.
+  - **Input, EPUB, stats, fonts:**
+    - `ReaderInput` `readerInput`/`readerKeys` default `isTv` from `LocalTvMode`:
+      TV `Enter`/`DirectionCenter`/`Menu` toggles chrome, non-TV `Enter` pages
+      forward. Stylus `ACTION_SCROLL` axis events use pure
+      `stylusScrollNavDecision` + 300 ms debounce. Webtoon passes `isTv` and
+      throttles activity pings (`WEBTOON_ACTIVITY_THROTTLE_MS = 10_000`).
+    - `EpubCustomFontStore.listFonts`/`importFont`/`deleteFont` are `suspend`
+      on `ioDispatcher` (`listFontsBlocking` checks `exists` explicitly) and
+      `fileFor` is pure path math. `reader.js` footnote handling uses semantic
+      `noteref`/`doc-noteref` or tight anchored fragment ids
+      (`fn|note|footnote|endnote` + optional `-`/`_` + digits) and bails out
+      unconsumed before `consumeSpecialTap` for external/fragment-less links or
+      unpreviewable same-section notes, falling back to `rendition.display`
+      navigation on cross-chapter preview failure (`EpubFootnoteScriptTest`
+      source-pins line ordering alongside `EpubProtocolMirrorTest`).
+    - `ReadingSessionTracker` resets its once-per-chapter `chapterCompleted`
+      latch on `start()` and keeps `IDLE_TIMEOUT_MS = 120_000L`. Stats
+      collectors live in per-chapter `LaunchedEffect`/`coroutineScope` blocks
+      in `BookReaderScreen` (paged baseline + forward-turn delta + comic
+      last-page completion; EPUB baseline skip + `remainingPages == 0 ||
+      percent >= 0.995` completion), never on the ViewModel. Both
+      `ReadingStatsViewModel` and `LocalLibraryViewModel` combine a local-midnight
+      `dayTick` so badges/streaks roll over at midnight.
+
+### Approved implementation adjustments & deferred Low items
+
+- **EPUB custom font serving (adjustment to spec wording):** `reader.js`
+  `injectCustomFontStyle` injects `@font-face { src: url(...) }` from
+  `customFontSourceUrl`, **not** base64 data URLs. On Android,
+  `customFontSourceUrl` is `https://jellyplay.local/__reader_fonts/<file>` served
+  by `interceptEpubFontRequest` in `AndroidEpubReaderHost` with strict
+  single-segment path + canonical-parent confinement under `fontsDir`,
+  `.ttf`→`font/ttf` / `.otf`→`font/otf` MIME types, and
+  `Access-Control-Allow-Origin: *` (`AndroidEpubFontInterceptTest` in
+  `androidHostTest`). Off Android `customFontSourceUrl` is the local file path
+  string. `EpubFontPicker` `isSupported` is `true` on Android (SAF
+  `OpenDocument`, `.ttf`/`.otf` filter, bytes read on `Dispatchers.IO`) and
+  `false` on Desktop — `ReflowableSettingsSheet` disables Import and shows the
+  existing `book_reader_custom_font_desktop_unsupported` text there (no new
+  string keys).
+- **Series reading-mode shortcut:** Series detail `Reading mode` chips
+  (`Default`, `Manga (RTL)`, `Manhwa (Webtoon)`, `Comics (LTR)`) call
+  `LocalSeriesDetailViewModel.setSeriesReadingMode` (on `ioDispatcher`) → pure
+  `seriesProfileWithReadingMode` → `ReaderStore.setSeriesReaderProfile`, i.e.
+  they write the Series Reader Profile `mode` field (D12 `seriesProfile` tier)
+  and clear it on `Default`, never chapter overrides.
+- **`BookReaderViewModel` ceiling:** `BookReaderViewModelOwnershipTest` stays at
+  `≤ 45` (verified at exactly 45); new comic/session orchestration lives in
+  `ComicReaderController` owned by composition (`remember` + `DisposableEffect`).
+- **Deferred Low polish (explicitly out of the High/Medium fix scope):**
+  - **L1 UI copy/layout polish:** folder-path line on `LocalSeriesDetailScreen`,
+    formatted `Continue Ch. X` label, clearer `Webtoon with gaps` chip label,
+    and overflow-menu placement in Local Library chrome.
+  - **L2 SVG root lightbox:** `reader.js` `findTappableImage` matches `<img>` and
+    `<image>` elements (so SVG `<image>` children work and `<a href>` images
+    navigate normally), but a bare `<svg>` root element is not matched yet.
+  - **L3 Auto-mark threshold slider:** `autoMarkReadThresholdPct` is persisted
+    and coerced to `50..100` (`ReaderStore.DEFAULT_AUTO_MARK_READ_THRESHOLD_PCT
+    = 95`) and drives auto-mark, but has no UI slider yet.
+  - **L4 Incremental `chapter0Ci` fallback:** `LocalLibraryScanner` resolves
+    chapter-0 ComicInfo via `ordered.firstNotNullOfOrNull { it.comicInfo }`; on
+    an incremental scan where chapter 0 is unchanged (no fresh ComicInfo read)
+    and carries no parsed ComicInfo object, series title can fall back to
+    `existingS?.title` instead of a later chapter's `ComicInfo`.

@@ -4,17 +4,18 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 
 ## Sections (`Read(offset, limit)` only your domain)
 
-- State sync (client side): lines 19–29
-- Plugin client: lines 31–37
-- Data layer: lines 39–57
-- Home: lines 59–79
-- Details: lines 81–105
-- Downloads: lines 107–121
-- Playback: lines 123–201
-- Admin (logs, plugins): lines 203–209
-- Settings: lines 211–227
-- Cross-feature: lines 229–307
-- Releases & self-update: lines 309–313
+- State sync (client side): lines 20–30
+- Plugin client: lines 32–38
+- Data layer: lines 40–58
+- Home: lines 60–80
+- Details: lines 82–106
+- Downloads: lines 108–122
+- Playback: lines 124–202
+- Admin (logs, plugins): lines 204–210
+- Settings: lines 212–228
+- Cross-feature: lines 230–308
+- Local library & book reader: lines 310–322
+- Releases & self-update: lines 324–330
 
 ## State sync (client side)
 
@@ -305,6 +306,20 @@ Settings information-architecture vocabulary (ADR-0017; implemented).
 **Motion design system** — the system-wide Material 3 expressive motion contract (ADR-0025, Accepted; stages 1–4 landed): three dial levels on the appearance row (RESTRAINED / EXPRESSIVE / INSTANT — EXPRESSIVE variant rows are expressive, MINIMAL is instant by identity, the other eight rows restrained; customization moves the dial, never out of INSTANT), named motion tokens declared once in designsystem (the 6-slot `MotionScheme` stays the coarse roles), canonical M3 navigation with progress-driven predictive pop, container transform only under stable artwork identity (shared-axis/fade-through otherwise), tempered players — the video player is hybrid-expressive under the 2026-12-20 player amendment (chrome/sheets/overlays spring at the EXPRESSIVE level; transport/seek/gestures never bounce; fade entry stands) — and loops as named tokens with static fallbacks. Suppression has ONE fold (INSTANT row → user INSTANT → resolved performance/reduce-motion posture → dial; functional progress and finger-tracking are the declared non-suppressions). **A call-site `tween`/`spring`/duration literal, a second suppression gate, or a hand-guarded infinite loop outside the token home is the defect** — guarded by the motion-token ratchet (empty allowlist, only shrinks), pure pins for the level/policy folds, and `CODING_STANDARDS.md` review rules. → ADR-0025 (incl. video-player amendment P1–P9) + CONTEXT.md "Motion design".
 
 **Chrome floor** — a variant's relationship to the independent appearance preferences (`app_list_density`, `app_flat_cards`, `app_press_effect`, `app_overscroll_style`, `colored_ratings_enabled`, `icon_style`, `app_backdrop_dim`): the variant sets the baseline and every preference composes on top UNCHANGED. A pref that the variant already implies (`app_flat_cards` under Minimal) is redundant, never contradictory. **A variant overriding, suppressing or hiding a preference — or a variant reading a preference's value to decide whether it applies — is the defect**; the contradiction "minimal + roomy + coloured pills + ripple" must stay unrepresentable by construction, not by a guard. The ADR-0024 amendment's ten customization bundles are the sanctioned exception: explicit user prefs restyling the row, each with a Variant-default escape back to it.
+
+## Local library & book reader
+
+**LocalBookKeys & `local:*` namespace** — `LocalBookKeys` (`core:model`: `PREFIX = "local:"`, `forChapter`, `isLocal`, `chapterIdOrNull`) is the ONE classifier of local book keys; `BookSource` (`Jellyfin(itemId)` / `LocalChapter(chapterId)`) maps to the canonical `bookKey` (`itemId` or `local:<chapterId>`) shared by marks, `book_toc_cache`, and reader prefs (ADR-0027 D2, D15). **A raw `startsWith("local:")` classifier outside `LocalBookKeys`, or a `local:*` ID reaching the Jellyfin progress/bookmark outbox (`PlaybackOutboxRepositoryImpl`, `BookmarksSyncRepositoryImpl`) or ANY companion-plugin sync payload — including `prefs` JSON inner-map fields (`reader_reading_directions`/`directions`, `reader_reading_layouts`/`layouts`, `reader_per_book_appearance`/`appearances`, `reader_last_cfis`/`cfis`) — is a defect.** `prefs` inner-map protection lives once in `PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS` + `JellyPlayPreferencesSyncAdapter` (strip on snapshot/markSynced, local-`local:*`-wins merge on applyRemote, preserve local-only on deleteRemote); `SYNC_EXCLUDED_KEYS` and `perDeviceRowNames` stay unchanged.
+
+**Local Library Root & safe removal (D7)** — persisted read-only SAF `OpenDocumentTree` URI + **Root Layout Mode** (`AUTO` / `MIHON_DOWNLOADS` / `MIHON_LOCAL` / `GENERIC`) + Source badge/filter, never cross-source auto-merge. Device-global across Jellyfin sign-out and server switches. Removal has two choices: `detachRoot` (keep history; re-adding restores progress/bookmarks) vs delete-progress (clears local series/chapters/marks/metrics/TOC cache and local book prefs — never Jellyfin marks or `reading_sessions`). **Touching SAF files on disk, wiping local history on root revocation/unmount or server switch, or merging same-title series across different Mihon Sources is a defect.** Cover refs self-heal via `LocalCoverCache.coverExists` + `clearAllCoverRefs` after cache eviction/`clearCaches`.
+
+**Series Reader Profile (D12 fold)** — scoped comic settings resolve in ONE precedence order: chapter override → series profile → legacy per-book (direction) / metadata+aspect heuristic (mode auto hint: `ComicInfo` `<Web>`/`<Manga>` then median aspect `> 2.0` over `ASPECT_SAMPLE_PAGES = 5`) → global default; layout `chapterOverride ?: seriesProfile ?: legacyLayout ?: SINGLE`, `autoSpread` `chapterOverride ?: seriesProfile ?: global` (`ComicProfileResolver.resolveEffectiveComicProfile`). `ComicReaderController.setMode`/`setLayout` write global `comicMode`/`autoSpread` only; series reading-mode chips write `Series Reader Profile.mode` via `LocalSeriesDetailViewModel.setSeriesReadingMode` → `ReaderStore.setSeriesReaderProfile`. **A second precedence hand-fold or a global mode/layout chip writing per-book `reader_reading_directions`/`reader_reading_layouts` rows is a defect.**
+
+**Region tile decode & viewport protection (D10/D11)** — comic tiles decode through `PageRegionDecoder.decodeRegion` at `ComicTileLoader` keys (book, page, width, metrics+fingerprint, crop flag, split half) backed by `ByteBudgetedTileCache` / `ComicTileCacheRegistry` (`min(memoryClass / 6, 192 MB)`) with `protectedKeys` protecting visible tiles from trim/critical eviction; 4000 px full decode is only the non-region fallback. `LocalPageMetricsRepository.updateCropRect` carries `fingerprint` and `putAll` preserves crops only within the same fingerprint (`putAllPreservingCrops`). **Full-page decode for region-decodable tiles, fingerprint-less crop updates, or cross-fingerprint crop inheritance is a defect.** PDF border-crop probes use `useCache = false` so they never evict display pages.
+
+**Extraction cache & session IO** — CB7/CBT stream once into flat numbered files + `manifest.json` + `.complete` in a 512 MB app-cache LRU (`ArchiveExtractionCache`), pinning open chapters; `pruneLock → stateLock` lock order with `evictingSlots` claims under `stateLock` and prune outside `stateLock`. `ComicReaderController` session open/close and `clearAll`/`cacheSizeBytes` run on `ioDispatcher`; initial open+attach is an atomic `NonCancellable` handoff that closes late handles after `close()`. **Prune reversing lock order, blocking IO on the caller/main thread, or a cancelled open reattaching/leaking its session handle is a defect.** Non-seekable SAF fallback copies trust cache hits only when `modified > 0` and size matches (`AndroidSafArchiveOpener`), re-copying fresh bytes on unknown mtime.
+
+**Reading Session & streak day (D16)** — `ReadingSessionTracker` records active foreground reading intervals into install-local `reading_sessions` for BOTH `LOCAL` and `JELLYFIN` `sourceKind` (paused on background or 2-min `IDLE_TIMEOUT_MS`), once-per-chapter completion latch reset per `start()`; a streak day needs ≥ `MIN_STREAK_DAY_DURATION_MS` (`60_000L`). Never synced and never wiped by root removal. Stats/Local Library VMs roll day badges over on local-midnight `dayTick`. **Syncing `reading_sessions` or counting background/idle time as active reading is a defect.** → ADR-0027 (incl. Implementation record) + `docs/book-reader.md`.
 
 ## Releases & self-update
 

@@ -1,8 +1,10 @@
 # Book reader
 
-JellyPlay isn't just for video — your Jellyfin **books library** reads
-in-app: comic archives, PDFs, and EPUBs, with your reading position synced
-back to the server so you can pick up on any device.
+JellyPlay isn't just for video — your Jellyfin **books library** and
+folders on your device (**Local Library**) read in-app: comic archives,
+raw image folders, PDFs, and EPUBs. Jellyfin reading positions sync back
+to the server so you can pick up on any device; Local Library progress
+stays on your device.
 
 > This document covers what JellyPlay reads and how resume, offline, and
 > sync behave. The reading-experience 2.0 waves (navigation,
@@ -55,8 +57,11 @@ back to the server so you can pick up on any device.
 - 🔍 **Paged zoom & fit** — PDF and comic pages pinch-zoom with pan,
   double-tap to toggle zoom, and a fit mode (fit width / fit page /
   original); zoomed PDF pages re-raster sharply (up to 3×). Comic pages
-  decode under a longest-edge cap (4000 px) to bound memory, so deep zoom
-  into very large scans softens slightly instead of re-rastering.
+  decode sharp viewport-width regions on demand from the original scan
+  (so tall strips and zoomed pages stay sharp without holding a huge
+  bitmap) inside a memory-budgeted tile cache that protects the pages
+  currently on screen; only formats that cannot region-decode fall back
+  to a full-page decode capped at 4000 px.
 - ☀️ **Brightness** — an in-reader dim slider lives in the bottom chrome of
   both readers.
 - 🔊 **Read aloud (Android + Windows)** — EPUBs can be spoken aloud:
@@ -79,9 +84,11 @@ back to the server so you can pick up on any device.
   from the offline library with no network; positions made offline are
   queued and synced to the server on reconnect.
 - 🖥️ **TV & desktop** — the reader ships on Android/Android TV and desktop.
-  TV remotes page with the D-pad
-  arrows; D-pad center (or Enter/Menu) toggles the reader chrome, whose
-  settings gear opens direction, typography, behavior, and TOC.
+  TV remotes page with the D-pad arrows; D-pad center, Enter, or Menu
+  toggles the reader chrome, whose settings gear opens direction,
+  typography, behavior, and TOC. On non-TV keyboards Enter pages forward;
+  stylus barrel buttons page back/forward and stylus wheel-scroll turns
+  pages on supported Android devices.
 
 ## How resume works
 
@@ -104,15 +111,23 @@ last position's CFI (character-fragment identifier) locally and prefers it
 over the percent; the percent still syncs to the server so other clients
 stay compatible. Bookmarks use the same encoding plus the CFI.
 
-Marking a book as read is always a user action — the server never
-auto-completes a book from progress.
+The server never auto-completes a book from progress ticks. EPUBs, PDFs,
+and standalone (non-series) Jellyfin books are only marked read when you
+ask (for example **Mark as finished** on the detail screen). **Comics**
+(CBZ, CBR, CB7, CBT, and raw image folders) also have **Auto-mark as read**
+switched on by default: reaching the last page, passing the threshold
+(95% progress by default), or tapping **Continue** on the chapter
+transition card marks the book read — on the server for Jellyfin series
+books, or on this device only for Local Library chapters. Turn **Auto-mark
+as read** off in the comic settings sheet if you prefer manual marking;
+each book auto-marks at most once per reader session.
 
 ## The detail screen's Contents
 
 The detail screen never parses a book file itself. The reader write-throughs
 what each open makes known — EPUB table of contents, PDF outline, paged page
 count — into a local `book_toc_cache` table (added in schema v56; current
-Room schema is v65), and the detail screen reads that. A book that has never been opened
+Room schema is v67), and the detail screen reads that. A book that has never been opened
 but **is downloaded** gets one fallback parse of the local file (same parsers
 as the reader: PDFBox outline, container NCX/nav, comic page count — except
 CBR and CB7, whose page counts only arrive from the Local Library scanner
@@ -142,8 +157,11 @@ file for a speculative parse.
   chapters are evicted when the cache exceeds 512 MB, but the currently open
   chapter is pinned and never evicted out from under the reader (even if
   its pages exceed the budget). Local Library **Settings → Clear caches**
-  clears both the cover cache and this extraction cache; chapters open in
-  a reader stay on disk until closed. Scanner page counts and covers for
+  clears cover images, cached page dimensions / border-crop boxes, and
+  this extraction cache (and resets stored cover references so covers
+  regenerate on the next scan); chapters open in a reader stay on disk
+  until closed, and reading progress, bookmarks, and reading stats are
+  untouched. Scanner page counts and covers for
   CB7/CBT are peeked in memory without extracting pages to disk.
 - **Zero-copy raw image folders** — raw folders in Local Library (and local
   folder opens on desktop) stream page files directly with no extraction
@@ -151,6 +169,196 @@ file for a speculative parse.
   folder, subfolders ignored), ordered by natural filename order (`2`
   before `10`), and a case-insensitive `ComicInfo.xml` sitting beside the
   images is read as metadata (nested `sub/ComicInfo.xml` is ignored).
+
+## Local Library (folders on your device)
+
+**Local Library** indexes folders of comics and books on your device so you
+can read them offline — even signed out of Jellyfin — without importing or
+copying them.
+
+- **Adding folders is Android-only and read-only** — pick a folder with
+  Android's system folder picker in the **Add local folder** dialog (or from
+  **Settings → Local Library**, or **Browse local files** on the signed-out
+  screen). JellyPlay only reads your files and never modifies or deletes
+  them. On other platforms the dialog shows a note that folder picking is
+  Android-only for now.
+- **Folder layout** — choose `Folder layout` before indexing (the dialog
+  shows `Detected: …` when auto-detect recognises a layout):
+  - **Auto-detect** — detects Mihon downloads, Mihon local, or generic series
+    folders automatically.
+  - **Mihon downloads** — `downloads/Source/Series/Chapter` files with source
+    names (trailing `_hash` suffixes are stripped for display).
+  - **Mihon local** — `local/Series/Chapter` folders without source grouping.
+  - **Generic** — series folders containing CBZ, CBR, CB7, CBT, PDF, EPUB, or
+    image files (raw image folders open directly with no packing).
+  - Folders marked `_tmp` or `.nomedia` are skipped. Same-title series from
+    different Mihon sources stay separate: source appears as a badge and a
+    source filter, never an automatic merge.
+- **Where the tab lives** — the **Local Library** tab stays hidden until at
+  least one folder is configured; add folders from **Settings → Local
+  Library** or the signed-out screen's **Browse local files**. Once a folder
+  exists, the tab works signed out and across Jellyfin sign-outs or server
+  switches: local folders, progress, bookmarks, and settings are stored on
+  this device, not tied to a Jellyfin account.
+- **Browsing, sorting & bulk marks** — **Continue Reading** sits at the top.
+  Filter by **All**, **Unread**, **In progress**, **Completed**, or by source
+  (`All sources` / a specific source), search by title, and sort by **Title**,
+  **Recently added**, **Recently read**, or **Unread count** with an
+  ascending/descending toggle. Multi-select entries to **Mark read** or
+  **Mark unread**, or mark everything (un)read from the menu. On wide tablet
+  screens library and detail can sit side by side.
+- **Series detail** — chapter list with ascending/descending toggle, bulk
+  mark read/unread, **Re-index**, and a **Reading mode** shortcut (`Default`,
+  `Manga (RTL)`, `Manhwa (Webtoon)`, `Comics (LTR)`): it sets the series-wide
+  reading mode shared by its chapters (`Default` clears the override back to
+  auto-detection).
+- **Unavailable folders & Re-link** — incremental scans run on app
+  launch/resume and pull-to-refresh. If permission is revoked or storage is
+  unmounted, the folder is marked **Permission revoked** or **Unavailable**
+  with a banner and **Re-link** / **Re-index** / **Re-index all** actions —
+  your reading history is never wiped just because a folder disappeared.
+- **Removing a folder (never deletes files)** — **Remove** asks
+  `Remove <name>?` with two choices, both reminding you that files on your
+  device are never modified or deleted:
+  - **Remove folder (keep reading history)** — hides the folder; adding it
+    again later restores your progress and bookmarks.
+  - **Also delete progress & bookmarks** — also deletes on-device progress,
+    bookmarks, highlights/notes, cached page metrics/TOC and per-book reader
+    settings for that folder's chapters. Jellyfin-side marks on other items
+    and your Reading Stats history stay intact.
+
+## Manga & manhwa reading
+
+Comics and manga open in the comic reader with settings organised by scope
+and tuned for paged manga as well as long vertical webtoon strips.
+
+- **Reading modes** — choose under **Comic mode**:
+  - **Left to right** — paged LTR (comics).
+  - **Right to left** — paged RTL (manga).
+  - **Webtoon** — seamless vertical strip with zero spacing between pages
+    (`Webtoon` mode always uses 0 px gap).
+  - **Webtoon with gaps** — vertical strip with adjustable **Page spacing**
+    (default 8 dp) from the **Webtoon** section.
+- **Automatic mode detection** — when no override applies, embedded
+  `ComicInfo.xml` metadata is read first (`<Web>Yes</Web>` → Webtoon;
+  `<Manga>YesAndRightToLeft</Manga>` → Right to left; `<Manga>YesAndLeftToRight</Manga>`
+  → Left to right). Plain `<Manga>Yes</Manga>` or missing metadata falls back
+  to page shape (very tall pages, median height/width above 2.0, suggest
+  Webtoon), then your global default.
+- **Scoped inheritance** — the top of the comic settings sheet has scope
+  chips: **This chapter**, **This series**, and **Global default**. A setting
+  on a narrower scope wins over the broader scope (chapter override → series
+  profile → metadata/aspect hint for mode → global default). **This series**
+  changes follow the chapter into the next chapter of that series.
+- **Spreads, wide pages & cropping** — in paged modes, **Page spread** offers
+  **Single page**, **Double page**, and **Auto landscape** (single in
+  portrait, double in landscape on tablets/foldables), plus **Cover offset**
+  (shift pairing by one so covers sit alone) and **Gutter shadow** between
+  paired pages. **Split wide pages** splits landscape double-page scans on
+  portrait phones while keeping them whole in double-page spreads, and
+  **Crop borders** trims white/black margins (scanned near the current page
+  and cached per book version so reopening doesn't jump).
+- **Comfort & color** — **Background color** (`Black`, `Dark gray`, `White`,
+  `Auto`) and **Color filter** (`None`, `Grayscale`, `Sepia`, `Invert`,
+  `Custom` with **Warmth** and **Contrast** sliders) are applied on the GPU,
+  so pages keep full quality without re-encoding bitmaps. **Screen
+  orientation** (`Free` / `Portrait` / `Landscape`) and **Keep screen on**
+  are in the same sheet.
+- **Webtoon ergonomics** — pinch to zoom the whole continuous strip (panels
+  zoom together across boundaries, not per item), drag to pan,
+  **Side padding** centers and bounds strip width on wide screens, and
+  **Disable zoom out** prevents zooming out past fit width.
+- **Tap zones & controls** — **Tap zones** presets (`L-shaped`, `Edge`,
+  `Kindle`, `Left-handed`, `Off`) with **Invert tap zones** and **Pan to turn**
+  (swipe while zoomed turns pages), plus **Volume keys**, **Animated page
+  turns**, and stylus barrel-button / wheel-scroll paging. Zoomed pages keep
+  their detail because tiles decode at the resolution you view them (see
+  *Paged zoom & fit* above).
+- **Chapter chaining & transitions** — turn past the end of a chapter (or
+  tap the end-of-chapter card) for the **Chapter transition card** interstitial:
+  **Continue** advances to the next chapter and marks the finished chapter
+  read when auto-mark is on. **Chapter transition card** and **Preload next
+  chapter** switches control the card and background preloading (starts once
+  you pass 80% of the chapter, at most once per next chapter). Local Library
+  chapters chain within their local series; Jellyfin books chain when the
+  server exposes a series (Jellyfin 12+, ordered by chapter/index number
+  then natural title order, with paginated loading so long series aren't cut
+  off at one page). Flat Jellyfin 10.x libraries and standalone books simply
+  stop cleanly at the end without guessing filenames.
+
+## PDF view modes, crop & night filters
+
+Open the PDF settings sheet from the reader's settings gear:
+
+- **View mode** — **Paged** (classic pages) or **Continuous scroll**
+  (vertical scrolling through the document, saved globally for PDFs). In
+  paged mode you also get **Direction** (`Left to right` / `Right to left`),
+  **Layout** (`Single page` / `Double page`), and **Fit mode** (`Fit width` /
+  `Fit page` / `Original size`).
+- **Crop borders** — under **Behavior**, trims uniform white/black margins
+  from pages. Cropping scans pages near the one you're reading outward,
+  caches results per book and file version, and re-anchors as you turn pages
+  without evicting the pages you're viewing from memory.
+- **Night reading via Background & Color filter** — there is no separate
+  "night mode" toggle: combine **Background color** (`Black`, `Dark gray`,
+  `White`, `Auto`) with **Color filter** (`None`, `Invert`, `Sepia`,
+  `Grayscale`, or `Custom` with **Warmth** and **Contrast** sliders) — for
+  example `Invert` on a `Black` background for dark-mode PDF reading.
+- **Outlines & page load** — PDF outlines (where present) populate the TOC
+  sheet and the optional chapter tick rail, including PDFs opened from SAF
+  folders. Pages open immediately and fill in page aspect ratios in small
+  background batches rather than blocking first render.
+
+## EPUB illustrations, footnotes & custom fonts
+
+- **Tap-to-zoom illustrations** — tap an illustration inside an EPUB to open
+  it in a full-screen viewer with pinch-zoom, pan, double-tap zoom toggle,
+  and a close button. Images that act as links still follow their link
+  instead of opening the viewer.
+- **Footnote preview sheet** — tapping a footnote reference (semantic
+  `noteref` links or note-numbered internal anchors) opens a small sheet
+  with the note's selectable text and **Close** / **Jump to footnote**
+  buttons (**Jump to footnote** closes the sheet and navigates to the note). Notes in the same section
+  preview without moving your page; cross-chapter notes are loaded briefly
+  to preview and fall back to normal navigation if preview text can't be
+  shown. External URLs and ordinary links (including chapter files named
+  `notes.xhtml`) always navigate normally — never swallowed by a dead popup.
+- **Custom fonts** — in the reflowable (EPUB) settings sheet's **Custom
+  fonts** section, tap **Import font (.ttf, .otf)** to add `.ttf` or `.otf`
+  files from the system file picker, then
+  select an imported font like any other font family or delete it from the
+  list. Font files are checked by their TrueType/OpenType header bytes (an
+  extension alone isn't trusted), display names are cleaned and capped at 80
+  characters, and fonts live in app-private storage served to the EPUB
+  WebView from an app-local origin on Android. **Custom font import is
+  Android-only**: on desktop the Import button is disabled and an
+  explanatory note is shown (bundled font families still work everywhere).
+
+## Reading Stats & streaks
+
+JellyPlay tracks reading time and habits for **both** Local Library books and
+Jellyfin books in one local database:
+
+- **Active reading only** — time counts while you're reading in the
+  foreground and pauses when you leave the app or stop interacting for
+  **2 minutes**. It also tracks pages turned and chapters completed
+  (chapters count once each).
+- **Streaks** — a day counts toward your reading streak once you've read
+  **at least 1 minute (60 seconds)** actively that day, with current and
+  longest streaks tracked separately. Streaks and "today" badges update at
+  local midnight even while the screen stays open.
+- **Where to view** — open the full **Reading Stats** screen from the
+  **Insights** screen (watch-progress heatmap): tap the books icon
+  (`Reading stats`) in its top bar — this works even if you have zero local
+  folders — or tap the **Reading Stats** summary card in Local Library
+  (today's time, streak, chapters). The full screen shows **Today**,
+  **This Week**, **This Month**, and **All Time** time cards, current and
+  longest streaks, pages-turned and chapters-completed totals, and an
+  activity calendar grid.
+- **Never synced, never deleted with folders** — reading-session history is
+  stored only on this device: it is never sent to Jellyfin or the companion
+  plugin, and removing a Local Library folder (either removal option) leaves
+  it intact. Clear app storage to reset it.
 
 ## The chapter tick rail
 
@@ -226,7 +434,13 @@ the native view — use the system brightness).
   annotations back up only with the default-off `reader` namespace on;
   the Markdown/JSON export from the annotations sheet remains the
   portable escape hatch.
-- **No mobi/azw/azw3 rendering** — those formats remain download-only.
+- **No mobi/azw/azw3 rendering** — those formats remain download-only
+  (skipped by the Local Library scanner).
+- **Android-only local folder picking & custom font import** — adding SAF
+  Local Library folders and importing custom EPUB `.ttf`/`.otf` fonts use
+  Android system pickers today; desktop shows the corresponding disabled
+  controls / explanatory notes (existing local database rows and bundled
+  font families still display).
 - **CBR is extraction-only** — RAR decoding uses junrar, which is licensed
   under the UnRAR freeware license (declared in its POM); it can never
   *create* RAR archives. No code from RAR source is used.
