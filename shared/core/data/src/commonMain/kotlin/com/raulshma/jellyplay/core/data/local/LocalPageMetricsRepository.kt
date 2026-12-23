@@ -10,13 +10,15 @@ interface LocalPageMetricsRepository {
 
     /**
      * Upserts [rows] preserving non-null cached crop rects when an incoming row
-     * carries `null` crops, and evicts rows of other fingerprints for the same
-     * books so a changed file never mixes old and new dimensions.
+     * carries `null` crops AND the cached row has the SAME fingerprint, and
+     * evicts rows of other fingerprints for the same books so a changed file
+     * never mixes old and new dimensions or inherits an old file's crop.
      */
     suspend fun putAll(rows: List<LocalPageMetrics>)
 
     suspend fun updateCropRect(
         bookKey: String,
+        fingerprint: String,
         pageIndex: Int,
         cropLeft: Int?,
         cropTop: Int?,
@@ -44,35 +46,27 @@ class LocalPageMetricsRepositoryImpl(
     override suspend fun putAll(rows: List<LocalPageMetrics>) {
         if (rows.isEmpty()) return
         val now = timeSource.nowEpochMillis()
-        for ((bookKey, bookRows) in rows.groupBy { it.bookKey }) {
-            val existingByPage = dao.getAllForBook(bookKey).associateBy { it.pageIndex }
-            for ((fingerprint, fpRows) in bookRows.groupBy { it.fingerprint }) {
-                dao.deleteOtherFingerprints(bookKey, fingerprint)
-                dao.upsertAll(
-                    fpRows.map { row ->
-                        val existing = existingByPage[row.pageIndex]
-                        val keepExistingCrop = row.cropLeft == null && row.cropTop == null &&
-                            row.cropRight == null && row.cropBottom == null
-                        LocalPageMetricsCacheEntity(
-                            bookKey = row.bookKey,
-                            fingerprint = row.fingerprint,
-                            pageIndex = row.pageIndex,
-                            widthPx = row.widthPx,
-                            heightPx = row.heightPx,
-                            cropLeft = if (keepExistingCrop) existing?.cropLeft else row.cropLeft,
-                            cropTop = if (keepExistingCrop) existing?.cropTop else row.cropTop,
-                            cropRight = if (keepExistingCrop) existing?.cropRight else row.cropRight,
-                            cropBottom = if (keepExistingCrop) existing?.cropBottom else row.cropBottom,
-                            updatedAtMs = now,
-                        )
-                    },
+        dao.putAllPreservingCrops(
+            rows.map { row ->
+                LocalPageMetricsCacheEntity(
+                    bookKey = row.bookKey,
+                    fingerprint = row.fingerprint,
+                    pageIndex = row.pageIndex,
+                    widthPx = row.widthPx,
+                    heightPx = row.heightPx,
+                    cropLeft = row.cropLeft,
+                    cropTop = row.cropTop,
+                    cropRight = row.cropRight,
+                    cropBottom = row.cropBottom,
+                    updatedAtMs = now,
                 )
-            }
-        }
+            },
+        )
     }
 
     override suspend fun updateCropRect(
         bookKey: String,
+        fingerprint: String,
         pageIndex: Int,
         cropLeft: Int?,
         cropTop: Int?,
@@ -81,6 +75,7 @@ class LocalPageMetricsRepositoryImpl(
     ) {
         dao.updateCropRect(
             bookKey = bookKey,
+            fingerprint = fingerprint,
             pageIndex = pageIndex,
             cropLeft = cropLeft,
             cropTop = cropTop,

@@ -12,17 +12,18 @@ import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
 import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
 import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
 import com.raulshma.jellyplay.core.datastore.reader.ReaderBackground
-import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.datastore.reader.ReadingLayout
 import com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile
 import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,9 +32,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Active scope tier the comic settings sheet writes through (ADR-0027 D12). */
 internal enum class ProfileScope { CHAPTER, SERIES, GLOBAL }
+
+/** One on-screen comic tile target used to protect its cached entry from trim eviction. */
+internal data class VisibleComicTarget(
+    val pageIndex: Int,
+    val targetWidthPx: Int,
+    val splitHalf: SplitHalf = SplitHalf.FULL,
+)
 
 private const val ASPECT_SAMPLE_PAGES = 5
 private const val ASPECT_WEBTOON_THRESHOLD = 2.0
@@ -145,7 +154,7 @@ internal class ComicReaderController(
     private val detailFeed: DetailFeed?,
     private val userDataWriteOperations: UserDataWriteOperations?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val controllerJob = SupervisorJob()
     private val controllerScope = CoroutineScope(controllerJob + dispatcher)
@@ -179,13 +188,21 @@ internal class ComicReaderController(
     private val preloadedBookKeys = mutableSetOf<String>()
     private var cropScanJob: Job? = null
     private var preloadJob: Job? = null
+
+    @Volatile
     private var closed = false
+    private val sessionLock = Any()
+    private val protectedViewportLock = Any()
+    private var protectedTargets: List<VisibleComicTarget> = emptyList()
 
     init {
         controllerScope.launch {
             combine(preferences.snapshot, _seriesKey, autoHint, aspectSuggestsWebtoon) { snap, sKey, hint, aspect ->
                 currentProfile(sKey, hint, aspect)
-            }.collect { resolved -> _profile.value = resolved }
+            }.collect { resolved ->
+                _profile.value = resolved
+                refreshProtectedKeys()
+            }
         }
         controllerScope.launch {
             _sequence.value = runCatchingRethrowingCancellation {
@@ -237,29 +254,54 @@ internal class ComicReaderController(
     }
 
     private suspend fun openSessionAndMetadata() {
-        if (!format.isComic) return
+        if (!format.isComic || closed) return
+        // Open and ownership handoff share one NonCancellable section so prompt
+        // cancellation on withContext exit cannot strand an unattached handle:
+        // either we store it under sessionLock (where close() will close it) or
+        // we close it right here before returning.
         val opened = runCatchingRethrowingCancellation {
-            sessionOpener.open(source, format, onProgress = {})
+            withContext(ioDispatcher + NonCancellable) {
+                val candidate = sessionOpener.open(source, format, onProgress = {})
+                if (candidate == null) {
+                    null
+                } else {
+                    val canAttach = synchronized(sessionLock) {
+                        if (closed) {
+                            false
+                        } else {
+                            _session.value = candidate
+                            true
+                        }
+                    }
+                    if (canAttach) {
+                        candidate
+                    } else {
+                        closeSessionQuietly(candidate)
+                        null
+                    }
+                }
+            }
         }.getOrNull() ?: return
-        if (closed) {
-            closeSessionQuietly(opened)
-            return
-        }
-        _session.value = opened
+        if (closed) return
+        refreshProtectedKeys()
 
         val cached = tileLoader.cachedMetrics(opened.bookKey, opened.fingerprint)
         if (cached.isNotEmpty()) {
             _metrics.value = cached
             aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(cached.values.toList())
+            refreshProtectedKeys()
         }
 
-        val info = runCatchingRethrowingCancellation { opened.readComicInfo() }.getOrNull()
+        val info = runCatchingRethrowingCancellation {
+            withContext(ioDispatcher) { opened.readComicInfo() }
+        }.getOrNull()
         autoHint.value = comicInfoAutoHint(info)
 
         val probed = tileLoader.probeMetrics(opened)
         if (probed.isNotEmpty()) {
             _metrics.value = _metrics.value + probed
             aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(_metrics.value.values.toList())
+            refreshProtectedKeys()
         }
         if (_profile.value.autoCropBorders) {
             scanBorderCropsNow(listOf(0, 1, 2))
@@ -274,17 +316,16 @@ internal class ComicReaderController(
         pageIndex: Int,
         targetWidthPx: Int,
         splitHalf: SplitHalf = SplitHalf.FULL,
-        maxEdgePx: Int = ComicTileLoader.DEFAULT_MAX_EDGE_PX,
+        metrics: LocalPageMetrics? = _metrics.value[pageIndex],
     ): ImageBitmap? {
         val backend = _session.value ?: return null
         return tileLoader.loadPageBitmap(
             backend = backend,
             pageIndex = pageIndex,
             targetWidthPx = targetWidthPx,
-            metrics = _metrics.value[pageIndex],
+            metrics = metrics,
             autoCropBorders = _profile.value.autoCropBorders,
             splitHalf = splitHalf,
-            maxEdgePx = maxEdgePx,
         )
     }
 
@@ -407,7 +448,7 @@ internal class ComicReaderController(
             if (nextFormat == null || !nextFormat.isComic) {
                 false
             } else {
-                val nextSession = sessionOpener.open(nextLink.source, nextFormat, onProgress = {})
+                val nextSession = openSessionCancellableIo(nextLink.source, nextFormat)
                 if (nextSession == null) {
                     false
                 } else {
@@ -501,6 +542,46 @@ internal class ComicReaderController(
             val refreshed = tileLoader.cachedMetrics(backend.bookKey, backend.fingerprint)
             if (refreshed.isNotEmpty()) _metrics.value = _metrics.value + refreshed
         }
+        if (changed) refreshProtectedKeys()
+    }
+
+    // -----------------------------------------------------------------
+    // Visible-viewport tile protection across memory trims
+    // -----------------------------------------------------------------
+
+    /** Replaces the set of on-screen comic tiles protected from memory-trim eviction. */
+    fun setProtectedViewport(targets: List<VisibleComicTarget>) {
+        synchronized(protectedViewportLock) {
+            if (closed) return
+            protectedTargets = targets
+        }
+        refreshProtectedKeys()
+    }
+
+    private fun refreshProtectedKeys() {
+        val keys = synchronized(protectedViewportLock) {
+            val result = HashSet<ComicTileKey>()
+            if (!closed) {
+                val backend = _session.value
+                val metrics = _metrics.value
+                val cropEnabled = _profile.value.autoCropBorders
+                if (backend != null) {
+                    for (target in protectedTargets) {
+                        val key = tileLoader.pageTileKey(
+                            bookKey = backend.bookKey,
+                            pageIndex = target.pageIndex,
+                            targetWidthPx = target.targetWidthPx,
+                            metrics = metrics[target.pageIndex],
+                            autoCropBorders = cropEnabled,
+                            splitHalf = target.splitHalf,
+                        )
+                        if (key != null) result.add(key)
+                    }
+                }
+            }
+            result
+        }
+        tileCacheRegistry.setProtectedKeys(keys)
     }
 
     // -----------------------------------------------------------------
@@ -531,14 +612,7 @@ internal class ComicReaderController(
     fun setMode(scope: ProfileScope, mode: ComicReadingMode) {
         updateScopedProfile(
             scope = scope,
-            globalWrite = {
-                preferences.setComicMode(mode)
-                if (mode == ComicReadingMode.PAGED_LTR || mode == ComicReadingMode.PAGED_RTL) {
-                    preferences.setReadingDirection(
-                        if (mode == ComicReadingMode.PAGED_RTL) ReadingDirection.RTL else ReadingDirection.LTR,
-                    )
-                }
-            },
+            globalWrite = { preferences.setComicMode(mode) },
             edit = { it.copy(mode = mode) },
         )
     }
@@ -547,8 +621,7 @@ internal class ComicReaderController(
         updateScopedProfile(
             scope = scope,
             globalWrite = {
-                preferences.setAutoSpread(AutoSpreadMode.OFF)
-                preferences.setReadingLayout(layout)
+                preferences.setAutoSpread(if (layout == ReadingLayout.DOUBLE) AutoSpreadMode.ALWAYS else AutoSpreadMode.OFF)
             },
             edit = { it.withExplicitLayout(layout) },
         )
@@ -633,17 +706,55 @@ internal class ComicReaderController(
 
     fun setAnimatedPageTurns(enabled: Boolean) = preferences.setAnimatedPageTurns(enabled)
 
+    /**
+     * Idempotent, non-blocking teardown for `DisposableEffect.onDispose` (Main).
+     * Detaches the session synchronously, then closes handles (and their
+     * extraction-pin release / cache prune) on [ioDispatcher].
+     */
     fun close() {
-        if (closed) return
-        closed = true
+        val toClose: List<ComicRenderSession>
+        synchronized(sessionLock) {
+            if (closed) return
+            closed = true
+            toClose = listOfNotNull(_session.value)
+            _session.value = null
+        }
+        synchronized(protectedViewportLock) { protectedTargets = emptyList() }
+        tileCacheRegistry.setProtectedKeys(emptySet())
         controllerJob.cancel()
         tileLoader.cancelNeighborPrefetch()
-        closeSessionQuietly(_session.value)
-        _session.value = null
+        if (toClose.isNotEmpty()) {
+            CoroutineScope(ioDispatcher + NonCancellable).launch {
+                for (session in toClose) closeSessionQuietly(session)
+            }
+        }
     }
 
-    private fun closeSessionQuietly(open: ComicRenderSession?) {
+    /**
+     * Runs blocking open on [ioDispatcher] and closes the returned handle if this
+     * coroutine was cancelled while open was finishing (withContext prompt
+     * cancellation discards its return value on exit, so capture in a local var).
+     */
+    private suspend fun openSessionCancellableIo(
+        targetSource: BookSource,
+        targetFormat: BookFormat,
+    ): ComicRenderSession? {
+        var handle: ComicRenderSession? = null
+        try {
+            withContext(ioDispatcher + NonCancellable) {
+                handle = sessionOpener.open(targetSource, targetFormat, onProgress = {})
+            }
+        } catch (ce: CancellationException) {
+            handle?.let { closeSessionQuietly(it) }
+            throw ce
+        }
+        return handle
+    }
+
+    private suspend fun closeSessionQuietly(open: ComicRenderSession?) {
         if (open == null) return
-        runCatching { open.close() }
+        withContext(ioDispatcher + NonCancellable) {
+            runCatchingRethrowingCancellation { open.close() }.getOrNull()
+        }
     }
 }

@@ -77,6 +77,9 @@ interface LocalCoverCache {
 
     /** Absolute file path for a [storeCover]-returned cache key, when resolvable by the platform. */
     fun coverFilePath(coverCacheKey: String): String? = null
+
+    /** True when the cover file for [coverCacheKey] still exists on disk (optimistic default). */
+    suspend fun coverExists(coverCacheKey: String): Boolean = true
 }
 
 /** App-cache extracted-chapter store for sequential/solid CBT & CB7 archives (ADR-0027 D4). */

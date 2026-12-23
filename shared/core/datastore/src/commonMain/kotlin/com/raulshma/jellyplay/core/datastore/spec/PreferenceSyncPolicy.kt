@@ -111,4 +111,22 @@ object PreferenceSyncPolicy {
      * spec row either, so it never reaches the walk.
      */
     val SYNC_EXCLUDED_KEYS: Set<String> = EXCLUDED_KEYS + EXCLUDED_BOOKKEEPING_KEYS + RETIRED_KEYS
+
+    /**
+     * Synced `prefs` rows (`ReaderStore`'s four JSON-carrier per-book maps)
+     * mapped to their inner JSON object field name. The carrier row itself
+     * syncs for Jellyfin books, but its inner map is keyed by `bookKey` and
+     * can therefore hold `local:<chapterId>` entries — under ADR-0027 D15
+     * those inner entries never leave the device or adopt inbound, and the
+     * prefs adapter strips/preserves them per key (unlike [perDeviceRowNames]
+     * rows, which are wholly install-local and excluded above). These four
+     * rows remain ordinary catalog entries; this face never feeds
+     * [SYNC_EXCLUDED_KEYS].
+     */
+    val LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS: Map<String, String> = mapOf(
+        ReaderPreferenceSpecs.READING_DIRECTIONS.keyName to "directions",
+        ReaderPreferenceSpecs.READER_READING_LAYOUTS.keyName to "layouts",
+        ReaderPreferenceSpecs.READER_PER_BOOK_APPEARANCE.keyName to "appearances",
+        ReaderPreferenceSpecs.READER_LAST_CFIS.keyName to "cfis",
+    )
 }

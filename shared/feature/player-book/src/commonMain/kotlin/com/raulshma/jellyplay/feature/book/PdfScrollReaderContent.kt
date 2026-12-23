@@ -62,6 +62,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import org.koin.mp.KoinPlatform
@@ -142,12 +144,30 @@ internal fun PdfBitmapImage(
 }
 
 /**
+ * Pure probe ordering for PDF border-crop scanning: unscanned pages only,
+ * nearest to [anchorPage] first (ties broken by ascending page index).
+ */
+internal fun pdfBorderCropScanOrder(
+    pageCount: Int,
+    anchorPage: Int,
+    scanned: Set<Int>,
+): List<Int> {
+    if (pageCount <= 0) return emptyList()
+    val anchor = anchorPage.coerceIn(0, pageCount - 1)
+    return (0 until pageCount)
+        .filter { it !in scanned }
+        .sortedWith(compareBy({ abs(it - anchor) }, { it }))
+}
+
+/**
  * Hoisted PDF border-crop scanner: ONE effect per open PDF (never per card),
  * loads cached `local_page_metrics_cache` rows first, then probes remaining
- * pages sequentially at [BorderCropScanner.DEFAULT_PROBE_MAX_EDGE] on the page
- * pipeline, runs [BorderCropScanner] off `Dispatchers.Default` and persists
- * batches through [LocalPageMetricsRepository.putAll] (storing full-frame
- * rects for unbordered pages so `null` crop always means "unscanned").
+ * pages in small batches near the visible page first at
+ * [BorderCropScanner.DEFAULT_PROBE_MAX_EDGE] with `useCache = false` (probes
+ * never enter or evict display-width `pageCache` entries), runs
+ * [BorderCropScanner] off `Dispatchers.Default` and persists batches through
+ * [LocalPageMetricsRepository.putAll] (storing full-frame rects for unbordered
+ * pages so `null` crop always means "unscanned").
  */
 @Composable
 internal fun rememberPdfBorderCrops(
@@ -163,9 +183,10 @@ internal fun rememberPdfBorderCrops(
 
     LaunchedEffect(viewModel, content.bookKey, content.sourceFingerprint, content.pageCount, enabled, repo) {
         if (!enabled || content.bookKey.isBlank() || content.pageCount <= 0) return@LaunchedEffect
+        val fingerprint = content.sourceFingerprint
         val cached = repo?.let { r ->
             withContext(Dispatchers.IO) {
-                runCatchingRethrowingCancellation { r.getForBook(content.bookKey, content.sourceFingerprint) }.getOrNull()
+                runCatchingRethrowingCancellation { r.getForBook(content.bookKey, fingerprint) }.getOrNull()
             }
         }.orEmpty()
         val scanned = cached
@@ -174,17 +195,22 @@ internal fun rememberPdfBorderCrops(
             .toMutableMap()
         metricsByPage = scanned.toMap()
 
-        val unscannedPages = (0 until content.pageCount).filter { it !in scanned.keys }
-        for (batchPages in unscannedPages.chunked(PDF_CROP_SCAN_BATCH)) {
+        val orderedPages = pdfBorderCropScanOrder(content.pageCount, content.currentPage, scanned.keys)
+        for (batchPages in orderedPages.chunked(PDF_CROP_SCAN_BATCH)) {
+            yield()
             val batchRows = ArrayList<LocalPageMetrics>(batchPages.size)
             for (pageIndex in batchPages) {
                 currentCoroutineContext().ensureActive()
                 val probe = runCatchingRethrowingCancellation {
-                    viewModel.requestPage(pageIndex, BorderCropScanner.DEFAULT_PROBE_MAX_EDGE)
+                    viewModel.requestPage(
+                        pageIndex = pageIndex,
+                        widthPx = BorderCropScanner.DEFAULT_PROBE_MAX_EDGE,
+                        useCache = false,
+                    )
                 }.getOrNull() ?: continue
                 val row = withContext(Dispatchers.Default) {
                     runCatchingRethrowingCancellation {
-                        buildPdfPageMetricsRow(content.bookKey, content.sourceFingerprint, pageIndex, probe)
+                        buildPdfPageMetricsRow(content.bookKey, fingerprint, pageIndex, probe)
                     }.getOrNull()
                 } ?: continue
                 batchRows.add(row)

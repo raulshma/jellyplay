@@ -175,7 +175,8 @@ internal fun ComicReaderSettingsSheet(
                         onClick = { controller.setLayout(scope, ReadingLayout.SINGLE) },
                     )
                     ComicOptionChip(
-                        selected = profile.autoSpread == AutoSpreadMode.OFF && profile.layout == ReadingLayout.DOUBLE,
+                        selected = profile.autoSpread == AutoSpreadMode.ALWAYS ||
+                            (profile.autoSpread == AutoSpreadMode.OFF && profile.layout == ReadingLayout.DOUBLE),
                         label = stringResource(Res.string.book_reader_spread_double),
                         onClick = { controller.setLayout(scope, ReadingLayout.DOUBLE) },
                     )

@@ -10,10 +10,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.raulshma.jellyplay.core.datastore.spec.PreferenceSyncPolicy
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
@@ -53,6 +57,13 @@ class JellyPlayPreferencesSyncAdapter(
     namespace: String = "prefs",
     private val excludedPrefixes: List<String> = emptyList(),
     private val excludedKeys: Set<String> = emptySet(),
+    /**
+     * Synced JSON-carrier rows whose inner map holds per-book keys — outer
+     * `key.name` → inner wrapper field (`PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS`).
+     * `local:*` inner entries never sync in either direction (ADR-0027 D15).
+     */
+    private val localScopedJsonMapFields: Map<String, String> =
+        PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS,
 ) : MirrorProfileSyncAdapter(
     namespace = namespace,
     mirrorStore = dataStore,
@@ -85,8 +96,82 @@ class JellyPlayPreferencesSyncAdapter(
         val prefs = dataStore.data.first()
         return prefs.asMap().keys
             .filter { key -> !JpsyncReservation.isReserved(key.name) && !isExcluded(key.name) && prefs[key] !is ByteArray }
-            .associate { key -> key.name to toJson(prefs[key]) }
+            .mapNotNull { key ->
+                val mapField = localScopedJsonMapFields[key.name]
+                if (mapField != null) {
+                    val stripped = stripLocalScopedEntries(mapField, prefs[key] as? String)
+                        ?: return@mapNotNull null
+                    key.name to JsonPrimitive(stripped)
+                } else {
+                    key.name to toJson(prefs[key])
+                }
+            }
+            .toMap()
     }
+
+    override suspend fun markSynced(values: Map<String, JsonElement>) {
+        if (values.isEmpty()) return
+        // Normalize protected map carriers through the exact same strip the
+        // snapshot face uses: the engine passes raw remote strings to
+        // markSynced, and the mirror must hold the byte-identical string the
+        // next snapshot() will emit or the key re-reads dirty forever.
+        val normalized = values.mapNotNull { (name, value) ->
+            val mapField = localScopedJsonMapFields[name] ?: return@mapNotNull name to value
+            if (value !is JsonPrimitive) return@mapNotNull null
+            val stripped = stripLocalScopedEntries(mapField, value.content) ?: return@mapNotNull null
+            name to JsonPrimitive(stripped)
+        }.toMap()
+        super.markSynced(normalized)
+    }
+
+    /**
+     * Returns the compact carrier JSON with only non-`local:*` inner entries
+     * (in their original document order), or null when [raw] is not a valid
+     * carrier object (corrupt rows are never pushed outbound).
+     */
+    private fun stripLocalScopedEntries(field: String, raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
+        val inner = root[field] as? JsonObject ?: return null
+        val kept = LinkedHashMap<String, JsonElement>()
+        for ((entryKey, entryValue) in inner) {
+            if (!LocalBookKeys.isLocal(entryKey)) kept[entryKey] = entryValue
+        }
+        return carrierJson(field, kept)
+    }
+
+    /**
+     * Merges an inbound carrier's non-`local:*` inner entries (in incoming
+     * order) with the device's own `local:*` inner entries (which always win,
+     * so remote rows can neither overwrite nor inject install-local state).
+     * Returns null when the incoming payload is unparseable so the caller
+     * skips the row like any other uncoercible value.
+     */
+    private fun mergeLocalScopedCarrier(field: String, incomingRaw: String, currentRaw: String?): String? {
+        val incomingRoot = runCatching { Json.parseToJsonElement(incomingRaw) as? JsonObject }.getOrNull()
+            ?: return null
+        val incomingInner = incomingRoot[field] as? JsonObject ?: return null
+        val merged = LinkedHashMap<String, JsonElement>()
+        for ((entryKey, entryValue) in incomingInner) {
+            if (!LocalBookKeys.isLocal(entryKey)) merged[entryKey] = entryValue
+        }
+        merged.putAll(localOnlyEntries(field, currentRaw))
+        return carrierJson(field, merged)
+    }
+
+    private fun localOnlyEntries(field: String, currentRaw: String?): Map<String, JsonElement> {
+        if (currentRaw.isNullOrBlank()) return emptyMap()
+        val root = runCatching { Json.parseToJsonElement(currentRaw) as? JsonObject }.getOrNull() ?: return emptyMap()
+        val inner = root[field] as? JsonObject ?: return emptyMap()
+        val localOnly = LinkedHashMap<String, JsonElement>()
+        for ((entryKey, entryValue) in inner) {
+            if (LocalBookKeys.isLocal(entryKey)) localOnly[entryKey] = entryValue
+        }
+        return localOnly
+    }
+
+    private fun carrierJson(field: String, innerEntries: Map<String, JsonElement>): String =
+        JsonObject(linkedMapOf(field to JsonObject(innerEntries))).toString()
 
     private suspend fun pruneStaleMirrorOnce() {
         if (staleMirrorPruned) return
@@ -110,6 +195,15 @@ class JellyPlayPreferencesSyncAdapter(
                 // must not re-write secrets, identity, or mirror state here.
                 if (JpsyncReservation.isReserved(name) || isExcluded(name)) return@forEach
                 if (value !is JsonPrimitive) return@forEach // objects/arrays-of-objects unsupported in Preferences
+
+                val mapField = localScopedJsonMapFields[name]
+                if (mapField != null) {
+                    val currentRaw = prefs[stringPreferencesKey(name)]
+                    val merged = mergeLocalScopedCarrier(mapField, value.content, currentRaw) ?: return@forEach
+                    prefs.remove(stringPreferencesKey(name))
+                    prefs[stringPreferencesKey(name)] = merged
+                    return@forEach
+                }
 
                 // Name-based lookup: Preferences.get(key) casts by key type and would
                 // throw reading e.g. an Int value under a String key.
@@ -174,6 +268,18 @@ class JellyPlayPreferencesSyncAdapter(
         dataStore.edit { prefs ->
             keys.forEach { name ->
                 if (JpsyncReservation.isReserved(name) || isExcluded(name)) return@forEach
+                val mapField = localScopedJsonMapFields[name]
+                if (mapField != null) {
+                    // A namespace-reset tombstone resets Jellyfin books' map
+                    // entries, never install-local `local:*` state.
+                    val localOnly = localOnlyEntries(mapField, prefs[stringPreferencesKey(name)])
+                    if (localOnly.isEmpty()) {
+                        prefs.remove(stringPreferencesKey(name))
+                    } else {
+                        prefs[stringPreferencesKey(name)] = carrierJson(mapField, localOnly)
+                    }
+                    return@forEach
+                }
                 // Key equality in DataStore is name-based, so the String-typed
                 // key removes the entry whatever kind is stored under the name.
                 prefs.remove(stringPreferencesKey(name))

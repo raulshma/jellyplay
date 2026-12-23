@@ -6,11 +6,14 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ProviderInfo
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.content.res.AssetFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.test.core.app.ApplicationProvider
 import com.raulshma.jellyplay.core.model.LocalRootStatus
 import com.raulshma.jellyplay.core.data.local.LocalTreeEntry
@@ -20,6 +23,7 @@ import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Random
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
@@ -60,6 +64,15 @@ class AndroidSafArchiveOpenerTest {
          * subsequent open for that URI serves [fileForUri]'s real bytes.
          */
         val nonSeekableFirstOpenUris = mutableSetOf<Uri>()
+
+        /**
+         * For URIs in this set every open returns a bounded [AssetFileDescriptor]
+         * (`length >= 0`, like a compressed APK asset): `ContentResolver.openFileDescriptor`
+         * rejects bounded assets ("Not a whole file") so the fd probe fails on EVERY
+         * open, while `openInputStream` still streams the full current [fileForUri] bytes.
+         */
+        val nonSeekableUris = mutableSetOf<Uri>()
+        var sizeAndModifiedForUri: (Uri) -> Pair<Long, Long>? = { null }
         val openCounts = mutableMapOf<Uri, Int>()
         val openedUris = mutableListOf<Uri>()
         private var emptyFile: File? = null
@@ -74,7 +87,22 @@ class AndroidSafArchiveOpenerTest {
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?,
-        ): Cursor? = null
+        ): Cursor? {
+            val sm = sizeAndModifiedForUri(uri) ?: return null
+            val cols = projection?.toList()
+                ?: listOf(OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val cursor = MatrixCursor(cols.toTypedArray())
+            cursor.addRow(
+                cols.map { col ->
+                    when (col) {
+                        OpenableColumns.SIZE -> sm.first
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED -> sm.second
+                        else -> null
+                    }
+                },
+            )
+            return cursor
+        }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
@@ -93,31 +121,49 @@ class AndroidSafArchiveOpenerTest {
             openPfd(uri)
 
         override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? =
-            openPfd(uri)?.let { AssetFileDescriptor(it, 0L, AssetFileDescriptor.UNKNOWN_LENGTH) }
+            openAfd(uri)
 
         override fun openAssetFile(
             uri: Uri,
             mode: String,
             signal: CancellationSignal?,
         ): AssetFileDescriptor? =
-            openPfd(uri)?.let { AssetFileDescriptor(it, 0L, AssetFileDescriptor.UNKNOWN_LENGTH) }
+            openAfd(uri)
+
+        private fun openAfd(uri: Uri): AssetFileDescriptor? {
+            val pfd = openPfd(uri) ?: return null
+            val length = if (uri in nonSeekableUris) {
+                val size = pfd.statSize
+                if (size <= 0L) {
+                    pfd.close()
+                    return null
+                }
+                size
+            } else {
+                AssetFileDescriptor.UNKNOWN_LENGTH
+            }
+            return AssetFileDescriptor(pfd, 0L, length)
+        }
 
         private fun openPfd(uri: Uri): ParcelFileDescriptor? {
             val count = (openCounts[uri] ?: 0) + 1
             openCounts[uri] = count
             openedUris += uri
             val target: File? = if (uri in nonSeekableFirstOpenUris && count == 1) {
-                emptyFile ?: File(appContext.cacheDir, "empty-probe-${System.nanoTime()}.bin").also { f ->
-                    f.writeBytes(ByteArray(0))
-                    f.deleteOnExit()
-                    emptyFile = f
-                }
+                emptyProbeFile()
             } else {
                 fileForUri(uri)
             }
             val file = target ?: return null
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
+
+        private fun emptyProbeFile(): File =
+            emptyFile ?: File(appContext.cacheDir, "empty-probe-${System.nanoTime()}.bin").also { f ->
+                f.writeBytes(ByteArray(0))
+                f.deleteOnExit()
+                emptyFile = f
+            }
     }
 
     @Before
@@ -658,6 +704,163 @@ class AndroidSafArchiveOpenerTest {
             "fallback cache must stay within maxFallbackBytes after prune",
         )
         assertEquals(1, remaining.size, "oldest fallback file should have been evicted, keeping current one")
+    }
+
+    private fun writeStoredZip(file: File, entries: List<Pair<String, ByteArray>>): File {
+        ZipOutputStream(file.outputStream().buffered()).use { zip ->
+            for ((name, bytes) in entries) {
+                val crc32 = CRC32().apply { update(bytes) }
+                val entry = ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    crc = crc32.value
+                }
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return file
+    }
+
+    @Test
+    fun `non-seekable SAF same-size replacement with unknown mtime and zero size never serves stale fallback`() = runTest {
+        val v1 = writeStoredZip(
+            tempCbz("v1.cbz"),
+            listOf("1.png" to ByteArray(600) { 0x11 }, "2.png" to ByteArray(600) { 0x22 }),
+        )
+        val v2 = writeStoredZip(
+            tempCbz("v2.cbz"),
+            listOf("1.png" to ByteArray(600) { 0x33 }, "3.png" to ByteArray(600) { 0x44 }),
+        )
+        assertEquals(v1.length(), v2.length(), "fixture must test a same-byte-size replacement")
+        var currentFile = v1
+        provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) currentFile else null }
+        val uri = "content://$AUTHORITY/comics/replaced-unknown.cbz"
+        val uriObj = Uri.parse(uri)
+        provider.nonSeekableUris += uriObj
+        val ch = chapter(uri, LocalEntryFormat.CBZ, sizeBytes = 0L)
+
+        val doc1 = assertNotNull(opener.openCbz(ch))
+        try {
+            assertEquals(listOf("1.png", "2.png"), doc1.pageEntryNames)
+        } finally {
+            doc1.close()
+        }
+        assertEquals(1, fallbackFiles().size)
+        assertEquals(2, provider.openCounts[uriObj], "first fallback open must open fd probe once and stream copy once")
+
+        currentFile = v2
+
+        val doc2 = assertNotNull(opener.openCbz(ch))
+        try {
+            assertEquals(
+                listOf("1.png", "3.png"),
+                doc2.pageEntryNames,
+                "unknown mtime with expectedSize <= 0 must re-copy fresh bytes instead of trusting stale cache",
+            )
+        } finally {
+            doc2.close()
+        }
+        assertEquals(1, fallbackFiles().size, "fresh copy with unchanged key must overwrite target without duplicates")
+        assertTrue(fallbackFiles().none { it.name.endsWith(".tmp") }, "no leftover temp files")
+    }
+
+    @Test
+    fun `non-seekable SAF known mtime warm hit skips copy and replacement evicts old version`() = runTest {
+        val v1 = writeStoredZip(tempCbz("v1m.cbz"), listOf("1.png" to ByteArray(800) { 0x11 }))
+        val v2 = writeStoredZip(tempCbz("v2m.cbz"), listOf("2.png" to ByteArray(800) { 0x22 }))
+        assertEquals(v1.length(), v2.length(), "fixture must differ only in mtime, not size")
+        var currentFile = v1
+        var currentModified = 1_000L
+        provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) currentFile else null }
+        provider.sizeAndModifiedForUri = { uri ->
+            if (uri.authority == AUTHORITY) currentFile.length() to currentModified else null
+        }
+        val uri = "content://$AUTHORITY/comics/replaced-mtime.cbz"
+        provider.nonSeekableUris += Uri.parse(uri)
+        val ch = chapter(uri, LocalEntryFormat.CBZ, sizeBytes = 0L)
+
+        val doc1 = assertNotNull(opener.openCbz(ch))
+        try {
+            assertEquals(listOf("1.png"), doc1.pageEntryNames)
+        } finally {
+            doc1.close()
+        }
+        val filesAfterFirst = fallbackFiles()
+        assertEquals(1, filesAfterFirst.size)
+        val firstCacheName = filesAfterFirst.single().name
+        assertTrue(firstCacheName.endsWith(".cbz"))
+        val uriObj = Uri.parse(uri)
+        val openCountAfterFirst = provider.openCounts[uriObj] ?: 0
+
+        val doc2 = assertNotNull(opener.openCbz(ch))
+        try {
+            assertEquals(listOf("1.png"), doc2.pageEntryNames)
+        } finally {
+            doc2.close()
+        }
+        assertEquals(
+            openCountAfterFirst + 1,
+            provider.openCounts[uriObj],
+            "warm hit with matching mtime and size must only open the fd probe and skip the stream copy",
+        )
+        assertEquals(1, fallbackFiles().size)
+        assertEquals(firstCacheName, fallbackFiles().single().name)
+
+        currentFile = v2
+        currentModified = 2_000L
+
+        val doc3 = assertNotNull(opener.openCbz(ch))
+        try {
+            assertEquals(listOf("2.png"), doc3.pageEntryNames, "new mtime must produce fresh content for same-size file")
+        } finally {
+            doc3.close()
+        }
+        assertEquals(1, fallbackFiles().size, "old revision of same URI must be removed from fallback cache")
+        assertFalse(File(fallbackDir(), firstCacheName).exists(), "stale v1 cache file must be deleted")
+        assertTrue(fallbackFiles().none { it.name.endsWith(".tmp") })
+    }
+
+    @Test
+    fun `inspect non-seekable SAF with unknown mtime does not serve stale ComicInfo pageCount or first page`() = runTest {
+        val v1Page0 = ByteArray(256) { 0x0A }
+        val v2Page0 = ByteArray(300) { 0x2B }
+        val xml1 = "<ComicInfo><Series>First Series</Series></ComicInfo>".toByteArray()
+        val xml2 = "<ComicInfo><Series>Second Series</Series></ComicInfo>".toByteArray()
+        val v1 = writeZip(
+            tempCbz("iv1.cbz"),
+            listOf("1.png" to v1Page0, "ComicInfo.xml" to xml1),
+        )
+        val v2 = writeZip(
+            tempCbz("iv2.cbz"),
+            listOf(
+                "1.png" to v2Page0,
+                "2.png" to ByteArray(128) { 0x2C },
+                "3.png" to ByteArray(128) { 0x2D },
+                "ComicInfo.xml" to xml2,
+            ),
+        )
+        var currentFile = v1
+        provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) currentFile else null }
+        val uri = "content://$AUTHORITY/comics/inspect-nonseek.cbz"
+        provider.nonSeekableUris += Uri.parse(uri)
+
+        val meta1 = assertNotNull(opener.inspect(uri, LocalEntryFormat.CBZ))
+        assertEquals(1, meta1.pageCount)
+        assertTrue(String(meta1.comicInfoXml!!).contains("First Series"))
+        assertTrue(v1Page0.contentEquals(meta1.firstPageBytes))
+        assertEquals(1, fallbackFiles().size)
+
+        currentFile = v2
+
+        val meta2 = assertNotNull(opener.inspect(uri, LocalEntryFormat.CBZ))
+        assertEquals(3, meta2.pageCount, "inspect must not return stale pageCount after same-URI replacement")
+        assertTrue(String(meta2.comicInfoXml!!).contains("Second Series"), "inspect must return fresh ComicInfo.xml")
+        assertTrue(v2Page0.contentEquals(meta2.firstPageBytes), "inspect must return fresh page-0 bytes")
+        assertEquals(1, fallbackFiles().size, "repeated unknown-mtime inspects must not accumulate duplicate cache files")
+        assertTrue(fallbackFiles().none { it.name.endsWith(".tmp") })
     }
 
     companion object {

@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -71,9 +72,10 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc_r
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_typography
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_volume_keys
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_import_custom_font
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.roundToInt
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * The settings sheet for REFLOWABLE books: theme, font size, the per-book
@@ -213,15 +215,22 @@ internal fun ReflowableSettingsSheet(
             }
             SectionLabel(text = stringResource(Res.string.book_reader_custom_fonts), topPadding = 8.dp)
             val store = customFontStore ?: rememberCustomFontStore()
+            val scope = rememberCoroutineScope()
             var fontImportInvalid by remember { mutableStateOf(false) }
             val fontPicker = rememberEpubFontPicker { displayName, bytes ->
                 val ext = displayName.substringAfterLast('.', "").lowercase()
                 val hint = if (ext == "ttf" || ext == "otf") ext else ""
-                val imported = store?.importFont(displayName.substringBeforeLast('.'), hint, bytes)
-                if (store != null && imported != null && fontPreferences != null) {
-                    fontImportInvalid = false
-                    fontPreferences.setCustomEpubFonts(store.listFonts())
-                    fontPreferences.setSelectedCustomFontId(imported.id)
+                if (store != null) {
+                    scope.launch {
+                        val imported = store.importFont(displayName.substringBeforeLast('.'), hint, bytes)
+                        if (imported != null && fontPreferences != null) {
+                            fontImportInvalid = false
+                            fontPreferences.setCustomEpubFonts(store.listFonts())
+                            fontPreferences.setSelectedCustomFontId(imported.id)
+                        } else {
+                            fontImportInvalid = true
+                        }
+                    }
                 } else {
                     fontImportInvalid = true
                 }
@@ -278,11 +287,13 @@ internal fun ReflowableSettingsSheet(
                         IconButton(
                             onClick = {
                                 if (store != null) {
-                                    store.deleteFont(font.id)
-                                    if (fontPreferences != null) {
-                                        fontPreferences.setCustomEpubFonts(store.listFonts())
-                                        if (customSelectedId == font.id) {
-                                            fontPreferences.setSelectedCustomFontId("")
+                                    scope.launch {
+                                        store.deleteFont(font.id)
+                                        if (fontPreferences != null) {
+                                            fontPreferences.setCustomEpubFonts(store.listFonts())
+                                            if (customSelectedId == font.id) {
+                                                fontPreferences.setSelectedCustomFontId("")
+                                            }
                                         }
                                     }
                                 }

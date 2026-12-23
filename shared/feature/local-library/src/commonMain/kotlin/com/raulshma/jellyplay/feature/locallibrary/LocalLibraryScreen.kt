@@ -312,7 +312,7 @@ fun LocalLibraryScreen(
                                             ) { series ->
                                                 LocalContinueReadingCard(
                                                     series = series,
-                                                    coverPath = viewModel.coverPath(series.coverCacheKey),
+                                                    coverPath = remember(series.coverCacheKey) { viewModel.coverPath(series.coverCacheKey) },
                                                     onClick = { onOpenSeries(series.id) },
                                                     onContinueClick = {
                                                         val chapterId = series.lastReadChapterId
@@ -336,7 +336,7 @@ fun LocalLibraryScreen(
                             ) { series ->
                                 LocalSeriesPosterCard(
                                     series = series,
-                                    coverPath = viewModel.coverPath(series.coverCacheKey),
+                                    coverPath = remember(series.coverCacheKey) { viewModel.coverPath(series.coverCacheKey) },
                                     onClick = { onOpenSeries(series.id) },
                                 )
                             }

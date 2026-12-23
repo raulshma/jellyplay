@@ -250,4 +250,121 @@ class JellyPlayPreferencesSyncAdapterTest {
         )
     }
 
+    @Test
+    fun localScopedMapCarriers_stripLocalKeysOutbound_andLocalOnlyEditsNeverReadDirty() = runTest {
+        val store = newDataStore("local-scoped-out-${System.nanoTime()}").apply { reset() }
+        val adapter = JellyPlayPreferencesSyncAdapter(store)
+        store.edit {
+            it[stringPreferencesKey("reader_reading_directions")] =
+                """{"directions":{"jf-1":"RTL","local:ch-1":"LTR"}}"""
+            it[stringPreferencesKey("reader_per_book_appearance")] =
+                """{"appearances":{"local:ch-1":{"fontSizePx":20},"jf-1":{"fontSizePx":18}}}"""
+        }
+
+        val snapshot = adapter.snapshot()
+        assertEquals(JsonPrimitive("""{"directions":{"jf-1":"RTL"}}"""), snapshot["reader_reading_directions"])
+        assertEquals(
+            JsonPrimitive("""{"appearances":{"jf-1":{"fontSizePx":18}}}"""),
+            snapshot["reader_per_book_appearance"],
+        )
+        adapter.markSynced(snapshot)
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+
+        // Editing only install-local entries never makes the carrier dirty.
+        store.edit {
+            it[stringPreferencesKey("reader_reading_directions")] =
+                """{"directions":{"jf-1":"RTL","local:ch-1":"LTR","local:ch-2":"RTL"}}"""
+        }
+        assertEquals(snapshot, adapter.snapshot())
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+    }
+
+    @Test
+    fun localScopedMapCarriers_inboundPreservesLocalKeysDropsRemoteLocalAndConvergesClean() = runTest {
+        val store = newDataStore("local-scoped-in-${System.nanoTime()}").apply { reset() }
+        val adapter = JellyPlayPreferencesSyncAdapter(store)
+        store.edit {
+            it[stringPreferencesKey("reader_reading_directions")] =
+                """{"directions":{"local:ch-1":"LTR","jf-1":"LTR"}}"""
+        }
+
+        val remote = mapOf(
+            "reader_reading_directions" to JsonPrimitive(
+                """{"directions":{"jf-1":"RTL","local:ch-1":"RTL","local:evil":"RTL","jf-2":"LTR"}}""",
+            ),
+        )
+        adapter.applyRemote(remote)
+        adapter.markSynced(remote)
+
+        val stored = store.data.first()[stringPreferencesKey("reader_reading_directions")].orEmpty()
+        val directions = kotlinx.serialization.json.Json.parseToJsonElement(stored)
+            .let { it as kotlinx.serialization.json.JsonObject }["directions"] as kotlinx.serialization.json.JsonObject
+        assertEquals("LTR", (directions["local:ch-1"] as JsonPrimitive).content)
+        assertNull(directions["local:evil"])
+        assertEquals("RTL", (directions["jf-1"] as JsonPrimitive).content)
+        assertEquals("LTR", (directions["jf-2"] as JsonPrimitive).content)
+        // Neither dirty nor repeating-adopt mismatch after adoption.
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+        assertEquals(JsonPrimitive(stripExpectedDirections()), adapter.snapshot()["reader_reading_directions"])
+
+        // Corrupt inbound carrier is skipped like any other uncoercible value.
+        adapter.applyRemote(mapOf("reader_reading_directions" to JsonPrimitive("not-json")))
+        assertEquals(stored, store.data.first()[stringPreferencesKey("reader_reading_directions")])
+    }
+
+    private fun stripExpectedDirections(): String = """{"directions":{"jf-1":"RTL","jf-2":"LTR"}}"""
+
+    @Test
+    fun localScopedMapCarriers_allFourPolicyFieldsAreProtected() = runTest {
+        val store = newDataStore("local-scoped-all-${System.nanoTime()}").apply { reset() }
+        val adapter = JellyPlayPreferencesSyncAdapter(store)
+        assertEquals(
+            mapOf(
+                "reader_reading_directions" to "directions",
+                "reader_reading_layouts" to "layouts",
+                "reader_per_book_appearance" to "appearances",
+                "reader_last_cfis" to "cfis",
+            ),
+            com.raulshma.jellyplay.core.datastore.spec.PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS,
+        )
+        for ((keyName, field) in com.raulshma.jellyplay.core.datastore.spec.PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS) {
+            store.edit {
+                it[stringPreferencesKey(keyName)] = """{"$field":{"local:c":"RTL","jf":"LTR"}}"""
+            }
+        }
+        val snapshot = adapter.snapshot()
+        for ((keyName, field) in com.raulshma.jellyplay.core.datastore.spec.PreferenceSyncPolicy.LOCAL_BOOK_SCOPED_JSON_MAP_FIELDS) {
+            assertEquals(JsonPrimitive("""{"$field":{"jf":"LTR"}}"""), snapshot[keyName])
+        }
+    }
+
+    @Test
+    fun localScopedMapCarriers_deleteRemoteKeepsLocalEntriesOnly() = runTest {
+        val store = newDataStore("local-scoped-del-${System.nanoTime()}").apply { reset() }
+        val adapter = JellyPlayPreferencesSyncAdapter(store)
+        store.edit {
+            it[stringPreferencesKey("reader_last_cfis")] =
+                """{"cfis":{"local:ch-1":"epubcfi(/6/2)","jf-1":"epubcfi(/6/4)"}}"""
+            it[stringPreferencesKey("reader_reading_layouts")] =
+                """{"layouts":{"jf-1":"DOUBLE"}}"""
+        }
+
+        adapter.deleteRemote(setOf("reader_last_cfis", "reader_reading_layouts"))
+
+        val prefs = store.data.first()
+        assertEquals(
+            """{"cfis":{"local:ch-1":"epubcfi(/6/2)"}}""",
+            prefs[stringPreferencesKey("reader_last_cfis")],
+        )
+        assertNull(prefs[stringPreferencesKey("reader_reading_layouts")])
+        assertEquals(
+            JsonPrimitive("""{"cfis":{}}"""),
+            adapter.snapshot()["reader_last_cfis"],
+        )
+        assertNull(adapter.snapshot()["reader_reading_layouts"])
+        assertTrue(adapter.deletedKeys(adapter.snapshot()).isEmpty())
+        adapter.markSynced(adapter.snapshot())
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+    }
+
 }

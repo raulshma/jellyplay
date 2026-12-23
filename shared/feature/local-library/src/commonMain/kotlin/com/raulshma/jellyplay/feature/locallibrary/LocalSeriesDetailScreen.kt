@@ -154,7 +154,7 @@ fun LocalSeriesDetailScreen(
         val nextChapter = remember(series, state.chapters) {
             LocalLibraryFilterPolicy.nextChapterToRead(series, state.chapters)
         }
-        val coverPath = viewModel.coverPath(series.coverCacheKey)
+        val coverPath = remember(series.coverCacheKey) { viewModel.coverPath(series.coverCacheKey) }
         val onOpenNext: () -> Unit = {
             val target = nextChapter
             if (target != null && !target.missing && target.format.isReadable) {

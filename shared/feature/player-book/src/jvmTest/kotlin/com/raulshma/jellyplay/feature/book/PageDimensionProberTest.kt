@@ -35,6 +35,7 @@ class PageDimensionProberTest {
 
         override suspend fun updateCropRect(
             bookKey: String,
+            fingerprint: String,
             pageIndex: Int,
             cropLeft: Int?,
             cropTop: Int?,

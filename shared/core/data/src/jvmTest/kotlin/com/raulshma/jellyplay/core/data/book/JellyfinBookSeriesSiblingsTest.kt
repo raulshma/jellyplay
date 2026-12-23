@@ -69,6 +69,98 @@ class JellyfinBookSeriesSiblingsTest {
     }
 
     @Test
+    fun `paginates beyond first page advancing startIndex by raw unfiltered page size`() = runTest {
+        val firstRaw = buildList {
+            repeat(498) { add(item("ch-$it")) }
+            add(item("folder-x", type = MediaType.FOLDER))
+            add(item("virtual-1", isVirtual = true))
+        }
+        val secondRaw = (498 until 501).map { item("ch-$it") }
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 0,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(SearchResult(firstRaw, totalRecordCount = 503, startIndex = 0))
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 500,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(SearchResult(secondRaw, totalRecordCount = 503, startIndex = 500))
+
+        val result = siblings.getSiblingBooks("series-42")
+
+        assertTrue(result.isSuccess)
+        assertEquals((0 until 501).map { "ch-$it" }, result.getOrThrow().map { it.id })
+        coVerify(exactly = 1) {
+            api.getMediaItems(
+                parentId = "series-42",
+                filters = any(),
+                studioIds = null,
+                startIndex = 0,
+                limit = 500,
+                searchTerm = null,
+                kindFilter = ItemKindFilter.TOP_LEVEL,
+            )
+        }
+        coVerify(exactly = 1) {
+            api.getMediaItems(
+                parentId = "series-42",
+                filters = any(),
+                studioIds = null,
+                startIndex = 500,
+                limit = 500,
+                searchTerm = null,
+                kindFilter = ItemKindFilter.TOP_LEVEL,
+            )
+        }
+    }
+
+    @Test
+    fun `failure on a later page propagates unchanged`() = runTest {
+        val failure = IllegalStateException("page 2 boom")
+        val firstRaw = (0 until 500).map { item("ch-$it") }
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 0,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(SearchResult(firstRaw, totalRecordCount = 600, startIndex = 0))
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 500,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.failure(failure)
+
+        val result = siblings.getSiblingBooks("series-42")
+
+        assertTrue(result.isFailure)
+        assertEquals(failure, result.exceptionOrNull())
+    }
+
+    @Test
     fun `propagates failure Result unchanged`() = runTest {
         val failure = IllegalStateException("boom")
         coEvery { api.getMediaItems(any(), any(), any(), any(), any(), any(), any()) } returns Result.failure(failure)

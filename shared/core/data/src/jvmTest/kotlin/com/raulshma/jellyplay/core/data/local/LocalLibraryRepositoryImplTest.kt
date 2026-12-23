@@ -332,4 +332,23 @@ class LocalLibraryRepositoryImplTest {
         assertEquals(series.id, newRow.seriesId)
         assertFalse(newRow.missing)
     }
+
+    @Test
+    fun `clearAllCoverRefs nulls stored cover refs and updateSeriesCover restores them`() = runTest {
+        val (_, series, _) = seedTree()
+        assertEquals("existing-cover.webp", repo.getSeries(series.id)?.coverCacheKey)
+        assertEquals("old-fp", repo.getSeries(series.id)?.coverFingerprint)
+
+        repo.clearAllCoverRefs()
+
+        val cleared = repo.getSeries(series.id)!!
+        assertNull(cleared.coverCacheKey)
+        assertNull(cleared.coverFingerprint)
+        assertEquals(series.title, cleared.title)
+
+        repo.updateSeriesCover(series.id, "${series.id}.webp", "new-fp")
+        val restored = repo.getSeries(series.id)!!
+        assertEquals("${series.id}.webp", restored.coverCacheKey)
+        assertEquals("new-fp", restored.coverFingerprint)
+    }
 }

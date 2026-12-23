@@ -50,3 +50,19 @@ expect class PdfOutlineParser {
      */
     fun parse(path: Path): List<PdfOutlineNode>
 }
+
+/**
+ * Recovers a `content://` URI string from an okio [Path] string built from a SAF
+ * `documentUri.toPath()` (okio collapses `content://authority/...` to
+ * `content:/authority/...`). Returns `null` for ordinary file paths so desktop and
+ * local-file callers keep using `path.toFile()`. Pure string normalization.
+ */
+internal fun pdfContentUriOrNull(pathString: String): String? {
+    val candidate = pathString.removePrefix("/")
+    if (!candidate.startsWith("content:")) return null
+    return when {
+        candidate.startsWith("content://") -> candidate
+        candidate.startsWith("content:/") -> "content://" + candidate.removePrefix("content:/")
+        else -> "content://" + candidate.removePrefix("content:")
+    }
+}

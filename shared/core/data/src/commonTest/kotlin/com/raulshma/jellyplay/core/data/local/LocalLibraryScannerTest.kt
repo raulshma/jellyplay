@@ -99,21 +99,36 @@ class LocalLibraryScannerTest {
         }
     }
 
-    private val coverCache = object : LocalCoverCache {
+    private val coverCache = FakeCoverCache()
+
+    private inner class FakeCoverCache : LocalCoverCache {
+        val storedKeys = mutableSetOf<String>()
+        private val bytesByKey = mutableMapOf<String, ByteArray>()
+
         override suspend fun storeCover(seriesId: String, fingerprint: String, rawBytes: ByteArray): String? {
+            val key = "$seriesId.webp"
             storedCovers += Triple(seriesId, fingerprint, rawBytes)
-            return "$seriesId.webp"
+            storedKeys += key
+            bytesByKey[key] = rawBytes
+            return key
         }
+
+        override suspend fun coverExists(coverCacheKey: String): Boolean = coverCacheKey in storedKeys
 
         override suspend fun deleteCover(seriesId: String) {
             deletedCovers += seriesId
+            val key = "$seriesId.webp"
+            storedKeys.remove(key)
+            bytesByKey.remove(key)
         }
 
         override suspend fun clearAll() {
             storedCovers.clear()
+            storedKeys.clear()
+            bytesByKey.clear()
         }
 
-        override suspend fun cacheSizeBytes(): Long = 0L
+        override suspend fun cacheSizeBytes(): Long = bytesByKey.values.sumOf { it.size.toLong() }
     }
 
     // ── tree helpers ─────────────────────────────────────────────────────
@@ -424,6 +439,65 @@ class LocalLibraryScannerTest {
         s.scanRoot(root.id)
         assertEquals(listOf(c2), inspectUris)
         assertEquals(5_000L, repo.getChapter(ch1Id)?.positionTicks)
+    }
+
+    @Test
+    fun `unchanged rescan skips cover write when cached file exists and self heals after eviction`() = runTest {
+        val rootUri = "tree:cover-self-heal"
+        val root = addRoot(rootUri, "Manga", RootLayoutMode.GENERIC)
+        val folder = dir(rootUri, "Series")
+        file(folder, "cover.jpg", size = 5_000L, mtime = 77L, bytes = "COVER_JPEG_BYTES".encodeToByteArray())
+        file(folder, "01.cbz", size = 1_000L, mtime = 100L)
+
+        val s = scanner()
+        s.scanRoot(root.id)
+        val series = seriesRows.values.single { it.title == "Series" }
+        val key = "${series.id}.webp"
+        assertEquals(key, series.coverCacheKey)
+        assertEquals("cover:5000:77", series.coverFingerprint)
+        assertEquals(1, storedCovers.size)
+        assertTrue(key in coverCache.storedKeys)
+
+        storedCovers.clear()
+        s.scanRoot(root.id)
+        assertTrue(storedCovers.isEmpty(), "present cover file with matching fingerprint must skip storeCover")
+        assertEquals(key, seriesRows[series.id]?.coverCacheKey)
+        assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
+
+        coverCache.storedKeys.remove(key)
+        assertEquals(key, seriesRows[series.id]?.coverCacheKey, "eviction must leave Room cover key populated")
+        assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
+
+        s.scanRoot(root.id)
+        assertEquals(1, storedCovers.size, "evicted cover file with unchanged fingerprint must re-extract")
+        assertEquals(series.id, storedCovers.single().first)
+        assertTrue(key in coverCache.storedKeys)
+        assertEquals(key, seriesRows[series.id]?.coverCacheKey)
+        assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
+    }
+
+    @Test
+    fun `rescan after clearAllCoverRefs regenerates cover with unchanged source`() = runTest {
+        val rootUri = "tree:cover-clear-refs"
+        val root = addRoot(rootUri, "Manga", RootLayoutMode.GENERIC)
+        val folder = dir(rootUri, "Series")
+        file(folder, "cover.jpg", size = 4_000L, mtime = 55L, bytes = "COVER_JPEG_BYTES".encodeToByteArray())
+        file(folder, "01.cbz", size = 1_000L, mtime = 100L)
+
+        val s = scanner()
+        s.scanRoot(root.id)
+        val series = seriesRows.values.single { it.title == "Series" }
+        assertEquals("cover:4000:55", seriesRows[series.id]?.coverFingerprint)
+
+        coverCache.clearAll()
+        repo.clearAllCoverRefs()
+        assertNull(seriesRows[series.id]?.coverCacheKey)
+        assertNull(seriesRows[series.id]?.coverFingerprint)
+
+        s.scanRoot(root.id)
+        assertEquals("${series.id}.webp", seriesRows[series.id]?.coverCacheKey)
+        assertEquals("cover:4000:55", seriesRows[series.id]?.coverFingerprint)
+        assertTrue("${series.id}.webp" in coverCache.storedKeys)
     }
 
     @Test
@@ -775,6 +849,13 @@ class LocalLibraryScannerTest {
 
         override suspend fun updateSeriesCover(seriesId: String, coverCacheKey: String?, coverFingerprint: String?) {
             seriesRows[seriesId]?.let { seriesRows[seriesId] = it.copy(coverCacheKey = coverCacheKey, coverFingerprint = coverFingerprint) }
+            tick()
+        }
+
+        override suspend fun clearAllCoverRefs() {
+            for ((id, s) in seriesRows) {
+                seriesRows[id] = s.copy(coverCacheKey = null, coverFingerprint = null)
+            }
             tick()
         }
     }

@@ -269,9 +269,100 @@ class ComicReaderControllerTest {
         harness.advance()
     }
 
+    @Test
+    fun `global mode writes never plant per book direction rows and switch to webtoon`() = runTest {
+        val bookKey = BookSource.LocalChapter("c1").bookKey
+        val harness = harness(localChapterId = "c1")
+        harness.preferences.attach(bookKey)
+        harness.advance()
+
+        harness.controller.setMode(ProfileScope.GLOBAL, ComicReadingMode.PAGED_RTL)
+        harness.advance()
+        assertEquals(ComicReadingMode.PAGED_RTL, harness.controller.profile.value.mode)
+        assertTrue(harness.preferences.snapshot.value.global.readingDirections.isEmpty())
+        assertFalse(harness.preferences.snapshot.value.directionPinned)
+
+        harness.controller.setMode(ProfileScope.GLOBAL, ComicReadingMode.WEBTOON)
+        harness.advance()
+        assertEquals(ComicReadingMode.WEBTOON, harness.controller.profile.value.mode)
+        assertTrue(harness.preferences.snapshot.value.global.readingDirections.isEmpty())
+        coVerify(exactly = 0) { harness.readerStore.setReadingDirection(any(), any()) }
+        coVerify { harness.readerStore.setComicMode(ComicReadingMode.WEBTOON) }
+
+        harness.close()
+        harness.advance()
+    }
+
+    @Test
+    fun `global layout writes drive auto spread without per book reading layout rows`() = runTest {
+        val bookKey = BookSource.LocalChapter("c1").bookKey
+        val harness = harness(localChapterId = "c1")
+        harness.preferences.attach(bookKey)
+        harness.advance()
+
+        harness.controller.setLayout(ProfileScope.GLOBAL, ReadingLayout.DOUBLE)
+        harness.advance()
+        assertEquals(AutoSpreadMode.ALWAYS, harness.preferences.snapshot.value.global.autoSpread)
+        assertTrue(harness.preferences.snapshot.value.global.readingLayouts.isEmpty())
+        var p = harness.controller.profile.value
+        assertEquals(ReadingLayout.DOUBLE, effectiveLayout(p.autoSpread, p.layout, isLandscape = false, isExpanded = false))
+        assertTrue(p.autoSpread == AutoSpreadMode.ALWAYS || (p.autoSpread == AutoSpreadMode.OFF && p.layout == ReadingLayout.DOUBLE))
+
+        harness.controller.setLayout(ProfileScope.GLOBAL, ReadingLayout.SINGLE)
+        harness.advance()
+        assertEquals(AutoSpreadMode.OFF, harness.preferences.snapshot.value.global.autoSpread)
+        assertTrue(harness.preferences.snapshot.value.global.readingLayouts.isEmpty())
+        p = harness.controller.profile.value
+        assertEquals(ReadingLayout.SINGLE, effectiveLayout(p.autoSpread, p.layout, isLandscape = false, isExpanded = false))
+        assertTrue(p.autoSpread == AutoSpreadMode.OFF && p.layout == ReadingLayout.SINGLE)
+        coVerify(exactly = 0) { harness.readerStore.setReadingLayout(any(), any()) }
+
+        harness.close()
+        harness.advance()
+    }
+
+    @Test
+    fun `visible viewport protected keys survive trim and clear on close`() = runTest {
+        val source = BookSource.LocalChapter("c1")
+        val session = FakeComicSession(bookKey = source.bookKey)
+        val registry = ComicTileCacheRegistry(maxBytes = 16L * 1024 * 1024)
+        val harness = harness(
+            localChapterId = "c1",
+            opener = object : ComicSessionOpener {
+                override suspend fun open(source: BookSource, format: BookFormat, onProgress: (Float?) -> Unit): ComicRenderSession = session
+            },
+            tileCacheRegistry = registry,
+        )
+        harness.advance()
+        assertTrue(harness.controller.metrics.value[0] != null)
+
+        harness.controller.loadPageBitmap(pageIndex = 0, targetWidthPx = 400)
+        harness.controller.loadPageBitmap(pageIndex = 1, targetWidthPx = 400)
+        val visibleKey = ComicTileKey(source.bookKey, 0, 0, 1200, 400, SplitHalf.FULL, false, 0, 800)
+        val offscreenKey = ComicTileKey(source.bookKey, 1, 0, 1200, 400, SplitHalf.FULL, false, 0, 800)
+        assertTrue(registry.tileCache.get(visibleKey) != null)
+        assertTrue(registry.tileCache.get(offscreenKey) != null)
+
+        harness.controller.setProtectedViewport(listOf(VisibleComicTarget(pageIndex = 0, targetWidthPx = 400)))
+        registry.onTrimMemory(15)
+        assertTrue(registry.tileCache.get(visibleKey) != null)
+        assertTrue(registry.tileCache.get(offscreenKey) == null)
+
+        registry.onTrimMemory(5)
+        assertTrue(registry.tileCache.get(visibleKey) != null)
+
+        harness.controller.close()
+        assertEquals(null, harness.controller.session.value)
+        harness.advance()
+        registry.onTrimMemory(15)
+        assertTrue(registry.tileCache.get(visibleKey) == null)
+    }
+
     private inner class Harness(
         val controller: ComicReaderController,
         val preferences: ReaderPreferences,
+        val readerStore: ReaderStore,
+        val tileCacheRegistry: ComicTileCacheRegistry,
         val localRepo: LocalLibraryRepository,
         val userData: UserDataWriteOperations,
         val sessionOpener: ComicSessionOpener,
@@ -344,6 +435,8 @@ class ComicReaderControllerTest {
         return Harness(
             controller = controller,
             preferences = preferences,
+            readerStore = readerStore,
+            tileCacheRegistry = tileCacheRegistry,
             localRepo = localRepo,
             userData = userData,
             sessionOpener = sessionOpener,

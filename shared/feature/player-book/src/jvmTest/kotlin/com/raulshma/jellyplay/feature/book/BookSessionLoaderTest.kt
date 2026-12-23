@@ -525,6 +525,34 @@ class BookSessionLoaderTest {
         assertEquals(BookOpenError.CannotOpen, assertIs<BookSessionOutcome.Failed>(noRepo).error)
         assertNoJellyfinOrNetworkCalls()
     }
+
+    @Test
+    fun `local SAF PDF open carries non-blank size and mtime fingerprint`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        val chapter = localChapter(id = "pdf-saf", format = LocalEntryFormat.PDF)
+            .copy(sizeBytes = 4096L, lastModifiedMs = 1700000000000L)
+        coEvery { localRepo.getChapter("pdf-saf") } returns chapter
+
+        val paged = assertIs<BookSessionOutcome.Paged>(
+            loader(localLibraryRepository = localRepo).open(BookSource.LocalChapter("pdf-saf"), jump = null),
+        )
+        assertEquals(BookFormat.PDF, paged.format)
+        assertEquals("4096:1700000000000", paged.sourceFingerprint)
+    }
+
+    @Test
+    fun `local SAF PDF fingerprint without metadata falls back to URI and never collides`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        coEvery { localRepo.getChapter("p1") } returns localChapter(id = "p1", format = LocalEntryFormat.PDF)
+        coEvery { localRepo.getChapter("p2") } returns localChapter(id = "p2", format = LocalEntryFormat.PDF)
+        val l = loader(localLibraryRepository = localRepo)
+
+        val p1 = assertIs<BookSessionOutcome.Paged>(l.open(BookSource.LocalChapter("p1"), jump = null))
+        val p2 = assertIs<BookSessionOutcome.Paged>(l.open(BookSource.LocalChapter("p2"), jump = null))
+        assertTrue(p1.sourceFingerprint.isNotBlank())
+        assertTrue(p2.sourceFingerprint.isNotBlank())
+        assertTrue(p1.sourceFingerprint != p2.sourceFingerprint)
+    }
 }
 
 /** Always-resolving content seam; `fail` simulates the streaming-fetch error path. */

@@ -346,7 +346,7 @@ class LocalLibraryScanner(
         return null
     }
 
-    private fun buildCoverTask(
+    private suspend fun buildCoverTask(
         candidate: SeriesCandidate,
         existingS: LocalSeries?,
         seriesId: String,
@@ -361,7 +361,13 @@ class LocalLibraryScanner(
         // Reuse page-0 bytes already read during this scan's `inspect` call so
         // fresh chapters never pay a second archive open for their cover.
         val prefetchedBytes = firstDraft?.firstPageBytes
-        if (existingS?.coverCacheKey != null && existingS.coverFingerprint == sourceFp) return null
+        if (existingS != null) {
+            val existingKey = existingS.coverCacheKey
+            if (existingKey != null && existingS.coverFingerprint == sourceFp) {
+                val cache = coverCache
+                if (cache == null || cache.coverExists(existingKey)) return null
+            }
+        }
         return CoverTask(
             seriesId = seriesId,
             sourceFingerprint = sourceFp,

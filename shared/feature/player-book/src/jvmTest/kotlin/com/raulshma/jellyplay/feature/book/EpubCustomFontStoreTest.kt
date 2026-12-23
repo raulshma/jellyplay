@@ -6,6 +6,8 @@ import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +15,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
 
 class EpubCustomFontStoreTest {
 
@@ -38,7 +43,7 @@ class EpubCustomFontStoreTest {
     private fun otfBytes() = "OTTO".encodeToByteArray() + ByteArray(32) { 3 }
 
     @Test
-    fun `round trip persists ttf true and otf fonts with display names`() {
+    fun `round trip persists ttf true and otf fonts with display names`() = runTest {
         val root = newRoot()
         val store = EpubCustomFontStore(root)
         val ttf = store.importFont("Lora", "ttf", ttfBytes())
@@ -64,7 +69,7 @@ class EpubCustomFontStoreTest {
     }
 
     @Test
-    fun `rejects empty short junk and format mismatch bytes`() {
+    fun `rejects empty short junk and format mismatch bytes`() = runTest {
         val store = EpubCustomFontStore(newRoot())
         assertNull(store.importFont("Empty", "ttf", ByteArray(0)))
         assertNull(store.importFont("Short", "ttf", byteArrayOf(0, 1, 0)))
@@ -75,7 +80,7 @@ class EpubCustomFontStoreTest {
     }
 
     @Test
-    fun `fileFor and deleteFont block path traversal ids and filenames`() {
+    fun `fileFor and deleteFont block path traversal ids and filenames`() = runTest {
         val root = newRoot()
         val outside = root.parent ?: error("temp root must have a parent")
         val sentinelName = "outside-${System.nanoTime()}.ttf"
@@ -104,7 +109,7 @@ class EpubCustomFontStoreTest {
     }
 
     @Test
-    fun `deleteFont removes binary and name sidecar`() {
+    fun `deleteFont removes binary and name sidecar`() = runTest {
         val root = newRoot()
         val store = EpubCustomFontStore(root)
         val imported = store.importFont("Crimson Pro", "otf", otfBytes())
@@ -113,11 +118,56 @@ class EpubCustomFontStoreTest {
 
         store.deleteFont(imported.id)
         assertEquals(emptyList(), store.listFonts())
-        assertNull(store.fileFor(imported))
+        val afterDeletePath = store.fileFor(imported)
+        assertNotNull(afterDeletePath)
+        assertFalse(FileSystem.SYSTEM.exists(afterDeletePath))
         assertFalse(FileSystem.SYSTEM.exists(root / "${imported.id}.otf"))
         assertFalse(FileSystem.SYSTEM.exists(root / "${imported.id}.name"))
         // Idempotent on already-deleted / never-seen ids.
         store.deleteFont(imported.id)
         store.deleteFont("missing-id")
+    }
+
+    @Test
+    fun `fileFor derives pure path without disk existence check`() {
+        val store = EpubCustomFontStore(newRoot())
+        val neverImported = CustomEpubFont(
+            id = "not-on-disk",
+            displayName = "Ghost",
+            fileName = "not-on-disk.ttf",
+            format = CustomEpubFont.FORMAT_TTF,
+        )
+        assertNotNull(store.fileFor(neverImported))
+    }
+
+    @Test
+    fun `store disk methods dispatch onto injected io dispatcher`() = runTest {
+        val callerThread = Thread.currentThread().name
+        val dispatchCount = AtomicInteger(0)
+        val workerThreads = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val countingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                dispatchCount.incrementAndGet()
+                Dispatchers.IO.dispatch(
+                    context,
+                    Runnable {
+                        workerThreads += Thread.currentThread().name
+                        block.run()
+                    },
+                )
+            }
+        }
+        val store = EpubCustomFontStore(newRoot(), ioDispatcher = countingDispatcher)
+
+        val imported = store.importFont("Lora", "ttf", ttfBytes())
+        assertNotNull(imported)
+        val listed = store.listFonts()
+        assertEquals(listOf("Lora"), listed.map { it.displayName })
+        store.deleteFont(imported.id)
+        assertTrue(store.listFonts().isEmpty())
+
+        assertTrue(dispatchCount.get() >= 4, "expected store IO to use injected dispatcher")
+        assertTrue(workerThreads.isNotEmpty())
+        assertTrue(workerThreads.none { it == callerThread }, "disk blocks must not run on caller thread")
     }
 }

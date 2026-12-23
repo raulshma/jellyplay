@@ -91,7 +91,15 @@ internal class ComicTileLoader(
                 val bottom = detected?.bottom ?: metrics.heightPx
                 withContext(ioDispatcher) {
                     runCatchingRethrowingCancellation {
-                        repo.updateCropRect(backend.bookKey, metrics.pageIndex, left, top, right, bottom)
+                        repo.updateCropRect(
+                            bookKey = backend.bookKey,
+                            fingerprint = metrics.fingerprint,
+                            pageIndex = metrics.pageIndex,
+                            cropLeft = left,
+                            cropTop = top,
+                            cropRight = right,
+                            cropBottom = bottom,
+                        )
                     }
                 }
             }
@@ -115,6 +123,11 @@ internal class ComicTileLoader(
         return loadTileForPage(backend, pageIndex, span, crop, targetWidthPx, cropApplied)
     }
 
+    /**
+     * Decodes (or returns from cache) one paged comic tile. Requires real page
+     * [metrics]: never fabricates or caches a sentinel-sized rect when metrics
+     * have not arrived yet — callers skip and reload once metrics are known.
+     */
     suspend fun loadPageBitmap(
         backend: ComicPageBackend,
         pageIndex: Int,
@@ -122,31 +135,55 @@ internal class ComicTileLoader(
         metrics: LocalPageMetrics? = null,
         autoCropBorders: Boolean = false,
         splitHalf: SplitHalf = SplitHalf.FULL,
-        maxEdgePx: Int = DEFAULT_MAX_EDGE_PX,
     ): ImageBitmap? {
-        if (pageIndex !in 0 until backend.pageCount || targetWidthPx <= 0) return null
-        val baseRect = sourceRectFor(metrics, autoCropBorders)
-        val srcRect = splitRectForHalf(baseRect, splitHalf)
-        if (!srcRect.isValid) return null
-        val cropApplied = baseRect != fullRectOf(metrics)
-        val key = ComicTileKey(
+        if (pageIndex !in 0 until backend.pageCount) return null
+        val key = pageTileKey(
             bookKey = backend.bookKey,
             pageIndex = pageIndex,
-            tileTopPx = srcRect.top,
-            tileHeightPx = srcRect.height,
             targetWidthPx = targetWidthPx,
+            metrics = metrics,
+            autoCropBorders = autoCropBorders,
             splitHalf = splitHalf,
-            cropApplied = cropApplied,
-            tileLeftPx = srcRect.left,
-            tileWidthPx = srcRect.width,
-        )
+        ) ?: return null
         tileCache.get(key)?.let { return it }
-        val sample = if (metrics != null) WebtoonTileMath.sampleSizeFor(srcRect.width, targetWidthPx) else 1
+        val srcRect = PageSrcRect(
+            left = key.tileLeftPx,
+            top = key.tileTopPx,
+            right = key.tileLeftPx + key.tileWidthPx,
+            bottom = key.tileTopPx + key.tileHeightPx,
+        )
+        val sample = WebtoonTileMath.sampleSizeFor(srcRect.width, targetWidthPx)
         val bitmap = withContext(ioDispatcher) {
             runCatchingRethrowingCancellation { backend.regionDecoder.decodeRegion(pageIndex, srcRect, sample) }.getOrNull()
         } ?: return null
         tileCache.put(key, bitmap)
         return bitmap
+    }
+
+    /** Exact cache key for a paged tile, or null when no real metrics/dimensions exist yet. */
+    fun pageTileKey(
+        bookKey: String,
+        pageIndex: Int,
+        targetWidthPx: Int,
+        metrics: LocalPageMetrics?,
+        autoCropBorders: Boolean,
+        splitHalf: SplitHalf,
+    ): ComicTileKey? {
+        if (metrics == null || metrics.widthPx <= 0 || metrics.heightPx <= 0 || targetWidthPx <= 0) return null
+        val baseRect = sourceRectFor(metrics, autoCropBorders)
+        val srcRect = splitRectForHalf(baseRect, splitHalf)
+        if (!srcRect.isValid) return null
+        return ComicTileKey(
+            bookKey = bookKey,
+            pageIndex = pageIndex,
+            tileTopPx = srcRect.top,
+            tileHeightPx = srcRect.height,
+            targetWidthPx = targetWidthPx,
+            splitHalf = splitHalf,
+            cropApplied = baseRect != fullRectOf(metrics),
+            tileLeftPx = srcRect.left,
+            tileWidthPx = srcRect.width,
+        )
     }
 
     fun scheduleNeighborPrefetch(
@@ -258,26 +295,17 @@ internal class ComicTileLoader(
     }
 
     companion object {
-        const val DEFAULT_MAX_EDGE_PX = 4095
         const val NEIGHBOR_SLOTS = 2
         const val WEBTOON_VIEWPORT_TILES = 2
-        private const val UNKNOWN_DIM = 100_000
 
-        internal fun sourceRectFor(metrics: LocalPageMetrics?, autoCropBorders: Boolean): PageSrcRect {
-            if (metrics == null || metrics.widthPx <= 0 || metrics.heightPx <= 0) {
-                return PageSrcRect(0, 0, UNKNOWN_DIM, UNKNOWN_DIM)
-            }
+        internal fun sourceRectFor(metrics: LocalPageMetrics, autoCropBorders: Boolean): PageSrcRect {
             if (!autoCropBorders) return fullRectOf(metrics)
             val crop = metrics.effectiveCropRect()
             return PageSrcRect(crop.left, crop.top, crop.right, crop.bottom)
         }
 
-        internal fun fullRectOf(metrics: LocalPageMetrics?): PageSrcRect =
-            if (metrics == null || metrics.widthPx <= 0 || metrics.heightPx <= 0) {
-                PageSrcRect(0, 0, UNKNOWN_DIM, UNKNOWN_DIM)
-            } else {
-                PageSrcRect(0, 0, metrics.widthPx, metrics.heightPx)
-            }
+        internal fun fullRectOf(metrics: LocalPageMetrics): PageSrcRect =
+            PageSrcRect(0, 0, metrics.widthPx, metrics.heightPx)
 
         private fun nonFullCropOrNull(crop: BorderCropRect, widthPx: Int, heightPx: Int): BorderCropRect? =
             crop.takeIf { it.isValid && (it.left != 0 || it.top != 0 || it.right != widthPx || it.bottom != heightPx) }

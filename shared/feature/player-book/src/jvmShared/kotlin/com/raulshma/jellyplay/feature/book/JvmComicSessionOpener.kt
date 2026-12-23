@@ -45,14 +45,16 @@ internal class JvmComicSessionOpener(
         onProgress: (Float?) -> Unit,
     ): ComicRenderSession? {
         if (!format.isComic) return null
-        val imageExtensions = if (desktop) {
-            ComicArchiveDocument.IMAGE_EXTENSIONS - "webp"
-        } else {
-            ComicArchiveDocument.IMAGE_EXTENSIONS
-        }
-        return when (source) {
-            is BookSource.LocalChapter -> openLocal(source, imageExtensions)
-            is BookSource.Jellyfin -> openJellyfin(source, format, imageExtensions, onProgress)
+        return withContext(ioDispatcher) {
+            val imageExtensions = if (desktop) {
+                ComicArchiveDocument.IMAGE_EXTENSIONS - "webp"
+            } else {
+                ComicArchiveDocument.IMAGE_EXTENSIONS
+            }
+            when (source) {
+                is BookSource.LocalChapter -> openLocal(source, imageExtensions)
+                is BookSource.Jellyfin -> openJellyfin(source, format, imageExtensions, onProgress)
+            }
         }
     }
 

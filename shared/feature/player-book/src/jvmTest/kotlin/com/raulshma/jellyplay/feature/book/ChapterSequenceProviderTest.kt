@@ -144,7 +144,7 @@ class ChapterSequenceProviderTest {
     }
 
     @Test
-    fun `jellyfin series with parentId chains readable siblings in server order skipping epub`() = runTest {
+    fun `jellyfin series with parentId chains chainable siblings skipping epub`() = runTest {
         val detail = MediaDetail(item = jellyItem("c3").copy(parentId = "parent-9"))
         coEvery { detailFeed.getMediaDetail("c3", force = false) } returns Result.success(detail)
         coEvery { siblings.getSiblingBooks("parent-9") } returns Result.success(
@@ -168,16 +168,80 @@ class ChapterSequenceProviderTest {
     }
 
     @Test
-    fun `jellyfin sibling order is server order never re-sorted by name`() = runTest {
-        coEvery { detailFeed.getMediaDetail("b", force = false) } returns Result.success(
-            MediaDetail(item = jellyItem("b").copy(parentId = "p")),
+    fun `jellyfin sibling order follows indexNumber ascending not lexicographic server name order`() = runTest {
+        coEvery { detailFeed.getMediaDetail("ch10", force = false) } returns Result.success(
+            MediaDetail(item = jellyItem("ch10").copy(name = "Chapter 10", indexNumber = 10, parentId = "p")),
         )
         coEvery { siblings.getSiblingBooks("p") } returns Result.success(
-            listOf(jellyItem("b"), jellyItem("z-first-name?"), jellyItem("a-last-in-list")),
+            // SORT_NAME server order: "Chapter 1", "Chapter 10", "Chapter 2", "Chapter 3".
+            listOf(
+                jellyItem("ch1").copy(name = "Chapter 1", indexNumber = 1),
+                jellyItem("ch10").copy(name = "Chapter 10", indexNumber = 10),
+                jellyItem("ch2").copy(name = "Chapter 2", indexNumber = 2),
+                jellyItem("ch3").copy(name = "Chapter 3", indexNumber = 3),
+            ),
         )
-        val seq = JellyfinChapterSequenceProvider(detailFeed, siblings).resolve(BookSource.Jellyfin("b"))
-        assertNull(seq.previous)
-        assertEquals("z-first-name?", (seq.next?.source as BookSource.Jellyfin).itemId)
+        val provider = JellyfinChapterSequenceProvider(detailFeed, siblings)
+        val ch10 = provider.resolve(BookSource.Jellyfin("ch10"))
+        assertEquals("ch3", (ch10.previous?.source as BookSource.Jellyfin).itemId)
+        assertNull(ch10.next)
+
+        coEvery { detailFeed.getMediaDetail("ch2", force = false) } returns Result.success(
+            MediaDetail(item = jellyItem("ch2").copy(name = "Chapter 2", indexNumber = 2, parentId = "p")),
+        )
+        val ch2 = provider.resolve(BookSource.Jellyfin("ch2"))
+        assertEquals("ch1", (ch2.previous?.source as BookSource.Jellyfin).itemId)
+        assertEquals("ch3", (ch2.next?.source as BookSource.Jellyfin).itemId)
+    }
+
+    @Test
+    fun `jellyfin sibling order puts null indexNumber last with natural title tiebreak and skips non chainable`() = runTest {
+        coEvery { detailFeed.getMediaDetail("unb", force = false) } returns Result.success(
+            MediaDetail(item = jellyItem("unb").copy(name = "Chapter 10b", indexNumber = null, parentId = "p")),
+        )
+        coEvery { siblings.getSiblingBooks("p") } returns Result.success(
+            listOf(
+                jellyItem("unb").copy(name = "Chapter 10b", indexNumber = null),
+                jellyItem("ch2", container = "cbz").copy(name = "Chapter 2", indexNumber = 2),
+                jellyItem("una").copy(name = "Chapter 10a", indexNumber = null, container = "cbz"),
+                jellyItem("epub", container = "epub").copy(name = "Aaa EPUB", indexNumber = 1),
+                jellyItem("un10").copy(name = "Chapter 10", indexNumber = null),
+                jellyItem("ch2b", container = "cbz").copy(name = "Chapter 2 alt", indexNumber = 2),
+            ),
+        )
+        // Expected chain order:
+        // index 2: "Chapter 2" (ch2), then "Chapter 2 alt" (ch2b) by natural title;
+        // null indexNumbers after numbered: "Chapter 10", "Chapter 10a", "Chapter 10b".
+        // (ch2 container defaults to "cbz" from jellyItem helper.)
+        val provider = JellyfinChapterSequenceProvider(detailFeed, siblings)
+
+        val unb = provider.resolve(BookSource.Jellyfin("unb"))
+        assertEquals("una", (unb.previous?.source as BookSource.Jellyfin).itemId)
+        assertNull(unb.next)
+
+        coEvery { detailFeed.getMediaDetail("ch2b", force = false) } returns Result.success(
+            MediaDetail(item = jellyItem("ch2b").copy(name = "Chapter 2 alt", indexNumber = 2, parentId = "p")),
+        )
+        val ch2b = provider.resolve(BookSource.Jellyfin("ch2b"))
+        assertEquals("ch2", (ch2b.previous?.source as BookSource.Jellyfin).itemId)
+        assertEquals("un10", (ch2b.next?.source as BookSource.Jellyfin).itemId)
+    }
+
+    @Test
+    fun `jellyfin sibling order also reorders unsorted indexNumber server list`() = runTest {
+        coEvery { detailFeed.getMediaDetail("c2", force = false) } returns Result.success(
+            MediaDetail(item = jellyItem("c2").copy(indexNumber = 2, parentId = "p")),
+        )
+        coEvery { siblings.getSiblingBooks("p") } returns Result.success(
+            listOf(
+                jellyItem("c3").copy(indexNumber = 3),
+                jellyItem("c1").copy(indexNumber = 1),
+                jellyItem("c2").copy(indexNumber = 2),
+            ),
+        )
+        val seq = JellyfinChapterSequenceProvider(detailFeed, siblings).resolve(BookSource.Jellyfin("c2"))
+        assertEquals("c1", (seq.previous?.source as BookSource.Jellyfin).itemId)
+        assertEquals("c3", (seq.next?.source as BookSource.Jellyfin).itemId)
     }
 
     @Test

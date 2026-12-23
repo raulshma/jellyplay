@@ -39,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.math.roundToInt
 
 /**
@@ -93,6 +96,8 @@ import kotlin.math.roundToInt
  * auto-scroll stop are plain calls on the port — the one-shot
  * `hostCommands` channel and its screen collector are gone.
  */
+private const val PDF_ASPECT_BATCH = 32
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookReaderViewModel(
     /** The detail-read family seam. */
@@ -148,6 +153,14 @@ class BookReaderViewModel(
      * without an explicit dispatcher compile unchanged.
      */
     private val speechSplitDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /**
+     * Hop targets for the session loader's blocking PDF work (outline parse,
+     * file-metadata fingerprint stat). Defaulted to the production
+     * dispatchers; tests inject the scheduler so [load] stays virtual-time
+     * deterministic instead of racing real IO threads.
+     */
+    private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /**
      * Process-wide scope for the exit flush: [reportNow] with `final = true`
      * runs from `onDispose`, and viewModelScope is already cancelled by the
@@ -421,6 +434,8 @@ class BookReaderViewModel(
             }
         },
         onFormatResolved = { format -> loadedBookFormat = format },
+        parseDispatcher = parseDispatcher,
+        ioDispatcher = ioDispatcher,
         localLibraryRepository = localLibraryRepository,
     )
 
@@ -535,36 +550,25 @@ class BookReaderViewModel(
                 document = session.document
                 currentPage = session.resumePage
                 pageCache.onPageChanged(session.resumePage)
-                val pdfAspects = if (session.format == BookFormat.PDF) {
-                    buildMap {
-                        for (index in 0 until session.document.pageCount) {
-                            val size = runCatchingRethrowingCancellation { session.document.pageSize(index) }.getOrNull()
-                            if (size != null && size.width > 0f && size.height > 0f) {
-                                put(index, size.width / size.height)
-                            }
-                        }
-                    }
-                } else {
-                    emptyMap()
-                }
-                val pdfFingerprint = if (session.format == BookFormat.PDF) {
-                    okio.FileSystem.SYSTEM.metadataOrNull(session.file)?.let { meta ->
-                        "${meta.size ?: 0}:${meta.lastModifiedAtMillis ?: 0}"
-                    }.orEmpty()
-                } else {
-                    ""
-                }
+                // Emit Ready immediately (pageSize suspends to IO per page on
+                // both PDF back-ends — N serial probes must not gate first
+                // paint on a 1000-page PDF). Aspect placeholders fill in
+                // asynchronously in bounded batches below; fingerprints were
+                // computed off Main by [BookSessionLoader].
                 _uiState.value = BookReaderUiState.Ready(
                     title = session.title,
                     content = ReadyContent.Paged(
                         pageCount = session.document.pageCount,
                         currentPage = session.resumePage,
                         format = session.format,
-                        pageAspects = pdfAspects,
-                        sourceFingerprint = pdfFingerprint,
+                        pageAspects = emptyMap(),
+                        sourceFingerprint = session.sourceFingerprint,
                         bookKey = source.bookKey,
                     ),
                 )
+                if (session.format == BookFormat.PDF) {
+                    loadPdfPageAspects(session.document, source.bookKey)
+                }
                 // TOC cache write-through AFTER the Ready write (the old
                 // ordering): the page count is known the moment the document
                 // opens — for a comic that is the whole story (no TOC), for a
@@ -600,9 +604,42 @@ class BookReaderViewModel(
         sessionLoader.cacheToc(itemId, format, pageCount = 0, entries = entries)
     }
 
-    /** Render (or cache-hit) one page for the pager; null keeps the placeholder tile. */
-    suspend fun requestPage(pageIndex: Int, widthPx: Int): ImageBitmap? {
+    private fun loadPdfPageAspects(doc: BookDocument, bookKey: String) {
+        scope.launch {
+            val aspects = mutableMapOf<Int, Float>()
+            for (index in 0 until doc.pageCount) {
+                currentCoroutineContext().ensureActive()
+                if (document !== doc) return@launch
+                val size = runCatchingRethrowingCancellation { doc.pageSize(index) }.getOrNull()
+                if (size != null && size.width > 0f && size.height > 0f) {
+                    aspects[index] = size.width / size.height
+                }
+                if ((index + 1) % PDF_ASPECT_BATCH == 0) {
+                    publishPdfPageAspects(bookKey, doc, aspects)
+                    yield()
+                }
+            }
+            publishPdfPageAspects(bookKey, doc, aspects)
+        }
+    }
+
+    private fun publishPdfPageAspects(bookKey: String, doc: BookDocument, aspects: Map<Int, Float>) {
+        if (document !== doc || aspects.isEmpty()) return
+        val ready = _uiState.value as? BookReaderUiState.Ready ?: return
+        val paged = ready.content as? ReadyContent.Paged ?: return
+        if (paged.bookKey != bookKey || paged.format != BookFormat.PDF) return
+        _uiState.value = ready.copy(content = paged.copy(pageAspects = aspects.toMap()))
+    }
+
+    /**
+     * Render (or cache-hit) one page for the pager; null keeps the placeholder
+     * tile. [useCache] `false` (offscreen border-crop probes) bypasses
+     * [pageCache] and the in-flight cache-fill deferred entirely so a small
+     * probe raster never replaces an evictable display-width entry.
+     */
+    suspend fun requestPage(pageIndex: Int, widthPx: Int, useCache: Boolean = true): ImageBitmap? {
         val doc = document ?: return null
+        if (!useCache) return doc.renderPage(pageIndex, widthPx)
         val key = PageCacheKey(pageIndex, widthPx)
         pageCache[key]?.let { return it }
         // Coalesce with an identical in-flight render; all access stays on
@@ -634,6 +671,7 @@ class BookReaderViewModel(
         heightPx: Int,
         fitMode: ReaderFitMode,
         zoom: Float = 1f,
+        useCache: Boolean = true,
     ): ImageBitmap? {
         val size = document?.pageSize(pageIndex)
         val base = computeRenderWidth(
@@ -644,7 +682,7 @@ class BookReaderViewModel(
             pageH = size?.height ?: 0f,
         )
         val renderWidth = (base * zoom.coerceIn(1f, MAX_PAGE_RASTER_SCALE)).roundToInt().coerceAtLeast(1)
-        return requestPage(pageIndex, renderWidth)
+        return requestPage(pageIndex, renderWidth, useCache)
     }
 
     /** Pager page settled — mirrors state, re-anchors both caches, schedules the debounced report. */
@@ -652,9 +690,10 @@ class BookReaderViewModel(
         val ready = _uiState.value as? BookReaderUiState.Ready ?: return
         val paged = ready.content as? ReadyContent.Paged ?: return
         val page = BookProgressPolicy.clampPage(pageIndex, paged.pageCount)
+        // Re-anchor window eviction even on a no-op page re-selection.
+        pageCache.onPageChanged(page)
         if (page == currentPage) return
         currentPage = page
-        pageCache.onPageChanged(page)
         document?.onPageChanged(page)
         _uiState.value = ready.copy(content = paged.copy(currentPage = page))
         progressReporter.schedule()

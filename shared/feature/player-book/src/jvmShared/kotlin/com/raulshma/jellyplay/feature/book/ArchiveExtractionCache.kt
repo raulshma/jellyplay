@@ -12,6 +12,9 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * App-cache store for fully extracted CBT / CB7 chapters (ADR-0027 D4).
@@ -40,11 +43,16 @@ import java.util.concurrent.atomic.AtomicInteger
 class ArchiveExtractionCache(
     val rootDir: File,
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : LocalArchiveExtractionCacheControl {
 
     private val stateLock = Any()
+    private val pruneLock = Any()
     private val activePins = ConcurrentHashMap<String, AtomicInteger>()
     private val slotLocks = ConcurrentHashMap<String, Any>()
+
+    /** Slot dirs claimed for out-of-lock eviction; guarded by [stateLock]. Blocks new pins until delete finishes. */
+    private val evictingSlots = HashSet<String>()
 
     class ExtractionManifest(
         val originalNames: List<String>,
@@ -189,6 +197,7 @@ class ArchiveExtractionCache(
         val slotKey = slotKeyFor(key, fingerprint)
         val slotDir = File(rootDir, slotKey)
         synchronized(stateLock) {
+            if (slotKey in evictingSlots) return null
             val manifest = loadValidManifestLocked(slotDir) ?: return null
             slotDir.setLastModified(System.currentTimeMillis())
             return pinLocked(slotKey, slotDir, manifest)
@@ -212,25 +221,38 @@ class ArchiveExtractionCache(
         session.abort()
     }
 
-    override suspend fun clearAll() = clearAllBlocking()
+    override suspend fun clearAll(): Unit = withContext(ioDispatcher) { clearAllBlocking() }
 
-    override suspend fun cacheSizeBytes(): Long = cacheSizeBytesBlocking()
+    override suspend fun cacheSizeBytes(): Long = withContext(ioDispatcher) { cacheSizeBytesBlocking() }
 
     fun clearAllBlocking() {
-        synchronized(stateLock) {
+        synchronized(pruneLock) {
             val children = rootDir.listFiles() ?: return
             for (child in children) {
                 if (!child.isDirectory) continue
                 if (child.name.endsWith(TMP_SUFFIX)) {
                     child.deleteRecursively()
-                } else if ((activePins[child.name]?.get() ?: 0) <= 0) {
-                    child.deleteRecursively()
+                    continue
+                }
+                val claimed = synchronized(stateLock) {
+                    if ((activePins[child.name]?.get() ?: 0) > 0 || !evictingSlots.add(child.name)) {
+                        false
+                    } else {
+                        true
+                    }
+                }
+                if (claimed) {
+                    try {
+                        child.deleteRecursively()
+                    } finally {
+                        synchronized(stateLock) { evictingSlots.remove(child.name) }
+                    }
                 }
             }
         }
     }
 
-    fun cacheSizeBytesBlocking(): Long = synchronized(stateLock) { dirSizeBytes(rootDir) }
+    fun cacheSizeBytesBlocking(): Long = dirSizeBytes(rootDir)
 
     private fun pinLocked(slotKey: String, slotDir: File, manifest: ExtractionManifest): ExtractionHandle {
         activePins.compute(slotKey) { _, existing -> AtomicInteger((existing?.get() ?: 0) + 1) }
@@ -238,45 +260,49 @@ class ArchiveExtractionCache(
     }
 
     private fun releasePin(slotKey: String) {
-        synchronized(stateLock) {
-            var shouldPrune = false
+        val shouldPrune = synchronized(stateLock) {
+            var prune = false
             activePins.compute(slotKey) { _, existing ->
                 val remaining = (existing?.get() ?: 1) - 1
                 if (remaining <= 0) {
-                    shouldPrune = true
+                    prune = true
                     null
                 } else {
                     AtomicInteger(remaining)
                 }
             }
-            if (shouldPrune) pruneLocked(protectedSlot = null)
+            prune
         }
+        // Synchronous so close() callers observe budget cleanup on return, but outside
+        // stateLock so recursive size/delete walks never block pin bookkeeping.
+        if (shouldPrune) prune(protectedSlot = null)
     }
 
     private fun promoteSlot(slotKey: String, tmpDir: File, manifest: ExtractionManifest): ExtractionHandle {
         val slotDir = File(rootDir, slotKey)
-        synchronized(stateLock) {
-            try {
-                if (!rootDir.exists()) rootDir.mkdirs()
-                val existing = loadValidManifestLocked(slotDir)
-                if (existing != null) {
-                    tmpDir.deleteRecursively()
-                    slotDir.setLastModified(System.currentTimeMillis())
-                    return pinLocked(slotKey, slotDir, existing).also {
-                        pruneLocked(protectedSlot = slotKey)
+        val handle = try {
+            synchronized(pruneLock) {
+                synchronized(stateLock) {
+                    if (!rootDir.exists()) rootDir.mkdirs()
+                    val existing = loadValidManifestLocked(slotDir)
+                    if (existing != null) {
+                        tmpDir.deleteRecursively()
+                        slotDir.setLastModified(System.currentTimeMillis())
+                        pinLocked(slotKey, slotDir, existing)
+                    } else {
+                        if (slotDir.exists()) slotDir.deleteRecursively()
+                        moveDir(tmpDir, slotDir)
+                        slotDir.setLastModified(System.currentTimeMillis())
+                        pinLocked(slotKey, slotDir, manifest)
                     }
                 }
-                if (slotDir.exists()) slotDir.deleteRecursively()
-                moveDir(tmpDir, slotDir)
-                slotDir.setLastModified(System.currentTimeMillis())
-            } catch (t: Throwable) {
-                tmpDir.deleteRecursively()
-                throw t
             }
-            return pinLocked(slotKey, slotDir, manifest).also {
-                pruneLocked(protectedSlot = slotKey)
-            }
+        } catch (t: Throwable) {
+            tmpDir.deleteRecursively()
+            throw t
         }
+        prune(protectedSlot = slotKey)
+        return handle
     }
 
     private fun loadValidManifestLocked(slotDir: File): ExtractionManifest? {
@@ -296,37 +322,61 @@ class ArchiveExtractionCache(
         return manifest
     }
 
-    /** Evicts oldest unpinned complete slots until total bytes ≤ [maxBytes]; never evicts pinned or [protectedSlot] slots. */
-    private fun pruneLocked(protectedSlot: String?) {
-        val children = rootDir.listFiles() ?: return
-        val now = System.currentTimeMillis()
-        var total = 0L
-        val candidates = ArrayList<SlotUsage>()
-        for (child in children) {
-            if (child.isFile) {
-                total += child.length()
-                continue
-            }
-            if (!child.isDirectory) continue
-            val size = dirSizeBytes(child)
-            if (child.name.endsWith(TMP_SUFFIX)) {
-                total += size
-                if (now - child.lastModified() > STALE_TMP_MS && child.deleteRecursively()) {
-                    total -= size
+    /**
+     * Evicts oldest unpinned complete slots until total bytes ≤ [maxBytes]; never evicts
+     * pinned or [protectedSlot] slots. Recursive size/delete I/O runs outside [stateLock]:
+     * candidates are claimed atomically in [evictingSlots] so two prunes cannot delete the
+     * same dir and `openExisting` cannot pin a slot mid-delete. [promoteSlot] and [clearAllBlocking]
+     * also hold [pruneLock], so promotion cannot race an in-progress slot deletion.
+     */
+    private fun prune(protectedSlot: String?) {
+        synchronized(pruneLock) {
+            val children = rootDir.listFiles() ?: return
+            val now = System.currentTimeMillis()
+            var total = 0L
+            val candidates = ArrayList<SlotUsage>()
+            val staleTmpSizes = ArrayList<Pair<File, Long>>()
+            for (child in children) {
+                if (child.isFile) {
+                    total += child.length()
+                    continue
                 }
-                continue
+                if (!child.isDirectory) continue
+                val size = dirSizeBytes(child)
+                if (child.name.endsWith(TMP_SUFFIX)) {
+                    total += size
+                    if (now - child.lastModified() > STALE_TMP_MS) staleTmpSizes.add(child to size)
+                    continue
+                }
+                total += size
+                candidates.add(SlotUsage(child, child.name, child.lastModified(), size))
             }
-            total += size
-            candidates.add(SlotUsage(child, child.name, child.lastModified(), size))
-        }
-        if (total <= maxBytes) return
-        candidates.sortBy { it.lastModified }
-        for (candidate in candidates) {
-            if (total <= maxBytes) break
-            if (candidate.slotKey == protectedSlot) continue
-            if ((activePins[candidate.slotKey]?.get() ?: 0) > 0) continue
-            candidate.dir.deleteRecursively()
-            total -= (candidate.sizeBytes - dirSizeBytes(candidate.dir))
+            for ((tmpDir, size) in staleTmpSizes) {
+                if (tmpDir.deleteRecursively()) total -= size
+            }
+            if (total <= maxBytes) return
+            candidates.sortBy { it.lastModified }
+            for (candidate in candidates) {
+                if (total <= maxBytes) break
+                if (candidate.slotKey == protectedSlot) continue
+                val claimed = synchronized(stateLock) {
+                    if (candidate.slotKey == protectedSlot ||
+                        (activePins[candidate.slotKey]?.get() ?: 0) > 0 ||
+                        !evictingSlots.add(candidate.slotKey)
+                    ) {
+                        false
+                    } else {
+                        true
+                    }
+                }
+                if (!claimed) continue
+                try {
+                    candidate.dir.deleteRecursively()
+                    total -= (candidate.sizeBytes - dirSizeBytes(candidate.dir)).coerceAtLeast(0L)
+                } finally {
+                    synchronized(stateLock) { evictingSlots.remove(candidate.slotKey) }
+                }
+            }
         }
     }
 

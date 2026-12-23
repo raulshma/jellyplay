@@ -12,7 +12,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 
 class ArchiveExtractionCacheTest {
 
@@ -335,5 +340,65 @@ class ArchiveExtractionCacheTest {
         assertNull(cache.openExisting("missing", "fp1"))
         assertEquals(1, assertNotNull(cache.openExisting("k", "fp1")).let { it.pageCount.also { _ -> it.close() } })
         assertEquals(2, assertNotNull(cache.openExisting("k", "fp2")).let { it.pageCount.also { _ -> it.close() } })
+    }
+
+    @Test
+    fun `suspend clearAll and cacheSizeBytes dispatch on injected ioDispatcher`() = runTest {
+        val root = newTempDir()
+        val session = ArchiveExtractionCache(root).beginWrite("k", "fp")
+        session.addImageBytes("1.jpg", ByteArray(64) { 1 })
+        session.promote().close()
+
+        var dispatches = 0
+        val recording = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                dispatches++
+                Dispatchers.IO.dispatch(context, block)
+            }
+        }
+        val cache = ArchiveExtractionCache(root, ioDispatcher = recording)
+        assertTrue(cache.cacheSizeBytes() > 0L)
+        assertTrue(dispatches >= 1, "cacheSizeBytes must go through ioDispatcher")
+        val beforeClear = dispatches
+        cache.clearAll()
+        assertTrue(dispatches > beforeClear, "clearAll must go through ioDispatcher")
+        assertEquals(0L, cache.cacheSizeBytesBlocking())
+    }
+
+    @Test
+    fun `concurrent open and prune never evicts a pinned slot`() = runTest {
+        val root = newTempDir()
+        val seed = ArchiveExtractionCache(root, maxBytes = Long.MAX_VALUE)
+        val payload = ByteArray(4_000) { (it % 113).toByte() }
+        val sA = seed.beginWrite("A", "fp")
+        sA.addImageBytes("1.jpg", payload)
+        val slotA = sA.promote().let { h -> h.close(); h.directory }
+        val sB = seed.beginWrite("B", "fp")
+        sB.addImageBytes("1.jpg", payload)
+        sB.promote().close()
+
+        val tinyBudget = ArchiveExtractionCache(root, maxBytes = 1L)
+        val hA = assertNotNull(tinyBudget.openExisting("A", "fp"))
+        val workers = (0 until 4).map {
+            async(Dispatchers.IO) {
+                repeat(50) {
+                    val h = tinyBudget.openExisting("A", "fp") ?: return@async false
+                    val bytes = h.pageFile(0)?.readBytes() ?: return@async false
+                    if (!payload.contentEquals(bytes)) return@async false
+                    h.close()
+                    // Opening/closing unpinned slot B drives real pin 0->1->0 prune passes
+                    // concurrently while hA keeps slot A continuously pinned.
+                    tinyBudget.openExisting("B", "fp")?.close()
+                }
+                true
+            }
+        }
+        try {
+            assertTrue(workers.awaitAll().all { it })
+            assertTrue(slotA.isDirectory)
+            assertTrue(payload.contentEquals(hA.pageFile(0)!!.readBytes()))
+        } finally {
+            hA.close()
+        }
     }
 }

@@ -203,6 +203,9 @@ interface LocalLibraryDao {
     @Query("UPDATE local_series SET coverCacheKey = :coverCacheKey, coverFingerprint = :coverFingerprint WHERE id = :seriesId")
     suspend fun updateSeriesCover(seriesId: String, coverCacheKey: String?, coverFingerprint: String?)
 
+    @Query("UPDATE local_series SET coverCacheKey = NULL, coverFingerprint = NULL")
+    suspend fun clearAllCoverRefs()
+
     @Query("UPDATE local_series SET lastReadAtMs = :lastReadAtMs, lastReadChapterId = :lastReadChapterId WHERE id = :seriesId")
     suspend fun updateSeriesLastRead(seriesId: String, lastReadAtMs: Long?, lastReadChapterId: String?)
 

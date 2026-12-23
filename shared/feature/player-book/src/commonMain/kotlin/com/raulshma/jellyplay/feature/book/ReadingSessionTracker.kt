@@ -49,6 +49,7 @@ class ReadingSessionTracker(
 
     private var running: Boolean = false
     private var lifecycleResumed: Boolean = true
+    private var chapterCompleted: Boolean = false
     private var lastTickMs: Long = 0L
     private var lastActivityMs: Long = 0L
 
@@ -73,6 +74,7 @@ class ReadingSessionTracker(
             this.format = format
             segments.clear()
             running = true
+            chapterCompleted = false
             lifecycleResumed = true
             lastTickMs = now
             lastActivityMs = now
@@ -113,9 +115,11 @@ class ReadingSessionTracker(
         }
     }
 
+    /** At most one completion credit per started chapter (idempotent across day segments). */
     fun onChapterCompleted() {
         synchronized(stateLock) {
-            if (!running) return
+            if (!running || chapterCompleted) return
+            chapterCompleted = true
             val now = clock()
             advanceToLocked(now)
             lastActivityMs = now
@@ -215,4 +219,23 @@ class ReadingSessionTracker(
         @OptIn(ExperimentalUuidApi::class)
         private fun defaultUuid(): String = Uuid.random().toString()
     }
+}
+
+internal data class PageStatsStep(
+    val pagesTurnedDelta: Int,
+    val chapterCompleted: Boolean,
+)
+
+/**
+ * Pure per-chapter paged stats step: [prevPage] == null is the post-`start`
+ * baseline (chapter open/resume) — never credited as a turn or completion.
+ * Backward turns credit 0 pages (still an activity ping); forward turns credit
+ * exactly 1 turn. Reaching the last page credits completion once per chapter.
+ */
+internal fun pageStatsStep(prevPage: Int?, page: Int, pageCount: Int, isComic: Boolean): PageStatsStep {
+    if (prevPage == null) return PageStatsStep(pagesTurnedDelta = 0, chapterCompleted = false)
+    return PageStatsStep(
+        pagesTurnedDelta = if (page > prevPage) 1 else 0,
+        chapterCompleted = isComic && pageCount > 0 && page >= pageCount - 1 && page != prevPage,
+    )
 }

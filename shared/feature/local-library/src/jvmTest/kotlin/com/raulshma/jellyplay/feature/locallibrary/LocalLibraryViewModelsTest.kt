@@ -465,7 +465,32 @@ class LocalLibraryViewModelsTest {
 
         assertEquals(1, coverCache.clearAllCalls)
         assertEquals(1, metricsRepository.clearCalls)
+        assertTrue(repository.clearAllCoverRefsCalled)
         assertEquals(0L, vm.uiState.value.cacheSummary.coverCacheBytes)
+    }
+
+    @Test
+    fun settingsClearCaches_clearsRoomCoverRefsSoScansCanRegenerateCovers() = runTest(testDispatcher) {
+        seedBasicLibrary()
+        repository.seriesFlow.value = repository.seriesFlow.value.mapIndexed { index, s ->
+            s.copy(coverCacheKey = "cover-$index.webp", coverFingerprint = "fp-$index")
+        }
+        coverCache.storeCover("s-unread", "fp-0", byteArrayOf(1, 2, 3))
+        assertTrue(coverCache.paths.isNotEmpty())
+        assertTrue(repository.seriesFlow.value.all { it.coverCacheKey != null && it.coverFingerprint != null })
+
+        val vm = LocalLibrarySettingsViewModel(repository, scanner, coverCache, metricsRepository, testDispatcher)
+        advance()
+        vm.clearCaches()
+        advance()
+
+        assertEquals(1, coverCache.clearAllCalls)
+        assertEquals(1, metricsRepository.clearCalls)
+        assertTrue(repository.clearAllCoverRefsCalled)
+        assertTrue(coverCache.paths.isEmpty())
+        assertFalse(coverCache.coverExists("cover-0.webp"))
+        assertTrue(repository.seriesFlow.value.all { it.coverCacheKey == null && it.coverFingerprint == null })
+        assertEquals(3, repository.seriesFlow.value.size)
     }
 
     @Test
@@ -596,6 +621,8 @@ class LocalLibraryViewModelsTest {
         override suspend fun cacheSizeBytes(): Long = bytes
 
         override fun coverFilePath(coverCacheKey: String): String? = paths[coverCacheKey]
+
+        override suspend fun coverExists(coverCacheKey: String): Boolean = paths.containsKey(coverCacheKey)
     }
 
     private class FakeLocalPageMetricsRepository : LocalPageMetricsRepository {
@@ -607,6 +634,7 @@ class LocalLibraryViewModelsTest {
 
         override suspend fun updateCropRect(
             bookKey: String,
+            fingerprint: String,
             pageIndex: Int,
             cropLeft: Int?,
             cropTop: Int?,
@@ -635,6 +663,7 @@ class LocalLibraryViewModelsTest {
         var beforeSetChaptersRead: (suspend () -> Unit)? = null
         var beforeRemoveRoot: (suspend () -> Unit)? = null
         val sortUpdates = mutableListOf<Pair<String, Boolean>>()
+        var clearAllCoverRefsCalled: Boolean = false
 
         private var nextId = 100L
 
@@ -797,6 +826,13 @@ class LocalLibraryViewModelsTest {
         override suspend fun updateSeriesCover(seriesId: String, coverCacheKey: String?, coverFingerprint: String?) {
             seriesFlow.value = seriesFlow.value.map { item ->
                 if (item.id == seriesId) item.copy(coverCacheKey = coverCacheKey, coverFingerprint = coverFingerprint) else item
+            }
+        }
+
+        override suspend fun clearAllCoverRefs() {
+            clearAllCoverRefsCalled = true
+            seriesFlow.value = seriesFlow.value.map { item ->
+                item.copy(coverCacheKey = null, coverFingerprint = null)
             }
         }
     }

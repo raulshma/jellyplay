@@ -603,6 +603,32 @@ internal fun comicPagedNeighborPages(page: Int, pageCount: Int): List<Int> {
     return listOf(page + 1, page - 1, page + 2).filter { it in 0 until pageCount && it != page }
 }
 
+/** Shared paged tile render width so tile decode and protected-viewport keys never drift. */
+internal fun comicBaseTargetWidth(
+    metrics: LocalPageMetrics?,
+    autoCropBorders: Boolean,
+    splitHalf: SplitHalf,
+    widthPx: Int,
+    heightPx: Int,
+    fitMode: ReaderFitMode,
+): Int {
+    val crop = metrics?.let { m ->
+        if (m.widthPx <= 0 || m.heightPx <= 0) null
+        else if (autoCropBorders) m.effectiveCropRect()
+        else BorderCropRect(0, 0, m.widthPx, m.heightPx)
+    }
+    val pageW = when {
+        crop == null || crop.width <= 0 -> widthPx.toFloat()
+        splitHalf != SplitHalf.FULL -> crop.width / 2f
+        else -> crop.width.toFloat()
+    }
+    val pageH = when {
+        crop == null || crop.height <= 0 -> heightPx.toFloat()
+        else -> crop.height.toFloat()
+    }
+    return computeRenderWidth(fitMode, widthPx, heightPx, pageW, pageH).coerceAtLeast(1)
+}
+
 /**
  * CBZ/CBR pager body over [buildPageSlots] virtual slots (wide splits, cover
  * offset, auto-spread, gutter shadow, GPU color matrix, chapter transition card).
@@ -692,8 +718,8 @@ private fun ComicPagedReaderBody(
     LaunchedEffect(content.currentPage, content.pageCount, comicController) {
         comicController.onPageChanged(content.currentPage, content.pageCount)
     }
-    LaunchedEffect(content.currentPage, surfaceWidthPx, sessionReady) {
-        if (sessionReady && content.pageCount > 0) {
+    LaunchedEffect(content.currentPage, surfaceWidthPx, sessionReady, comicMetrics) {
+        if (sessionReady && content.pageCount > 0 && comicMetrics[content.currentPage] != null) {
             comicController.prefetchNeighbors(
                 currentPage = content.currentPage,
                 neighborPages = comicPagedNeighborPages(content.currentPage, content.pageCount),
@@ -701,6 +727,35 @@ private fun ComicPagedReaderBody(
                 webtoon = false,
             )
         }
+    }
+
+    val currentSlotCells = slots.getOrNull(currentSlot).orEmpty()
+    val protectedTargets = remember(
+        currentSlotCells,
+        surfaceWidthPx,
+        surfaceHeightPx,
+        fitMode,
+        comicProfile.autoCropBorders,
+        comicMetrics,
+    ) {
+        currentSlotCells.map { cell ->
+            val tileWidthPx = if (currentSlotCells.size == 2) surfaceWidthPx / 2 else surfaceWidthPx
+            VisibleComicTarget(
+                pageIndex = cell.pageIndex,
+                targetWidthPx = comicBaseTargetWidth(
+                    metrics = comicMetrics[cell.pageIndex],
+                    autoCropBorders = comicProfile.autoCropBorders,
+                    splitHalf = cell.splitHalf,
+                    widthPx = tileWidthPx,
+                    heightPx = surfaceHeightPx,
+                    fitMode = fitMode,
+                ),
+                splitHalf = cell.splitHalf,
+            )
+        }
+    }
+    LaunchedEffect(protectedTargets, comicController) {
+        comicController.setProtectedViewport(protectedTargets)
     }
 
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
@@ -931,48 +986,48 @@ private fun ComicPageTile(
     comicController: ComicReaderController,
     onPanToTurn: (ReaderNavDecision) -> Unit,
 ) {
-    val bitmap = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders) {
+    val bitmap = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics) {
         mutableStateOf<ImageBitmap?>(null)
     }
-    val failed = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders) {
+    val failed = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics) {
         mutableStateOf(false)
     }
     val currentRaster = remember(pageIndex, splitHalf) { mutableStateOf(1f) }
     val zoomState = remember(pageIndex, splitHalf) { PageZoomState() }
 
-    val crop = metrics?.let { m ->
-        if (autoCropBorders) m.effectiveCropRect() else BorderCropRect(0, 0, m.widthPx, m.heightPx)
-    }
-    val pageW = when {
-        crop == null || crop.width <= 0 -> widthPx.toFloat()
-        splitHalf != SplitHalf.FULL -> crop.width / 2f
-        else -> crop.width.toFloat()
-    }
-    val pageH = when {
-        crop == null || crop.height <= 0 -> heightPx.toFloat()
-        else -> crop.height.toFloat()
-    }
-    val baseTargetWidth = computeRenderWidth(fitMode, widthPx, heightPx, pageW, pageH).coerceAtLeast(1)
+    val baseTargetWidth = comicBaseTargetWidth(
+        metrics = metrics,
+        autoCropBorders = autoCropBorders,
+        splitHalf = splitHalf,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        fitMode = fitMode,
+    )
 
-    LaunchedEffect(pageIndex, autoCropBorders, metrics?.cropLeft, sessionReady) {
+    LaunchedEffect(pageIndex, autoCropBorders, metrics, sessionReady) {
         if (sessionReady && autoCropBorders && metrics != null && metrics.cropLeft == null) {
             comicController.requestBorderCrops(listOf(pageIndex))
         }
     }
 
-    LaunchedEffect(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, baseTargetWidth, sessionReady) {
+    LaunchedEffect(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, baseTargetWidth, sessionReady, metrics) {
         if (!sessionReady) return@LaunchedEffect
+        val m = metrics ?: return@LaunchedEffect
+        if (m.widthPx <= 0 || m.heightPx <= 0) return@LaunchedEffect
         zoomState.reset()
         currentRaster.value = 1f
         failed.value = false
-        bitmap.value = runCatchingRethrowingCancellation {
+        bitmap.value = null
+        val decoded = runCatchingRethrowingCancellation {
             comicController.loadPageBitmap(
                 pageIndex = pageIndex,
                 targetWidthPx = baseTargetWidth,
                 splitHalf = splitHalf,
+                metrics = m,
             )
         }.getOrNull()
-        failed.value = bitmap.value == null
+        bitmap.value = decoded
+        failed.value = decoded == null
     }
 
     val readerMotionScheme = MaterialTheme.motionScheme
@@ -988,8 +1043,9 @@ private fun ComicPageTile(
         }
     }
 
-    LaunchedEffect(pageIndex, splitHalf, baseTargetWidth, autoCropBorders, sessionReady) {
-        if (!sessionReady) return@LaunchedEffect
+    LaunchedEffect(pageIndex, splitHalf, baseTargetWidth, autoCropBorders, sessionReady, metrics) {
+        val currentMetrics = metrics ?: return@LaunchedEffect
+        if (!sessionReady || currentMetrics.widthPx <= 0 || currentMetrics.heightPx <= 0) return@LaunchedEffect
         snapshotFlow { zoomState.visual }
             .collectLatest {
                 delay(ZOOM_SETTLE_MS)
@@ -999,6 +1055,7 @@ private fun ComicPageTile(
                         pageIndex = pageIndex,
                         targetWidthPx = (baseTargetWidth * target).roundToInt().coerceAtLeast(1),
                         splitHalf = splitHalf,
+                        metrics = currentMetrics,
                     )
                 }.getOrNull() ?: return@collectLatest
                 currentRaster.value = target

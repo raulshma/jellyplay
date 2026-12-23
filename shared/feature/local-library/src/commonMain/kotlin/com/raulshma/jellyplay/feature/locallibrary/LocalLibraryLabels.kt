@@ -142,6 +142,7 @@ internal fun LocalCoverBox(
             ImageRequest.Builder(context)
                 .data(coverPath)
                 .memoryCacheKey("$coverPath#${coverFingerprint.orEmpty()}")
+                .diskCacheKey("$coverPath#${coverFingerprint.orEmpty()}")
                 .build()
         }
     }

@@ -66,6 +66,8 @@ internal class BookSessionLoader(
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Null on callers without local-library storage — local opens then fold to CannotOpen. */
     private val localLibraryRepository: LocalLibraryRepository? = null,
+    /** Dispatcher for blocking PDF file-metadata stat reads (never on the main caller). */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /**
@@ -141,12 +143,18 @@ internal class BookSessionLoader(
         // Re-anchor the back-end's own page cache before the handover — the
         // caller re-anchors its pager-side caches when it applies the outcome.
         doc.onPageChanged(resumePage)
+        val pdfFingerprint = if (format == BookFormat.PDF) {
+            withContext(ioDispatcher) { cachedPdfFingerprint(resolved.path) }
+        } else {
+            ""
+        }
         return BookSessionOutcome.Paged(
             title = detail.item.name,
             document = doc,
             resumePage = resumePage,
             format = format,
             file = resolved.path,
+            sourceFingerprint = pdfFingerprint,
         )
     }
 
@@ -195,7 +203,20 @@ internal class BookSessionLoader(
             resumePage = resumePage,
             format = format,
             file = chapter.documentUri.toPath(),
+            sourceFingerprint = if (format == BookFormat.PDF) {
+                localPdfFingerprint(chapter.sizeBytes, chapter.lastModifiedMs, chapter.documentUri)
+            } else {
+                ""
+            },
         )
+    }
+
+    // Non-suspend stat helpers (kept out of suspend bodies for the runCatching ratchet).
+    private fun cachedPdfFingerprint(file: Path): String {
+        val meta = runCatching { okio.FileSystem.SYSTEM.metadataOrNull(file) }.getOrNull()
+        val size = meta?.size ?: 0L
+        val mtime = meta?.lastModifiedAtMillis ?: 0L
+        return if (size != 0L || mtime != 0L) "$size:$mtime" else "path:${file.toString()}"
     }
 
     /**
@@ -299,6 +320,8 @@ internal sealed interface BookSessionOutcome {
         val resumePage: Int,
         val format: BookFormat,
         val file: Path,
+        /** Non-blank PDF size+mtime/URI fingerprint scoping `local_page_metrics_cache` rows. */
+        val sourceFingerprint: String = "",
     ) : BookSessionOutcome
 
     /** The classified failure for the error veil (see [BookOpenError]). */
@@ -336,3 +359,15 @@ internal fun unsupportedFormatFileExtension(path: String?): String? =
         ?.pathExtension()
         ?.takeIf { it.isNotEmpty() }
         ?.let { ".$it" }
+
+/**
+ * Non-blank install-local fingerprint for a SAF/local PDF (`local_page_metrics_cache`
+ * scoping): `size:lastModified` from scanned chapter metadata when present, else a
+ * `uri:`-keyed fallback so two SAF PDFs never collide on `""`.
+ */
+internal fun localPdfFingerprint(sizeBytes: Long, lastModifiedMs: Long, documentUri: String): String =
+    if (sizeBytes > 0L || lastModifiedMs > 0L) {
+        "$sizeBytes:$lastModifiedMs"
+    } else {
+        "uri:$documentUri"
+    }

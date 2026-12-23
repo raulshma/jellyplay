@@ -154,7 +154,38 @@ class ReaderInputTest {
         assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.PageDown, false, ReadingDirection.RTL, false))
         assertNull(readerKeyAction(Key.VolumeDown, false, ReadingDirection.LTR, false))
         assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.VolumeDown, false, ReadingDirection.LTR, true))
-        assertNull(readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false))
+    }
+
+    @Test
+    fun `enter pages forward off tv and is left to chrome toggle on tv`() {
+        // Non-TV: Enter is a reading-order forward turn (independent of RTL like Space).
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false, isTv = false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.RTL, false, isTv = false))
+        // TV: Enter is left unconsumed by paging so bubble chromeToggleKey can toggle chrome.
+        assertNull(readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false, isTv = true))
+        assertNull(readerKeyAction(Key.Enter, false, ReadingDirection.RTL, false, isTv = true))
+        // D-pad center / Menu stay out of readerKeyAction on both form factors.
+        assertNull(readerKeyAction(Key.DirectionCenter, false, ReadingDirection.LTR, false, isTv = false))
+        assertNull(readerKeyAction(Key.Menu, false, ReadingDirection.LTR, false, isTv = true))
+    }
+
+    @Test
+    fun `stylus scroll maps vertical axis first and horizontal fallback physically`() {
+        assertEquals(ReaderNavDecision.FORWARD, stylusScrollNavDecision(axisVScroll = 1f, axisHScroll = -1f))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusScrollNavDecision(axisVScroll = -0.5f, axisHScroll = 1f))
+        assertEquals(ReaderNavDecision.FORWARD, stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = 2f))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = -2f))
+        assertNull(stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = 0f))
+    }
+
+    @Test
+    fun `stylus scroll debounce consumes first tick then only after window elapses`() {
+        val t0 = 10_000L
+        assertEquals(t0, stylusScrollDebouncedEventTime(t0, lastConsumedEventTimeMs = -1L))
+        assertNull(stylusScrollDebouncedEventTime(t0 + 299L, lastConsumedEventTimeMs = t0))
+        assertEquals(t0 + 300L, stylusScrollDebouncedEventTime(t0 + 300L, lastConsumedEventTimeMs = t0))
+        assertEquals(t0 + 600L, stylusScrollDebouncedEventTime(t0 + 600L, lastConsumedEventTimeMs = t0 + 300L))
     }
 
     @Test

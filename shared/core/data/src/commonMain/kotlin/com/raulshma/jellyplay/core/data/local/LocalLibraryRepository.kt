@@ -84,6 +84,9 @@ interface LocalLibraryRepository {
     suspend fun markRootUnavailable(rootId: String, status: LocalRootStatus)
 
     suspend fun updateSeriesCover(seriesId: String, coverCacheKey: String?, coverFingerprint: String?)
+
+    /** Clears all stored cover cache keys and fingerprints on series rows. */
+    suspend fun clearAllCoverRefs()
 }
 
 class LocalLibraryRepositoryImpl(
@@ -310,6 +313,10 @@ class LocalLibraryRepositoryImpl(
 
     override suspend fun updateSeriesCover(seriesId: String, coverCacheKey: String?, coverFingerprint: String?) {
         dao.updateSeriesCover(seriesId, coverCacheKey, coverFingerprint)
+    }
+
+    override suspend fun clearAllCoverRefs() {
+        dao.clearAllCoverRefs()
     }
 }
 

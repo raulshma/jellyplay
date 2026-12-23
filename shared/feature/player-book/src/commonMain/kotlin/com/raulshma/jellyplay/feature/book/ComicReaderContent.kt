@@ -23,6 +23,7 @@ internal fun ComicReaderContent(
     onBack: () -> Unit,
     comicController: ComicReaderController,
     onAdvanceChapter: (BookSource) -> Unit,
+    onUserActivity: () -> Unit = {},
 ) {
     val profile by comicController.profile.collectAsStateWithLifecycle()
     val metrics by comicController.metrics.collectAsStateWithLifecycle()
@@ -47,6 +48,7 @@ internal fun ComicReaderContent(
             comicPreloadState = preloadState,
             onAdvanceChapter = onAdvanceChapter,
             sheets = sheets,
+            onUserActivity = onUserActivity,
         )
     } else {
         PagedReaderContent(
@@ -63,6 +65,7 @@ internal fun ComicReaderContent(
             onAdvanceChapter = onAdvanceChapter,
             comicSheets = sheets,
             comicFitMode = fitMode,
+            onUserActivity = onUserActivity,
         )
     }
 

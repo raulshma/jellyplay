@@ -128,4 +128,16 @@ class ByteBudgetedTileCacheTest {
         registry.clear()
         assertEquals(0L, registry.tileCache.currentBytes)
     }
+
+    @Test
+    fun `trim skips protected keys when budget fraction would evict them first`() {
+        val cache = newCache(500L)
+        cache.put("visible", 40)
+        for (i in 0 until 9) cache.put("off-$i", 10)
+        cache.setProtectedKeys(setOf("visible"))
+        // Target is 12.8 -> all unprotected evicted, protected 40-byte entry kept.
+        cache.trim(0.2f)
+        assertEquals(1, cache.entryCount)
+        assertEquals(40, cache.get("visible"))
+    }
 }

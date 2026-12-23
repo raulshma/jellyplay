@@ -117,6 +117,44 @@ class ReadingStatsViewModelTest {
         assertEquals(2, summary.byFormat.size)
     }
 
+    @Test
+    fun `day tick rolls today key and today duration over midnight without repository writes`() = runTest(testDispatcher) {
+        val nextDay = TODAY + 1
+        val repo = FakeReadingStatsRepository(
+            listOf(
+                session(id = "d1", day = TODAY, durationMs = 120_000L, format = "CBZ", source = ReadingSourceKind.LOCAL),
+                session(id = "d2", day = nextDay, durationMs = 45_000L, format = "CBZ", source = ReadingSourceKind.LOCAL),
+            ),
+        )
+        val dayTick = MutableStateFlow(TODAY)
+        val vm = ReadingStatsViewModel(
+            repository = repo,
+            todayDayKeyProvider = { TODAY },
+            dayTick = dayTick,
+        )
+        advanceUntilIdle()
+
+        assertEquals(TODAY, vm.uiState.value.todayDayKey)
+        assertEquals(120_000L, vm.uiState.value.summary.todayDurationMs)
+
+        dayTick.value = nextDay
+        advanceUntilIdle()
+
+        assertEquals(nextDay, vm.uiState.value.todayDayKey)
+        assertEquals(45_000L, vm.uiState.value.summary.todayDurationMs)
+        assertEquals(165_000L, vm.uiState.value.summary.totalDurationMs)
+    }
+
+    @Test
+    fun `default day tick emits today provider value without hanging test scheduler`() = runTest(testDispatcher) {
+        val repo = FakeReadingStatsRepository(emptyList())
+        val vm = ReadingStatsViewModel(repository = repo, todayDayKeyProvider = { TODAY })
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isLoaded)
+        assertEquals(TODAY, vm.uiState.value.todayDayKey)
+    }
+
     private fun session(
         id: String,
         day: Int,

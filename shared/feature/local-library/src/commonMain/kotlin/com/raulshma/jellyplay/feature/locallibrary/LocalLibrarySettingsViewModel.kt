@@ -131,6 +131,7 @@ class LocalLibrarySettingsViewModel(
         launch {
             withContext(ioDispatcher) {
                 runCatchingRethrowingCancellation { coverCache?.clearAll() }
+                runCatchingRethrowingCancellation { repository.clearAllCoverRefs() }
                 runCatchingRethrowingCancellation { metricsRepository?.clear() }
                 runCatchingRethrowingCancellation { extractionCache?.clearAll() }
             }

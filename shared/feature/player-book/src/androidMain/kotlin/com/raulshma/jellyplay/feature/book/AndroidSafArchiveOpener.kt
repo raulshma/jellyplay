@@ -441,27 +441,37 @@ class AndroidSafArchiveOpener(
     private fun materializeToCache(uri: Uri, extension: String, expectedSize: Long): File? {
         val dir = File(appContext.cacheDir, FALLBACK_DIR_NAME)
         if (!dir.exists() && !dir.mkdirs()) return null
-        val key = sha256Hex("${uri}|$expectedSize").take(KEY_HEX_LEN) + extension
-        val target = File(dir, key)
-        if (target.isFile && target.length() > 0L && (expectedSize <= 0L || target.length() == expectedSize)) {
+        val queried = querySizeAndModified(uri)
+        val effectiveSize = queried?.first?.takeIf { it > 0L } ?: expectedSize
+        val modified = queried?.second?.takeIf { it > 0L } ?: 0L
+        val verifySize = queried?.first?.takeIf { it > 0L } ?: expectedSize
+        val uriPrefix = sha256Hex(uri.toString()).take(16)
+        val contentKey = sha256Hex("${uri}|$effectiveSize|$modified").take(KEY_HEX_LEN)
+        val fileName = "${uriPrefix}_${contentKey}$extension"
+        val target = File(dir, fileName)
+        if (modified > 0L && target.isFile && target.length() > 0L &&
+            (effectiveSize <= 0L || target.length() == effectiveSize)
+        ) {
             target.setLastModified(System.currentTimeMillis())
+            cleanStaleFallbackVersions(dir, uriPrefix, target.name)
             pruneFallbackDir(dir, target)
             return target
         }
 
-        val tmp = File(dir, "$key.$TMP_SUFFIX")
+        val tmp = File(dir, "$fileName.$TMP_SUFFIX")
         return try {
             val written = copyUriToFile(uri, tmp)
             if (!written) {
                 runCatching { tmp.delete() }
                 return null
             }
-            if (expectedSize > 0L && tmp.length() != expectedSize) {
+            if (verifySize > 0L && tmp.length() != verifySize) {
                 runCatching { tmp.delete() }
                 return null
             }
             moveAtomically(tmp, target)
             target.setLastModified(System.currentTimeMillis())
+            cleanStaleFallbackVersions(dir, uriPrefix, target.name)
             pruneFallbackDir(dir, target)
             target
         } catch (_: IOException) {
@@ -470,6 +480,15 @@ class AndroidSafArchiveOpener(
             null
         } finally {
             if (tmp.exists()) runCatching { tmp.delete() }
+        }
+    }
+
+    private fun cleanStaleFallbackVersions(dir: File, uriPrefix: String, keepName: String) {
+        runCatching {
+            val prefix = "${uriPrefix}_"
+            dir.listFiles { file ->
+                file.isFile && file.extension != TMP_SUFFIX && file.name.startsWith(prefix) && file.name != keepName
+            }?.forEach { file -> runCatching { file.delete() } }
         }
     }
 

@@ -33,20 +33,31 @@ class JellyfinBookSeriesSiblings(
 
     override suspend fun getSiblingBooks(parentId: String): Result<List<MediaItem>> {
         if (parentId.isBlank()) return Result.success(emptyList())
-        return libraryApiClient.getMediaItems(
-            parentId = parentId,
-            filters = LibraryFilters(
-                mediaTypes = listOf(MediaType.BOOK),
-                sortBy = SortOption.SORT_NAME,
-            ),
-            studioIds = null,
-            startIndex = 0,
-            limit = SIBLING_LIMIT,
-            searchTerm = null,
-            kindFilter = com.raulshma.jellyplay.core.model.ItemKindFilter.TOP_LEVEL,
-        ).map { result ->
-            result.items.filter { it.mediaType == MediaType.BOOK && !it.isVirtual }
+        val accumulated = mutableListOf<MediaItem>()
+        var startIndex = 0
+        while (true) {
+            val page = libraryApiClient.getMediaItems(
+                parentId = parentId,
+                filters = LibraryFilters(
+                    mediaTypes = listOf(MediaType.BOOK),
+                    sortBy = SortOption.SORT_NAME,
+                ),
+                studioIds = null,
+                startIndex = startIndex,
+                limit = SIBLING_LIMIT,
+                searchTerm = null,
+                kindFilter = com.raulshma.jellyplay.core.model.ItemKindFilter.TOP_LEVEL,
+            ).fold(
+                onSuccess = { it },
+                onFailure = { return Result.failure(it) },
+            )
+            if (page.items.isEmpty()) break
+            accumulated += page.items.filter { it.mediaType == MediaType.BOOK && !it.isVirtual }
+            if (page.items.size > Int.MAX_VALUE - startIndex) break
+            startIndex += page.items.size
+            if (startIndex >= page.totalRecordCount) break
         }
+        return Result.success(accumulated)
     }
 
     private companion object {

@@ -122,6 +122,18 @@ class PdfOutlineParserTest {
         assertTrue(parser.parse(missing.toAbsolutePath().toString().toPath()).isEmpty())
     }
 
+    @Test
+    fun `pdfContentUriOrNull recovers SAF content URIs from okio path strings`() {
+        val authority = "com.android.externalstorage.documents"
+        val uri = "content://$authority/document/primary%3Abook.pdf"
+        val okioPath = uri.toPath()
+        assertEquals(uri, pdfContentUriOrNull(okioPath.toString()))
+        assertEquals(uri, pdfContentUriOrNull("/$okioPath"))
+        assertEquals("content://media/external/file/7", pdfContentUriOrNull("content:/media/external/file/7"))
+        assertEquals(null, pdfContentUriOrNull("/tmp/books/book.pdf"))
+        assertEquals(null, pdfContentUriOrNull("relative-book.pdf"))
+    }
+
     /** Builds a minimal PDF with [shape] applied before saving; returns the okio path. */
     private fun writePdf(shape: (PDDocument) -> Unit): okio.Path {
         val file = Files.createTempFile("outline", ".pdf")

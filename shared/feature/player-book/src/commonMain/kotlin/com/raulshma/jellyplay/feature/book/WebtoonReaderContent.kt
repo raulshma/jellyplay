@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import kotlin.time.Clock
 
 private const val WEBTOON_MIN_SCALE = 0.5f
 private const val WEBTOON_MAX_SCALE = 4f
@@ -79,6 +80,19 @@ private const val WEBTOON_FLING_DEBOUNCE_MS = 220L
 private const val WEBTOON_PREFETCH_IDLE_MS = 160L
 private const val WEBTOON_ZOOM_SETTLE_MS = 300L
 private const val WEBTOON_COLUMN_MAX_WIDTH_DP = 840
+private const val WEBTOON_ACTIVITY_THROTTLE_MS = 10_000L
+
+/** Throttle gate for strip scroll/pan activity pings (pure — pinned by unit tests). */
+internal fun webtoonActivityThrottleAllows(
+    lastReportMs: Long,
+    nowMs: Long,
+    throttleMs: Long = WEBTOON_ACTIVITY_THROTTLE_MS,
+): Boolean = lastReportMs < 0L || nowMs - lastReportMs >= throttleMs
+
+/** Non-UI timestamp holder: throttling never triggers recomposition. */
+private class WebtoonActivityThrottle {
+    var lastReportMs: Long = -1L
+}
 
 /** Clamps horizontal strip translation to half the overflow of a [scale]× scaled strip of [containerWidthPx]. */
 internal fun clampWebtoonPanX(panX: Float, scale: Float, containerWidthPx: Int): Float {
@@ -123,6 +137,7 @@ internal fun WebtoonReaderContent(
     comicPreloadState: ChapterPreloadState,
     onAdvanceChapter: (BookSource) -> Unit,
     sheets: ReaderSheetStack,
+    onUserActivity: () -> Unit = {},
 ) {
     val maxPage = (content.pageCount - 1).coerceAtLeast(0)
     val previousLink = comicSequence.previous
@@ -160,6 +175,26 @@ internal fun WebtoonReaderContent(
                 viewModel.onPageChanged(page)
                 comicController.onPageChanged(page, content.pageCount)
             }
+    }
+
+    // Keep reading-session idle timer alive while actively scrolling/panning within one
+    // tall strip page (ADR-0027 D16). Throttled + non-reactive holder so frame-rate
+    // scroll deltas neither spam tracker writes nor recompose. Gated on
+    // `isScrollInProgress` so initial layout/recomposition is never activity.
+    val latestOnUserActivity by rememberUpdatedState(onUserActivity)
+    val activityThrottle = remember { WebtoonActivityThrottle() }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            Triple(listState.isScrollInProgress, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }.collect { (scrolling, _, _) ->
+            if (scrolling) {
+                val nowMs = Clock.System.now().toEpochMilliseconds()
+                if (webtoonActivityThrottleAllows(activityThrottle.lastReportMs, nowMs)) {
+                    activityThrottle.lastReportMs = nowMs
+                    latestOnUserActivity()
+                }
+            }
+        }
     }
 
     LaunchedEffect(listState, content.currentPage, headerCount, content.pageCount) {
@@ -217,30 +252,38 @@ internal fun WebtoonReaderContent(
             .readerInput(
                 direction = comicProfile.direction,
                 onForward = {
+                    latestOnUserActivity()
                     scope.launch {
                         listState.animateScrollToItem(((currentPage + 1).coerceAtMost(maxPage)) + headerCount)
                     }
                 },
                 onBackward = {
+                    latestOnUserActivity()
                     scope.launch {
                         listState.animateScrollToItem(((currentPage - 1).coerceAtLeast(0)) + headerCount)
                     }
                 },
                 onBack = onBack,
                 onToggleControls = {
+                    latestOnUserActivity()
                     sheets.showSettings = false
                     viewModel.toggleControls()
                 },
                 volumeKeyPaging = comicProfile.volumeKeyPaging,
-                onDoubleTap = { doubleTapZoomToken++ },
+                onDoubleTap = {
+                    latestOnUserActivity()
+                    doubleTapZoomToken++
+                },
                 preset = comicProfile.tapZonePreset,
                 invertTapZones = comicProfile.invertTapZones,
+                isTv = isTv,
             ),
     ) {
         WebtoonZoomContainer(
             doubleTapZoomToken = doubleTapZoomToken,
             disableZoomOut = comicProfile.webtoonDisableZoomOut,
             modifier = Modifier.fillMaxSize(),
+            onUserActivity = latestOnUserActivity,
         ) {
             LazyColumn(
                 state = listState,
@@ -373,6 +416,7 @@ internal fun WebtoonZoomContainer(
     disableZoomOut: Boolean,
     modifier: Modifier = Modifier,
     onScaleSettled: (Float) -> Unit = {},
+    onUserActivity: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -381,6 +425,8 @@ internal fun WebtoonZoomContainer(
     val minScale = if (disableZoomOut) 1f else WEBTOON_MIN_SCALE
     val readerMotionScheme = MaterialTheme.motionScheme
     val latestOnScaleSettled by rememberUpdatedState(onScaleSettled)
+    val latestOnUserActivity by rememberUpdatedState(onUserActivity)
+    val gestureActivityThrottle = remember { WebtoonActivityThrottle() }
 
     LaunchedEffect(Unit) {
         snapshotFlow { scale }
@@ -440,6 +486,11 @@ internal fun WebtoonZoomContainer(
                                     scale = nextScale
                                     panX = clampWebtoonPanX(panX + panChange.x, nextScale, containerWidthPx.intValue)
                                     event.changes.forEach { change -> change.consume() }
+                                    val nowMs = Clock.System.now().toEpochMilliseconds()
+                                    if (webtoonActivityThrottleAllows(gestureActivityThrottle.lastReportMs, nowMs)) {
+                                        gestureActivityThrottle.lastReportMs = nowMs
+                                        latestOnUserActivity()
+                                    }
                                 }
                             } else if (scale > 1.01f) {
                                 val change = pressed.first()
@@ -447,6 +498,11 @@ internal fun WebtoonZoomContainer(
                                 if (abs(delta.x) > abs(delta.y) && delta.x != 0f) {
                                     panX = clampWebtoonPanX(panX + delta.x, scale, containerWidthPx.intValue)
                                     change.consume()
+                                    val nowMs = Clock.System.now().toEpochMilliseconds()
+                                    if (webtoonActivityThrottleAllows(gestureActivityThrottle.lastReportMs, nowMs)) {
+                                        gestureActivityThrottle.lastReportMs = nowMs
+                                        latestOnUserActivity()
+                                    }
                                 }
                             }
                         }

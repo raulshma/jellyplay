@@ -223,6 +223,20 @@ class BookReaderLocalSourceTest {
     }
 
     @Test
+    fun `local SAF PDF Ready exposes non-blank source fingerprint`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { localLibraryRepository.getChapter("ch-pdf") } returns
+            localChapter(id = "ch-pdf", format = LocalEntryFormat.PDF)
+
+        val vm = viewModel()
+        vm.load(itemId = "", localChapterId = "ch-pdf")
+        advanceUntilIdle()
+
+        val paged = assertIs<ReadyContent.Paged>(assertIs<BookReaderUiState.Ready>(vm.uiState.value).content)
+        assertEquals(BookFormat.PDF, paged.format)
+        assertTrue(paged.sourceFingerprint.isNotBlank(), "SAF PDF fingerprint must never be blank")
+    }
+
+    @Test
     fun `Jellyfin load keeps reporting to playback repository and never to local writer`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { detailFeed.getMediaDetail("item-1", force = false) } returns Result.success(
             MediaDetail(

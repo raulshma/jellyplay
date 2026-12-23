@@ -221,6 +221,29 @@ class ReadingSessionTrackerTest {
     }
 
     @Test
+    fun onChapterCompletedFiresAtMostOncePerChapterStart() = runBlocking {
+        val h = Harness()
+        startSample(h.tracker)
+
+        h.advance(65_000L)
+        h.tracker.onChapterCompleted()
+        h.tracker.onChapterCompleted()
+        h.advance(65_000L)
+        h.tracker.onChapterCompleted()
+        h.tracker.flush(endNow = true)
+
+        // Only the single completion segment is marked complete; no later-day segment spawns.
+        assertEquals(1, h.repo.rowsById.size)
+        assertTrue(h.repo.rowsById.values.single().completedChapter)
+
+        startSample(h.tracker, BookSource.LocalChapter("ch-2"))
+        h.advance(65_000L)
+        h.tracker.onChapterCompleted()
+        h.tracker.flush(endNow = true)
+        assertEquals(2, h.repo.rowsById.values.count { it.completedChapter })
+    }
+
+    @Test
     fun subSecondZeroProgressSessionsAreNotWrittenToRepository() = runBlocking {
         val h = Harness()
         startSample(h.tracker)

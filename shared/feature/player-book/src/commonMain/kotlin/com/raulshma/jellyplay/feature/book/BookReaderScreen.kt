@@ -53,9 +53,11 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error_unsupported_with_format
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_loading
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
@@ -197,6 +199,53 @@ fun BookReaderScreen(
         if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             tracker.onLifecyclePaused()
         }
+        // Collectors are children of THIS per-chapter effect and start only AFTER
+        // tracker.start above: first emission is the chapter's open/resume baseline
+        // (never a turn or completion), and a chapter switch cancels stale collectors
+        // before the next chapter's baseline is taken.
+        coroutineScope {
+            if (readyState.content is ReadyContent.Paged) {
+                launch {
+                    var prevPage: Int? = null
+                    viewModel.uiState
+                        .mapNotNull { (it as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged }
+                        .filter { it.bookKey.isBlank() || it.bookKey == activeSource.bookKey }
+                        .map { Triple(it.currentPage, it.pageCount, it.format) }
+                        .distinctUntilChangedBy { it.first }
+                        .collect { (page, pageCount, pageFormat) ->
+                            val previous = prevPage
+                            prevPage = page
+                            if (previous != null) {
+                                val step = pageStatsStep(
+                                    prevPage = previous,
+                                    page = page,
+                                    pageCount = pageCount,
+                                    isComic = pageFormat.isComic,
+                                )
+                                tracker.onUserActivity(pagesTurnedDelta = step.pagesTurnedDelta)
+                                if (step.chapterCompleted) tracker.onChapterCompleted()
+                            }
+                        }
+                }
+            }
+            launch {
+                var baselineSeen = false
+                viewModel.currentEpubLocation
+                    .mapNotNull { it }
+                    .map { Triple(it.cfi, it.percent, it.remainingPages) }
+                    .distinctUntilChanged()
+                    .collect { (_, percent, remainingPages) ->
+                        if (!baselineSeen) {
+                            baselineSeen = true
+                            return@collect
+                        }
+                        tracker.onUserActivity()
+                        if (remainingPages == 0 || percent >= EPUB_COMPLETION_PERCENT) {
+                            tracker.onChapterCompleted()
+                        }
+                    }
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner, sessionTracker, statsFlushScope) {
@@ -232,37 +281,6 @@ fun BookReaderScreen(
             delay(TRACKER_CHECKPOINT_INTERVAL_MS)
             tracker.flush()
         }
-    }
-
-    LaunchedEffect(sessionTracker) {
-        val tracker = sessionTracker ?: return@LaunchedEffect
-        viewModel.uiState
-            .mapNotNull { (it as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged }
-            .map { it.currentPage to (it.pageCount to it.format) }
-            .distinctUntilChanged()
-            .drop(1)
-            .collect { (page, meta) ->
-                val (pageCount, format) = meta
-                tracker.onUserActivity(pagesTurnedDelta = 1)
-                if (format.isComic && pageCount > 0 && page >= pageCount - 1) {
-                    tracker.onChapterCompleted()
-                }
-            }
-    }
-
-    LaunchedEffect(sessionTracker) {
-        val tracker = sessionTracker ?: return@LaunchedEffect
-        viewModel.currentEpubLocation
-            .mapNotNull { it }
-            .map { Triple(it.cfi, it.percent, it.remainingPages) }
-            .distinctUntilChanged()
-            .drop(1)
-            .collect { (_, percent, remainingPages) ->
-                tracker.onUserActivity()
-                if (remainingPages == 0 || percent >= EPUB_COMPLETION_PERCENT) {
-                    tracker.onChapterCompleted()
-                }
-            }
     }
 
     val comicFormat = knownFormat?.takeIf { it.isComic }
@@ -317,6 +335,7 @@ fun BookReaderScreen(
                                 onBack = onBack,
                                 comicController = activeController,
                                 onAdvanceChapter = onAdvanceChapter,
+                                onUserActivity = onReaderUserActivity,
                             )
                         }
                     } else {

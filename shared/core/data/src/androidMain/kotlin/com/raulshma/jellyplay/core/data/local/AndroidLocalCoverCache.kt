@@ -24,7 +24,7 @@ class AndroidLocalCoverCache(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : LocalCoverCache {
 
-    private val cacheDir: File by lazy { File(context.cacheDir, COVER_DIR_NAME).apply { mkdirs() } }
+    private val cacheDir: File by lazy { File(context.cacheDir, COVER_DIR_NAME) }
 
     override suspend fun storeCover(seriesId: String, fingerprint: String, rawBytes: ByteArray): String? =
         withContext(ioDispatcher) { writeCover(seriesId, rawBytes) }
@@ -44,6 +44,12 @@ class AndroidLocalCoverCache(
     override fun coverFilePath(coverCacheKey: String): String? {
         if (coverCacheKey.isBlank() || File(coverCacheKey).name != coverCacheKey) return null
         return File(cacheDir, coverCacheKey).absolutePath
+    }
+
+    override suspend fun coverExists(coverCacheKey: String): Boolean = withContext(ioDispatcher) {
+        coverCacheKey.isNotBlank() &&
+            File(coverCacheKey).name == coverCacheKey &&
+            File(cacheDir, coverCacheKey).isFile
     }
 
     private fun writeCover(seriesId: String, rawBytes: ByteArray): String? = runCatching {

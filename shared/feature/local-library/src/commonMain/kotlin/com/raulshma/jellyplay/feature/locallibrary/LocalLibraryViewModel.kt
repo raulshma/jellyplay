@@ -13,14 +13,17 @@ import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 class LocalLibraryViewModel(
@@ -30,18 +33,21 @@ class LocalLibraryViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val readingStatsRepository: ReadingStatsRepository? = null,
     private val todayDayKeyProvider: () -> Int = { ReadingDayKeys.keyFor(Clock.System.now().toEpochMilliseconds()) },
+    dayTick: Flow<Int> = defaultLocalMidnightDayTickFlow(todayDayKeyProvider),
 ) : JellyPlayViewModel() {
 
     private val queryState = MutableStateFlow(LocalLibraryQuery())
 
     private val readingBadgeFlow: Flow<ReadingStatsBadge?> =
-        readingStatsRepository?.observeAll()?.map { sessions ->
-            val summary = ReadingStreakPolicy.summarize(sessions, todayDayKeyProvider())
-            ReadingStatsBadge(
-                todayDurationMs = summary.todayDurationMs,
-                currentStreakDays = summary.currentStreakDays,
-                chaptersCompleted = summary.totalChaptersCompleted,
-            )
+        readingStatsRepository?.let { statsRepo ->
+            combine(statsRepo.observeAll(), dayTick) { sessions, todayDayKey ->
+                val summary = ReadingStreakPolicy.summarize(sessions, todayDayKey)
+                ReadingStatsBadge(
+                    todayDurationMs = summary.todayDurationMs,
+                    currentStreakDays = summary.currentStreakDays,
+                    chaptersCompleted = summary.totalChaptersCompleted,
+                )
+            }
         } ?: flowOf(null)
 
     val uiState: StateFlow<LocalLibraryUiState> = stateIn(
@@ -112,4 +118,18 @@ class LocalLibraryViewModel(
 
     fun coverPath(coverCacheKey: String?): String? =
         coverCacheKey?.let { key -> coverCache?.coverFilePath(key) }
+}
+
+/**
+ * Emits the current local day key immediately and again at each local midnight
+ * so [readingBadgeFlow] rolls over even with zero Room writes. Only the timer
+ * suspension runs on [Dispatchers.Default] (test schedulers never chase it).
+ */
+private fun defaultLocalMidnightDayTickFlow(todayDayKeyProvider: () -> Int): Flow<Int> = flow {
+    while (currentCoroutineContext().isActive) {
+        emit(todayDayKeyProvider())
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val waitMs = (ReadingDayKeys.nextDayStartEpochMs(nowMs) - nowMs).coerceAtLeast(1_000L)
+        withContext(Dispatchers.Default) { delay(waitMs) }
+    }
 }

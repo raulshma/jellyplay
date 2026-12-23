@@ -45,7 +45,7 @@ class ComicTileLoaderTest {
         initial: List<LocalPageMetrics> = emptyList(),
     ) : LocalPageMetricsRepository {
         val rows = initial.toMutableList()
-        val cropUpdates = mutableListOf<Pair<Int, BorderCropRect>>()
+        val cropUpdates = mutableListOf<Triple<String, Int, BorderCropRect>>()
 
         override suspend fun getForBook(bookKey: String, fingerprint: String): List<LocalPageMetrics> =
             rows.filter { it.bookKey == bookKey && it.fingerprint == fingerprint }
@@ -59,13 +59,14 @@ class ComicTileLoaderTest {
 
         override suspend fun updateCropRect(
             bookKey: String,
+            fingerprint: String,
             pageIndex: Int,
             cropLeft: Int?,
             cropTop: Int?,
             cropRight: Int?,
             cropBottom: Int?,
         ) {
-            cropUpdates.add(pageIndex to BorderCropRect(cropLeft ?: -1, cropTop ?: -1, cropRight ?: -1, cropBottom ?: -1))
+            cropUpdates.add(Triple(fingerprint, pageIndex, BorderCropRect(cropLeft ?: -1, cropTop ?: -1, cropRight ?: -1, cropBottom ?: -1)))
             val idx = rows.indexOfFirst { it.bookKey == bookKey && it.pageIndex == pageIndex }
             if (idx >= 0) {
                 rows[idx] = rows[idx].copy(
@@ -192,7 +193,8 @@ class ComicTileLoaderTest {
         assertEquals(100, crop0.left)
         assertEquals(900, crop0.right)
         assertEquals(1, repo.cropUpdates.size)
-        assertEquals(BorderCropRect(100, 100, 900, 1400), repo.cropUpdates[0].second)
+        assertEquals("fp1", repo.cropUpdates[0].first)
+        assertEquals(BorderCropRect(100, 100, 900, 1400), repo.cropUpdates[0].third)
 
         // Cached in-memory object with non-null crops short-circuits without decode.
         val cachedRow = repo.rows.first { it.pageIndex == 0 }
@@ -203,7 +205,8 @@ class ComicTileLoaderTest {
         // Uniform white page persists full-frame so a stale NULL row still never re-scans (repo row now non-null).
         val crop1 = loader.ensureBorderCrop(b, repo.rows.first { it.pageIndex == 1 })
         assertNull(crop1)
-        assertEquals(BorderCropRect(0, 0, 1000, 1500), repo.cropUpdates.last().second)
+        assertEquals("fp1", repo.cropUpdates.last().first)
+        assertEquals(BorderCropRect(0, 0, 1000, 1500), repo.cropUpdates.last().third)
         assertEquals(2, decoder.argbCalls)
 
         // Even a caller holding a stale NULL-crop object re-checks repository and skips decoding.
@@ -266,5 +269,90 @@ class ComicTileLoaderTest {
         )
         // Already cached from the previous run -> no new decode needed.
         assertTrue(decoder.regionCalls.isEmpty())
+    }
+
+    @Test
+    fun `null metrics never decode sentinel rects or touch tile cache`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+
+        assertNull(loader.loadPageBitmap(b, 2, targetWidthPx = 1000, metrics = null, autoCropBorders = true, splitHalf = SplitHalf.RIGHT))
+        assertNull(loader.loadPageBitmap(b, 2, targetWidthPx = 1000, metrics = null, autoCropBorders = false, splitHalf = SplitHalf.LEFT))
+        loader.prefetchNeighborsNow(
+            backend = b,
+            currentPage = 0,
+            neighborPages = listOf(1, 2),
+            metricsByPage = emptyMap(),
+            targetWidthPx = 1000,
+            webtoon = false,
+            autoCropBorders = true,
+        )
+
+        assertTrue(decoder.regionCalls.isEmpty())
+        assertEquals(0, cache.entryCount)
+        assertEquals(0L, cache.currentBytes)
+
+        // Invalid zero-dimension metrics are likewise never decoded or cached.
+        assertNull(loader.loadPageBitmap(b, 2, targetWidthPx = 1000, metrics = metrics(2, 0, 0)))
+        assertTrue(decoder.regionCalls.isEmpty())
+        assertEquals(0, cache.entryCount)
+    }
+
+    @Test
+    fun `paged tiles decode once metrics arrive and reload when crops change`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+
+        assertNull(loader.loadPageBitmap(b, 3, targetWidthPx = 1000, metrics = null))
+        assertEquals(0, cache.entryCount)
+
+        val plain = metrics(3, 2000, 1000)
+        assertNotNull(loader.loadPageBitmap(b, 3, targetWidthPx = 1000, metrics = plain))
+        assertEquals(PageSrcRect(0, 0, 2000, 1000), decoder.regionCalls.single().rect)
+        loader.loadPageBitmap(b, 3, targetWidthPx = 1000, metrics = plain)
+        assertEquals(1, decoder.regionCalls.size)
+
+        val cropped = metrics(3, 2000, 1000, crop = BorderCropRect(100, 0, 1900, 1000))
+        assertNotNull(loader.loadPageBitmap(b, 3, targetWidthPx = 1000, metrics = cropped, autoCropBorders = true))
+        assertEquals(PageSrcRect(100, 0, 1900, 1000), decoder.regionCalls.last().rect)
+        assertEquals(2, decoder.regionCalls.size)
+        assertEquals(2, cache.entryCount)
+        val plainKey = loader.pageTileKey(b.bookKey, 3, 1000, plain, false, SplitHalf.FULL)
+        assertNotNull(plainKey)
+        assertTrue(plainKey.tileWidthPx < 100_000 && plainKey.tileHeightPx < 100_000)
+        assertEquals(null, loader.pageTileKey(b.bookKey, 3, 1000, null, false, SplitHalf.FULL))
+    }
+
+    @Test
+    fun `onTrimMemory critical levels keep protected viewport keys and moderate levels trim to half`() {
+        val budget = 4L * 1024 * 1024
+        val registry = ComicTileCacheRegistry(maxBytes = budget)
+        fun key(index: Int) = ComicTileKey("book", index, 0, 100, 100)
+        fun fill() {
+            registry.clear()
+            for (i in 0 until 20) registry.tileCache.put(key(i), ImageBitmap(100, 100))
+        }
+        val protected = (0 until 3).map(::key).toSet()
+        registry.setProtectedKeys(protected)
+
+        for (level in listOf(15, 40, 80)) {
+            fill()
+            registry.onTrimMemory(level)
+            assertEquals(3, registry.tileCache.entryCount)
+            protected.forEach { assertNotNull(registry.tileCache.get(it)) }
+        }
+
+        for (level in listOf(5, 10, 20)) {
+            fill()
+            val before = registry.tileCache.currentBytes
+            registry.onTrimMemory(level)
+            assertTrue(registry.tileCache.currentBytes <= before / 2)
+            assertTrue(registry.tileCache.currentBytes <= budget / 2)
+            protected.forEach { assertNotNull(registry.tileCache.get(it)) }
+        }
     }
 }

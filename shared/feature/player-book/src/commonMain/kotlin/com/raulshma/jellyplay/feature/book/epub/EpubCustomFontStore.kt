@@ -1,6 +1,9 @@
 package com.raulshma.jellyplay.feature.book.epub
 
 import com.raulshma.jellyplay.core.datastore.reader.CustomEpubFont
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.IOException
 import okio.Path
@@ -14,14 +17,24 @@ import kotlin.uuid.Uuid
  * filesystem is re-derived from a validated alphanumeric/`-` id under
  * [rootDir] — never from caller-supplied paths — so traversal ids or file
  * names cannot read or delete outside the font directory.
+ *
+ * Disk-touching methods ([listFonts], [importFont], [deleteFont]) are `suspend`
+ * and run on [ioDispatcher] so callers (settings UI, composition effects)
+ * never perform blocking file IO on the main thread. [fileFor] is pure path
+ * derivation with zero filesystem calls, safe to call during composition.
  */
 class EpubCustomFontStore(
     private val rootDir: Path,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val idGenerator: () -> String = { defaultUuid() },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
-    fun listFonts(): List<CustomEpubFont> {
+    suspend fun listFonts(): List<CustomEpubFont> = withContext(ioDispatcher) {
+        listFontsBlocking()
+    }
+
+    private fun listFontsBlocking(): List<CustomEpubFont> {
         val entries = fileSystem.listOrNull(rootDir) ?: return emptyList()
         val found = mutableListOf<CustomEpubFont>()
         for (entry in entries) {
@@ -41,7 +54,8 @@ class EpubCustomFontStore(
                     fileName = "$id.$format",
                     format = format,
                 )
-                if (fileFor(candidate) != null) {
+                val path = fileFor(candidate)
+                if (path != null && fileSystem.exists(path)) {
                     found.add(candidate)
                     break
                 }
@@ -50,7 +64,13 @@ class EpubCustomFontStore(
         return found.sortedBy { it.displayName.lowercase() }
     }
 
-    /** The on-disk file for [font], or `null` if metadata is malformed, outside [rootDir], or missing. */
+    /**
+     * Pure path derivation for [font], or `null` when metadata is malformed or
+     * outside [rootDir]. Performs NO filesystem calls (no `exists` stat), so
+     * it is safe during composition; font loading / [listFonts] tolerates a
+     * missing binary downstream. Callers needing existence must check
+     * `FileSystem.exists` on an IO dispatcher or use [listFonts].
+     */
     fun fileFor(font: CustomEpubFont): Path? {
         if (!ID_PATTERN.matches(font.id)) return null
         if (font.format !in SUPPORTED_FORMATS) return null
@@ -58,7 +78,6 @@ class EpubCustomFontStore(
         val canonicalRoot = rootDir.normalized()
         val file = (canonicalRoot / font.fileName).normalized()
         if (file.parent != canonicalRoot) return null
-        if (!fileSystem.exists(file)) return null
         return file
     }
 
@@ -68,7 +87,12 @@ class EpubCustomFontStore(
      * [format] (extension or hint like `"ttf"`/`".otf"`) must match the
      * detected magic; blank [format] auto-detects from the header.
      */
-    fun importFont(displayName: String, format: String, bytes: ByteArray): CustomEpubFont? {
+    suspend fun importFont(displayName: String, format: String, bytes: ByteArray): CustomEpubFont? =
+        withContext(ioDispatcher) {
+            importFontBlocking(displayName, format, bytes)
+        }
+
+    private fun importFontBlocking(displayName: String, format: String, bytes: ByteArray): CustomEpubFont? {
         val detected = detectSfntFormat(bytes) ?: return null
         val requested = format.trim().removePrefix(".").lowercase()
         if (requested.isNotEmpty() && requested != detected) return null
@@ -97,7 +121,11 @@ class EpubCustomFontStore(
     }
 
     /** Deletes the font binary and its `.name` sidecar (path-traversal ids are ignored). */
-    fun deleteFont(id: String) {
+    suspend fun deleteFont(id: String): Unit = withContext(ioDispatcher) {
+        deleteFontBlocking(id)
+    }
+
+    private fun deleteFontBlocking(id: String) {
         if (!ID_PATTERN.matches(id)) return
         val canonicalRoot = rootDir.normalized()
         for (suffix in listOf(".ttf", ".otf", NAME_SUFFIX)) {

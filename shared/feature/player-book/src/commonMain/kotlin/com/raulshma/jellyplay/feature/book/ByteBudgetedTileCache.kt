@@ -37,6 +37,7 @@ internal class ByteBudgetedTileCache<K : Any, V : Any>(
     private val entries = LinkedHashMap<K, V>(16, 0.75f, true)
     private var bytes: Long = 0L
     private var budgetBytes: Long = maxBytes.coerceAtLeast(0L)
+    private var protectedKeys: Set<K> = emptySet()
 
     val currentBytes: Long
         get() = synchronized(lock) { bytes }
@@ -68,9 +69,15 @@ internal class ByteBudgetedTileCache<K : Any, V : Any>(
         removed
     }
 
+    /** Sets keys that [trim] and registry memory-pressure trims must keep resident. */
+    fun setProtectedKeys(keys: Set<K>) {
+        synchronized(lock) { protectedKeys = keys }
+    }
+
     /**
-     * Evicts least-recently-used entries until `currentBytes <= currentBytes * fraction`
-     * (fraction clamped to 0..1; 1f is a no-op, 0f clears everything).
+     * Evicts least-recently-used unprotected entries until
+     * `currentBytes <= currentBytes * fraction` (fraction clamped to 0..1;
+     * protected keys are skipped even if they exceed the target).
      */
     fun trim(fraction: Float) {
         val f = fraction.coerceIn(0f, 1f)
@@ -79,6 +86,7 @@ internal class ByteBudgetedTileCache<K : Any, V : Any>(
             val iterator = entries.entries.iterator()
             while (bytes > targetBytes && iterator.hasNext()) {
                 val entry = iterator.next()
+                if (entry.key in protectedKeys) continue
                 bytes -= sizeOf(entry.value).coerceAtLeast(0L)
                 iterator.remove()
             }
@@ -144,7 +152,8 @@ class ComicTileCacheRegistry(
     private var protectedKeys: Set<ComicTileKey> = emptySet()
 
     internal fun setProtectedKeys(keys: Set<ComicTileKey>) {
-        protectedKeys = keys
+        protectedKeys = keys.toSet()
+        tileCache.setProtectedKeys(protectedKeys)
     }
 
     fun trim(fraction: Float) = tileCache.trim(fraction)

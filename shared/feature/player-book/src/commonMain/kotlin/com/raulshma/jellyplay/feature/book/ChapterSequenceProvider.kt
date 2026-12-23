@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.LocalChapter
+import com.raulshma.jellyplay.core.model.LocalChapterNameParser
 import com.raulshma.jellyplay.core.model.MediaItem
 import kotlinx.coroutines.flow.first
 
@@ -77,6 +78,11 @@ internal class LocalChapterSequenceProvider(
  * Jellyfin 12+ book-series sibling chain via shared `parentId`. Flat or
  * standalone books (`parentId == null`, Jellyfin 10.x) return null prev/next
  * and never guess chapter order from filenames (D13).
+ *
+ * Within a series, server `SortOption.SORT_NAME` is lexicographic (`Chapter 10`
+ * before `Chapter 2`) and filenames can drift from `indexNumber`, so chainable
+ * siblings are re-ordered deterministically: ascending non-null `indexNumber`
+ * first (null `indexNumber` last), natural title tiebreak, then id tiebreak.
  */
 internal class JellyfinChapterSequenceProvider(
     private val detailFeed: DetailFeed,
@@ -97,7 +103,9 @@ internal class JellyfinChapterSequenceProvider(
             bookSeriesSiblings.getSiblingBooks(parentId)
         }.getOrNull()?.getOrNull() ?: return ChapterSequence(current = current, previous = null, next = null)
 
-        val chainable = siblings.filter { isChainableBookContainer(it.container) }
+        val chainable = siblings
+            .filter { isChainableBookContainer(it.container) }
+            .sortedWith(JELLYFIN_SIBLING_ORDER)
         val index = chainable.indexOfFirst { it.id == jellyfin.itemId }
         if (index < 0) return ChapterSequence(current = current, previous = null, next = null)
 
@@ -124,6 +132,23 @@ internal class DefaultChapterSequenceProvider(
     override suspend fun resolve(source: BookSource): ChapterSequence = when (source) {
         is BookSource.LocalChapter -> localProvider?.resolve(source) ?: EMPTY_CHAPTER_SEQUENCE
         is BookSource.Jellyfin -> jellyfinProvider?.resolve(source) ?: EMPTY_CHAPTER_SEQUENCE
+    }
+}
+
+private val JELLYFIN_SIBLING_ORDER: Comparator<MediaItem> = Comparator { a, b ->
+    val na = a.indexNumber
+    val nb = b.indexNumber
+    val indexCmp = when {
+        na != null && nb != null -> na.compareTo(nb)
+        na != null -> -1
+        nb != null -> 1
+        else -> 0
+    }
+    if (indexCmp != 0) {
+        indexCmp
+    } else {
+        val nameCmp = LocalChapterNameParser.naturalCompare(a.name, b.name)
+        if (nameCmp != 0) nameCmp else a.id.compareTo(b.id)
     }
 }
 

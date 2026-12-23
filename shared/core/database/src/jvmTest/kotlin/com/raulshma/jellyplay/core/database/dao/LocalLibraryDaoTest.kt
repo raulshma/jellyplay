@@ -308,7 +308,11 @@ class LocalLibraryDaoTest {
         assertEquals(listOf(1), metricsDao.getForBook("bk", "fp1").map { it.pageIndex })
         assertEquals(listOf(0), metricsDao.getForBook("bk", "fp2").map { it.pageIndex })
 
-        metricsDao.updateCropRect("bk", 0, 1, 2, 3, 4, updatedAtMs = 99L)
+        metricsDao.updateCropRect("bk", "fp1", 0, 9, 9, 9, 9, updatedAtMs = 90L)
+        val untouched = metricsDao.getForBook("bk", "fp2").single()
+        assertNull(untouched.cropLeft)
+
+        metricsDao.updateCropRect("bk", "fp2", 0, 1, 2, 3, 4, updatedAtMs = 99L)
         val updated = metricsDao.getForBook("bk", "fp2").single()
         assertEquals(listOf(1, 2, 3, 4), listOf(updated.cropLeft, updated.cropTop, updated.cropRight, updated.cropBottom))
         assertEquals(99L, updated.updatedAtMs)

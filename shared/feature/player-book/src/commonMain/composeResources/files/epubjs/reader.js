@@ -607,6 +607,25 @@
         }
     }
 
+    function isFootnoteFragmentId(value) {
+        return /^(fn|note|footnote|endnote)[-_]?\d+$/i.test(String(value || ''));
+    }
+
+    function isInternalFragmentLink(href) {
+        var raw = String(href || '');
+        if (raw.indexOf('://') >= 0) return false;
+        var hashIdx = raw.indexOf('#');
+        if (hashIdx < 0 || hashIdx === raw.length - 1) return false;
+        if (hashIdx === 0) return true;
+        var pathPart = cleanHref(raw);
+        var currentPath = cleanHref(currentSpineHref());
+        if (!pathPart || !currentPath) return false;
+        if (pathPart === currentPath) return true;
+        var resolvedPath = resolveSpineHref(pathPart);
+        if (resolvedPath && resolvedPath === currentPath) return true;
+        return endsWith(currentPath, '/' + pathPart) || endsWith(pathPart, '/' + currentPath);
+    }
+
     function findFootnoteLink(target) {
         var node = target;
         while (node && node.nodeType === 1) {
@@ -616,13 +635,20 @@
                 if (href !== null && href !== undefined) {
                     var epubType = String(
                         node.getAttribute('epub:type') ||
-                        (node.getAttributeNS ? node.getAttributeNS('http://www.idpf.org/2007/ops', 'type') : '') || ''
+                        (node.getAttributeNS ? node.getAttributeNS('http://www.idpf.org/2007/ops', 'type') : '') ||
+                        node.getAttribute('data-epub-type') || ''
                     ).toLowerCase();
                     var role = String(node.getAttribute('role') || '').toLowerCase();
-                    var notePattern = /(^|[-_])(fn|note|footnote|endnote)\d*/i;
                     var fragment = href.indexOf('#') >= 0 ? href.substring(href.indexOf('#') + 1) : '';
-                    if (epubType.indexOf('noteref') >= 0 || role === 'doc-noteref' ||
-                        notePattern.test(href) || notePattern.test(fragment)) {
+                    // Only semantic noteref markers or an INTERNAL fragment
+                    // link with a tight note id (fn1, fn_2, footnote-3, note4,
+                    // endnote_5) qualify — never notes.xhtml, chapter-notes.xhtml
+                    // or external URLs that merely contain "-note".
+                    var isFragmentNote = fragment.length > 0 &&
+                        isFootnoteFragmentId(safeDecodeUriComponent(fragment)) &&
+                        isInternalFragmentLink(href);
+                    if (epubType.indexOf('noteref') >= 0 || role.indexOf('doc-noteref') >= 0 ||
+                        isFragmentNote) {
                         return { link: node, href: String(href) };
                     }
                 }
@@ -668,49 +694,95 @@
     function handleFootnoteTap(ev) {
         var found = findFootnoteLink(ev.target);
         if (!found) return false;
-        consumeSpecialTap(ev);
         var rawHref = found.href;
         var hashIdx = rawHref.indexOf('#');
         var rawFragment = hashIdx >= 0 ? rawHref.substring(hashIdx + 1) : '';
         var fragment = safeDecodeUriComponent(rawFragment);
         var pathPart = cleanHref(rawHref);
+        // Unconsumed bail-outs follow epub.js's normal a[href] navigation
+        // instead of swallowing the tap (external URLs, fragment-less links).
+        if (!fragment || pathPart.indexOf('://') >= 0) return false;
         var currentHref = cleanHref(currentSpineHref());
-        if (pathPart.indexOf('://') >= 0) return true;
         var targetPath = pathPart ? resolveSpineHref(pathPart) : currentHref;
         // Spine-resolved href for goTo; a bare "#id" fragment is pinned to
         // the current spine href so rendition.display finds the section.
         var baseJump = targetPath || currentHref || pathPart;
-        var jumpHref = baseJump + (fragment ? '#' + rawFragment : '');
+        if (!baseJump) return false;
+        var jumpHref = baseJump + '#' + rawFragment;
         var title = chapterLabelFor(targetPath) || chapterLabelFor(currentHref) || '';
         var targetSection = book && book.spine && targetPath ? book.spine.get(targetPath) : null;
         var displayedIndex = currentSpineIndex();
         if (!targetSection) {
             targetSection = (book && book.spine && currentHref) ? book.spine.get(currentHref) : null;
         }
+        if (!targetSection) return false;
 
-        var postFromRoot = function (root, extraTitle) {
+        // Follow the note's real destination (same href the sheet's Jump uses)
+        // whenever an inline preview cannot be produced.
+        var navigateToTarget = function () {
+            if (!rendition) return;
+            try {
+                var nav = rendition.display(jumpHref);
+                if (nav && nav.catch) nav.catch(function () {});
+            } catch (ignored) {}
+        };
+
+        var extractNoteText = function (root) {
             var el = fragment ? findElementById(root, fragment) : null;
-            if (!el) return;
+            if (!el) return '';
             var text = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-            if (!text) return;
+            if (!text && el.querySelector) {
+                var img = el.querySelector('img[alt]');
+                if (img) text = String(img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+            }
             if (text.length > MAX_FOOTNOTE_CHARS) text = text.substring(0, MAX_FOOTNOTE_CHARS);
-            post({ type: 'footnoteTap', title: extraTitle || title, text: text, href: jumpHref });
+            return text;
         };
 
         var linkDoc = found.link.ownerDocument || null;
-        if (!pathPart || (targetSection && targetSection.index === displayedIndex)) {
-            postFromRoot(linkDoc || (targetSection && (targetSection.contents || targetSection.document)), title);
+        if (!pathPart || targetSection.index === displayedIndex) {
+            var syncText = '';
+            try {
+                syncText = extractNoteText(linkDoc || targetSection.contents || targetSection.document);
+            } catch (ignored) {
+                syncText = '';
+            }
+            // Missing target or text: never consume — let the link jump normally.
+            if (!syncText) return false;
+            consumeSpecialTap(ev);
+            post({ type: 'footnoteTap', title: title, text: syncText, href: jumpHref });
             return true;
         }
-        if (!targetSection) return true;
-        targetSection.load(book.load.bind(book)).then(function () {
-            var root = targetSection.document || targetSection.contents;
-            postFromRoot(root, title);
+        consumeSpecialTap(ev);
+        var loadPromise;
+        try {
+            loadPromise = targetSection.load(book.load.bind(book));
+        } catch (ignored) {
+            navigateToTarget();
+            return true;
+        }
+        if (!loadPromise || !loadPromise.then) {
+            navigateToTarget();
+            return true;
+        }
+        loadPromise.then(function () {
+            var text = '';
+            try {
+                text = extractNoteText(targetSection.document || targetSection.contents);
+            } catch (ignored) {
+                text = '';
+            }
             if (targetSection.index !== displayedIndex) {
                 try { targetSection.unload(); } catch (ignored) {}
             }
+            if (text) {
+                post({ type: 'footnoteTap', title: title, text: text, href: jumpHref });
+            } else {
+                navigateToTarget();
+            }
         }).catch(function () {
-            // Cross-chapter note failed to load — nothing shown, tap still consumed.
+            // Cross-chapter note failed to load — follow the link, never a dead tap.
+            navigateToTarget();
         });
         return true;
     }
