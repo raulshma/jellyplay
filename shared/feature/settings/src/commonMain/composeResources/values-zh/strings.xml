@@ -1584,4 +1584,10 @@
     <string name="ss_appearance_title_weight_subtitle">屏幕与分区标题粗细</string>
     <string name="ss_appearance_primary_fill_title">播放按钮填充</string>
     <string name="ss_appearance_primary_fill_subtitle">强调色、中性或扁平面板</string>
+    <string name="settings_local_library">本地书库</string>
+    <string name="settings_local_library_no_folders">无文件夹</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d 个文件夹</item>
+        <item quantity="other">%1$d 个文件夹</item>
+    </plurals>
 </resources>

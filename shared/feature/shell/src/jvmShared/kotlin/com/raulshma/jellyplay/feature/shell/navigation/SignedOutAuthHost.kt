@@ -21,6 +21,8 @@ import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.auth.navigation.authSection
+import com.raulshma.jellyplay.feature.book.navigation.bookReaderSection
+import com.raulshma.jellyplay.feature.locallibrary.navigation.localLibrarySection
 import com.raulshma.jellyplay.feature.settings.RestoreWizardScreen
 
 /**
@@ -150,6 +152,7 @@ fun SignedOutAuthHost(
                     navigator,
                     onAuthenticated,
                     onRestoreBackup = { navigator.navigate(Route.RestoreWizard()) },
+                    onBrowseLocalLibrary = { navigator.navigate(Route.LocalLibrary) },
                 )
                 entry<Route.RestoreWizard> { entry ->
                     RestoreWizardScreen(
@@ -158,6 +161,8 @@ fun SignedOutAuthHost(
                         snapshotId = entry.snapshotId,
                     )
                 }
+                localLibrarySection(navigator)
+                bookReaderSection(navigator)
             },
         )
     }

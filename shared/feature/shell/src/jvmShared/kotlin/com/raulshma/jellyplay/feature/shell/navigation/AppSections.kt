@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.feature.home.navigation.homeSection
 import com.raulshma.jellyplay.feature.insights.navigation.insightsSection
 import com.raulshma.jellyplay.feature.library.navigation.librarySection
 import com.raulshma.jellyplay.feature.livetv.navigation.liveTvSection
+import com.raulshma.jellyplay.feature.locallibrary.navigation.localLibrarySection
 import com.raulshma.jellyplay.feature.music.musichome.MusicHomeScreen
 import com.raulshma.jellyplay.feature.music.musichome.MusicNavActions
 import com.raulshma.jellyplay.feature.music.navigation.musicSection
@@ -103,6 +104,7 @@ fun EntryProviderScope<NavKey>.appSections(
     audioPlayerSection(navigator)
     bookReaderSection(navigator)
     downloadsSection(navigator)
+    localLibrarySection(navigator)
     authSection(navigator, onAuthenticated = { navigator.goBack() })
     settingsSection(
         navigator = navigator,

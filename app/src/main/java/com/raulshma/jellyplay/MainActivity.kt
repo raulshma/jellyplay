@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.WindowCompat
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.network.NetworkMonitor
 import com.raulshma.jellyplay.core.data.playback.AndroidPipController
 import com.raulshma.jellyplay.core.data.playback.ShellAudioSurface
@@ -88,6 +89,13 @@ class MainActivity : FragmentActivity() {
     private val pinRateLimiter: PinRateLimiter by lazy { KoinPlatform.getKoin()!!.get() }
     private val securityStore: SecurityStore by lazy { KoinPlatform.getKoin()!!.get() }
     private val networkMonitor: NetworkMonitor by lazy { KoinPlatform.getKoin()!!.get() }
+    private val localLibraryRepository: com.raulshma.jellyplay.core.data.local.LocalLibraryRepository by lazy {
+        KoinPlatform.getKoin()!!.get()
+    }
+    private val localLibraryScanner: com.raulshma.jellyplay.core.data.local.LocalLibraryScanner by lazy {
+        KoinPlatform.getKoin()!!.get()
+    }
+    private val lastLocalLibraryScanAtMs = java.util.concurrent.atomic.AtomicLong(0L)
     private val remoteNavigationBridgeLazy: kotlin.Lazy<RemoteNavigationBridge> =
         lazy { KoinPlatform.getKoin()!!.get() }
     private val remoteControlReceiverLazy: kotlin.Lazy<RemoteControlReceiver> =
@@ -236,6 +244,7 @@ class MainActivity : FragmentActivity() {
                 launchDisposition != null && launchDisposition != IncomingIntentDisposition.None,
             userMessageBusLazy = lazy { KoinPlatform.getKoin()!!.get<com.raulshma.jellyplay.core.ui.message.UserMessageBus>() },
             externalPlayerReportsLazy = lazy { KoinPlatform.getKoin()!!.get<com.raulshma.jellyplay.navigation.playbackhost.ExternalPlayerReports>() },
+            localLibraryRepositoryLazy = lazy { KoinPlatform.getKoin()!!.get() },
             // Remote navigation ladder: synthesized D-pad/select/menu
             // key events go through the activity's own dispatch (down + up),
             // so Compose's existing key/focus handling interprets them —
@@ -311,6 +320,7 @@ class MainActivity : FragmentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        triggerLocalLibraryScanIfDue()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -632,6 +642,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        triggerLocalLibraryScanIfDue()
 
         // Stamp the callback entry BEFORE the bounded policy read below: the
         // fold measures the absence against this instant, so the read's
@@ -684,6 +695,20 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    private fun triggerLocalLibraryScanIfDue() {
+        val nowMs = SystemClock.elapsedRealtime()
+        val lastMs = lastLocalLibraryScanAtMs.get()
+        if (lastMs != 0L && nowMs - lastMs < LOCAL_LIBRARY_SCAN_COOLDOWN_MS) return
+        if (!lastLocalLibraryScanAtMs.compareAndSet(lastMs, nowMs)) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatchingRethrowingCancellation {
+                if (localLibraryRepository.getActiveRoots().isNotEmpty()) {
+                    localLibraryScanner.scanAllRoots()
+                }
+            }
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         // No engine lifecycle here. The video engine lives in PlayerActivity
@@ -707,6 +732,7 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+        const val LOCAL_LIBRARY_SCAN_COOLDOWN_MS = 60_000L
     }
 }
 

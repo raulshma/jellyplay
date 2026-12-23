@@ -1105,4 +1105,10 @@
     <string name="settings_elsewhere_dialog_save">Save</string>
     <string name="settings_elsewhere_dialog_cancel">Cancel</string>
     <string name="settings_elsewhere_dialog_reset">Reset</string>
+    <string name="settings_local_library">Local library</string>
+    <string name="settings_local_library_no_folders">No folders</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
 </resources>

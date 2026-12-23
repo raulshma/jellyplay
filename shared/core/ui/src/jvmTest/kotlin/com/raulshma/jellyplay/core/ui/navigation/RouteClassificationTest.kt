@@ -255,6 +255,7 @@ class RouteClassificationTest {
                 Route.Library to "Library",
                 Route.Search to "Search",
                 Route.LiveTv to "Live TV",
+                Route.LocalLibrary to "Local",
             ),
             VIDEO_TOP_LEVEL_ROUTES,
         )
@@ -263,6 +264,7 @@ class RouteClassificationTest {
                 Route.Home to "Home",
                 Route.MusicBrowse to "Browse",
                 Route.Search to "Search",
+                Route.LocalLibrary to "Local",
             ),
             MUSIC_TOP_LEVEL_ROUTES,
         )
@@ -272,7 +274,7 @@ class RouteClassificationTest {
     @Test
     fun allTopLevelRouteKeys_isUnionOfBothMaps() {
         assertEquals(
-            setOf(Route.Home, Route.Library, Route.Search, Route.LiveTv, Route.MusicBrowse),
+            setOf(Route.Home, Route.Library, Route.Search, Route.LiveTv, Route.MusicBrowse, Route.LocalLibrary),
             ALL_TOP_LEVEL_ROUTE_KEYS,
         )
     }

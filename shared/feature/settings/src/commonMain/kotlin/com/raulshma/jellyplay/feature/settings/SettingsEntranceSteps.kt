@@ -97,6 +97,7 @@ internal val SETTINGS_ENTRANCE_SECTIONS: List<SettingsEntranceSection> = listOf(
     AmbientEntrance.section,
     StorageEntrance.section.copy(headerRes = Res.string.settings_cat_system_data),
     DownloadsEntrance.section,
+    LocalLibraryEntrance.section,
     NotificationEntrance.section,
     SecurityEntrance.section,
     SettingsEntranceSection("item_privacy_data"),

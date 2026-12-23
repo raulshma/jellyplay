@@ -135,6 +135,17 @@ sealed class Route : NavKey {
     /** Leaving Soon: dated removals from Maintainerr/Reclaimerr. */
     @Serializable data object LeavingSoon : Route()
 
+    /** Top-level Local Library tab (hidden until >= 1 SAF root is configured; ADR-0027 D9). */
+    @Serializable data object LocalLibrary : Route()
+
+    /** Local series detail screen (device-global local_series.id). */
+    @Serializable data class LocalSeriesDetail(val seriesId: String) : Route() {
+        override val isDetail = true
+    }
+
+    /** Local Library folder management screen (owned by :shared:feature:local-library). */
+    @Serializable data object LocalLibrarySettings : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**

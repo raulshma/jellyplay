@@ -192,4 +192,7 @@ internal val allRouteSamples: List<Route> = listOf(
     Route.ShortcutsCustomize(),
     Route.SubtitleTester,
     Route.NextUpExcluded,
+    Route.LocalLibrary,
+    Route.LocalSeriesDetail("series-1"),
+    Route.LocalLibrarySettings,
 )

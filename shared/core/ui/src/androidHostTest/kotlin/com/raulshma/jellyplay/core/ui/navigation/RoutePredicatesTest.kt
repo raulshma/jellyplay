@@ -132,6 +132,7 @@ class RoutePredicatesTest {
                 "WatchProgressHeatmap", "SubtitleTester",
                 // home
                 "NextUpExcluded",
+                "LocalLibrarySettings",
             ),
             descriptorNames() - classified,
         )

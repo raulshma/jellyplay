@@ -97,4 +97,6 @@
     <string name="server_health_unreachable">离线</string>
     <string name="server_health_checking">检查中…</string>
     <string name="auth_maintenance_heading">维护进行中</string>
+    <string name="auth_browse_local_library">浏览本地文件</string>
+    <string name="auth_local_library">本地书库</string>
 </resources>

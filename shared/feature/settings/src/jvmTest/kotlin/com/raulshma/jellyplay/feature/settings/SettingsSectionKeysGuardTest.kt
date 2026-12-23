@@ -78,6 +78,7 @@ class SettingsSectionKeysGuardTest {
         NotificationEntrance.key,
         StorageEntrance.key,
         DownloadsEntrance.key,
+        LocalLibraryEntrance.key,
         SecurityEntrance.key,
         BackupEntrance.key,
         IntegrationsEntrance.key,

@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -70,7 +71,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_add_server
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_app_name
+import com.raulshma.jellyplay.feature.auth.generated.resources.auth_browse_local_library
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_cancel
+import com.raulshma.jellyplay.feature.auth.generated.resources.auth_local_library
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_no_servers_added_desc
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_no_servers_added_title
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_remove
@@ -92,6 +95,8 @@ fun ServerListScreen(
     /** Opens the restore-from-backup wizard; null hides the affordances (the
      *  signed-in shell keeps backup/restore inside settings instead). */
     onRestoreBackup: (() -> Unit)? = null,
+    /** Opens the offline local library; null hides all entry points (signed-in server management). */
+    onBrowseLocalLibrary: (() -> Unit)? = null,
     viewModel: AuthViewModel = koinViewModel(),
 ) {
     val servers by viewModel.servers.collectAsStateWithLifecycle()
@@ -116,6 +121,14 @@ fun ServerListScreen(
             TopAppBar(
                 title = { Text(stringResource(Res.string.auth_app_name)) },
                 actions = {
+                    if (onBrowseLocalLibrary != null) {
+                        IconButton(onClick = onBrowseLocalLibrary) {
+                            Icon(
+                                Tabler.Outline.Books,
+                                contentDescription = stringResource(Res.string.auth_browse_local_library),
+                            )
+                        }
+                    }
                     if (onRestoreBackup != null) {
                         IconButton(onClick = onRestoreBackup) {
                             Icon(
@@ -155,15 +168,37 @@ fun ServerListScreen(
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 }
                 "empty" -> {
-                ScreenEmptyState(
-                    icon = Tabler.Outline.Server,
-                    title = stringResource(Res.string.auth_no_servers_added_title),
-                    description = stringResource(Res.string.auth_no_servers_added_desc),
-                    actionLabel = stringResource(Res.string.auth_add_server),
-                    onAction = onAddServer,
-                    secondaryActionLabel = onRestoreBackup?.let { stringResource(Res.string.auth_restore_backup) },
-                    onSecondaryAction = onRestoreBackup,
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        ScreenEmptyState(
+                            icon = Tabler.Outline.Server,
+                            title = stringResource(Res.string.auth_no_servers_added_title),
+                            description = stringResource(Res.string.auth_no_servers_added_desc),
+                            actionLabel = stringResource(Res.string.auth_add_server),
+                            onAction = onAddServer,
+                            secondaryActionLabel = onRestoreBackup?.let { stringResource(Res.string.auth_restore_backup) },
+                            onSecondaryAction = onRestoreBackup,
+                        )
+                    }
+                    if (onBrowseLocalLibrary != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 88.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TextButton(onClick = onBrowseLocalLibrary) {
+                                Icon(
+                                    Tabler.Outline.Books,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Text(stringResource(Res.string.auth_browse_local_library))
+                            }
+                        }
+                    }
+                }
                 }
                 else -> {
                 val firstItemFocusRequester = remember { FocusRequester() }
@@ -190,6 +225,12 @@ fun ServerListScreen(
                                 onClick = { onServerSelected(server) },
                                 onDelete = { viewModel.removeServer(server.id) },
                             )
+                        }
+                    }
+
+                    if (onBrowseLocalLibrary != null) {
+                        item(key = "local_library", contentType = "local_library") {
+                            LocalLibraryListRow(onClick = onBrowseLocalLibrary)
                         }
                     }
 
@@ -228,6 +269,40 @@ fun ServerListScreen(
                     text = { Text(stringResource(Res.string.auth_add_server)) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LocalLibraryListRow(onClick: () -> Unit) {
+    val shape = ShapeCache.smooth12
+    val tvFocusState = rememberTvFocusState()
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(tvFocusState.focusModifier)
+            .tvFocusIndicator(tvFocusState, shape)
+            .focusIndicator(shape)
+            .clickable(onClick = onClick),
+        colors = settingsGroupCardColors(),
+        shape = shape,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Tabler.Outline.Books,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.size(12.dp))
+            Text(
+                text = stringResource(Res.string.auth_local_library),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }

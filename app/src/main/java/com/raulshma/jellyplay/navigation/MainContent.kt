@@ -28,6 +28,7 @@ import com.raulshma.jellyplay.core.ui.navigation.ALL_TOP_LEVEL_ROUTE_KEYS
 import com.raulshma.jellyplay.core.ui.navigation.MUSIC_TOP_LEVEL_ROUTES
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.VIDEO_TOP_LEVEL_ROUTES
+import com.raulshma.jellyplay.core.ui.navigation.navKey
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
 import com.raulshma.jellyplay.feature.library.random.RandomPickerSheetHost
@@ -163,6 +164,10 @@ internal fun MainContent(
     val downloadCount by model.activeDownloadCount.collectAsStateWithLifecycle()
     val isOffline = offlineMode != com.raulshma.jellyplay.core.model.OfflineMode.ONLINE
 
+    val localLibraryRepository = remember(infra) { infra.localLibraryRepositoryLazy.value }
+    val hasLocalRootsFlow = remember(localLibraryRepository) { localLibraryRepository.observeHasConfiguredRoots() }
+    val hasLocalRoots by hasLocalRootsFlow.collectAsStateWithLifecycle(initialValue = false)
+
     // Memoize the route filter+reorder so it only re-runs when homeMode /
     // hiddenNavItems / navItemOrder / offline actually change. MainContent
     // recomposes frequently (it reads audioTitle/artist/... for the mini
@@ -176,6 +181,7 @@ internal fun MainContent(
         navPrefs.hiddenNavItems,
         navPrefs.navItemOrder,
         isOffline,
+        hasLocalRoots,
     ) {
         // Pure fold (core/ui VisibleTopLevelRoutes): the homeMode base
         // set + the offline hide-set (LiveTv) + nav customization
@@ -188,6 +194,7 @@ internal fun MainContent(
             hiddenNavItems = navPrefs.hiddenNavItems,
             navItemOrder = navPrefs.navItemOrder,
             isOffline = isOffline,
+            hiddenDynamicKeys = if (hasLocalRoots) emptySet() else setOf(Route.LocalLibrary.navKey),
         )
     }
 

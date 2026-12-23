@@ -1584,4 +1584,10 @@
     <string name="ss_appearance_title_weight_subtitle">Peso de encabezados de pantalla y sección</string>
     <string name="ss_appearance_primary_fill_title">Relleno del botón de reproducción</string>
     <string name="ss_appearance_primary_fill_subtitle">Acento, neutro o panel plano</string>
+    <string name="settings_local_library">Biblioteca local</string>
+    <string name="settings_local_library_no_folders">Sin carpetas</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d carpeta</item>
+        <item quantity="other">%1$d carpetas</item>
+    </plurals>
 </resources>

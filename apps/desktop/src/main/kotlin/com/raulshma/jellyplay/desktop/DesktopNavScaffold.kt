@@ -581,13 +581,16 @@ internal fun DesktopNavScaffold(
                 // group changes, so a custom order can interleave groups.
                 val navPrefs by navigationStore.navigation.collectAsState()
                 val networkStatus by networkMonitor.networkStatus.collectAsState()
-                val railDescriptors = remember(navPrefs, networkStatus) {
+                val hasLocalRootsFlow = remember(services) { services.hasLocalLibraryRoots() }
+                val hasLocalRoots by hasLocalRootsFlow.collectAsState(initial = false)
+                val railDescriptors = remember(navPrefs, networkStatus, hasLocalRoots) {
                     visibleTopLevelRoutes(
                         DESKTOP_RAIL_ITEMS,
                         { it.route.navKey },
                         hiddenNavItems = navPrefs.hiddenNavItems,
                         navItemOrder = navPrefs.navItemOrder,
                         isOffline = networkStatus.isOffline,
+                        hiddenDynamicKeys = if (hasLocalRoots) emptySet() else setOf(Route.LocalLibrary.navKey),
                     )
                 }
                 railDescriptors.forEachIndexed { index, descriptor ->

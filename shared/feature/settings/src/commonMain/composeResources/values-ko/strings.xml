@@ -1582,4 +1582,10 @@
     <string name="ss_appearance_title_weight_subtitle">화면 및 섹션 제목 굵기</string>
     <string name="ss_appearance_primary_fill_title">재생 버튼 채우기</string>
     <string name="ss_appearance_primary_fill_subtitle">강조, 중립 또는 플랫 패널</string>
+    <string name="settings_local_library">로컬 라이브러리</string>
+    <string name="settings_local_library_no_folders">폴더 없음</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d개 폴더</item>
+        <item quantity="other">%1$d개 폴더</item>
+    </plurals>
 </resources>

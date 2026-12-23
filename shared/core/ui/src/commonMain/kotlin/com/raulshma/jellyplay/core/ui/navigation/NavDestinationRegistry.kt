@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.ui.navigation
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bolt
+import com.composables.icons.tabler.outline.Books
 import com.composables.icons.tabler.outline.Calendar
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Compass
@@ -218,6 +219,11 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     NavDestination(Route.SeerrDiscover(), "SeerrDiscover", Tabler.Outline.Compass, "Discover", NavDestinationGroup.Tools, railOrder = 13),
     NavDestination(Route.Settings, "Settings", Tabler.Outline.Settings, "Settings", NavDestinationGroup.System, railOrder = 15),
     NavDestination(Route.AdminDashboard, "AdminDashboard", Tabler.Outline.Shield, "Admin", NavDestinationGroup.System, railOrder = 16),
+    NavDestination(
+        Route.LocalLibrary, "LocalLibrary", Tabler.Outline.Books, "Local", NavDestinationGroup.Browsing,
+        topLevelGroups = mapOf(TopLevelGroup.Video to 4, TopLevelGroup.Music to 3),
+        railOrder = 19,
+    ),
 )
 
 /** Route → registry row; shells resolve their display order through this lookup. */

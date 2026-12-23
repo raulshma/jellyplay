@@ -80,5 +80,6 @@ class ShellInfra(
     val launchedWithExplicitDestination: Boolean,
     val userMessageBusLazy: Lazy<UserMessageBus>,
     val externalPlayerReportsLazy: Lazy<com.raulshma.jellyplay.navigation.playbackhost.ExternalPlayerReports>,
+    val localLibraryRepositoryLazy: Lazy<com.raulshma.jellyplay.core.data.local.LocalLibraryRepository>,
     val keyDispatcher: (Int) -> Boolean,
 )

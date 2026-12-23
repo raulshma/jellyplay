@@ -1584,4 +1584,10 @@
     <string name="ss_appearance_title_weight_subtitle">Graisse des titres d'écran et de section</string>
     <string name="ss_appearance_primary_fill_title">Remplissage du bouton Lecture</string>
     <string name="ss_appearance_primary_fill_subtitle">Accent, neutre ou panneau plat</string>
+    <string name="settings_local_library">Bibliothèque locale</string>
+    <string name="settings_local_library_no_folders">Aucun dossier</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
 </resources>

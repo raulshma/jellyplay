@@ -21,40 +21,88 @@ class VisibleTopLevelRoutesTest {
         hiddenNavItems: Set<String> = nothingHidden,
         navItemOrder: List<String> = noOrder,
         isOffline: Boolean = false,
+        hiddenDynamicKeys: Set<String> = nothingHidden,
     ) = visibleTopLevelRoutes(
         VIDEO_TOP_LEVEL_ROUTES,
         hiddenNavItems,
         navItemOrder,
         isOffline,
+        hiddenDynamicKeys,
     )
 
     @Test
-    fun `online video mode shows the full video route set in base order`() {
+    fun `online video mode shows the full video route set in base order when Local has roots`() {
         assertEquals(
             linkedMapOf(
                 Route.Home to "Home",
                 Route.Library to "Library",
                 Route.Search to "Search",
                 Route.LiveTv to "Live TV",
+                Route.LocalLibrary to "Local",
             ),
             videoRoutes(isOffline = false),
         )
     }
 
     @Test
-    fun `offline hides only Live TV — the server-bound destination without an offline fallback`() {
+    fun `offline hides only Live TV — Local stays when configured and hides only via hiddenDynamicKeys`() {
         val routes = videoRoutes(isOffline = true)
         assertEquals(
-            listOf(Route.Home, Route.Library, Route.Search),
+            listOf(Route.Home, Route.Library, Route.Search, Route.LocalLibrary),
             routes.keys.toList(),
         )
         // Library deliberately stays: its grid auto-switches to the offline
-        // store (#147), and Home/Search keep offline paths of their own.
+        // store (#147), and Local is device-global offline (ADR-0027 D9).
+        assertEquals(
+            listOf(Route.Home, Route.Library, Route.Search),
+            videoRoutes(
+                isOffline = true,
+                hiddenDynamicKeys = setOf(Route.LocalLibrary.navKey),
+            ).keys.toList(),
+        )
+    }
+
+    @Test
+    fun `hiddenDynamicKeys hides Local even when online and reveals it once removed`() {
+        val localHidden = setOf(Route.LocalLibrary.navKey)
+        assertEquals(
+            listOf(Route.Home, Route.Library, Route.Search, Route.LiveTv),
+            videoRoutes(isOffline = false, hiddenDynamicKeys = localHidden).keys.toList(),
+        )
+        assertEquals(
+            listOf(Route.Home, Route.Library, Route.Search, Route.LiveTv, Route.LocalLibrary),
+            videoRoutes(isOffline = false, hiddenDynamicKeys = nothingHidden).keys.toList(),
+        )
+        assertEquals(
+            listOf(Route.Home, Route.MusicBrowse, Route.Search, Route.LocalLibrary),
+            visibleTopLevelRoutes(
+                MUSIC_TOP_LEVEL_ROUTES,
+                nothingHidden,
+                noOrder,
+                isOffline = false,
+            ).keys.toList(),
+        )
+        assertEquals(
+            listOf(Route.Home, Route.MusicBrowse, Route.Search),
+            visibleTopLevelRoutes(
+                MUSIC_TOP_LEVEL_ROUTES,
+                nothingHidden,
+                noOrder,
+                isOffline = false,
+                hiddenDynamicKeys = localHidden,
+            ).keys.toList(),
+        )
     }
 
     @Test
     fun `the music base set swaps the input — and offline leaves it untouched`() {
-        val online = visibleTopLevelRoutes(MUSIC_TOP_LEVEL_ROUTES, nothingHidden, noOrder, isOffline = false)
+        val online = visibleTopLevelRoutes(
+            MUSIC_TOP_LEVEL_ROUTES,
+            nothingHidden,
+            noOrder,
+            isOffline = false,
+            hiddenDynamicKeys = setOf(Route.LocalLibrary.navKey),
+        )
         assertEquals(
             listOf(Route.Home, Route.MusicBrowse, Route.Search),
             online.keys.toList(),
@@ -62,7 +110,13 @@ class VisibleTopLevelRoutesTest {
         // LiveTv is not in the music set, so the offline hide-set is a no-op.
         assertEquals(
             online.keys.toList(),
-            visibleTopLevelRoutes(MUSIC_TOP_LEVEL_ROUTES, nothingHidden, noOrder, isOffline = true).keys.toList(),
+            visibleTopLevelRoutes(
+                MUSIC_TOP_LEVEL_ROUTES,
+                nothingHidden,
+                noOrder,
+                isOffline = true,
+                hiddenDynamicKeys = setOf(Route.LocalLibrary.navKey),
+            ).keys.toList(),
         )
     }
 
@@ -72,7 +126,7 @@ class VisibleTopLevelRoutesTest {
             hiddenNavItems = setOf(Route.Library.navKey),
         )
         assertEquals(
-            listOf(Route.Home, Route.Search, Route.LiveTv),
+            listOf(Route.Home, Route.Search, Route.LiveTv, Route.LocalLibrary),
             routes.keys.toList(),
         )
     }
@@ -82,10 +136,10 @@ class VisibleTopLevelRoutesTest {
         val routes = videoRoutes(
             navItemOrder = listOf("Search", "Home"),
         )
-        // Search and Home follow the stored rank; Library/LiveTv were never
-        // listed, so they keep their relative input order after them.
+        // Search and Home follow the stored rank; Library/LiveTv/Local were
+        // never listed, so they keep their relative input order after them.
         assertEquals(
-            listOf(Route.Search, Route.Home, Route.Library, Route.LiveTv),
+            listOf(Route.Search, Route.Home, Route.Library, Route.LiveTv, Route.LocalLibrary),
             routes.keys.toList(),
         )
     }
@@ -93,7 +147,7 @@ class VisibleTopLevelRoutesTest {
     @Test
     fun `offline + user-hidden + custom order compose`() {
         val routes = videoRoutes(
-            hiddenNavItems = setOf(Route.Search.navKey),
+            hiddenNavItems = setOf(Route.Search.navKey, Route.LocalLibrary.navKey),
             navItemOrder = listOf("LiveTv", "Home"),
             isOffline = true,
         )
@@ -114,10 +168,10 @@ class VisibleTopLevelRoutesTest {
     }
 
     @Test
-    fun `the list form applies the same offline-hide policy to descriptor items`() {
+    fun `the list form applies the same offline-hide and hiddenDynamicKeys policies`() {
         // The desktop rail's shape: items carry more than a label, so the
         // list form filters/orders the items themselves. Offline drops ONLY
-        // the LiveTv descriptor; the rest keep their input order.
+        // the LiveTv descriptor; hiddenDynamicKeys drops Local independently.
         val rail = VIDEO_TOP_LEVEL_ROUTES.keys.map { route ->
             NAV_DESTINATION_BY_ROUTE.getValue(route)
         }
@@ -128,10 +182,21 @@ class VisibleTopLevelRoutesTest {
             navItemOrder = noOrder,
             isOffline = true,
         )
-
         assertEquals(
-            listOf(Route.Home, Route.Library, Route.Search),
+            listOf(Route.Home, Route.Library, Route.Search, Route.LocalLibrary),
             descriptors.map { it.route },
+        )
+        val onlineNoRoots = visibleTopLevelRoutes(
+            rail,
+            { it.route.navKey },
+            hiddenNavItems = nothingHidden,
+            navItemOrder = noOrder,
+            isOffline = false,
+            hiddenDynamicKeys = setOf(Route.LocalLibrary.navKey),
+        )
+        assertEquals(
+            listOf(Route.Home, Route.Library, Route.Search, Route.LiveTv),
+            onlineNoRoots.map { it.route },
         )
     }
 }

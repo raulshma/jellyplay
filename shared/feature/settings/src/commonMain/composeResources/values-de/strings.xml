@@ -1583,4 +1583,10 @@
     <string name="ss_appearance_title_weight_subtitle">Stärke der Bildschirm- und Abschnittsüberschriften</string>
     <string name="ss_appearance_primary_fill_title">Play-Schaltflächenfüllung</string>
     <string name="ss_appearance_primary_fill_subtitle">Akzent, Neutral oder flaches Panel</string>
+    <string name="settings_local_library">Lokale Bibliothek</string>
+    <string name="settings_local_library_no_folders">Keine Ordner</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d Ordner</item>
+        <item quantity="other">%1$d Ordner</item>
+    </plurals>
 </resources>

@@ -1586,4 +1586,10 @@
     <string name="ss_appearance_title_weight_subtitle">Peso delle intestazioni di schermo e sezione</string>
     <string name="ss_appearance_primary_fill_title">Riempimento del pulsante Play</string>
     <string name="ss_appearance_primary_fill_subtitle">Accento, neutro o pannello piatto</string>
+    <string name="settings_local_library">Libreria locale</string>
+    <string name="settings_local_library_no_folders">Nessuna cartella</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d cartella</item>
+        <item quantity="other">%1$d cartelle</item>
+    </plurals>
 </resources>

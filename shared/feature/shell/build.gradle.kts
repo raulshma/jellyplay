@@ -53,6 +53,7 @@ kotlin {
             implementation(project(":shared:feature:player-audio"))
             implementation(project(":shared:feature:player-book"))
             implementation(project(":shared:feature:downloads"))
+            implementation(project(":shared:feature:local-library"))
             implementation(project(":shared:feature:auth"))
             implementation(project(":shared:feature:settings"))
             implementation(project(":shared:feature:admin"))

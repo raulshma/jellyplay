@@ -40,6 +40,7 @@ class SettingsEntranceStepsTest {
         "item_ambient",
         "item_storage",
         "item_downloads",
+        "item_local_library",
         "item_notifications",
         "item_security",
         "item_privacy_data",

@@ -97,4 +97,6 @@
     <string name="server_health_unreachable">Offline</string>
     <string name="server_health_checking">Verifica…</string>
     <string name="auth_maintenance_heading">Manutenzione in corso</string>
+    <string name="auth_browse_local_library">Sfoglia file locali</string>
+    <string name="auth_local_library">Libreria locale</string>
 </resources>

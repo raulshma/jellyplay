@@ -1582,4 +1582,10 @@
     <string name="ss_appearance_title_weight_subtitle">画面とセクション見出しの太さ</string>
     <string name="ss_appearance_primary_fill_title">再生ボタンの塗り</string>
     <string name="ss_appearance_primary_fill_subtitle">アクセント、中立、またはフラットパネル</string>
+    <string name="settings_local_library">ローカルライブラリ</string>
+    <string name="settings_local_library_no_folders">フォルダなし</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d個のフォルダ</item>
+        <item quantity="other">%1$d個のフォルダ</item>
+    </plurals>
 </resources>

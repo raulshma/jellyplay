@@ -1585,4 +1585,10 @@
     <string name="ss_appearance_title_weight_subtitle">Peso dos títulos de tela e seção</string>
     <string name="ss_appearance_primary_fill_title">Preenchimento do botão Reproduzir</string>
     <string name="ss_appearance_primary_fill_subtitle">Destaque, neutro ou painel plano</string>
+    <string name="settings_local_library">Biblioteca local</string>
+    <string name="settings_local_library_no_folders">Sem pastas</string>
+    <plurals name="settings_local_library_folder_count">
+        <item quantity="one">%1$d pasta</item>
+        <item quantity="other">%1$d pastas</item>
+    </plurals>
 </resources>

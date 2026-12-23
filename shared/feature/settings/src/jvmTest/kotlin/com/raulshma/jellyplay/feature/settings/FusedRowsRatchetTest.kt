@@ -388,12 +388,13 @@ class FusedRowsRatchetTest {
             AmbientEntrance to 11,
             StorageEntrance to 12,
             DownloadsEntrance to 13,
-            NotificationEntrance to 14,
-            SecurityEntrance to 15,
-            BackupEntrance to 17,
-            JellyPlayPluginEntrance to 19,
-            IntegrationsEntrance to 20,
-            AboutEntrance to 22,
+            LocalLibraryEntrance to 14,
+            NotificationEntrance to 15,
+            SecurityEntrance to 16,
+            BackupEntrance to 18,
+            JellyPlayPluginEntrance to 20,
+            IntegrationsEntrance to 21,
+            AboutEntrance to 23,
         ).forEach { (entrance, expectedStep) ->
             val occurrences = SETTINGS_ENTRANCE_SECTIONS.count { it.key == entrance.key }
             assertEquals(1, occurrences, "${entrance.key} is missing from (or duplicated in) SETTINGS_ENTRANCE_SECTIONS")
