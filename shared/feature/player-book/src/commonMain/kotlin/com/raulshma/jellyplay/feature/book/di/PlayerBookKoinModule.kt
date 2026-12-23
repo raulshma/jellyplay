@@ -46,6 +46,7 @@ val playerBookModule: Module = module {
             playbackFocus = getOrNull() ?: NoopPlaybackFocus,
             tocCacheRepository = get(),
             flushScope = get(DatastoreQualifiers.applicationScope),
+            localLibraryRepository = getOrNull(),
         )
     }
 }

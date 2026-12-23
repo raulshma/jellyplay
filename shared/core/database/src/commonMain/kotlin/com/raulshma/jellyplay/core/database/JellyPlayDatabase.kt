@@ -16,6 +16,9 @@ import com.raulshma.jellyplay.core.database.dao.DownloadPolicyDao
 import com.raulshma.jellyplay.core.database.dao.HomeSectionCacheDao
 import com.raulshma.jellyplay.core.database.dao.ItemPlaybackPreferenceDao
 import com.raulshma.jellyplay.core.database.dao.LyricsCacheDao
+import com.raulshma.jellyplay.core.database.dao.LocalLibraryDao
+import com.raulshma.jellyplay.core.database.dao.LocalPageMetricsCacheDao
+import com.raulshma.jellyplay.core.database.dao.ReadingSessionDao
 import com.raulshma.jellyplay.core.database.dao.MoodPlaylistDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
 import com.raulshma.jellyplay.core.database.dao.OfflinePlaylistEntryDao
@@ -38,6 +41,11 @@ import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.database.entity.HomeSectionCacheEntity
 import com.raulshma.jellyplay.core.database.entity.ItemPlaybackPreferenceEntity
 import com.raulshma.jellyplay.core.database.entity.LyricsCacheEntity
+import com.raulshma.jellyplay.core.database.entity.LocalChapterEntity
+import com.raulshma.jellyplay.core.database.entity.LocalLibraryRootEntity
+import com.raulshma.jellyplay.core.database.entity.LocalPageMetricsCacheEntity
+import com.raulshma.jellyplay.core.database.entity.LocalSeriesEntity
+import com.raulshma.jellyplay.core.database.entity.ReadingSessionEntity
 import com.raulshma.jellyplay.core.database.entity.MediaAuditLogEntity
 import com.raulshma.jellyplay.core.database.entity.MoodPlaylistEntity
 import com.raulshma.jellyplay.core.database.entity.MoodPlaylistPreferenceEntity
@@ -60,7 +68,7 @@ import com.raulshma.jellyplay.core.database.entity.UserEntity
  * the previous version in [com.raulshma.jellyplay.core.database.migration.allMigrations];
  * `allMigrations_coversContiguousRange` enforces that chain.
  */
-const val JELLY_PLAY_DATABASE_VERSION: Int = 66
+const val JELLY_PLAY_DATABASE_VERSION: Int = 67
 
 @Database(
     entities = [
@@ -89,6 +97,11 @@ const val JELLY_PLAY_DATABASE_VERSION: Int = 66
         BookBookmarkEntity::class,
         BookAnnotationEntity::class,
         BookTocCacheEntity::class,
+        LocalLibraryRootEntity::class,
+        LocalSeriesEntity::class,
+        LocalChapterEntity::class,
+        LocalPageMetricsCacheEntity::class,
+        ReadingSessionEntity::class,
     ],
     version = JELLY_PLAY_DATABASE_VERSION,
     exportSchema = true,
@@ -119,6 +132,9 @@ abstract class JellyPlayDatabase : RoomDatabase() {
     abstract fun bookBookmarkDao(): BookBookmarkDao
     abstract fun bookAnnotationDao(): BookAnnotationDao
     abstract fun bookTocCacheDao(): BookTocCacheDao
+    abstract fun localLibraryDao(): LocalLibraryDao
+    abstract fun localPageMetricsCacheDao(): LocalPageMetricsCacheDao
+    abstract fun readingSessionDao(): ReadingSessionDao
 }
 
 /**

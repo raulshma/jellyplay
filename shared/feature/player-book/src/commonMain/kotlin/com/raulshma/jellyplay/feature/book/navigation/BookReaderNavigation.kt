@@ -21,6 +21,7 @@ fun EntryProviderScope<NavKey>.bookReaderSection(
                 itemId = key.itemId,
                 jumpHref = key.jumpHref,
                 jumpPage = key.jumpPage,
+                localChapterId = key.localChapterId,
                 onBack = { navigator.goBack() },
             )
         }

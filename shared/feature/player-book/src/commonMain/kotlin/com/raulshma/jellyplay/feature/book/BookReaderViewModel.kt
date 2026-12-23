@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.repository.BookmarksSyncRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.NoopBookmarksSyncRepository
@@ -23,7 +24,9 @@ import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
 import com.raulshma.jellyplay.core.data.repository.NoopBookTocCacheRepository
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
+import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.BookTocEntry
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.feature.book.epub.EpubEvent
 import com.raulshma.jellyplay.feature.book.epub.EpubRelocation
@@ -152,6 +155,8 @@ class BookReaderViewModel(
      * silently drop the final position report.
      */
     private val flushScope: CoroutineScope,
+    /** Local-library chapter progress writer (ADR-0027 D15: never into Jellyfin's outbox). */
+    private val localLibraryRepository: LocalLibraryRepository? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = MutableStateFlow<BookReaderUiState>(BookReaderUiState.Idle)
@@ -365,7 +370,18 @@ class BookReaderViewModel(
             }
         },
         reportProgress = { item, ticks, final ->
-            playbackRepository.reportBookProgress(item, ticks, final = final)
+            val chapterId = LocalBookKeys.chapterIdOrNull(item)
+            if (chapterId != null) {
+                localLibraryRepository?.let { repo ->
+                    val pageCount =
+                        ((_uiState.value as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged)?.pageCount ?: 0
+                    runCatchingRethrowingCancellation {
+                        repo.updateChapterProgress(chapterId, ticks, pageCount)
+                    }
+                }
+            } else {
+                playbackRepository.reportBookProgress(item, ticks, final = final)
+            }
         },
         setLastCfi = { item, cfi -> preferences.setLastCfi(item, cfi) },
     )
@@ -405,16 +421,24 @@ class BookReaderViewModel(
             }
         },
         onFormatResolved = { format -> loadedBookFormat = format },
+        localLibraryRepository = localLibraryRepository,
     )
 
     /** Screen entry point (audio-player convention: the screen triggers the load, the VM holds no itemId ctor dep). */
-    fun load(itemId: String, jumpHref: String? = null, jumpPage: Int? = null) {
-        if (loadedItemId == itemId && _uiState.value !is BookReaderUiState.Idle) return
-        loadedItemId = itemId
-        marksItemId.value = itemId
+    fun load(
+        itemId: String,
+        jumpHref: String? = null,
+        jumpPage: Int? = null,
+        localChapterId: String? = null,
+    ) {
+        val source = BookSource.fromRoute(itemId, localChapterId)
+        val bookKey = source.bookKey
+        if (loadedItemId == bookKey && _uiState.value !is BookReaderUiState.Idle) return
+        loadedItemId = bookKey
+        marksItemId.value = bookKey
         // Pref routing (per-book override/direction) re-points at the new item;
         // any optimistic per-book state from the previous book dies here.
-        preferences.attach(itemId)
+        preferences.attach(bookKey)
         // One-shot deep-link destination (detail "Contents" tap). Consumed
         // (and cleared) by [openBook] — a later plain re-load must resume.
         pendingJumpHref = jumpHref
@@ -424,7 +448,10 @@ class BookReaderViewModel(
         // into the local store and surface through the observe flows below as
         // ordinary marks. Fire-and-forget — the sync repo swallows its own
         // failures, so the open sequence neither waits on it nor fails with it.
-        scope.launch { bookmarksSyncRepository.pullBookmarks(itemId) }
+        // Local chapters never pull from or push to the companion plugin (D15).
+        if (source is BookSource.Jellyfin) {
+            scope.launch { bookmarksSyncRepository.pullBookmarks(source.itemId) }
+        }
         // One collector per item — a re-load must not stack a second one.
         // The persisted direction (with its pin flag) rides the pref snapshot.
         directionJob?.cancel()
@@ -442,7 +469,7 @@ class BookReaderViewModel(
         // Single-flight: a re-load cancels the in-flight fetch/open (which also
         // aborts the streaming download) before starting the next one.
         loadJob?.cancel()
-        loadJob = scope.launch { openBook(itemId) }
+        loadJob = scope.launch { openBook(source) }
     }
 
     /**
@@ -475,12 +502,12 @@ class BookReaderViewModel(
      * mutation (document, page cache, resume anchors, TOC cache) happens
      * here, in the order the old inlined body used.
      */
-    private suspend fun openBook(itemId: String) {
+    private suspend fun openBook(source: BookSource) {
         _uiState.value = BookReaderUiState.Loading()
         val jump = PendingJump(pendingJumpHref, pendingJumpPage)
         pendingJumpHref = null
         pendingJumpPage = null
-        when (val session = sessionLoader.open(itemId, jump)) {
+        when (val session = sessionLoader.open(source, jump)) {
             is BookSessionOutcome.Reflowable -> {
                 currentPercent = session.resumePercent
                 // The boot carrier: the location flow leaves the gate already
@@ -521,7 +548,7 @@ class BookReaderViewModel(
                 // opens — for a comic that is the whole story (no TOC), for a
                 // PDF the outline rides the parse callback.
                 sessionLoader.startOpenTocCache(
-                    itemId = itemId,
+                    itemId = source.bookKey,
                     format = session.format,
                     file = session.file,
                     pageCount = session.document.pageCount,
@@ -885,8 +912,11 @@ class BookReaderViewModel(
                 if (existing != null) {
                     annotationsRepository.removeBookmark(existing.id)
                     // Mirror the delete to the companion plugin (silent skip
-                    // when gated/offline) — fire-and-forget semantics.
-                    bookmarksSyncRepository.pushBookmarkDeleted(itemId, existing.positionTicks)
+                    // when gated/offline) — fire-and-forget semantics. Local
+                    // chapters never enter plugin sync (ADR-0027 D15).
+                    if (!LocalBookKeys.isLocal(itemId)) {
+                        bookmarksSyncRepository.pushBookmarkDeleted(itemId, existing.positionTicks)
+                    }
                 } else {
                     val draft = ReaderBookmarkCodec.encode(currentBookmarkLocation(ready))
                     annotationsRepository.addBookmark(
@@ -895,7 +925,9 @@ class BookReaderViewModel(
                         cfi = draft.cfi,
                         chapterLabel = draft.chapterLabel,
                     )
-                    bookmarksSyncRepository.pushBookmark(itemId, draft.positionTicks, draft.chapterLabel)
+                    if (!LocalBookKeys.isLocal(itemId)) {
+                        bookmarksSyncRepository.pushBookmark(itemId, draft.positionTicks, draft.chapterLabel)
+                    }
                 }
             }
         }
@@ -907,7 +939,7 @@ class BookReaderViewModel(
         val mark = bookmarks.value.firstOrNull { it.id == id }
         scope.launch {
             runCatchingRethrowingCancellation { annotationsRepository.removeBookmark(id) }
-            if (mark != null) {
+            if (mark != null && !LocalBookKeys.isLocal(mark.itemId)) {
                 runCatchingRethrowingCancellation {
                     bookmarksSyncRepository.pushBookmarkDeleted(mark.itemId, mark.positionTicks)
                 }

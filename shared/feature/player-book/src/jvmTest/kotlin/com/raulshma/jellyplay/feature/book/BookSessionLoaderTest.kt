@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.playback.PlaybackIdentity
 import com.raulshma.jellyplay.core.data.repository.BookTocCache
 import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
@@ -8,11 +9,15 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
+import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.BookTocEntry
+import com.raulshma.jellyplay.core.model.LocalChapter
+import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -73,6 +78,7 @@ class BookSessionLoaderTest {
         onDownloadProgress: (Float?) -> Unit = {},
         onFormatResolved: (BookFormat) -> Unit = {},
         parseDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler),
+        localLibraryRepository: LocalLibraryRepository? = null,
     ): BookSessionLoader = BookSessionLoader(
         scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         detailFeed = detailFeed,
@@ -91,6 +97,7 @@ class BookSessionLoaderTest {
         onDownloadProgress = onDownloadProgress,
         onFormatResolved = onFormatResolved,
         parseDispatcher = parseDispatcher,
+        localLibraryRepository = localLibraryRepository,
     )
 
     private fun stubPlayback() {
@@ -354,11 +361,150 @@ class BookSessionLoaderTest {
         assertEquals(1, tocCache.puts.size)
         assertEquals(listOf(BookTocEntry("Ch 1", "c1.xhtml", null, 0)), tocCache.puts.single().entries)
     }
+
+    // ------------------------------------------------------------------
+    // Local-library BookSource path (ADR-0027 D2/D15)
+    // ------------------------------------------------------------------
+
+    private fun localChapter(
+        id: String = "ch-1",
+        format: LocalEntryFormat = LocalEntryFormat.CBZ,
+        positionTicks: Long = 0L,
+    ): LocalChapter = LocalChapter(
+        id = id,
+        seriesId = "series-1",
+        relativePath = "Series/${id}.${format.extension ?: "dir"}",
+        documentUri = "content://com.android.externalstorage.documents/document/$id",
+        format = format,
+        rawFileName = "$id.${format.extension ?: "dir"}",
+        displayTitle = "Local $id",
+        positionTicks = positionTicks,
+    )
+
+    private fun assertNoJellyfinOrNetworkCalls() {
+        coVerify(exactly = 0) { detailFeed.getMediaDetail(any(), any()) }
+        verify(exactly = 0) { playbackRepository.getBookDownloadUrl(any()) }
+        coVerify(exactly = 0) { playbackRepository.reportBookProgress(any(), any(), any()) }
+        verify(exactly = 0) { playbackIdentity.accessToken() }
+        assertEquals(0, contentResolver.calls, "local opens must not touch the network content resolver")
+        assertTrue(probeCalls.isEmpty(), "local opens must not run the download-header format probe")
+    }
+
+    @Test
+    fun `local paged chapter opens directly with zero detail playback or network calls`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        val chapter = localChapter(id = "ch-paged", format = LocalEntryFormat.CBZ, positionTicks = BookProgressPolicy.pageToTicks(2))
+        coEvery { localRepo.getChapter("ch-paged") } returns chapter
+        var resetCount = 0
+        val formats = mutableListOf<BookFormat>()
+
+        val outcome = loader(
+            localLibraryRepository = localRepo,
+            onSessionReset = { resetCount++ },
+            onFormatResolved = { formats += it },
+        ).open(BookSource.LocalChapter("ch-paged"), jump = null)
+
+        val paged = assertIs<BookSessionOutcome.Paged>(outcome)
+        assertEquals("Local ch-paged", paged.title)
+        assertEquals(2, paged.resumePage)
+        assertEquals(BookFormat.CBZ, paged.format)
+        assertEquals(chapter.documentUri.toPath(), paged.file)
+        assertEquals(listOf(2), documentOpener.localAnchoredPages)
+        assertEquals(0, documentOpener.opens, "local opens must go through openLocal, not open(path, format)")
+        assertEquals(1, resetCount)
+        assertEquals(listOf(BookFormat.CBZ), formats)
+        assertNoJellyfinOrNetworkCalls()
+    }
+
+    @Test
+    fun `local paged jump outranks resume ticks and clamps to page count`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        coEvery { localRepo.getChapter("ch-1") } returns localChapter(positionTicks = BookProgressPolicy.pageToTicks(1))
+
+        val outcome = loader(localLibraryRepository = localRepo)
+            .open(BookSource.LocalChapter("ch-1"), jump = PendingJump(href = null, page = 99))
+
+        assertEquals(2, assertIs<BookSessionOutcome.Paged>(outcome).resumePage)
+        assertNoJellyfinOrNetworkCalls()
+    }
+
+    @Test
+    fun `local EPUB resolves local file with local namespaced cfi and percent resume`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        val chapter = localChapter(
+            id = "ep-1",
+            format = LocalEntryFormat.EPUB,
+            positionTicks = BookProgressPolicy.percentToTicks(0.42),
+        )
+        coEvery { localRepo.getChapter("ep-1") } returns chapter
+        val cfiKeys = mutableListOf<String>()
+
+        val outcome = loader(
+            localLibraryRepository = localRepo,
+            storedResumeCfi = { key -> cfiKeys += key; "epubcfi(/6/4!/4/2)" },
+        ).open(BookSource.LocalChapter("ep-1"), jump = PendingJump(href = "c2.xhtml", page = null))
+
+        val reflowable = assertIs<BookSessionOutcome.Reflowable>(outcome)
+        assertEquals("Local ep-1", reflowable.title)
+        assertEquals("cache/local-book.epub".toPath(), reflowable.bookFile)
+        assertEquals(0.42, reflowable.resumePercent)
+        assertEquals("epubcfi(/6/4!/4/2)", reflowable.resumeCfi)
+        assertEquals("c2.xhtml", reflowable.jumpHref)
+        assertEquals(listOf("local:ep-1"), cfiKeys)
+        assertEquals(0, documentOpener.localOpens)
+        assertNoJellyfinOrNetworkCalls()
+    }
+
+    @Test
+    fun `local unimplemented formats classify unsupported without opening or latching format`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        coEvery { localRepo.getChapter("cb7") } returns localChapter(id = "cb7", format = LocalEntryFormat.CB7)
+        coEvery { localRepo.getChapter("raw") } returns localChapter(id = "raw", format = LocalEntryFormat.RAW_DIR)
+        val formats = mutableListOf<BookFormat>()
+
+        val cb7 = loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
+            .open(BookSource.LocalChapter("cb7"), jump = null)
+        val cb7Err = assertIs<BookOpenError.UnsupportedFormat>(assertIs<BookSessionOutcome.Failed>(cb7).error)
+        assertEquals(".cb7", cb7Err.fileExtension)
+
+        val raw = loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
+            .open(BookSource.LocalChapter("raw"), jump = null)
+        val rawErr = assertIs<BookOpenError.UnsupportedFormat>(assertIs<BookSessionOutcome.Failed>(raw).error)
+        assertNull(rawErr.fileExtension)
+
+        assertTrue(formats.isEmpty())
+        assertEquals(0, documentOpener.localOpens)
+        assertNoJellyfinOrNetworkCalls()
+    }
+
+    @Test
+    fun `local missing chapter failed open or null repository classifies cannot open`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        coEvery { localRepo.getChapter("missing") } returns null
+        coEvery { localRepo.getChapter("broken") } returns localChapter(id = "broken")
+        documentOpener.fail = true
+        var resetCount = 0
+
+        val missing = loader(localLibraryRepository = localRepo)
+            .open(BookSource.LocalChapter("missing"), jump = null)
+        assertEquals(BookOpenError.CannotOpen, assertIs<BookSessionOutcome.Failed>(missing).error)
+
+        val broken = loader(localLibraryRepository = localRepo, onSessionReset = { resetCount++ })
+            .open(BookSource.LocalChapter("broken"), jump = null)
+        assertEquals(BookOpenError.CannotOpen, assertIs<BookSessionOutcome.Failed>(broken).error)
+        assertEquals(1, resetCount)
+
+        val noRepo = loader(localLibraryRepository = null)
+            .open(BookSource.LocalChapter("cb-1"), jump = null)
+        assertEquals(BookOpenError.CannotOpen, assertIs<BookSessionOutcome.Failed>(noRepo).error)
+        assertNoJellyfinOrNetworkCalls()
+    }
 }
 
 /** Always-resolving content seam; `fail` simulates the streaming-fetch error path. */
 private class FakeContentResolver : BookContentResolver {
     var fail = false
+    var calls = 0
 
     override suspend fun resolve(
         itemId: String,
@@ -368,6 +514,7 @@ private class FakeContentResolver : BookContentResolver {
         accessToken: String?,
         onProgress: (BookDownloadProgress) -> Unit,
     ): ResolvedBook {
+        calls++
         if (fail) throw IllegalStateException("fetch failed")
         onProgress(BookDownloadProgress(bytesDownloaded = 50, totalBytes = 100))
         return ResolvedBook.ReaderCache("cache/book".toPath(), downloadedNow = true)
@@ -379,18 +526,34 @@ private class FakeDocumentOpener(private val pageCount: Int) : BookDocumentOpene
     var fail = false
     var opens = 0
     val anchoredPages = mutableListOf<Int>()
+    var localOpens = 0
+    val localAnchoredPages = mutableListOf<Int>()
+    var localReflowablePath: Path? = "cache/local-book.epub".toPath()
 
     override suspend fun open(path: Path, format: BookFormat): BookDocument? {
         if (fail) return null
         opens++
-        return object : BookDocument {
-            override val pageCount: Int = this@FakeDocumentOpener.pageCount
-            override suspend fun renderPage(pageIndex: Int, widthPx: Int): ImageBitmap? = null
-            override fun onPageChanged(pageIndex: Int) {
-                anchoredPages += pageIndex
-            }
-            override fun close() {}
+        return fakeDocument(anchoredPages)
+    }
+
+    override suspend fun openLocal(chapter: LocalChapter): BookDocument? {
+        if (fail) return null
+        localOpens++
+        return fakeDocument(localAnchoredPages)
+    }
+
+    override suspend fun resolveLocalReflowable(chapter: LocalChapter): Path? {
+        if (fail) return null
+        return localReflowablePath
+    }
+
+    private fun fakeDocument(sink: MutableList<Int>): BookDocument = object : BookDocument {
+        override val pageCount: Int = this@FakeDocumentOpener.pageCount
+        override suspend fun renderPage(pageIndex: Int, widthPx: Int): ImageBitmap? = null
+        override fun onPageChanged(pageIndex: Int) {
+            sink += pageIndex
         }
+        override fun close() {}
     }
 }
 

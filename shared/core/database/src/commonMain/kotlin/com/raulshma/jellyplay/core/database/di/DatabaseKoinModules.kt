@@ -57,4 +57,7 @@ val databaseDaosModule = module {
 
     single { get<JellyPlayDatabase>().bookAnnotationDao() }
     single { get<JellyPlayDatabase>().bookTocCacheDao() }
+    single { get<JellyPlayDatabase>().localLibraryDao() }
+    single { get<JellyPlayDatabase>().localPageMetricsCacheDao() }
+    single { get<JellyPlayDatabase>().readingSessionDao() }
 }

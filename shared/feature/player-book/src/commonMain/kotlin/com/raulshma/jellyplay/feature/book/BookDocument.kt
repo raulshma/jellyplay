@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.book
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.LocalChapter
 import kotlin.math.roundToInt
 import okio.Path
 
@@ -112,4 +113,13 @@ interface BookDocument {
  */
 interface BookDocumentOpener {
     suspend fun open(path: Path, format: BookFormat): BookDocument?
+
+    /** Opens a paged local-library chapter; null by default (platforms without local-library IO). */
+    suspend fun openLocal(chapter: LocalChapter): BookDocument? = null
+
+    /**
+     * Materializes a local reflowable (`EPUB`) chapter to a filesystem path the
+     * WebView chunk transfer (`java.io.File`) can read; null when unavailable.
+     */
+    suspend fun resolveLocalReflowable(chapter: LocalChapter): Path? = null
 }

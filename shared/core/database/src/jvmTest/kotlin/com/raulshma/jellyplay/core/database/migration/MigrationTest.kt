@@ -1467,6 +1467,57 @@ class MigrationTest {
      * with their deadLetter flags untouched.
      */
     @Test
+    fun migrateV66_67_createsLocalLibraryTablesAndValidatesAgainst67() = runTest {
+        val helper = room3Helper("migrate-v66-67.db")
+        helper.createDatabase(66).close()
+
+        val migrated = helper.runMigrationsAndValidate(67, listOf(MIGRATION_66_67))
+        val expectedTables = setOf(
+            "local_library_roots",
+            "local_series",
+            "local_chapters",
+            "local_page_metrics_cache",
+            "reading_sessions",
+        )
+        val tables = mutableSetOf<String>()
+        migrated.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
+            while (c.step()) tables += c.getText(0)
+        }
+        assertTrue(tables.containsAll(expectedTables), "missing local tables after 66->67: $tables")
+
+        migrated.execSQL(
+            "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, status, addedAtMs) " +
+                "VALUES ('r1', 'content://tree/a', 'Manga', 'AUTO', 'AVAILABLE', 1)"
+        )
+        val dup = runCatching {
+            migrated.execSQL(
+                "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, status, addedAtMs) " +
+                    "VALUES ('r2', 'content://tree/a', 'Other', 'AUTO', 'AVAILABLE', 2)"
+            )
+        }
+        assertTrue(dup.isFailure, "treeUri unique index must exist after migration")
+        migrated.close()
+
+        // Full registered chain must also reach 67 and validate on open.
+        createDatabase(66) { db -> execSchema(db, 66) }
+        val fullChainDb = openWithMigrations()
+        fullChainDb.localLibraryDao().upsertRoot(
+            com.raulshma.jellyplay.core.database.entity.LocalLibraryRootEntity(
+                id = "r-chain",
+                treeUri = "content://tree/chain",
+                displayName = "Chain",
+                layoutMode = "MIHON_DOWNLOADS",
+                status = "AVAILABLE",
+                addedAtMs = 10L,
+            ),
+        )
+        val roots = fullChainDb.localLibraryDao().observeRoots().first()
+        assertEquals(listOf("r-chain"), roots.map { it.id })
+        assertEquals(false, roots.first().detached)
+        fullChainDb.close()
+    }
+
+    @Test
     fun migrateV65_66_addsLyricsNegativeFlagAndOutboxAttempts() = runTest {
         val helper = room3Helper("migrate-v65-66.db")
         val v65 = helper.createDatabase(65)

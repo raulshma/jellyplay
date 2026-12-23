@@ -2,19 +2,24 @@ package com.raulshma.jellyplay.feature.book.di
 
 import android.content.Context
 import com.raulshma.jellyplay.core.data.book.BookTocProber
+import com.raulshma.jellyplay.core.data.local.LocalArchiveMetadataReader
 import com.raulshma.jellyplay.core.network.di.NetworkQualifiers
 import com.raulshma.jellyplay.feature.book.AndroidBookDocumentOpener
 import com.raulshma.jellyplay.feature.book.AndroidBookSpeechEngine
+import com.raulshma.jellyplay.feature.book.AndroidSafArchiveOpener
 import com.raulshma.jellyplay.feature.book.BookContentResolver
 import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookFormatProbe
 import com.raulshma.jellyplay.feature.book.BookHttpFetcher
 import com.raulshma.jellyplay.feature.book.BookSpeechEngine
+import com.raulshma.jellyplay.feature.book.ImageBoundsDecoder
 import com.raulshma.jellyplay.feature.book.LocalBookTocProber
 import com.raulshma.jellyplay.feature.book.OkHttpBookContentResolver
 import com.raulshma.jellyplay.feature.book.OkHttpBookFetcher
 import com.raulshma.jellyplay.feature.book.OkHttpBookFormatProbe
+import com.raulshma.jellyplay.feature.book.PageDimensionProber
 import com.raulshma.jellyplay.feature.book.PdfOutlineParser
+import com.raulshma.jellyplay.feature.book.platformImageBoundsDecoder
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toPath
 import org.koin.core.module.Module
@@ -40,7 +45,21 @@ fun androidBookPlayerModule(context: Context): Module = module {
     // The RAR back-end rides the distribution seam: getOrNull resolves the
     // store-bound junrar factory, or null on fdroid (RAR comics unsupported —
     // junrar's UnRAR license is non-free there).
-    single<BookDocumentOpener> { AndroidBookDocumentOpener(rarEntryReaderFactory = getOrNull()) }
+    single {
+        AndroidSafArchiveOpener(
+            context = context.applicationContext,
+            rarEntryReaderFactory = getOrNull(),
+        )
+    }
+    single<LocalArchiveMetadataReader> { get<AndroidSafArchiveOpener>() }
+    single<BookDocumentOpener> {
+        AndroidBookDocumentOpener(
+            rarEntryReaderFactory = getOrNull(),
+            safArchiveOpener = get(),
+        )
+    }
+    single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
+    single { PageDimensionProber(get(), get()) }
     // Read-aloud TTS — the engine connects its service lazily on first
     // speak, so this binding stays cheap until the reader actually speaks.
     single<BookSpeechEngine> { AndroidBookSpeechEngine(context.applicationContext) }

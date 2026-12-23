@@ -58,6 +58,8 @@ fun BookReaderScreen(
     jumpHref: String? = null,
     /** One-shot deep-link destination, 0-based page (PDF). */
     jumpPage: Int? = null,
+    /** Local-library chapter id; null opens [itemId] from Jellyfin. */
+    localChapterId: String? = null,
     viewModel: BookReaderViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,8 +82,8 @@ fun BookReaderScreen(
     // their own windows first, so this only fires when the reader is exposed.
     JellyPlayBackHandler(enabled = true, onBack = onBack)
 
-    LaunchedEffect(itemId, jumpHref, jumpPage) {
-        viewModel.load(itemId, jumpHref, jumpPage)
+    LaunchedEffect(itemId, jumpHref, jumpPage, localChapterId) {
+        viewModel.load(itemId, jumpHref, jumpPage, localChapterId)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {

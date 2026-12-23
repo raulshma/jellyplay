@@ -397,4 +397,28 @@ class BookmarksSyncRepositoryImplTest {
         assertTrue(api.upserts.isEmpty() && api.deletes.isEmpty())
         assertEquals(listOf(local.id), localRows().map { it.id })
     }
+
+
+    @Test
+    fun `local namespaced book keys never call plugin bookmark endpoints even when gate is open`() = runTest {
+        makeAvailable()
+        val localRow = seedLocalBookmark(itemId = "local:ch-1", positionTicks = 10_000L, createdAt = 100L)
+        api.server += serverBookmark("srv-local", ticks = 10_000L, label = "Server copy", createdAt = 999, updatedAt = 999)
+
+        repo.pullBookmarks("local:ch-1")
+        repo.pushBookmark("local:ch-1", positionTicks = 10_000L, chapterLabel = "Chapter 1")
+        repo.pushBookmarkDeleted("local:ch-1", positionTicks = 10_000L)
+
+        assertEquals(0, api.getBookmarksCalls)
+        assertTrue(api.upserts.isEmpty())
+        assertTrue(api.deletes.isEmpty())
+        assertEquals(listOf(localRow.id), localRows("local:ch-1").map { it.id })
+
+        // Control: non-local book id flows normally through the already-open gate.
+        seedLocalBookmark(itemId = "book-1", positionTicks = 30_000L, createdAt = 1L)
+        repo.pushBookmark("book-1", positionTicks = 30_000L, chapterLabel = "Mine")
+        assertEquals(1, api.upserts.size)
+        assertEquals("book-1", api.upserts.single().first)
+    }
+
 }

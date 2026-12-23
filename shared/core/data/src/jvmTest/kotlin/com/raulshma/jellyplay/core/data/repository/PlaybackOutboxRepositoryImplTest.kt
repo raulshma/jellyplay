@@ -419,4 +419,26 @@ class PlaybackOutboxRepositoryImplTest {
         assertEquals(PlaybackOutboxEventType.PROGRESS, byType[PlaybackOutboxEventType.PROGRESS]?.eventType)
         assertEquals(30_000L, byType[PlaybackOutboxEventType.BOOK_PROGRESS]?.positionTicks)
     }
+
+
+    @Test
+    fun `local namespaced item ids never enter playback outbox while jellyfin ids do`() = runTest {
+        val localId = "local:chapter-xyz"
+
+        repository.enqueueStart(localId, "s1", PlayMethod.DIRECT_PLAY, 0L)
+        repository.enqueueProgress(localId, "s1", 10_000L, false, PlayMethod.DIRECT_PLAY, null)
+        repository.enqueueBookProgress(localId, 30_000L)
+        repository.enqueueStop(localId, "s1", 40_000L)
+        repository.enqueuePlayedState(localId, true)
+        repository.enqueueFavoriteState(localId, true)
+
+        assertTrue(repository.drain().isEmpty())
+        assertEquals(0, repository.count())
+
+        // Control: non-local ids still enqueue normally.
+        repository.enqueueBookProgress("jf-book-1", 10_000L)
+        repository.enqueueProgress("jf-ep-1", "s1", 10_000L, false, PlayMethod.DIRECT_PLAY, null)
+        assertEquals(2, repository.count())
+    }
+
 }

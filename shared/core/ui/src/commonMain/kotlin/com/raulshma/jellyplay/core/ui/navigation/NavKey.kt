@@ -231,6 +231,7 @@ sealed class Route : NavKey {
         val itemId: String,
         val jumpHref: String? = null,
         val jumpPage: Int? = null,
+        val localChapterId: String? = null,
     ) : Route() {
         override val isFullScreen = true
         override val isPlayer = true

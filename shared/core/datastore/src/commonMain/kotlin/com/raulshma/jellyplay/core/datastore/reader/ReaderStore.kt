@@ -453,6 +453,14 @@ class ReaderStore constructor(
         lastCfisPref.edit { it - itemId }
     }
 
+    /** Drops all four per-book map entries ([itemId]) — used by local-library root removal option B. */
+    suspend fun clearBookPreferences(itemId: String) {
+        directionsPref.edit { it - itemId }
+        layoutsPref.edit { it - itemId }
+        perBookAppearancePref.edit { it - itemId }
+        lastCfisPref.edit { it - itemId }
+    }
+
     /**
      * Clears every reader preference owned by this store by removing exactly
      * the [resetKeys] list — the store's single declaration of the keys it

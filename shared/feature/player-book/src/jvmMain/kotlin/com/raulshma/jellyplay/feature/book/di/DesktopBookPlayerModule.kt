@@ -8,12 +8,15 @@ import com.raulshma.jellyplay.feature.book.BookFormatProbe
 import com.raulshma.jellyplay.feature.book.BookHttpFetcher
 import com.raulshma.jellyplay.feature.book.BookSpeechEngine
 import com.raulshma.jellyplay.feature.book.DesktopBookDocumentOpener
+import com.raulshma.jellyplay.feature.book.ImageBoundsDecoder
 import com.raulshma.jellyplay.feature.book.LocalBookTocProber
 import com.raulshma.jellyplay.feature.book.NoopBookSpeechEngine
 import com.raulshma.jellyplay.feature.book.OkHttpBookContentResolver
 import com.raulshma.jellyplay.feature.book.OkHttpBookFetcher
 import com.raulshma.jellyplay.feature.book.OkHttpBookFormatProbe
+import com.raulshma.jellyplay.feature.book.PageDimensionProber
 import com.raulshma.jellyplay.feature.book.PdfOutlineParser
+import com.raulshma.jellyplay.feature.book.platformImageBoundsDecoder
 import com.raulshma.jellyplay.feature.book.SapiBookSpeechEngine
 import com.sun.jna.Platform
 import com.raulshma.jellyplay.feature.book.epub.EpubDesktopEnv
@@ -44,6 +47,8 @@ fun desktopBookPlayerModule(dataDir: okio.Path): Module = module {
     // module's junrar binding (apps/desktop), or null in hosts that bind none
     // (RAR comics unsupported there).
     single<BookDocumentOpener> { DesktopBookDocumentOpener(rarEntryReaderFactory = getOrNull()) }
+    single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
+    single { PageDimensionProber(get(), get()) }
     // Read-aloud: Windows speaks through SAPI (ISpVoice via the jna-platform
     // COM bridge); every other desktop OS keeps the Noop engine (reports
     // UNAVAILABLE — the reader degrades to a caption + hidden controls).

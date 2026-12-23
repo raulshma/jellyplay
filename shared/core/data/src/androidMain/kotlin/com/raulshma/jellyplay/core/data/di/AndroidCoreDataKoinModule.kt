@@ -1,6 +1,12 @@
 package com.raulshma.jellyplay.core.data.di
 
 import android.content.Context
+import com.raulshma.jellyplay.core.data.local.AndroidLocalCoverCache
+import com.raulshma.jellyplay.core.data.local.LocalCoverCache
+import com.raulshma.jellyplay.core.data.local.LocalFileOpener
+import com.raulshma.jellyplay.core.data.local.LocalTreeEnumerator
+import com.raulshma.jellyplay.core.data.local.SafLocalFileOpener
+import com.raulshma.jellyplay.core.data.local.SafTreeEnumerator
 import com.raulshma.jellyplay.core.data.playback.AndroidDevicePerformanceProbe
 import com.raulshma.jellyplay.core.data.playback.DevicePerformanceProbe
 import org.koin.core.module.Module
@@ -52,4 +58,9 @@ fun androidCoreDataModule(context: Context): Module = module {
     // resolves this interface; desktop binds its own actual in
     // desktopDataModule.
     single<DevicePerformanceProbe> { AndroidDevicePerformanceProbe(context) }
+
+    // ADR-0027 Phase 1 SAF seams (persisted tree-URI grants; no MANAGE_EXTERNAL_STORAGE).
+    single<LocalTreeEnumerator> { SafTreeEnumerator(context) }
+    single<LocalFileOpener> { SafLocalFileOpener(context) }
+    single<LocalCoverCache> { AndroidLocalCoverCache(context) }
 }

@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.book
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.LocalChapter
 import okio.Path
 
 /**
@@ -18,6 +19,7 @@ import okio.Path
  */
 class AndroidBookDocumentOpener(
     private val rarEntryReaderFactory: RarEntryReaderFactory?,
+    private val safArchiveOpener: AndroidSafArchiveOpener? = null,
 ) : BookDocumentOpener {
 
     override suspend fun open(path: Path, format: BookFormat): BookDocument? =
@@ -31,4 +33,10 @@ class AndroidBookDocumentOpener(
                 BookFormat.EPUB -> null
             }
         }
+
+    override suspend fun openLocal(chapter: LocalChapter): BookDocument? =
+        safArchiveOpener?.openLocal(chapter)
+
+    override suspend fun resolveLocalReflowable(chapter: LocalChapter): Path? =
+        safArchiveOpener?.resolveReflowableFile(chapter)
 }

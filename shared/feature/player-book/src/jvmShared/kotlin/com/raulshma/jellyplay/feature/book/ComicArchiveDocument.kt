@@ -1,13 +1,17 @@
 package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.raulshma.jellyplay.core.model.LocalChapterNameParser
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import com.raulshma.jellyplay.core.ui.image.decodeImageBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * Comic-archive (CBZ/CBR) pager. Entries keep only image extensions
@@ -71,38 +75,9 @@ class ComicArchiveDocument private constructor(
          */
         private const val COMIC_MAX_DECODE_EDGE = 4000
 
-        /** Digit-aware natural order — "2" < "10"; digit runs compare numerically, the rest char-wise. */
-        internal fun naturalCompare(a: String, b: String): Int {
-            var i = 0
-            var j = 0
-            while (i < a.length && j < b.length) {
-                val ca = a[i]
-                val cb = b[j]
-                if (ca.isDigit() && cb.isDigit()) {
-                    var ie = i
-                    while (ie < a.length && a[ie].isDigit()) ie++
-                    var je = j
-                    while (je < b.length && b[je].isDigit()) je++
-                    val na = a.substring(i, ie)
-                    val nb = b.substring(j, je)
-                    val cmp = if (na.length <= 18 && nb.length <= 18) {
-                        na.toLong().compareTo(nb.toLong())
-                    } else {
-                        // Beyond Long range: shorter run is smaller, then raw
-                        // char order — never throw inside sortedWith.
-                        na.length.compareTo(nb.length).takeIf { it != 0 } ?: na.compareTo(nb)
-                    }
-                    if (cmp != 0) return cmp
-                    i = ie
-                    j = je
-                } else {
-                    if (ca != cb) return ca.compareTo(cb)
-                    i++
-                    j++
-                }
-            }
-            return (a.length - i).compareTo(b.length - j)
-        }
+        /** Digit-aware natural order — delegates to [LocalChapterNameParser.naturalCompare]. */
+        internal fun naturalCompare(a: String, b: String): Int =
+            LocalChapterNameParser.naturalCompare(a, b)
 
         /** Image-extension filter shared by the zip and rar pipelines. */
         internal fun isImageEntry(name: String, imageExtensions: Set<String>): Boolean =
@@ -165,16 +140,56 @@ class ComicArchiveDocument private constructor(
             }
             return ComicArchiveDocument(RarPageSource(names, reader))
         }
+
+        /** Wraps an already-opened [PageSource] (CBZ channel / folder / extraction sources). */
+        internal fun openSource(source: PageSource): ComicArchiveDocument? {
+            if (source.pageCount <= 0) {
+                runCatching { source.close() }
+                return null
+            }
+            return ComicArchiveDocument(source)
+        }
+
+        /**
+         * Zero-copy CBZ open over `FileChannel` + Apache Commons Compress
+         * `ZipFile`, falling back to the `java.util.zip` / RAR sniffer when the
+         * channel cannot be opened as a CBZ (non-zip `.cbr`, unsupported entry
+         * layout, etc.).
+         */
+        fun openFileZeroCopy(
+            file: File,
+            imageExtensions: Set<String> = IMAGE_EXTENSIONS,
+            rarEntryReaderFactory: RarEntryReaderFactory? = null,
+        ): ComicArchiveDocument? {
+            CbzChannelPageSource.open(file, imageExtensions)?.let { source ->
+                return openSource(source)
+            }
+            return open(file.absolutePath.toPath(), imageExtensions, rarEntryReaderFactory)
+        }
     }
 }
 
+/** Root-level `ComicInfo.xml` entry-name match (case-insensitive, tolerates leading `./` and `\` separators). */
+internal fun isRootComicInfoName(name: String): Boolean {
+    val normalized = name.replace('\\', '/').removePrefix("./")
+    return normalized.equals("ComicInfo.xml", ignoreCase = true)
+}
+
 /** File-scoped per-page byte source; members block — call from Dispatchers.IO. */
-private interface PageSource : AutoCloseable {
+internal interface PageSource : AutoCloseable {
     val pageCount: Int
     val pageEntryNames: List<String>
 
     /** Null when the entry can't be read (corrupt archive / decode-time failure surfaced earlier). */
     fun readBytes(pageIndex: Int): ByteArray?
+
+    /** Stream over the page's entry bytes for header-only probes; caller closes it. */
+    fun openEntryStream(pageIndex: Int): InputStream?
+
+    /** Bytes of root `ComicInfo.xml` when present, else null. */
+    fun readComicInfoXml(): ByteArray?
+
+    override fun close()
 }
 
 private class ZipPageSource(
@@ -186,6 +201,18 @@ private class ZipPageSource(
     override fun readBytes(pageIndex: Int): ByteArray? = runCatching {
         zip.getInputStream(entries[pageIndex]).use { stream -> stream.readBytes() }
     }.getOrNull()
+
+    override fun openEntryStream(pageIndex: Int): InputStream? {
+        if (pageIndex !in entries.indices) return null
+        return runCatching { zip.getInputStream(entries[pageIndex]) }.getOrNull()
+    }
+
+    override fun readComicInfoXml(): ByteArray? = runCatching {
+        val entry = zip.entries().asSequence().firstOrNull { !it.isDirectory && isRootComicInfoName(it.name) }
+            ?: return@runCatching null
+        zip.getInputStream(entry).use { stream -> stream.readBytes() }
+    }.getOrNull()
+
     override fun close() {
         runCatching { zip.close() }
     }
@@ -224,13 +251,23 @@ public fun interface RarEntryReaderFactory {
     fun open(file: File): RarEntryReader?
 }
 
-private class RarPageSource(
+internal class RarPageSource(
     private val names: List<String>,
     private val reader: RarEntryReader,
 ) : PageSource {
     override val pageCount: Int get() = names.size
     override val pageEntryNames: List<String> get() = names
-    override fun readBytes(pageIndex: Int): ByteArray? = reader.readEntry(names[pageIndex])
+    override fun readBytes(pageIndex: Int): ByteArray? =
+        if (pageIndex in names.indices) reader.readEntry(names[pageIndex]) else null
+
+    override fun openEntryStream(pageIndex: Int): InputStream? =
+        readBytes(pageIndex)?.let(::ByteArrayInputStream)
+
+    override fun readComicInfoXml(): ByteArray? = runCatching {
+        val entryName = reader.entryNames.firstOrNull(::isRootComicInfoName) ?: return@runCatching null
+        reader.readEntry(entryName)
+    }.getOrNull()
+
     override fun close() {
         reader.close()
     }

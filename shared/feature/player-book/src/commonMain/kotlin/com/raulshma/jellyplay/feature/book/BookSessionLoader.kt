@@ -1,12 +1,14 @@
 package com.raulshma.jellyplay.feature.book
 
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.playback.PlaybackIdentity
 import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
+import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.BookTocEntry
 import com.raulshma.jellyplay.core.model.pathExtension
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * The one-book open sequence previously inlined as BookReaderViewModel's
@@ -61,15 +64,33 @@ internal class BookSessionLoader(
      * never passes one; tests inject the scheduler to keep the hop virtual.
      */
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Null on callers without local-library storage — local opens then fold to CannotOpen. */
+    private val localLibraryRepository: LocalLibraryRepository? = null,
 ) {
 
     /**
-     * Resolves and opens [itemId]. Every failure mode folds into a classified
-     * [BookSessionOutcome.Failed]; a paged success hands the opened document
-     * over (the caller owns closing it from there on).
+     * Resolves and opens [itemId] from Jellyfin. Delegates to [open] with
+     * [BookSource.Jellyfin] so the session-reset hook fires exactly once.
      */
-    suspend fun open(itemId: String, jump: PendingJump?): BookSessionOutcome {
+    suspend fun open(itemId: String, jump: PendingJump?): BookSessionOutcome =
+        open(BookSource.Jellyfin(itemId), jump)
+
+    /**
+     * Resolves and opens a [BookSource] (Jellyfin item or local-library chapter).
+     * Every failure mode folds into a classified [BookSessionOutcome.Failed];
+     * a paged success hands the opened document over (the caller owns closing it
+     * from there on). The local branch never touches [DetailFeed],
+     * [PlaybackRepository] or the network [contentResolver].
+     */
+    suspend fun open(source: BookSource, jump: PendingJump?): BookSessionOutcome {
         onSessionReset()
+        return when (source) {
+            is BookSource.Jellyfin -> openJellyfin(source.itemId, jump)
+            is BookSource.LocalChapter -> openLocalChapter(source, jump)
+        }
+    }
+
+    private suspend fun openJellyfin(itemId: String, jump: PendingJump?): BookSessionOutcome {
         val detail = detailFeed.getMediaDetail(itemId, force = false).getOrNull()
             ?: return BookSessionOutcome.Failed(BookOpenError.CannotOpen)
         val downloadUrl = playbackRepository.getBookDownloadUrl(itemId)
@@ -126,6 +147,54 @@ internal class BookSessionLoader(
             resumePage = resumePage,
             format = format,
             file = resolved.path,
+        )
+    }
+
+    /**
+     * Local-library chapter open (ADR-0027 D2/D15): reads `local_chapters` via
+     * [LocalLibraryRepository] and opens directly off `chapter.documentUri` (or
+     * materializes EPUB to a local file for the WebView host). Resume position
+     * comes from `chapter.positionTicks` and the `local:<chapterId>` CFI in
+     * ReaderStore — never Jellyfin's `DetailFeed` or `PlaybackRepository`.
+     */
+    private suspend fun openLocalChapter(
+        source: BookSource.LocalChapter,
+        jump: PendingJump?,
+    ): BookSessionOutcome {
+        val repo = localLibraryRepository
+            ?: return BookSessionOutcome.Failed(BookOpenError.CannotOpen)
+        val chapter = runCatchingRethrowingCancellation { repo.getChapter(source.chapterId) }.getOrNull()
+            ?: return BookSessionOutcome.Failed(BookOpenError.CannotOpen)
+        val format = chapter.format.toBookFormatOrNull()
+            ?: return BookSessionOutcome.Failed(
+                BookOpenError.UnsupportedFormat(chapter.format.extension?.let { ".$it" }),
+            )
+        onFormatResolved(format)
+        if (format.isReflowable) {
+            val bookFile = runCatchingRethrowingCancellation {
+                documentOpener.resolveLocalReflowable(chapter)
+            }.getOrNull() ?: return BookSessionOutcome.Failed(BookOpenError.CannotOpen)
+            return BookSessionOutcome.Reflowable(
+                title = chapter.displayTitle,
+                bookFile = bookFile,
+                resumePercent = BookProgressPolicy.ticksToPercent(chapter.positionTicks),
+                resumeCfi = storedResumeCfi(source.bookKey),
+                jumpHref = jump?.href,
+            )
+        }
+        val doc = runCatchingRethrowingCancellation { documentOpener.openLocal(chapter) }.getOrNull()
+            ?: return BookSessionOutcome.Failed(BookOpenError.CannotOpen)
+        val resumePage = BookProgressPolicy.clampPage(
+            jump?.page ?: BookProgressPolicy.ticksToPage(chapter.positionTicks),
+            doc.pageCount,
+        )
+        doc.onPageChanged(resumePage)
+        return BookSessionOutcome.Paged(
+            title = chapter.displayTitle,
+            document = doc,
+            resumePage = resumePage,
+            format = format,
+            file = chapter.documentUri.toPath(),
         )
     }
 
