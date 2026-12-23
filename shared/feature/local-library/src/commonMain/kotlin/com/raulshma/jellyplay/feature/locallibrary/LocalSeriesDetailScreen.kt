@@ -3,6 +3,7 @@
 package com.raulshma.jellyplay.feature.locallibrary
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +48,10 @@ import com.composables.icons.tabler.outline.Books
 import com.composables.icons.tabler.outline.CircleCheck
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
+import com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.LocalChapter
@@ -72,6 +77,11 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_mark_read
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_mark_unread
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_read
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_inherit
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_ltr
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manhwa_webtoon
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manga_rtl
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reindex
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_select_all
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_selected_count
@@ -171,6 +181,8 @@ fun LocalSeriesDetailScreen(
                         coverPath = coverPath,
                         nextChapter = nextChapter,
                         onReadClick = onOpenNext,
+                        readingModeProfile = state.seriesReaderProfile,
+                        onSetReadingMode = viewModel::setSeriesReadingMode,
                     )
                 }
                 Column(
@@ -227,6 +239,8 @@ fun LocalSeriesDetailScreen(
                         coverPath = coverPath,
                         nextChapter = nextChapter,
                         onReadClick = onOpenNext,
+                        readingModeProfile = state.seriesReaderProfile,
+                        onSetReadingMode = viewModel::setSeriesReadingMode,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -286,6 +300,8 @@ private fun LocalSeriesHeaderContent(
     coverPath: String?,
     nextChapter: LocalChapter?,
     onReadClick: () -> Unit,
+    readingModeProfile: SeriesReaderProfile?,
+    onSetReadingMode: (ComicReadingMode?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -391,6 +407,44 @@ private fun LocalSeriesHeaderContent(
                         Res.string.local_library_read
                     },
                 ),
+            )
+        }
+
+        Text(
+            text = stringResource(Res.string.local_library_reading_mode),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Row(
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = readingModeProfile?.mode == null,
+                onClick = { onSetReadingMode(null) },
+                colors = houseFilterChipColors(),
+                label = { Text(text = stringResource(Res.string.local_library_reading_mode_inherit)) },
+            )
+            FilterChip(
+                selected = readingModeProfile?.mode == ComicReadingMode.PAGED_RTL,
+                onClick = { onSetReadingMode(ComicReadingMode.PAGED_RTL) },
+                colors = houseFilterChipColors(),
+                label = { Text(text = stringResource(Res.string.local_library_reading_mode_manga_rtl)) },
+            )
+            FilterChip(
+                selected = readingModeProfile?.mode == ComicReadingMode.WEBTOON,
+                onClick = { onSetReadingMode(ComicReadingMode.WEBTOON) },
+                colors = houseFilterChipColors(),
+                label = { Text(text = stringResource(Res.string.local_library_reading_mode_manhwa_webtoon)) },
+            )
+            FilterChip(
+                selected = readingModeProfile?.mode == ComicReadingMode.PAGED_LTR,
+                onClick = { onSetReadingMode(ComicReadingMode.PAGED_LTR) },
+                colors = houseFilterChipColors(),
+                label = { Text(text = stringResource(Res.string.local_library_reading_mode_ltr)) },
             )
         }
     }

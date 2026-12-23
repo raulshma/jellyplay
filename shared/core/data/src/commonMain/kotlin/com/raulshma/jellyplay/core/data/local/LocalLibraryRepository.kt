@@ -190,6 +190,11 @@ class LocalLibraryRepositoryImpl(
                     store.clearBookPreferences(LocalBookKeys.forChapter(id))
                 }
             }
+            for (seriesId in seriesIds) {
+                runCatchingRethrowingCancellation {
+                    store.clearSeriesProfile(seriesId)
+                }
+            }
         }
         coverCache?.let { cache ->
             for (seriesId in seriesIds) {

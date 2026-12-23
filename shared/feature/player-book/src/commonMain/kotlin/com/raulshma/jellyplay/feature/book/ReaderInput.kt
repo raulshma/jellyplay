@@ -6,12 +6,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
+import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
 import com.raulshma.jellyplay.feature.book.epub.EpubTapZone
 import com.raulshma.jellyplay.feature.book.epub.tapZoneFor
 
@@ -84,6 +86,27 @@ internal enum class PageTurnScroll { ANIMATED, SNAP }
 internal fun pageTurnScroll(animatedPageTurns: Boolean): PageTurnScroll =
     if (animatedPageTurns) PageTurnScroll.ANIMATED else PageTurnScroll.SNAP
 
+internal fun readerKeyAction(
+    key: Key,
+    shiftPressed: Boolean,
+    direction: ReadingDirection,
+    volumeKeyPaging: Boolean,
+): ReaderNavDecision? {
+    if (volumeKeyPaging) {
+        volumeKeyPagingAction(key)?.let { return it }
+    }
+    return when (key) {
+        // Arrows follow the reading direction; PageUp/PageDown stay physical.
+        Key.DirectionLeft -> if (direction.isForwardFromLeft()) ReaderNavDecision.FORWARD else ReaderNavDecision.BACKWARD
+        Key.DirectionRight -> if (direction.isForwardFromLeft()) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+        Key.PageUp, Key.MediaRewind -> ReaderNavDecision.BACKWARD
+        Key.PageDown, Key.MediaFastForward -> ReaderNavDecision.FORWARD
+        // Space pages forward in reading order; Shift+Space steps back.
+        Key.Spacebar -> if (shiftPressed) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+        else -> null
+    }
+}
+
 internal fun handleKeyEvent(
     event: KeyEvent,
     direction: ReadingDirection,
@@ -93,41 +116,13 @@ internal fun handleKeyEvent(
     volumeKeyPaging: Boolean = false,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
-    if (volumeKeyPaging) {
-        volumeKeyPagingAction(event.key)?.let { action ->
-            when (action) {
-                ReaderNavDecision.FORWARD -> onForward()
-                ReaderNavDecision.BACKWARD -> onBackward()
-                ReaderNavDecision.TOGGLE_CONTROLS -> Unit // unreachable for volume keys
-                ReaderNavDecision.IGNORE -> Unit // unreachable — keys carry no sheet/selection guards
-            }
-            return true
-        }
+    if (event.key == Key.Escape) {
+        onBack()
+        return true
     }
-    return when (event.key) {
-        // Arrows follow the reading direction; PageUp/PageDown stay physical.
-        Key.DirectionLeft -> {
-            if (direction.isForwardFromLeft()) onForward() else onBackward()
-            true
-        }
-        Key.DirectionRight -> {
-            if (direction.isForwardFromLeft()) onBackward() else onForward()
-            true
-        }
-        Key.PageUp, Key.MediaRewind -> {
-            onBackward()
-            true
-        }
-        Key.PageDown, Key.MediaFastForward -> {
-            onForward()
-            true
-        }
-        Key.Escape -> {
-            onBack()
-            true
-        }
-        else -> false
-    }
+    val action = readerKeyAction(event.key, event.isShiftPressed, direction, volumeKeyPaging) ?: return false
+    action.dispatch(onForward, onBackward, {})
+    return true
 }
 
 /**
@@ -150,6 +145,41 @@ internal fun Modifier.chromeToggleKey(onToggleControls: () -> Unit): Modifier =
     }
 
 /**
+ * Pure tap-zone resolution: routes non-null [preset] geometries through
+ * [TapZonePolicy.resolveTapZoneAction] and null [preset] through the legacy
+ * thirds ([tapZoneFor] + [readerNavDecision], preserving the broken-geometry
+ * chrome-toggle fallback), applying [invertTapZones] to both.
+ */
+internal fun readerTapAction(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    preset: TapZonePreset?,
+    direction: ReadingDirection,
+    invertTapZones: Boolean = false,
+): ReaderNavDecision {
+    if (preset != null) {
+        return TapZonePolicy.resolveTapZoneAction(
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            preset = preset,
+            direction = direction,
+            invertTapZones = invertTapZones,
+        )
+    }
+    val base = readerNavDecision(tapZoneFor(x.toDouble(), width.toDouble()), direction)
+    if (!invertTapZones) return base
+    return when (base) {
+        ReaderNavDecision.FORWARD -> ReaderNavDecision.BACKWARD
+        ReaderNavDecision.BACKWARD -> ReaderNavDecision.FORWARD
+        else -> base
+    }
+}
+
+/**
  * Direction-aware tap zones: the gesture's thirds resolve through
  * [tapZoneFor] (the same geometry rule the JS bridge decode uses) and the
  * action through [readerNavDecision] — the one funnel every input path
@@ -164,11 +194,20 @@ internal fun Modifier.readerTapZones(
     onBackward: () -> Unit,
     onToggleControls: () -> Unit,
     onDoubleTap: (() -> Unit)? = null,
-): Modifier = pointerInput(direction) {
+    preset: TapZonePreset? = null,
+    invertTapZones: Boolean = false,
+): Modifier = pointerInput(direction, preset, invertTapZones) {
     detectTapGestures(
         onTap = { offset ->
-            readerNavDecision(tapZoneFor(offset.x.toDouble(), size.width.toDouble()), direction)
-                .dispatch(onForward, onBackward, onToggleControls)
+            readerTapAction(
+                x = offset.x,
+                y = offset.y,
+                width = size.width.toFloat(),
+                height = size.height.toFloat(),
+                preset = preset,
+                direction = direction,
+                invertTapZones = invertTapZones,
+            ).dispatch(onForward, onBackward, onToggleControls)
         },
         onDoubleTap = onDoubleTap?.let { handler -> { _ -> handler() } },
     )
@@ -203,6 +242,8 @@ internal fun Modifier.readerInput(
     onToggleControls: () -> Unit,
     volumeKeyPaging: Boolean = false,
     onDoubleTap: (() -> Unit)? = null,
+    preset: TapZonePreset? = null,
+    invertTapZones: Boolean = false,
 ): Modifier = focusable()
     .onPreviewKeyEvent { event ->
         handleKeyEvent(
@@ -221,6 +262,13 @@ internal fun Modifier.readerInput(
         onBackward = onBackward,
         onToggleControls = onToggleControls,
         onDoubleTap = onDoubleTap,
+        preset = preset,
+        invertTapZones = invertTapZones,
+    )
+    .stylusPagingInput(
+        invertTapZones = invertTapZones,
+        onForward = onForward,
+        onBackward = onBackward,
     )
 
 /**

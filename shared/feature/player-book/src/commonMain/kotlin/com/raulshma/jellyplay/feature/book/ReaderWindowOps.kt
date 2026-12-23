@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.runtime.Composable
+import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
 
 /**
  * Host-window seam for the reader screen (module-internal twin of the video
@@ -15,6 +16,9 @@ internal interface ReaderWindowOps {
 
     /** Restore the system bars + clear keep-screen-on on reader exit (Android); no-op on desktop. */
     fun exit() {}
+
+    /** Apply orientation lock + keep-screen-on preferences (Android); no-op on desktop. */
+    fun applyPreferences(orientationLock: OrientationLock, keepScreenOn: Boolean) {}
 }
 
 /** The host-window operations for the current composition (see [ReaderWindowOps]). */

@@ -348,6 +348,8 @@ class ReaderStoreTest {
         assertEquals(ReaderStore.DEFAULT_AUTO_SCROLL_SPEED_PX_PER_SEC, slice.autoScrollSpeedPxPerSec)
         assertTrue(slice.perBookAppearance.isEmpty())
         assertTrue(slice.lastCfis.isEmpty())
+        assertTrue(slice.seriesProfiles.isEmpty())
+        assertTrue(slice.chapterOverrides.isEmpty())
         assertEquals(
             listOf(
                 "reader_reading_directions",
@@ -367,10 +369,192 @@ class ReaderStoreTest {
                 "reader_speech_pitch",
                 "reader_reading_speed_wpm",
                 "reader_auto_scroll_speed_px",
+                "reader_comic_mode",
+                "reader_auto_spread",
+                "reader_cover_offset",
+                "reader_gutter_shadow",
+                "reader_split_wide_pages",
+                "reader_auto_crop_borders",
+                "reader_background",
+                "reader_color_filter",
+                "reader_color_warmth",
+                "reader_color_contrast",
+                "reader_tap_zone_preset",
+                "reader_invert_tap_zones",
+                "reader_pan_to_turn_page",
+                "reader_webtoon_side_padding_pct",
+                "reader_webtoon_gap_dp",
+                "reader_webtoon_disable_zoom_out",
+                "reader_orientation_lock",
+                "reader_keep_screen_on",
+                "reader_auto_mark_read",
+                "reader_auto_mark_read_threshold_pct",
+                "reader_show_chapter_transition",
+                "reader_preload_next_chapter",
                 "reader_per_book_appearance",
                 "reader_last_cfis",
+                "reader_series_profiles",
+                "reader_chapter_overrides",
             ),
             store.resetKeys.map { it.name },
         )
+    }
+
+    @Test
+    fun `comic defaults match the ADR bands`() = runTest {
+        val s = slice()
+        assertEquals(ComicReadingMode.PAGED_LTR, s.comicMode)
+        assertEquals(AutoSpreadMode.LANDSCAPE_ONLY, s.autoSpread)
+        assertTrue(s.coverOffset)
+        assertTrue(s.gutterShadow)
+        assertTrue(s.splitWidePages)
+        assertEquals(false, s.autoCropBorders)
+        assertEquals(ReaderBackground.BLACK, s.readerBackground)
+        assertEquals(ColorFilterPreset.NONE, s.colorFilterPreset)
+        assertEquals(0, s.colorFilterWarmth)
+        assertEquals(100, s.colorFilterContrast)
+        assertEquals(TapZonePreset.L_SHAPED, s.tapZonePreset)
+        assertEquals(false, s.invertTapZones)
+        assertTrue(s.panToTurnPage)
+        assertEquals(0, s.webtoonSidePaddingPct)
+        assertEquals(8, s.webtoonGapDp)
+        assertTrue(s.webtoonDisableZoomOut)
+        assertEquals(OrientationLock.FREE, s.orientationLock)
+        assertTrue(s.keepScreenOn)
+        assertTrue(s.autoMarkRead)
+        assertEquals(95, s.autoMarkReadThresholdPct)
+        assertTrue(s.showChapterTransition)
+        assertTrue(s.preloadNextChapter)
+    }
+
+    @Test
+    fun `comic enums booleans and ints round-trip and clamp`() = runTest {
+        store.setComicMode(ComicReadingMode.WEBTOON)
+        store.setAutoSpread(AutoSpreadMode.ALWAYS)
+        store.setCoverOffset(false)
+        store.setGutterShadow(false)
+        store.setSplitWidePages(false)
+        store.setAutoCropBorders(true)
+        store.setReaderBackground(ReaderBackground.DARK_GRAY)
+        store.setColorFilterPreset(ColorFilterPreset.SEPIA)
+        store.setColorFilterWarmth(140)
+        store.setColorFilterContrast(10)
+        store.setTapZonePreset(TapZonePreset.KINDLISH)
+        store.setInvertTapZones(true)
+        store.setPanToTurnPage(false)
+        store.setWebtoonSidePaddingPct(50)
+        store.setWebtoonGapDp(-3)
+        store.setWebtoonDisableZoomOut(false)
+        store.setOrientationLock(OrientationLock.LANDSCAPE)
+        store.setKeepScreenOn(false)
+        store.setAutoMarkRead(false)
+        store.setAutoMarkReadThresholdPct(120)
+        store.setShowChapterTransition(false)
+        store.setPreloadNextChapter(false)
+
+        val s = slice()
+        assertEquals(ComicReadingMode.WEBTOON, s.comicMode)
+        assertEquals(AutoSpreadMode.ALWAYS, s.autoSpread)
+        assertEquals(false, s.coverOffset)
+        assertEquals(false, s.gutterShadow)
+        assertEquals(false, s.splitWidePages)
+        assertEquals(true, s.autoCropBorders)
+        assertEquals(ReaderBackground.DARK_GRAY, s.readerBackground)
+        assertEquals(ColorFilterPreset.SEPIA, s.colorFilterPreset)
+        assertEquals(ReaderStore.MAX_COLOR_WARMTH, s.colorFilterWarmth)
+        assertEquals(ReaderStore.MIN_COLOR_CONTRAST, s.colorFilterContrast)
+        assertEquals(TapZonePreset.KINDLISH, s.tapZonePreset)
+        assertEquals(true, s.invertTapZones)
+        assertEquals(false, s.panToTurnPage)
+        assertEquals(ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT, s.webtoonSidePaddingPct)
+        assertEquals(ReaderStore.MIN_WEBTOON_GAP_DP, s.webtoonGapDp)
+        assertEquals(false, s.webtoonDisableZoomOut)
+        assertEquals(OrientationLock.LANDSCAPE, s.orientationLock)
+        assertEquals(false, s.keepScreenOn)
+        assertEquals(false, s.autoMarkRead)
+        assertEquals(ReaderStore.MAX_AUTO_MARK_READ_THRESHOLD_PCT, s.autoMarkReadThresholdPct)
+        assertEquals(false, s.showChapterTransition)
+        assertEquals(false, s.preloadNextChapter)
+
+        dataStore.edit {
+            it[ReaderStore.Keys.READER_COMIC_MODE] = "not-a-mode"
+            it[ReaderStore.Keys.READER_COLOR_WARMTH] = -50
+            it[ReaderStore.Keys.READER_COLOR_CONTRAST] = 999
+        }
+        val degraded = slice()
+        assertEquals(ComicReadingMode.PAGED_LTR, degraded.comicMode)
+        assertEquals(ReaderStore.MIN_COLOR_WARMTH, degraded.colorFilterWarmth)
+        assertEquals(ReaderStore.MAX_COLOR_CONTRAST, degraded.colorFilterContrast)
+    }
+
+    @Test
+    fun `series profiles and chapter overrides round-trip clamp and clear independently`() = runTest {
+        store.setSeriesReaderProfile(
+            "s1",
+            SeriesReaderProfile(
+                mode = ComicReadingMode.PAGED_RTL,
+                colorFilterWarmth = 200,
+                webtoonGapDp = -5,
+                webtoonSidePaddingPct = 50,
+            ),
+        )
+        store.setSeriesReaderProfile("s2", SeriesReaderProfile(mode = ComicReadingMode.WEBTOON))
+        store.setChapterReaderOverride(
+            "local:c1",
+            SeriesReaderProfile(mode = ComicReadingMode.WEBTOON_GAPS, splitWidePages = false),
+        )
+
+        val s1 = slice().seriesProfiles["s1"]!!
+        assertEquals(ComicReadingMode.PAGED_RTL, s1.mode)
+        assertEquals(ReaderStore.MAX_COLOR_WARMTH, s1.colorFilterWarmth)
+        assertEquals(ReaderStore.MIN_WEBTOON_GAP_DP, s1.webtoonGapDp)
+        assertEquals(ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT, s1.webtoonSidePaddingPct)
+        assertEquals(ComicReadingMode.WEBTOON, store.seriesReaderProfile("s2")?.mode)
+        assertEquals(ComicReadingMode.WEBTOON_GAPS, store.chapterReaderOverride("local:c1")?.mode)
+        assertEquals(false, slice().chapterOverrides["local:c1"]?.splitWidePages)
+
+        store.setSeriesReaderProfile("s1", null)
+        assertEquals(null, store.seriesReaderProfile("s1"))
+        assertEquals(ComicReadingMode.WEBTOON, store.seriesReaderProfile("s2")?.mode)
+
+        store.setChapterReaderOverride("local:c1", null)
+        assertTrue(slice().chapterOverrides.isEmpty())
+
+        store.setSeriesReaderProfile("s1", SeriesReaderProfile(autoCropBorders = true))
+        store.clearSeriesProfile("s1")
+        assertEquals(false, slice().seriesProfiles.containsKey("s1"))
+        assertEquals(ComicReadingMode.WEBTOON, store.seriesReaderProfile("s2")?.mode)
+    }
+
+    @Test
+    fun `clearBookPreferences also clears the chapter override without touching series profiles`() = runTest {
+        store.setReadingDirection("local:c1", ReadingDirection.RTL)
+        store.setReadingLayout("local:c1", ReadingLayout.DOUBLE)
+        store.setChapterReaderOverride("local:c1", SeriesReaderProfile(mode = ComicReadingMode.PAGED_RTL))
+        store.setSeriesReaderProfile("series-1", SeriesReaderProfile(mode = ComicReadingMode.PAGED_RTL))
+
+        store.clearBookPreferences("local:c1")
+
+        val s = slice()
+        assertEquals(false, s.chapterOverrides.containsKey("local:c1"))
+        assertEquals(false, s.readingDirections.containsKey("local:c1"))
+        assertEquals(false, s.readingLayouts.containsKey("local:c1"))
+        assertEquals(ComicReadingMode.PAGED_RTL, s.seriesProfiles["series-1"]?.mode)
+    }
+
+    @Test
+    fun `series profile maps tolerate unknown fields and degrade on corrupt JSON`() = runTest {
+        dataStore.edit {
+            it[ReaderStore.Keys.READER_SERIES_PROFILES] =
+                """{"profiles":{"s1":{"mode":"PAGED_RTL","futureAxis":42}}}"""
+        }
+        assertEquals(ComicReadingMode.PAGED_RTL, slice().seriesProfiles["s1"]?.mode)
+
+        dataStore.edit {
+            it[ReaderStore.Keys.READER_SERIES_PROFILES] = "not json {"
+            it[ReaderStore.Keys.READER_CHAPTER_OVERRIDES] = "not json {"
+        }
+        assertTrue(slice().seriesProfiles.isEmpty())
+        assertTrue(slice().chapterOverrides.isEmpty())
     }
 }

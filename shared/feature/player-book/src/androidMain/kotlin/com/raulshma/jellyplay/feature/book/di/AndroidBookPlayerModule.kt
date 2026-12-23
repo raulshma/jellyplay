@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.book.di
 
+import android.app.ActivityManager
 import android.content.Context
 import com.raulshma.jellyplay.core.data.book.BookTocProber
 import com.raulshma.jellyplay.core.data.local.LocalArchiveMetadataReader
@@ -12,7 +13,10 @@ import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookFormatProbe
 import com.raulshma.jellyplay.feature.book.BookHttpFetcher
 import com.raulshma.jellyplay.feature.book.BookSpeechEngine
+import com.raulshma.jellyplay.feature.book.ComicSessionOpener
+import com.raulshma.jellyplay.feature.book.ComicTileCacheRegistry
 import com.raulshma.jellyplay.feature.book.ImageBoundsDecoder
+import com.raulshma.jellyplay.feature.book.JvmComicSessionOpener
 import com.raulshma.jellyplay.feature.book.LocalBookTocProber
 import com.raulshma.jellyplay.feature.book.OkHttpBookContentResolver
 import com.raulshma.jellyplay.feature.book.OkHttpBookFetcher
@@ -60,6 +64,24 @@ fun androidBookPlayerModule(context: Context): Module = module {
     }
     single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
     single { PageDimensionProber(get(), get()) }
+    single {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memoryClassBytes = (am?.memoryClass ?: 256).toLong() * 1024L * 1024L
+        ComicTileCacheRegistry(maxBytes = minOf(memoryClassBytes / 6L, 192L * 1024L * 1024L).coerceAtLeast(1L))
+    }
+    single<ComicSessionOpener> {
+        JvmComicSessionOpener(
+            detailFeed = get(),
+            playbackRepository = get(),
+            playbackIdentity = get(),
+            contentResolver = get(),
+            documentOpener = get(),
+            localLibraryRepository = getOrNull(),
+            metricsRepository = get(),
+            rarEntryReaderFactory = getOrNull(),
+            desktop = false,
+        )
+    }
     // Read-aloud TTS — the engine connects its service lazily on first
     // speak, so this binding stays cheap until the reader actually speaks.
     single<BookSpeechEngine> { AndroidBookSpeechEngine(context.applicationContext) }

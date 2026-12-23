@@ -63,8 +63,10 @@ class PreferenceSyncPolicyTest {
     @Test
     fun bookkeepingKeys_areExactlyTheHomeGlobalMarkersPlusThePerDeviceRows() {
         // Byte pin for the install-global bookkeeping face: the specs'
-        // global-marker rows (the ones legacyRows excludes) and the playback
+        // global-marker rows (the ones legacyRows excludes), the playback
         // store's per-device rows (PlaybackPreferenceSpecs.perDeviceRowNames),
+        // and the reader store's per-device profile maps
+        // (ReaderPreferenceSpecs.perDeviceRowNames, ADR-0027 D15),
         // derived into the policy so a new row joins automatically — this
         // pin catches a derivation regression in EITHER direction (a row
         // forgotten outside its store's face would sync raw; a synced marker
@@ -75,6 +77,8 @@ class PreferenceSyncPolicyTest {
                 "home_ns_migrated",
                 "home_v3_upgrade_baseline_done",
                 "session_restore_dismissed",
+                "reader_series_profiles",
+                "reader_chapter_overrides",
             ),
             PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS,
         )

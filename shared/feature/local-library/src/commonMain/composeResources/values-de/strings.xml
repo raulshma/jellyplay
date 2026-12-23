@@ -92,4 +92,9 @@
     <string name="local_library_unavailable">Nicht verfügbar</string>
     <string name="local_library_unread_count">%1$d ungelesen</string>
     <string name="local_library_volume_short">Band %1$s</string>
+    <string name="local_library_reading_mode">Lesemodus</string>
+    <string name="local_library_reading_mode_inherit">Standard</string>
+    <string name="local_library_reading_mode_manga_rtl">Manga (R-nach-L)</string>
+    <string name="local_library_reading_mode_manhwa_webtoon">Manhwa (Webtoon)</string>
+    <string name="local_library_reading_mode_ltr">Comics (L-nach-R)</string>
 </resources>

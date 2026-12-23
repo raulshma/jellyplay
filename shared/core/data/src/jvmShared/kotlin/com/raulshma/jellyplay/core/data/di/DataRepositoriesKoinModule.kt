@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.data.di
 
+import com.raulshma.jellyplay.core.data.book.BookSeriesSiblings
+import com.raulshma.jellyplay.core.data.book.JellyfinBookSeriesSiblings
 import com.raulshma.jellyplay.core.data.local.ComicInfoParser
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepositoryImpl
@@ -382,6 +384,9 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<LocalPageMetricsRepository> {
         LocalPageMetricsRepositoryImpl(dao = get(), timeSource = get())
+    }
+    single<BookSeriesSiblings> {
+        JellyfinBookSeriesSiblings(libraryApiClient = get())
     }
     single {
         LocalLibraryScanner(

@@ -2,13 +2,20 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.datastore.reader.AutoSpreadMode
+import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
+import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
+import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
 import com.raulshma.jellyplay.core.datastore.reader.PerBookAppearance
+import com.raulshma.jellyplay.core.datastore.reader.ReaderBackground
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.datastore.reader.ReadingLayout
 import com.raulshma.jellyplay.core.datastore.reader.ReaderFontFamily
 import com.raulshma.jellyplay.core.datastore.reader.ReaderSlice
 import com.raulshma.jellyplay.core.datastore.reader.ReaderStore
 import com.raulshma.jellyplay.core.datastore.reader.ReaderTheme
+import com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile
+import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -352,6 +359,174 @@ class ReaderPreferences(
      */
     fun setLastCfi(itemId: String, cfi: String) {
         scope.launch { runCatchingRethrowingCancellation { store.setLastCfi(itemId, cfi) } }
+    }
+
+    // -----------------------------------------------------------------
+    // Comic profiles (series/chapter tiers + global defaults, ADR-0027 D12)
+    // -----------------------------------------------------------------
+
+    fun setSeriesProfile(seriesKey: String, profile: SeriesReaderProfile?) {
+        val cleaned = profile?.takeIf { !it.isEmpty }
+        write(persist = { store.setSeriesReaderProfile(seriesKey, cleaned) }) { snapshot ->
+            val next = if (cleaned != null) {
+                snapshot.global.seriesProfiles + (seriesKey to cleaned)
+            } else {
+                snapshot.global.seriesProfiles - seriesKey
+            }
+            snapshot.copy(global = snapshot.global.copy(seriesProfiles = next))
+        }
+    }
+
+    fun setChapterOverride(bookKey: String, profile: SeriesReaderProfile?) {
+        val cleaned = profile?.takeIf { !it.isEmpty }
+        write(persist = { store.setChapterReaderOverride(bookKey, cleaned) }) { snapshot ->
+            val next = if (cleaned != null) {
+                snapshot.global.chapterOverrides + (bookKey to cleaned)
+            } else {
+                snapshot.global.chapterOverrides - bookKey
+            }
+            snapshot.copy(global = snapshot.global.copy(chapterOverrides = next))
+        }
+    }
+
+    fun setComicMode(mode: ComicReadingMode) {
+        write(persist = { store.setComicMode(mode) }) {
+            it.copy(global = it.global.copy(comicMode = mode))
+        }
+    }
+
+    fun setAutoSpread(mode: AutoSpreadMode) {
+        write(persist = { store.setAutoSpread(mode) }) {
+            it.copy(global = it.global.copy(autoSpread = mode))
+        }
+    }
+
+    fun setCoverOffset(enabled: Boolean) {
+        write(persist = { store.setCoverOffset(enabled) }) {
+            it.copy(global = it.global.copy(coverOffset = enabled))
+        }
+    }
+
+    fun setGutterShadow(enabled: Boolean) {
+        write(persist = { store.setGutterShadow(enabled) }) {
+            it.copy(global = it.global.copy(gutterShadow = enabled))
+        }
+    }
+
+    fun setSplitWidePages(enabled: Boolean) {
+        write(persist = { store.setSplitWidePages(enabled) }) {
+            it.copy(global = it.global.copy(splitWidePages = enabled))
+        }
+    }
+
+    fun setAutoCropBorders(enabled: Boolean) {
+        write(persist = { store.setAutoCropBorders(enabled) }) {
+            it.copy(global = it.global.copy(autoCropBorders = enabled))
+        }
+    }
+
+    fun setReaderBackground(background: ReaderBackground) {
+        write(persist = { store.setReaderBackground(background) }) {
+            it.copy(global = it.global.copy(readerBackground = background))
+        }
+    }
+
+    fun setColorFilterPreset(preset: ColorFilterPreset) {
+        write(persist = { store.setColorFilterPreset(preset) }) {
+            it.copy(global = it.global.copy(colorFilterPreset = preset))
+        }
+    }
+
+    fun setColorFilterWarmth(warmth: Int) {
+        val clamped = warmth.coerceIn(ReaderStore.MIN_COLOR_WARMTH, ReaderStore.MAX_COLOR_WARMTH)
+        write(persist = { store.setColorFilterWarmth(clamped) }) {
+            it.copy(global = it.global.copy(colorFilterWarmth = clamped))
+        }
+    }
+
+    fun setColorFilterContrast(contrast: Int) {
+        val clamped = contrast.coerceIn(ReaderStore.MIN_COLOR_CONTRAST, ReaderStore.MAX_COLOR_CONTRAST)
+        write(persist = { store.setColorFilterContrast(clamped) }) {
+            it.copy(global = it.global.copy(colorFilterContrast = clamped))
+        }
+    }
+
+    fun setTapZonePreset(preset: TapZonePreset) {
+        write(persist = { store.setTapZonePreset(preset) }) {
+            it.copy(global = it.global.copy(tapZonePreset = preset))
+        }
+    }
+
+    fun setInvertTapZones(enabled: Boolean) {
+        write(persist = { store.setInvertTapZones(enabled) }) {
+            it.copy(global = it.global.copy(invertTapZones = enabled))
+        }
+    }
+
+    fun setPanToTurnPage(enabled: Boolean) {
+        write(persist = { store.setPanToTurnPage(enabled) }) {
+            it.copy(global = it.global.copy(panToTurnPage = enabled))
+        }
+    }
+
+    fun setWebtoonSidePaddingPct(pct: Int) {
+        val clamped = pct.coerceIn(ReaderStore.MIN_WEBTOON_SIDE_PADDING_PCT, ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT)
+        write(persist = { store.setWebtoonSidePaddingPct(clamped) }) {
+            it.copy(global = it.global.copy(webtoonSidePaddingPct = clamped))
+        }
+    }
+
+    fun setWebtoonGapDp(gapDp: Int) {
+        val clamped = gapDp.coerceIn(ReaderStore.MIN_WEBTOON_GAP_DP, ReaderStore.MAX_WEBTOON_GAP_DP)
+        write(persist = { store.setWebtoonGapDp(clamped) }) {
+            it.copy(global = it.global.copy(webtoonGapDp = clamped))
+        }
+    }
+
+    fun setWebtoonDisableZoomOut(enabled: Boolean) {
+        write(persist = { store.setWebtoonDisableZoomOut(enabled) }) {
+            it.copy(global = it.global.copy(webtoonDisableZoomOut = enabled))
+        }
+    }
+
+    fun setOrientationLock(lock: OrientationLock) {
+        write(persist = { store.setOrientationLock(lock) }) {
+            it.copy(global = it.global.copy(orientationLock = lock))
+        }
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        write(persist = { store.setKeepScreenOn(enabled) }) {
+            it.copy(global = it.global.copy(keepScreenOn = enabled))
+        }
+    }
+
+    fun setAutoMarkRead(enabled: Boolean) {
+        write(persist = { store.setAutoMarkRead(enabled) }) {
+            it.copy(global = it.global.copy(autoMarkRead = enabled))
+        }
+    }
+
+    fun setAutoMarkReadThresholdPct(pct: Int) {
+        val clamped = pct.coerceIn(
+            ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT,
+            ReaderStore.MAX_AUTO_MARK_READ_THRESHOLD_PCT,
+        )
+        write(persist = { store.setAutoMarkReadThresholdPct(clamped) }) {
+            it.copy(global = it.global.copy(autoMarkReadThresholdPct = clamped))
+        }
+    }
+
+    fun setShowChapterTransition(enabled: Boolean) {
+        write(persist = { store.setShowChapterTransition(enabled) }) {
+            it.copy(global = it.global.copy(showChapterTransition = enabled))
+        }
+    }
+
+    fun setPreloadNextChapter(enabled: Boolean) {
+        write(persist = { store.setPreloadNextChapter(enabled) }) {
+            it.copy(global = it.global.copy(preloadNextChapter = enabled))
+        }
     }
 
     // -----------------------------------------------------------------

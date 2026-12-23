@@ -92,4 +92,9 @@
     <string name="local_library_unavailable">사용 불가</string>
     <string name="local_library_unread_count">읽지 않음 %1$d</string>
     <string name="local_library_volume_short">제%1$s권</string>
+    <string name="local_library_reading_mode">보기 모드</string>
+    <string name="local_library_reading_mode_inherit">기본값</string>
+    <string name="local_library_reading_mode_manga_rtl">만화 (우선)</string>
+    <string name="local_library_reading_mode_manhwa_webtoon">만화 (웹툰)</string>
+    <string name="local_library_reading_mode_ltr">코믹스 (좌선)</string>
 </resources>

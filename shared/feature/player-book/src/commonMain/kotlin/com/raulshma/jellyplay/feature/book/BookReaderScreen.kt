@@ -18,7 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,7 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Book
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
+import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
+import com.raulshma.jellyplay.core.data.repository.DetailFeed
+import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.BookSource
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error_cannot_open
@@ -36,6 +49,7 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_loadi
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.mp.KoinPlatform
 
 /**
  * The full-screen book reader: paged books render a pager over rasterized
@@ -64,6 +78,17 @@ fun BookReaderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val direction by viewModel.readingDirection.collectAsStateWithLifecycle()
+    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+
+    var activeSource by remember(itemId, localChapterId) {
+        mutableStateOf(BookSource.fromRoute(itemId, localChapterId))
+    }
+    val formatCache = remember { mutableStateMapOf<String, BookFormat>() }
+    val pagedFormat = (uiState as? BookReaderUiState.Ready)?.content?.let { (it as? ReadyContent.Paged)?.format }
+    val knownFormat = pagedFormat ?: formatCache[activeSource.bookKey]
+    SideEffect {
+        if (pagedFormat != null) formatCache[activeSource.bookKey] = pagedFormat
+    }
 
     val windowOps = rememberReaderWindowOps()
     DisposableEffect(Unit) {
@@ -72,6 +97,10 @@ fun BookReaderScreen(
             windowOps.exit()
             viewModel.reportNow()
         }
+    }
+
+    LaunchedEffect(prefs.global.orientationLock, prefs.global.keepScreenOn) {
+        windowOps.applyPreferences(prefs.global.orientationLock, prefs.global.keepScreenOn)
     }
 
     // The reader is a full-screen player-class route: the shell's global back
@@ -86,19 +115,106 @@ fun BookReaderScreen(
         viewModel.load(itemId, jumpHref, jumpPage, localChapterId)
     }
 
+    // In-screen chapter chaining advances WITHOUT pushing a new Route.BookReader,
+    // so Back from any chained chapter returns straight to the prior route.
+    // final = false flushes the outgoing chapter's position without latching
+    // finalReportFlushed or purging Jellyfin reader caches mid-session.
+    val onAdvanceChapter: (BookSource) -> Unit = remember(viewModel) {
+        { nextSource ->
+            viewModel.reportNow(final = false)
+            activeSource = nextSource
+            when (nextSource) {
+                is BookSource.LocalChapter -> viewModel.load(
+                    itemId = LocalBookKeys.forChapter(nextSource.chapterId),
+                    jumpHref = null,
+                    jumpPage = null,
+                    localChapterId = nextSource.chapterId,
+                )
+                is BookSource.Jellyfin -> viewModel.load(
+                    itemId = nextSource.itemId,
+                    jumpHref = null,
+                    jumpPage = null,
+                    localChapterId = null,
+                )
+            }
+        }
+    }
+
+    val koin = remember { runCatching { KoinPlatform.getKoin() }.getOrNull() }
+    val sessionOpener = remember(koin) { koin?.getOrNull<ComicSessionOpener>() }
+    val tileCacheRegistry = remember(koin) { koin?.getOrNull<ComicTileCacheRegistry>() }
+    val sequenceProvider = remember(koin) { koin?.getOrNull<ChapterSequenceProvider>() }
+    val metricsRepository = remember(koin) { koin?.getOrNull<LocalPageMetricsRepository>() }
+    val localLibraryRepository = remember(koin) { koin?.getOrNull<LocalLibraryRepository>() }
+    val detailFeed = remember(koin) { koin?.getOrNull<DetailFeed>() }
+    val userDataWriteOperations = remember(koin) { koin?.getOrNull<UserDataWriteOperations>() }
+
+    val comicFormat = knownFormat?.takeIf { it == BookFormat.CBZ || it == BookFormat.CBR }
+    val preferences = viewModel.preferences
+    // Lives OUTSIDE the uiState `when` branch so a chapter-advance Loading veil
+    // never disposes the controller mid-handoff.
+    val comicController = remember(
+        activeSource,
+        comicFormat,
+        sessionOpener,
+        tileCacheRegistry,
+        sequenceProvider,
+        preferences,
+    ) {
+        if (comicFormat == null || sessionOpener == null ||
+            tileCacheRegistry == null || sequenceProvider == null
+        ) {
+            null
+        } else {
+            ComicReaderController(
+                source = activeSource,
+                format = comicFormat,
+                preferences = preferences,
+                sessionOpener = sessionOpener,
+                chapterSequenceProvider = sequenceProvider,
+                tileCacheRegistry = tileCacheRegistry,
+                metricsRepository = metricsRepository,
+                localLibraryRepository = localLibraryRepository,
+                detailFeed = detailFeed,
+                userDataWriteOperations = userDataWriteOperations,
+            )
+        }
+    }
+    DisposableEffect(comicController) {
+        onDispose { comicController?.close() }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val state = uiState) {
             BookReaderUiState.Idle -> LoadingVeil(BookReaderUiState.Loading())
             is BookReaderUiState.Loading -> LoadingVeil(state)
             is BookReaderUiState.Error -> ErrorVeil(state, onBack)
             is BookReaderUiState.Ready -> when (val content = state.content) {
-                is ReadyContent.Paged -> PagedReaderContent(
-                    state = state,
-                    content = content,
-                    direction = direction,
-                    viewModel = viewModel,
-                    onBack = onBack,
-                )
+                is ReadyContent.Paged -> {
+                    val activeController = comicController
+                    if (activeController != null &&
+                        (content.format == BookFormat.CBZ || content.format == BookFormat.CBR)
+                    ) {
+                        key(activeSource.bookKey) {
+                            ComicReaderContent(
+                                state = state,
+                                content = content,
+                                viewModel = viewModel,
+                                onBack = onBack,
+                                comicController = activeController,
+                                onAdvanceChapter = onAdvanceChapter,
+                            )
+                        }
+                    } else {
+                        PagedReaderContent(
+                            state = state,
+                            content = content,
+                            direction = direction,
+                            viewModel = viewModel,
+                            onBack = onBack,
+                        )
+                    }
+                }
                 is ReadyContent.Reflowable -> ReflowableReaderContent(
                     state = state,
                     content = content,

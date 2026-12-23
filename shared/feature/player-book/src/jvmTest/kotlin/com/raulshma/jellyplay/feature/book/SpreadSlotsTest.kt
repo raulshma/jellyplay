@@ -88,4 +88,36 @@ class SpreadSlotsTest {
             assertEquals(slot, SpreadSlots.slotForPage(SpreadSlots.firstPageOfSlot(slot, pageCount, ReadingLayout.DOUBLE), pageCount, ReadingLayout.DOUBLE))
         }
     }
+
+    @Test
+    fun `double layout coverOffset false pairs from page zero`() {
+        assertEquals(3, SpreadSlots.slotCount(5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(0, 1), SpreadSlots.pagesOfSlot(0, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(2, 3), SpreadSlots.pagesOfSlot(1, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(4), SpreadSlots.pagesOfSlot(2, 5, ReadingLayout.DOUBLE, coverOffset = false))
+
+        assertEquals(2, SpreadSlots.slotCount(4, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(0, 1), SpreadSlots.pagesOfSlot(0, 4, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(2, 3), SpreadSlots.pagesOfSlot(1, 4, ReadingLayout.DOUBLE, coverOffset = false))
+
+        assertEquals(1, SpreadSlots.slotCount(1, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(listOf(0), SpreadSlots.pagesOfSlot(0, 1, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(0, SpreadSlots.slotCount(0, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(emptyList(), SpreadSlots.pagesOfSlot(0, 0, ReadingLayout.DOUBLE, coverOffset = false))
+
+        assertEquals(2, SpreadSlots.firstPageOfSlot(1, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(4, SpreadSlots.firstPageOfSlot(2, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(1, SpreadSlots.slotForPage(3, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(2, SpreadSlots.slotForPage(4, 5, ReadingLayout.DOUBLE, coverOffset = false))
+        assertEquals(0, SpreadSlots.slotForPage(-1, 5, ReadingLayout.DOUBLE, coverOffset = false))
+    }
+
+    @Test
+    fun `coverOffset false round-trips every page`() {
+        val pageCount = 7
+        for (page in 0 until pageCount) {
+            val slot = SpreadSlots.slotForPage(page, pageCount, ReadingLayout.DOUBLE, coverOffset = false)
+            assertTrue(page in SpreadSlots.pagesOfSlot(slot, pageCount, ReadingLayout.DOUBLE, coverOffset = false))
+        }
+    }
 }

@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.datastore.security.PinRateLimiter
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.datastore.widget.WidgetDataStore
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryPreferenceSpecs
+import com.raulshma.jellyplay.core.datastore.reader.ReaderPreferenceSpecs
 
 /**
  * The user_prefs namespace's sync-exclusion policy, in one home so its two
@@ -53,9 +54,10 @@ object PreferenceSyncPolicy {
     /**
      * Install-global / per-device bookkeeping keys — spec rows that persist
      * under their RAW canonical names and describe state that must never roam:
-     * the home store's one-time migration/baseline markers and the playback
+     * the home store's one-time migration/baseline markers, the playback
      * store's per-device UX latches (see
-     * [PlaybackPreferenceSpecs.perDeviceRowNames]).
+     * [PlaybackPreferenceSpecs.perDeviceRowNames]), and the reader store's
+     * per-device comic profile maps ([ReaderPreferenceSpecs.perDeviceRowNames]).
      *
      * Every OTHER spec row's storage is user state the prefs adapter mirrors
      * (per-user rows it carries ride the `u_<userId>::` namespacing grammar,
@@ -78,7 +80,8 @@ object PreferenceSyncPolicy {
      */
     val EXCLUDED_BOOKKEEPING_KEYS: Set<String> =
         HomeDiscoveryPreferenceSpecs.globalMarkerKeys +
-            PlaybackPreferenceSpecs.perDeviceRowNames
+            PlaybackPreferenceSpecs.perDeviceRowNames +
+            ReaderPreferenceSpecs.perDeviceRowNames
 
     /**
      * Keys no store declares any more. A device that ran the older code still

@@ -7,8 +7,11 @@ import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookFormatProbe
 import com.raulshma.jellyplay.feature.book.BookHttpFetcher
 import com.raulshma.jellyplay.feature.book.BookSpeechEngine
+import com.raulshma.jellyplay.feature.book.ComicSessionOpener
+import com.raulshma.jellyplay.feature.book.ComicTileCacheRegistry
 import com.raulshma.jellyplay.feature.book.DesktopBookDocumentOpener
 import com.raulshma.jellyplay.feature.book.ImageBoundsDecoder
+import com.raulshma.jellyplay.feature.book.JvmComicSessionOpener
 import com.raulshma.jellyplay.feature.book.LocalBookTocProber
 import com.raulshma.jellyplay.feature.book.NoopBookSpeechEngine
 import com.raulshma.jellyplay.feature.book.OkHttpBookContentResolver
@@ -49,6 +52,23 @@ fun desktopBookPlayerModule(dataDir: okio.Path): Module = module {
     single<BookDocumentOpener> { DesktopBookDocumentOpener(rarEntryReaderFactory = getOrNull()) }
     single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
     single { PageDimensionProber(get(), get()) }
+    single {
+        val budget = minOf(Runtime.getRuntime().maxMemory() / 6L, 192L * 1024L * 1024L).coerceAtLeast(1L)
+        ComicTileCacheRegistry(maxBytes = budget)
+    }
+    single<ComicSessionOpener> {
+        JvmComicSessionOpener(
+            detailFeed = get(),
+            playbackRepository = get(),
+            playbackIdentity = get(),
+            contentResolver = get(),
+            documentOpener = get(),
+            localLibraryRepository = getOrNull(),
+            metricsRepository = get(),
+            rarEntryReaderFactory = getOrNull(),
+            desktop = true,
+        )
+    }
     // Read-aloud: Windows speaks through SAPI (ISpVoice via the jna-platform
     // COM bridge); every other desktop OS keeps the Noop engine (reports
     // UNAVAILABLE — the reader degrades to a caption + hidden controls).

@@ -56,15 +56,39 @@ class ReaderSpecDerivationTest {
         "reader_speech_pitch" to Int::class,
         "reader_reading_speed_wpm" to Int::class,
         "reader_auto_scroll_speed_px" to Int::class,
+        "reader_comic_mode" to String::class,
+        "reader_auto_spread" to String::class,
+        "reader_cover_offset" to Boolean::class,
+        "reader_gutter_shadow" to Boolean::class,
+        "reader_split_wide_pages" to Boolean::class,
+        "reader_auto_crop_borders" to Boolean::class,
+        "reader_background" to String::class,
+        "reader_color_filter" to String::class,
+        "reader_color_warmth" to Int::class,
+        "reader_color_contrast" to Int::class,
+        "reader_tap_zone_preset" to String::class,
+        "reader_invert_tap_zones" to Boolean::class,
+        "reader_pan_to_turn_page" to Boolean::class,
+        "reader_webtoon_side_padding_pct" to Int::class,
+        "reader_webtoon_gap_dp" to Int::class,
+        "reader_webtoon_disable_zoom_out" to Boolean::class,
+        "reader_orientation_lock" to String::class,
+        "reader_keep_screen_on" to Boolean::class,
+        "reader_auto_mark_read" to Boolean::class,
+        "reader_auto_mark_read_threshold_pct" to Int::class,
+        "reader_show_chapter_transition" to Boolean::class,
+        "reader_preload_next_chapter" to Boolean::class,
         "reader_per_book_appearance" to String::class,
         "reader_last_cfis" to String::class,
+        "reader_series_profiles" to String::class,
+        "reader_chapter_overrides" to String::class,
     )
 
     /**
-     * The rows carrying the documented write opt-out (the five plain boolean
+     * The rows carrying the documented write opt-out (the sixteen plain boolean
      * declarations — their keys were born outside `PreferenceCodec`'s
-     * migration lists, so they carry no derived encoding — and the four
-     * per-book map rows whose writes are the store's read-modify-write verbs),
+     * migration lists, so they carry no derived encoding — and the six
+     * map rows whose writes are the store's read-modify-write verbs),
      * each with a representative wire value the storage pin writes the way
      * the store writes it.
      */
@@ -74,10 +98,23 @@ class ReaderSpecDerivationTest {
         "reader_volume_key_paging" to true,
         "reader_animated_page_turns" to false,
         "reader_toc_rail" to true,
+        "reader_cover_offset" to true,
+        "reader_gutter_shadow" to true,
+        "reader_split_wide_pages" to true,
+        "reader_auto_crop_borders" to false,
+        "reader_invert_tap_zones" to false,
+        "reader_pan_to_turn_page" to true,
+        "reader_webtoon_disable_zoom_out" to true,
+        "reader_keep_screen_on" to true,
+        "reader_auto_mark_read" to true,
+        "reader_show_chapter_transition" to true,
+        "reader_preload_next_chapter" to true,
         "reader_reading_directions" to "{}",
         "reader_reading_layouts" to "{}",
         "reader_per_book_appearance" to "{}",
         "reader_last_cfis" to "{}",
+        "reader_series_profiles" to "{}",
+        "reader_chapter_overrides" to "{}",
     )
 
     @Test
@@ -158,8 +195,32 @@ class ReaderSpecDerivationTest {
                 "reader_speech_pitch",
                 "reader_reading_speed_wpm",
                 "reader_auto_scroll_speed_px",
+                "reader_comic_mode",
+                "reader_auto_spread",
+                "reader_cover_offset",
+                "reader_gutter_shadow",
+                "reader_split_wide_pages",
+                "reader_auto_crop_borders",
+                "reader_background",
+                "reader_color_filter",
+                "reader_color_warmth",
+                "reader_color_contrast",
+                "reader_tap_zone_preset",
+                "reader_invert_tap_zones",
+                "reader_pan_to_turn_page",
+                "reader_webtoon_side_padding_pct",
+                "reader_webtoon_gap_dp",
+                "reader_webtoon_disable_zoom_out",
+                "reader_orientation_lock",
+                "reader_keep_screen_on",
+                "reader_auto_mark_read",
+                "reader_auto_mark_read_threshold_pct",
+                "reader_show_chapter_transition",
+                "reader_preload_next_chapter",
                 "reader_per_book_appearance",
                 "reader_last_cfis",
+                "reader_series_profiles",
+                "reader_chapter_overrides",
             ),
             store.resetKeys.map { it.name },
         )
@@ -198,20 +259,44 @@ class ReaderSpecDerivationTest {
         assertEquals(ReaderPreferenceSpecs.READER_SPEECH_PITCH.default, slice.speechPitch)
         assertEquals(ReaderPreferenceSpecs.READER_READING_SPEED_WPM.default, slice.readingSpeedWpm)
         assertEquals(ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.default, slice.autoScrollSpeedPxPerSec)
+        assertEquals(ReaderPreferenceSpecs.READER_COMIC_MODE.default, slice.comicMode)
+        assertEquals(ReaderPreferenceSpecs.READER_AUTO_SPREAD.default, slice.autoSpread)
+        assertEquals(ReaderPreferenceSpecs.READER_COVER_OFFSET.default, slice.coverOffset)
+        assertEquals(ReaderPreferenceSpecs.READER_GUTTER_SHADOW.default, slice.gutterShadow)
+        assertEquals(ReaderPreferenceSpecs.READER_SPLIT_WIDE_PAGES.default, slice.splitWidePages)
+        assertEquals(ReaderPreferenceSpecs.READER_AUTO_CROP_BORDERS.default, slice.autoCropBorders)
+        assertEquals(ReaderPreferenceSpecs.READER_BACKGROUND.default, slice.readerBackground)
+        assertEquals(ReaderPreferenceSpecs.READER_COLOR_FILTER.default, slice.colorFilterPreset)
+        assertEquals(ReaderPreferenceSpecs.READER_COLOR_WARMTH.default, slice.colorFilterWarmth)
+        assertEquals(ReaderPreferenceSpecs.READER_COLOR_CONTRAST.default, slice.colorFilterContrast)
+        assertEquals(ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.default, slice.tapZonePreset)
+        assertEquals(ReaderPreferenceSpecs.READER_INVERT_TAP_ZONES.default, slice.invertTapZones)
+        assertEquals(ReaderPreferenceSpecs.READER_PAN_TO_TURN_PAGE.default, slice.panToTurnPage)
+        assertEquals(ReaderPreferenceSpecs.READER_WEBTOON_SIDE_PADDING_PCT.default, slice.webtoonSidePaddingPct)
+        assertEquals(ReaderPreferenceSpecs.READER_WEBTOON_GAP_DP.default, slice.webtoonGapDp)
+        assertEquals(ReaderPreferenceSpecs.READER_WEBTOON_DISABLE_ZOOM_OUT.default, slice.webtoonDisableZoomOut)
+        assertEquals(ReaderPreferenceSpecs.READER_ORIENTATION_LOCK.default, slice.orientationLock)
+        assertEquals(ReaderPreferenceSpecs.READER_KEEP_SCREEN_ON.default, slice.keepScreenOn)
+        assertEquals(ReaderPreferenceSpecs.READER_AUTO_MARK_READ.default, slice.autoMarkRead)
+        assertEquals(ReaderPreferenceSpecs.READER_AUTO_MARK_READ_THRESHOLD_PCT.default, slice.autoMarkReadThresholdPct)
+        assertEquals(ReaderPreferenceSpecs.READER_SHOW_CHAPTER_TRANSITION.default, slice.showChapterTransition)
+        assertEquals(ReaderPreferenceSpecs.READER_PRELOAD_NEXT_CHAPTER.default, slice.preloadNextChapter)
         assertEquals(ReaderPreferenceSpecs.READER_PER_BOOK_APPEARANCE.default, slice.perBookAppearance)
         assertEquals(ReaderPreferenceSpecs.READER_LAST_CFIS.default, slice.lastCfis)
-        // Totality: the 19 pinned properties are ALL the slice's fields. A
+        assertEquals(ReaderPreferenceSpecs.READER_SERIES_PROFILES.default, slice.seriesProfiles)
+        assertEquals(ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.default, slice.chapterOverrides)
+        // Totality: the 43 pinned properties are ALL the slice's fields. A
         // field added without a spec-default pin above (and without bumping
         // this count) fails here. Statics (the @Serializable Companion,
         // Compose's $stable) don't count.
         val instanceFields = ReaderSlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(19, instanceFields)
+        assertEquals(43, instanceFields)
     }
 
     @Test
     fun `the born-typed boolean rows keep plain declarations beside the encoded rows`() {
-        // Read-policy pin: the five booleans were born outside
+        // Read-policy pin: the sixteen booleans were born outside
         // PreferenceCodec's legacy migration lists (no string slot can ever
         // have existed under their names), so their rows are the plain
         // declarations (generic readStored, no derived encoding) — while the
@@ -222,8 +307,19 @@ class ReaderSpecDerivationTest {
             "reader_volume_key_paging",
             "reader_animated_page_turns",
             "reader_toc_rail",
+            "reader_cover_offset",
+            "reader_gutter_shadow",
+            "reader_split_wide_pages",
+            "reader_auto_crop_borders",
+            "reader_invert_tap_zones",
+            "reader_pan_to_turn_page",
+            "reader_webtoon_disable_zoom_out",
+            "reader_keep_screen_on",
+            "reader_auto_mark_read",
+            "reader_show_chapter_transition",
+            "reader_preload_next_chapter",
         )
-        assertEquals(5, plainRowNames.size)
+        assertEquals(16, plainRowNames.size)
         ReaderPreferenceSpecs.all.forEach { spec ->
             if (spec.keyName in plainRowNames) {
                 assertNull(

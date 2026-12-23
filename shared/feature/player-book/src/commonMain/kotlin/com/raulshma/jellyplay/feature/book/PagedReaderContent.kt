@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,29 +38,40 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PhotoOff
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.datastore.reader.ReadingLayout
 import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.BookSource
+import com.raulshma.jellyplay.core.model.LocalPageMetrics
+import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.adaptive.rememberAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The paged reader renderer (split from ReaderContent.kt alongside its
@@ -84,7 +97,37 @@ internal fun PagedReaderContent(
     direction: ReadingDirection,
     viewModel: BookReaderViewModel,
     onBack: () -> Unit,
+    comicController: ComicReaderController? = null,
+    comicProfile: EffectiveComicProfile? = null,
+    comicMetrics: Map<Int, LocalPageMetrics> = emptyMap(),
+    comicSequence: ChapterSequence = EMPTY_CHAPTER_SEQUENCE,
+    comicPreloadState: ChapterPreloadState = ChapterPreloadState.IDLE,
+    onAdvanceChapter: ((BookSource) -> Unit)? = null,
+    comicSheets: ReaderSheetStack? = null,
+    comicFitMode: ReaderFitMode? = null,
 ) {
+    // CBZ/CBR upgrades onto the comic pipeline when a controller is supplied;
+    // PDF (and legacy callers without a controller) keep the legacy body verbatim.
+    if (comicController != null && comicProfile != null &&
+        (content.format == BookFormat.CBZ || content.format == BookFormat.CBR)
+    ) {
+        ComicPagedReaderBody(
+            state = state,
+            content = content,
+            viewModel = viewModel,
+            onBack = onBack,
+            comicController = comicController,
+            comicProfile = comicProfile,
+            comicMetrics = comicMetrics,
+            comicSequence = comicSequence,
+            comicPreloadState = comicPreloadState,
+            onAdvanceChapter = onAdvanceChapter,
+            externalSheets = comicSheets,
+            externalFitMode = comicFitMode,
+        )
+        return
+    }
+
     val scope = rememberCoroutineScope()
     var surfaceWidthPx by remember { mutableStateOf(1080) }
     var surfaceHeightPx by remember { mutableStateOf(1920) }
@@ -480,6 +523,509 @@ private fun PageTile(
             )
             // A corrupt archive entry resolves null once — an error tile beats
             // a spinner that can never finish.
+            failed.value -> Icon(
+                imageVector = Tabler.Outline.PhotoOff,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.4f),
+                modifier = Modifier.size(36.dp),
+            )
+            else -> LoadingIndicator(
+                modifier = Modifier.size(36.dp),
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        }
+    }
+}
+
+private const val GUTTER_SHADOW_WIDTH_DP = 24
+private const val GUTTER_SHADOW_ALPHA = 0.35f
+
+/** Pager-first neighbors for spread/single pre-decode around the lead page. */
+internal fun comicPagedNeighborPages(page: Int, pageCount: Int): List<Int> {
+    if (pageCount <= 0) return emptyList()
+    return listOf(page + 1, page - 1, page + 2).filter { it in 0 until pageCount && it != page }
+}
+
+/**
+ * CBZ/CBR pager body over [buildPageSlots] virtual slots (wide splits, cover
+ * offset, auto-spread, gutter shadow, GPU color matrix, chapter transition card).
+ * Decisions live in the pure policies; the ViewModel only hears real page
+ * changes (never the trailing transition slot).
+ */
+@Composable
+private fun ComicPagedReaderBody(
+    state: BookReaderUiState.Ready,
+    content: ReadyContent.Paged,
+    viewModel: BookReaderViewModel,
+    onBack: () -> Unit,
+    comicController: ComicReaderController,
+    comicProfile: EffectiveComicProfile,
+    comicMetrics: Map<Int, LocalPageMetrics>,
+    comicSequence: ChapterSequence,
+    comicPreloadState: ChapterPreloadState,
+    onAdvanceChapter: ((BookSource) -> Unit)?,
+    externalSheets: ReaderSheetStack?,
+    externalFitMode: ReaderFitMode?,
+) {
+    val scope = rememberCoroutineScope()
+    val adaptive = rememberAdaptiveInfo()
+    val layoutMode = effectiveLayout(
+        autoSpread = comicProfile.autoSpread,
+        userLayout = comicProfile.layout,
+        isLandscape = adaptive.isLandscape,
+        isExpanded = adaptive.windowSizeClass == WindowSizeClass.Expanded,
+    )
+    val metricsForSlots = remember(comicMetrics, comicProfile.autoCropBorders) {
+        comicMetrics.withCropsEnabled(comicProfile.autoCropBorders)
+    }
+    val slots = remember(
+        content.pageCount,
+        metricsForSlots,
+        layoutMode,
+        comicProfile.coverOffset,
+        comicProfile.splitWidePages,
+        comicProfile.direction,
+    ) {
+        buildPageSlots(
+            pageCount = content.pageCount,
+            metricsByPage = metricsForSlots,
+            layout = layoutMode,
+            coverOffset = comicProfile.coverOffset,
+            splitWidePages = comicProfile.splitWidePages,
+            direction = comicProfile.direction,
+        )
+    }
+    val slotCount = slots.size
+    val currentSlot = slotIndexForPage(slots, content.currentPage).coerceAtLeast(0)
+    val nextLink = comicSequence.next
+    val showTransitionCard = comicProfile.showChapterTransition && nextLink != null && onAdvanceChapter != null
+    val totalPagerPages = slotCount + if (showTransitionCard) 1 else 0
+    val latestTotalPagerPages by rememberUpdatedState(totalPagerPages)
+
+    val pagerState = key(layoutMode, comicProfile.coverOffset, comicProfile.splitWidePages, comicProfile.direction) {
+        rememberPagerState(
+            initialPage = currentSlot.coerceIn(0, (totalPagerPages - 1).coerceAtLeast(0)),
+        ) { latestTotalPagerPages }
+    }
+    val coordinator = rememberPagedPagerCoordinator(
+        pagerState = pagerState,
+        animated = { comicProfile.animatedPageTurns },
+        onPageSettled = { slot ->
+            if (slot < slotCount) {
+                viewModel.onPageChanged(firstPageOfSlot(slots, slot))
+            }
+        },
+    )
+    LaunchedEffect(coordinator) { coordinator.attach(this) }
+    LaunchedEffect(coordinator, currentSlot, comicProfile.animatedPageTurns, totalPagerPages) {
+        if (currentSlot in 0 until totalPagerPages) {
+            coordinator.turnTo(currentSlot)
+        }
+    }
+
+    var surfaceWidthPx by remember { mutableStateOf(1080) }
+    var surfaceHeightPx by remember { mutableStateOf(1920) }
+    val localFitMode = remember { mutableStateOf(ReaderFitMode.FIT_WIDTH) }
+    val fitMode = externalFitMode ?: localFitMode.value
+    var doubleTapZoomToken by remember { mutableStateOf(0) }
+    LaunchedEffect(content.currentPage) { doubleTapZoomToken = 0 }
+
+    val session by comicController.session.collectAsStateWithLifecycle()
+    val sessionReady = session != null
+    LaunchedEffect(content.currentPage, content.pageCount, comicController) {
+        comicController.onPageChanged(content.currentPage, content.pageCount)
+    }
+    LaunchedEffect(content.currentPage, surfaceWidthPx, sessionReady) {
+        if (sessionReady && content.pageCount > 0) {
+            comicController.prefetchNeighbors(
+                currentPage = content.currentPage,
+                neighborPages = comicPagedNeighborPages(content.currentPage, content.pageCount),
+                targetWidthPx = surfaceWidthPx,
+                webtoon = false,
+            )
+        }
+    }
+
+    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val bookmarked = remember(bookmarks, state) { viewModel.hasBookmarkAtCurrentPosition() }
+    val localSheets = remember { ReaderSheetStack() }
+    val sheets = externalSheets ?: localSheets
+    val isTv = LocalTvMode.current
+    AutoHideControlsEffect(
+        state.showControls,
+        prefs.controlsAutoHideTimeoutMs(isTv),
+        sheets.open,
+        onTimeout = viewModel::toggleControls,
+    )
+
+    val colorFilter = remember(
+        comicProfile.colorFilterPreset,
+        comicProfile.colorFilterWarmth,
+        comicProfile.colorFilterContrast,
+    ) {
+        ReaderColorFilterPolicy.colorMatrix(
+            comicProfile.colorFilterPreset,
+            comicProfile.colorFilterWarmth,
+            comicProfile.colorFilterContrast,
+        )?.let(ColorFilter::colorMatrix)
+    }
+    val backgroundColor = readerBackgroundColor(comicProfile.background, MaterialTheme.colorScheme.background)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor)
+            .onSizeChanged {
+                surfaceWidthPx = it.width.coerceAtLeast(1)
+                surfaceHeightPx = it.height.coerceAtLeast(1)
+            }
+            .readerInput(
+                direction = comicProfile.direction,
+                onForward = {
+                    val activeSlot = maxOf(pagerState.currentPage, pagerState.targetPage)
+                    when {
+                        activeSlot >= slotCount && comicProfile.showChapterTransition && nextLink != null && onAdvanceChapter != null -> {
+                            comicController.onChapterTransitionConfirmed()
+                            onAdvanceChapter.invoke(nextLink.source)
+                        }
+                        activeSlot < totalPagerPages - 1 -> scope.launch { coordinator.turnTo(activeSlot + 1) }
+                    }
+                },
+                onBackward = {
+                    val activeSlot = minOf(pagerState.currentPage, pagerState.targetPage)
+                    if (activeSlot > 0) scope.launch { coordinator.turnTo((activeSlot - 1).coerceAtLeast(0)) }
+                },
+                onBack = onBack,
+                onToggleControls = {
+                    sheets.showSettings = false
+                    viewModel.toggleControls()
+                },
+                volumeKeyPaging = comicProfile.volumeKeyPaging,
+                onDoubleTap = { doubleTapZoomToken++ },
+                preset = comicProfile.tapZonePreset,
+                invertTapZones = comicProfile.invertTapZones,
+            ),
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            reverseLayout = comicProfile.direction == ReadingDirection.RTL,
+            key = { it },
+            beyondViewportPageCount = 1,
+        ) { slot ->
+            when {
+                slot >= slotCount -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (nextLink != null) {
+                            ChapterTransitionCard(
+                                finishedTitle = comicSequence.current?.title ?: state.title,
+                                nextTitle = nextLink.title,
+                                onContinue = {
+                                    comicController.onChapterTransitionConfirmed()
+                                    onAdvanceChapter?.invoke(nextLink.source)
+                                },
+                                nextChapterLabel = nextLink.chapterLabel,
+                                preloadState = comicPreloadState,
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    val cells = slots.getOrElse(slot) { emptyList() }
+                    val tokenForSlot = if (slot == pagerState.currentPage) doubleTapZoomToken else 0
+                    if (cells.size == 2) {
+                        val arranged = if (comicProfile.direction == ReadingDirection.RTL) cells.reversed() else cells
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                arranged.forEach { cell ->
+                                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                        ComicPageTile(
+                                            pageIndex = cell.pageIndex,
+                                            splitHalf = cell.splitHalf,
+                                            widthPx = surfaceWidthPx / 2,
+                                            heightPx = surfaceHeightPx,
+                                            fitMode = fitMode,
+                                            autoCropBorders = comicProfile.autoCropBorders,
+                                            panToTurnPage = comicProfile.panToTurnPage,
+                                            direction = comicProfile.direction,
+                                            metrics = comicMetrics[cell.pageIndex],
+                                            colorFilter = colorFilter,
+                                            sessionReady = sessionReady,
+                                            doubleTapZoomToken = tokenForSlot,
+                                            comicController = comicController,
+                                            onPanToTurn = { decision ->
+                                                if (decision == ReaderNavDecision.FORWARD) {
+                                                    scope.launch { coordinator.turnTo((slot + 1).coerceAtMost(totalPagerPages - 1)) }
+                                                } else if (decision == ReaderNavDecision.BACKWARD) {
+                                                    scope.launch { coordinator.turnTo((slot - 1).coerceAtLeast(0)) }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (comicProfile.gutterShadow) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .fillMaxHeight()
+                                        .width(GUTTER_SHADOW_WIDTH_DP.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.Black.copy(alpha = GUTTER_SHADOW_ALPHA),
+                                                    Color.Transparent,
+                                                ),
+                                            ),
+                                        ),
+                                )
+                            }
+                        }
+                    } else {
+                        cells.forEach { cell ->
+                            ComicPageTile(
+                                pageIndex = cell.pageIndex,
+                                splitHalf = cell.splitHalf,
+                                widthPx = surfaceWidthPx,
+                                heightPx = surfaceHeightPx,
+                                fitMode = fitMode,
+                                autoCropBorders = comicProfile.autoCropBorders,
+                                panToTurnPage = comicProfile.panToTurnPage,
+                                direction = comicProfile.direction,
+                                metrics = comicMetrics[cell.pageIndex],
+                                colorFilter = colorFilter,
+                                sessionReady = sessionReady,
+                                doubleTapZoomToken = tokenForSlot,
+                                comicController = comicController,
+                                onPanToTurn = { decision ->
+                                    if (decision == ReaderNavDecision.FORWARD) {
+                                        scope.launch { coordinator.turnTo((slot + 1).coerceAtMost(totalPagerPages - 1)) }
+                                    } else if (decision == ReaderNavDecision.BACKWARD) {
+                                        scope.launch { coordinator.turnTo((slot - 1).coerceAtLeast(0)) }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        BrightnessDimOverlay(comicProfile.brightnessPct)
+
+        ReaderTopBar(
+            state = state,
+            bookmarked = bookmarked,
+            onToggleBookmark = viewModel::toggleBookmarkAtCurrentPosition,
+            onOpenBookmarks = { sheets.showBookmarks = true },
+            onOpenSettings = { sheets.showSettings = true },
+            onBack = onBack,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        AnimatedVisibility(
+            visible = state.showControls,
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            PagedBottomBar(
+                currentPage = content.currentPage,
+                pageCount = content.pageCount,
+                brightnessPct = comicProfile.brightnessPct,
+                onBrightnessChange = viewModel.preferences::setBrightnessPct,
+                onSeekPage = { page ->
+                    scope.launch {
+                        coordinator.jumpTo(slotIndexForPage(slots, page))
+                    }
+                },
+                tocVisible = false,
+            )
+        }
+
+    }
+}
+
+/**
+ * Comic page cell over [ComicReaderController.loadPageBitmap] (region-cropped,
+ * wide-split aware). Displays with `ContentScale.Fit` + graphicsLayer scale at
+ * all times so a zoom-settle re-decode at higher sample sharpness never shifts
+ * the visual scale; color matrix is applied to the bitmap only.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ComicPageTile(
+    pageIndex: Int,
+    splitHalf: SplitHalf,
+    widthPx: Int,
+    heightPx: Int,
+    fitMode: ReaderFitMode,
+    autoCropBorders: Boolean,
+    panToTurnPage: Boolean,
+    direction: ReadingDirection,
+    metrics: LocalPageMetrics?,
+    colorFilter: ColorFilter?,
+    sessionReady: Boolean,
+    doubleTapZoomToken: Int,
+    comicController: ComicReaderController,
+    onPanToTurn: (ReaderNavDecision) -> Unit,
+) {
+    val bitmap = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    val failed = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders) {
+        mutableStateOf(false)
+    }
+    val currentRaster = remember(pageIndex, splitHalf) { mutableStateOf(1f) }
+    val zoomState = remember(pageIndex, splitHalf) { PageZoomState() }
+
+    val crop = metrics?.let { m ->
+        if (autoCropBorders) m.effectiveCropRect() else BorderCropRect(0, 0, m.widthPx, m.heightPx)
+    }
+    val pageW = when {
+        crop == null || crop.width <= 0 -> widthPx.toFloat()
+        splitHalf != SplitHalf.FULL -> crop.width / 2f
+        else -> crop.width.toFloat()
+    }
+    val pageH = when {
+        crop == null || crop.height <= 0 -> heightPx.toFloat()
+        else -> crop.height.toFloat()
+    }
+    val baseTargetWidth = computeRenderWidth(fitMode, widthPx, heightPx, pageW, pageH).coerceAtLeast(1)
+
+    LaunchedEffect(pageIndex, autoCropBorders, metrics?.cropLeft, sessionReady) {
+        if (sessionReady && autoCropBorders && metrics != null && metrics.cropLeft == null) {
+            comicController.requestBorderCrops(listOf(pageIndex))
+        }
+    }
+
+    LaunchedEffect(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, baseTargetWidth, sessionReady) {
+        if (!sessionReady) return@LaunchedEffect
+        zoomState.reset()
+        currentRaster.value = 1f
+        failed.value = false
+        bitmap.value = runCatchingRethrowingCancellation {
+            comicController.loadPageBitmap(
+                pageIndex = pageIndex,
+                targetWidthPx = baseTargetWidth,
+                splitHalf = splitHalf,
+            )
+        }.getOrNull()
+        failed.value = bitmap.value == null
+    }
+
+    val readerMotionScheme = MaterialTheme.motionScheme
+    LaunchedEffect(doubleTapZoomToken) {
+        if (doubleTapZoomToken == 0) return@LaunchedEffect
+        val target = if (zoomState.visual > 1.05f) 1f else DOUBLE_TAP_ZOOM_SCALE
+        val animatable = Animatable(zoomState.visual)
+        animatable.animateTo(
+            target,
+            fadeTweenSpec(readerMotionScheme, LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS, FastOutSlowInEasing),
+        ) {
+            zoomState.setVisual(value)
+        }
+    }
+
+    LaunchedEffect(pageIndex, splitHalf, baseTargetWidth, autoCropBorders, sessionReady) {
+        if (!sessionReady) return@LaunchedEffect
+        snapshotFlow { zoomState.visual }
+            .collectLatest {
+                delay(ZOOM_SETTLE_MS)
+                val target = pageRasterTarget(zoomState.visual, currentRaster.value) ?: return@collectLatest
+                val fresh = runCatchingRethrowingCancellation {
+                    comicController.loadPageBitmap(
+                        pageIndex = pageIndex,
+                        targetWidthPx = (baseTargetWidth * target).roundToInt().coerceAtLeast(1),
+                        splitHalf = splitHalf,
+                    )
+                }.getOrNull() ?: return@collectLatest
+                currentRaster.value = target
+                bitmap.value = fresh
+            }
+    }
+
+    val panTurnThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged { zoomState.tileSize = it }
+            .pointerInput(pageIndex, splitHalf, panToTurnPage, direction, panTurnThresholdPx) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var tracking = false
+                    var overscrollX = 0f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.none { it.pressed }) break
+                        if (!tracking && shouldClaimZoomGesture(event.changes.size, zoomState.visual)) {
+                            tracking = true
+                        }
+                        if (!tracking) continue
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                            event.changes.forEach { it.consume() }
+                            zoomState.setVisual(
+                                (zoomState.visual * zoomChange).coerceIn(1f, MAX_VISUAL_ZOOM_SCALE),
+                            )
+                            val maxPanX = (zoomState.visual - 1f) * zoomState.tileSize.width / 2f
+                            val prevPanX = zoomState.pan.x
+                            val desiredPanX = prevPanX + panChange.x
+                            val clampedPanX = desiredPanX.coerceIn(-maxPanX, maxPanX)
+                            zoomState.pan = Offset(
+                                clampedPanX,
+                                (zoomState.pan.y + panChange.y).let { y ->
+                                    val maxY = (zoomState.visual - 1f) * zoomState.tileSize.height / 2f
+                                    y.coerceIn(-maxY, maxY)
+                                },
+                            )
+                            if (panToTurnPage && zoomState.visual > 1.01f && zoomChange == 1f) {
+                                val edgeDelta = desiredPanX - clampedPanX
+                                overscrollX = if (abs(edgeDelta) > 0.5f) overscrollX + edgeDelta else 0f
+                                val decision = TapZonePolicy.shouldTurnPageOnEdgeOverscroll(
+                                    panX = clampedPanX,
+                                    maxPanX = maxPanX,
+                                    overscrollPx = overscrollX,
+                                    direction = direction,
+                                    thresholdPx = panTurnThresholdPx,
+                                )
+                                if (decision == ReaderNavDecision.FORWARD || decision == ReaderNavDecision.BACKWARD) {
+                                    overscrollX = 0f
+                                    zoomState.setVisual(1f)
+                                    onPanToTurn(decision)
+                                }
+                            } else {
+                                overscrollX = 0f
+                            }
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val current = bitmap.value
+        when {
+            current != null -> Image(
+                bitmap = current,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                colorFilter = colorFilter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoomState.zoom
+                        scaleY = zoomState.zoom
+                        translationX = zoomState.pan.x
+                        translationY = zoomState.pan.y
+                    },
+            )
             failed.value -> Icon(
                 imageVector = Tabler.Outline.PhotoOff,
                 contentDescription = null,

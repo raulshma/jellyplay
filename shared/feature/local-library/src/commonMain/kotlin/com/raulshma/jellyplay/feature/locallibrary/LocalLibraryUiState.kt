@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.locallibrary
 
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.data.local.LocalScanState
+import com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile
 import com.raulshma.jellyplay.core.model.LocalChapter
 import com.raulshma.jellyplay.core.model.LocalLibraryRoot
 import com.raulshma.jellyplay.core.model.LocalSeries
@@ -24,6 +25,7 @@ data class LocalSeriesDetailUiState(
     val selectedChapterIds: Set<String> = emptySet(),
     val scanState: LocalScanState = LocalScanState.Idle,
     val seriesResolved: Boolean = false,
+    val seriesReaderProfile: SeriesReaderProfile? = null,
 ) {
     val selectionActive: Boolean get() = selectedChapterIds.isNotEmpty()
 }

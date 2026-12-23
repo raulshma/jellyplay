@@ -40,6 +40,9 @@ class ComicArchiveDocument private constructor(
     /** Entry names in page order — exposed (internal) for the natural-sort fixture test. */
     internal val pageEntryNames: List<String> get() = source.pageEntryNames
 
+    /** Underlying entry byte source for region/subsampling decoders (owned by this document). */
+    internal val pageSource: PageSource get() = source
+
     /** Archives ignore render width — one cache slot per page under a constant width. */
     private fun comicCacheKey(pageIndex: Int): PageCacheKey = PageCacheKey(pageIndex, COMIC_CACHE_RENDER_WIDTH)
 

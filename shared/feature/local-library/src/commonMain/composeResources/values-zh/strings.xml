@@ -92,4 +92,9 @@
     <string name="local_library_unavailable">不可用</string>
     <string name="local_library_unread_count">%1$d 未读</string>
     <string name="local_library_volume_short">第%1$s卷</string>
+    <string name="local_library_reading_mode">阅读模式</string>
+    <string name="local_library_reading_mode_inherit">默认</string>
+    <string name="local_library_reading_mode_manga_rtl">日漫（右翻）</string>
+    <string name="local_library_reading_mode_manhwa_webtoon">韩漫（条漫）</string>
+    <string name="local_library_reading_mode_ltr">美漫（左翻）</string>
 </resources>

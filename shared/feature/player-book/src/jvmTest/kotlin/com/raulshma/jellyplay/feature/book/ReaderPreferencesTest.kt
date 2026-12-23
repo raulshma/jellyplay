@@ -270,4 +270,100 @@ class ReaderPreferencesTest {
             preferences.attach("item-1")
             assertEquals(DEFAULT_READER_CONTROLS_TIMEOUT_MS, preferences.snapshot.value.controlsTimeoutMs)
         }
+
+    @Test
+    fun `series profile writes fold synchronously and clear on null or empty`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { readerStore.setSeriesReaderProfile(any(), any()) } returns Unit
+            val profile = com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile(
+                mode = com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode.WEBTOON,
+                colorFilterWarmth = 30,
+            )
+            preferences.setSeriesProfile("series-1", profile)
+            assertEquals(profile, preferences.snapshot.value.global.seriesProfiles["series-1"])
+
+            // Stale emission while persist in flight must not wipe the optimistic entry.
+            readerSlice.value = ReaderSlice()
+            assertEquals(profile, preferences.snapshot.value.global.seriesProfiles["series-1"])
+
+            advanceUntilIdle()
+            coVerify(exactly = 1) { readerStore.setSeriesReaderProfile("series-1", profile) }
+
+            preferences.setSeriesProfile("series-1", com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile())
+            assertNull(preferences.snapshot.value.global.seriesProfiles["series-1"])
+            advanceUntilIdle()
+            coVerify(exactly = 1) { readerStore.setSeriesReaderProfile("series-1", null) }
+
+            preferences.setSeriesProfile("series-1", profile)
+            advanceUntilIdle()
+            preferences.setSeriesProfile("series-1", null)
+            assertNull(preferences.snapshot.value.global.seriesProfiles["series-1"])
+            advanceUntilIdle()
+            coVerify(exactly = 2) { readerStore.setSeriesReaderProfile("series-1", null) }
+        }
+
+    @Test
+    fun `chapter override writes fold synchronously and clear on null`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { readerStore.setChapterReaderOverride(any(), any()) } returns Unit
+            val override = com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile(
+                mode = com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode.PAGED_RTL,
+                tapZonePreset = com.raulshma.jellyplay.core.datastore.reader.TapZonePreset.EDGE,
+            )
+            preferences.attach("book-1")
+            preferences.setChapterOverride("local:ch-2", override)
+            assertEquals(override, preferences.snapshot.value.global.chapterOverrides["local:ch-2"])
+            advanceUntilIdle()
+            coVerify(exactly = 1) { readerStore.setChapterReaderOverride("local:ch-2", override) }
+
+            preferences.setChapterOverride("local:ch-2", null)
+            assertNull(preferences.snapshot.value.global.chapterOverrides["local:ch-2"])
+            advanceUntilIdle()
+            coVerify(exactly = 1) { readerStore.setChapterReaderOverride("local:ch-2", null) }
+        }
+
+    @Test
+    fun `global comic setters write through and clamp integer bands`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { readerStore.setComicMode(any()) } returns Unit
+            coEvery { readerStore.setReaderBackground(any()) } returns Unit
+            coEvery { readerStore.setColorFilterWarmth(any()) } returns Unit
+            coEvery { readerStore.setColorFilterContrast(any()) } returns Unit
+            coEvery { readerStore.setWebtoonSidePaddingPct(any()) } returns Unit
+            coEvery { readerStore.setWebtoonGapDp(any()) } returns Unit
+            coEvery { readerStore.setAutoMarkReadThresholdPct(any()) } returns Unit
+            coEvery { readerStore.setTapZonePreset(any()) } returns Unit
+            coEvery { readerStore.setInvertTapZones(any()) } returns Unit
+            coEvery { readerStore.setAutoMarkRead(any()) } returns Unit
+
+            preferences.setComicMode(com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode.WEBTOON_GAPS)
+            preferences.setReaderBackground(com.raulshma.jellyplay.core.datastore.reader.ReaderBackground.DARK_GRAY)
+            preferences.setColorFilterWarmth(500)
+            preferences.setColorFilterContrast(-10)
+            preferences.setWebtoonSidePaddingPct(99)
+            preferences.setWebtoonGapDp(99)
+            preferences.setAutoMarkReadThresholdPct(5)
+            preferences.setTapZonePreset(com.raulshma.jellyplay.core.datastore.reader.TapZonePreset.KINDLISH)
+            preferences.setInvertTapZones(true)
+            preferences.setAutoMarkRead(false)
+
+            val g = preferences.snapshot.value.global
+            assertEquals(com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode.WEBTOON_GAPS, g.comicMode)
+            assertEquals(com.raulshma.jellyplay.core.datastore.reader.ReaderBackground.DARK_GRAY, g.readerBackground)
+            assertEquals(ReaderStore.MAX_COLOR_WARMTH, g.colorFilterWarmth)
+            assertEquals(ReaderStore.MIN_COLOR_CONTRAST, g.colorFilterContrast)
+            assertEquals(ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT, g.webtoonSidePaddingPct)
+            assertEquals(ReaderStore.MAX_WEBTOON_GAP_DP, g.webtoonGapDp)
+            assertEquals(ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT, g.autoMarkReadThresholdPct)
+            assertEquals(com.raulshma.jellyplay.core.datastore.reader.TapZonePreset.KINDLISH, g.tapZonePreset)
+            assertTrue(g.invertTapZones)
+            assertFalse(g.autoMarkRead)
+
+            advanceUntilIdle()
+            coVerify { readerStore.setColorFilterWarmth(ReaderStore.MAX_COLOR_WARMTH) }
+            coVerify { readerStore.setColorFilterContrast(ReaderStore.MIN_COLOR_CONTRAST) }
+            coVerify { readerStore.setWebtoonSidePaddingPct(ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT) }
+            coVerify { readerStore.setWebtoonGapDp(ReaderStore.MAX_WEBTOON_GAP_DP) }
+            coVerify { readerStore.setAutoMarkReadThresholdPct(ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT) }
+        }
 }

@@ -1,0 +1,80 @@
+package com.raulshma.jellyplay.core.data.book
+
+import com.raulshma.jellyplay.core.model.ItemKindFilter
+import com.raulshma.jellyplay.core.model.LibraryFilters
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.SearchResult
+import com.raulshma.jellyplay.core.model.SortOption
+import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+class JellyfinBookSeriesSiblingsTest {
+
+    private val api = mockk<LibraryApiClient>()
+    private val siblings = JellyfinBookSeriesSiblings(api)
+
+    private fun item(id: String, type: MediaType = MediaType.BOOK, isVirtual: Boolean = false) = MediaItem(
+        id = id,
+        name = id,
+        mediaType = type,
+        isVirtual = isVirtual,
+    )
+
+    private fun page(vararg items: MediaItem) = SearchResult(
+        items = items.toList(),
+        totalRecordCount = items.size,
+        startIndex = 0,
+    )
+
+    @Test
+    fun `blank parentId returns empty without hitting network`() = runTest {
+        val result = siblings.getSiblingBooks("  ")
+        assertTrue(result.isSuccess)
+        assertEquals(emptyList(), result.getOrThrow())
+        coVerify(exactly = 0) { api.getMediaItems(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `queries parentId with BOOK filter and SortName in server order and filters out non-books and virtual rows`() = runTest {
+        coEvery { api.getMediaItems(any(), any(), any(), any(), any(), any(), any()) } returns Result.success(
+            page(
+                item("ch-1"),
+                item("folder-x", type = MediaType.FOLDER),
+                item("virtual-1", isVirtual = true),
+                item("ch-2"),
+            ),
+        )
+
+        val result = siblings.getSiblingBooks("series-42")
+        assertEquals(listOf("ch-1", "ch-2"), result.getOrThrow().map { it.id })
+
+        coVerify(exactly = 1) {
+            api.getMediaItems(
+                parentId = "series-42",
+                filters = LibraryFilters(mediaTypes = listOf(MediaType.BOOK), sortBy = SortOption.SORT_NAME),
+                studioIds = null,
+                startIndex = 0,
+                limit = 500,
+                searchTerm = null,
+                kindFilter = ItemKindFilter.TOP_LEVEL,
+            )
+        }
+    }
+
+    @Test
+    fun `propagates failure Result unchanged`() = runTest {
+        val failure = IllegalStateException("boom")
+        coEvery { api.getMediaItems(any(), any(), any(), any(), any(), any(), any()) } returns Result.failure(failure)
+
+        val result = siblings.getSiblingBooks("series-42")
+        assertTrue(result.isFailure)
+        assertEquals(failure, result.exceptionOrNull())
+    }
+}
