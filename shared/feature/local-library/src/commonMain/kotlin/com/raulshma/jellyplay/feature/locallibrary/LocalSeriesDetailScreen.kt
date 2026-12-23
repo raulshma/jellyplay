@@ -157,7 +157,7 @@ fun LocalSeriesDetailScreen(
         val coverPath = viewModel.coverPath(series.coverCacheKey)
         val onOpenNext: () -> Unit = {
             val target = nextChapter
-            if (target != null && !target.missing && target.format.readableInPhase1) {
+            if (target != null && !target.missing && target.format.isReadable) {
                 onOpenChapter(target.id)
             }
         }
@@ -206,7 +206,7 @@ fun LocalSeriesDetailScreen(
                         selectedIds = state.selectedChapterIds,
                         selectionActive = state.selectionActive,
                         onChapterClick = { chapter ->
-                            if (state.selectionActive || chapter.missing || !chapter.format.readableInPhase1) {
+                            if (state.selectionActive || chapter.missing || !chapter.format.isReadable) {
                                 viewModel.toggleChapterSelection(chapter.id)
                             } else {
                                 onOpenChapter(chapter.id)
@@ -277,7 +277,7 @@ fun LocalSeriesDetailScreen(
                             selected = chapter.id in state.selectedChapterIds,
                             selectionActive = state.selectionActive,
                             onClick = {
-                                if (state.selectionActive || chapter.missing || !chapter.format.readableInPhase1) {
+                                if (state.selectionActive || chapter.missing || !chapter.format.isReadable) {
                                     viewModel.toggleChapterSelection(chapter.id)
                                 } else {
                                     onOpenChapter(chapter.id)
@@ -387,7 +387,7 @@ private fun LocalSeriesHeaderContent(
             )
         }
 
-        val canOpenNext = nextChapter != null && !nextChapter.missing && nextChapter.format.readableInPhase1
+        val canOpenNext = nextChapter != null && !nextChapter.missing && nextChapter.format.isReadable
         Button(
             onClick = onReadClick,
             enabled = canOpenNext,
@@ -618,7 +618,7 @@ private fun LocalChapterRow(
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (chapter.missing || !chapter.format.readableInPhase1) {
+                    color = if (chapter.missing || !chapter.format.isReadable) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -637,7 +637,7 @@ private fun LocalChapterRow(
                 } else {
                     null
                 }
-                val comingSoonLabel = if (!chapter.missing && !chapter.format.readableInPhase1) {
+                val comingSoonLabel = if (!chapter.missing && !chapter.format.isReadable) {
                     stringResource(Res.string.local_library_format_coming_soon)
                 } else {
                     null

@@ -154,21 +154,53 @@ class ComicArchiveDocument private constructor(
         }
 
         /**
-         * Zero-copy CBZ open over `FileChannel` + Apache Commons Compress
-         * `ZipFile`, falling back to the `java.util.zip` / RAR sniffer when the
-         * channel cannot be opened as a CBZ (non-zip `.cbr`, unsupported entry
-         * layout, etc.).
+         * Zero-copy local comic open: raw directory → CBZ channel (`FileChannel`
+         * + Commons Compress `ZipFile`) → CB7 (7z magic or `.cb7`/`.7z` extension,
+         * when [extractionCache] is supplied) → CBT (`.cbt`/`.tar` extension,
+         * when [extractionCache] is supplied) → `java.util.zip` / RAR sniffer.
+         * Corrupt or unsupported inputs collapse to `null` (never throw).
          */
         fun openFileZeroCopy(
             file: File,
             imageExtensions: Set<String> = IMAGE_EXTENSIONS,
             rarEntryReaderFactory: RarEntryReaderFactory? = null,
-        ): ComicArchiveDocument? {
+            extractionCache: ArchiveExtractionCache? = null,
+        ): ComicArchiveDocument? = runCatching {
+            if (file.isDirectory) {
+                return RawDirFilePageSource.open(file, imageExtensions)?.let(::openSource)
+            }
+            if (!file.isFile) return null
             CbzChannelPageSource.open(file, imageExtensions)?.let { source ->
                 return openSource(source)
             }
-            return open(file.absolutePath.toPath(), imageExtensions, rarEntryReaderFactory)
-        }
+            if (extractionCache != null) {
+                val lowerName = file.name.lowercase()
+                if (lowerName.endsWith(".cb7") || lowerName.endsWith(".7z") || fileHasSevenZMagic(file)) {
+                    Cb7ExtractionPageSource.open(file, extractionCache, imageExtensions)?.let { source ->
+                        return openSource(source)
+                    }
+                }
+                if (lowerName.endsWith(".cbt") || lowerName.endsWith(".tar")) {
+                    CbtExtractionPageSource.open(file, extractionCache, imageExtensions)?.let { source ->
+                        return openSource(source)
+                    }
+                }
+            }
+            open(file.absolutePath.toPath(), imageExtensions, rarEntryReaderFactory)
+        }.getOrNull()
+
+        private fun fileHasSevenZMagic(file: File): Boolean = runCatching {
+            val header = ByteArray(6)
+            var read = 0
+            java.io.FileInputStream(file).use { input ->
+                while (read < header.size) {
+                    val n = input.read(header, read, header.size - read)
+                    if (n < 0) break
+                    read += n
+                }
+            }
+            Cb7ExtractionPageSource.hasSevenZMagic(header, read)
+        }.getOrDefault(false)
     }
 }
 

@@ -31,18 +31,20 @@ class LocalLibraryModelsTest {
     }
 
     @Test
-    fun `LocalEntryFormat maps extensions and BookFormat only for Phase 1 readers`() {
+    fun `LocalEntryFormat maps extensions and every format to its BookFormat`() {
         assertEquals(LocalEntryFormat.CBZ, LocalEntryFormat.fromFileName("Ch.1.CBZ"))
         assertEquals(LocalEntryFormat.RAW_DIR, LocalEntryFormat.RAW_DIR.takeIf { it.extension == null })
         assertNull(LocalEntryFormat.fromFileName("book.mobi"))
         assertNull(LocalEntryFormat.fromFileName("Vol.02"))
         assertEquals(BookFormat.CBZ, LocalEntryFormat.CBZ.toBookFormatOrNull())
         assertEquals(BookFormat.EPUB, LocalEntryFormat.EPUB.toBookFormatOrNull())
-        assertNull(LocalEntryFormat.CB7.toBookFormatOrNull())
-        assertNull(LocalEntryFormat.CBT.toBookFormatOrNull())
-        assertNull(LocalEntryFormat.RAW_DIR.toBookFormatOrNull())
-        assertTrue(LocalEntryFormat.CBZ.readableInPhase1)
-        assertFalse(LocalEntryFormat.CB7.readableInPhase1)
+        assertEquals(BookFormat.CB7, LocalEntryFormat.CB7.toBookFormatOrNull())
+        assertEquals(BookFormat.CBT, LocalEntryFormat.CBT.toBookFormatOrNull())
+        assertEquals(BookFormat.DIRECTORY, LocalEntryFormat.RAW_DIR.toBookFormatOrNull())
+        for (format in LocalEntryFormat.entries) {
+            assertTrue(format.isReadable, "$format should be readable")
+            assertTrue(format.toBookFormatOrNull() != null)
+        }
     }
 
     @Test

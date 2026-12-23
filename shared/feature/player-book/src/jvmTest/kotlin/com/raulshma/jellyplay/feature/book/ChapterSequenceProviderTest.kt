@@ -65,16 +65,16 @@ class ChapterSequenceProviderTest {
     )
 
     @Test
-    fun `local sequence uses ascending story order ignoring shuffled repo order and skipping unreadable or missing`() = runTest {
+    fun `local sequence uses ascending story order ignoring shuffled repo order and skipping missing`() = runTest {
         val target = localChapter("c2", sortOrder = 2, chapterNumber = 2.5)
         val c1 = localChapter("c1", sortOrder = 1, chapterNumber = 1.0)
         val c3 = localChapter("c3", sortOrder = 3)
         val c4 = localChapter("c4", sortOrder = 4)
-        val unreadable = localChapter("cb7", sortOrder = 3, format = LocalEntryFormat.CB7)
+        val cb7Tail = localChapter("cb7", sortOrder = 5, format = LocalEntryFormat.CB7)
         val missing = localChapter("missing", sortOrder = 1, missing = true)
         coEvery { localRepo.getChapter("c2") } returns target
         coEvery { localRepo.observeChapters("series-1") } returns flowOf(
-            listOf(c4, unreadable, c3, missing, target, c1),
+            listOf(c4, cb7Tail, c3, missing, target, c1),
         )
 
         val seq = LocalChapterSequenceProvider(localRepo).resolve(BookSource.LocalChapter("c2"))
@@ -113,16 +113,23 @@ class ChapterSequenceProviderTest {
     }
 
     @Test
-    fun `local unreadable chapter resolves current without chaining neighbors`() = runTest {
+    fun `local cb7 cbt and raw dir chapters chain neighbors`() = runTest {
         val cb7 = localChapter("cb7", sortOrder = 2, format = LocalEntryFormat.CB7, chapterNumber = null, volumeNumber = 3.0)
         val cbz = localChapter("cbz", sortOrder = 1)
+        val cbt = localChapter("cbt", sortOrder = 3, format = LocalEntryFormat.CBT)
+        val raw = localChapter("raw", sortOrder = 4, format = LocalEntryFormat.RAW_DIR)
         coEvery { localRepo.getChapter("cb7") } returns cb7
-        coEvery { localRepo.observeChapters("series-1") } returns flowOf(listOf(cbz, cb7))
+        coEvery { localRepo.getChapter("raw") } returns raw
+        coEvery { localRepo.observeChapters("series-1") } returns flowOf(listOf(raw, cbz, cbt, cb7))
 
         val seq = LocalChapterSequenceProvider(localRepo).resolve(BookSource.LocalChapter("cb7"))
         assertEquals("V3", seq.current?.chapterLabel)
-        assertNull(seq.previous)
-        assertNull(seq.next)
+        assertEquals(BookSource.LocalChapter("cbz"), seq.previous?.source)
+        assertEquals(BookSource.LocalChapter("cbt"), seq.next?.source)
+
+        val rawSeq = LocalChapterSequenceProvider(localRepo).resolve(BookSource.LocalChapter("raw"))
+        assertEquals(BookSource.LocalChapter("cbt"), rawSeq.previous?.source)
+        assertNull(rawSeq.next)
     }
 
     @Test
@@ -209,11 +216,19 @@ class ChapterSequenceProviderTest {
         assertEquals(BookFormat.CBZ, jellyfinContainerBookFormat("cbz"))
         assertEquals(BookFormat.CBZ, jellyfinContainerBookFormat("zip"))
         assertEquals(BookFormat.CBR, jellyfinContainerBookFormat("rar"))
+        assertEquals(BookFormat.CB7, jellyfinContainerBookFormat("cb7"))
+        assertEquals(BookFormat.CB7, jellyfinContainerBookFormat("7z"))
+        assertEquals(BookFormat.CBT, jellyfinContainerBookFormat("cbt"))
+        assertEquals(BookFormat.CBT, jellyfinContainerBookFormat("tar"))
         assertEquals(BookFormat.PDF, jellyfinContainerBookFormat("application/pdf"))
         assertEquals(BookFormat.EPUB, jellyfinContainerBookFormat("epub"))
 
         assertEquals(true, isChainableBookContainer(null))
         assertEquals(true, isChainableBookContainer("cbz"))
+        assertEquals(true, isChainableBookContainer("cb7"))
+        assertEquals(true, isChainableBookContainer("7z"))
+        assertEquals(true, isChainableBookContainer("cbt"))
+        assertEquals(true, isChainableBookContainer("tar"))
         assertEquals(true, isChainableBookContainer("pdf"))
         assertEquals(false, isChainableBookContainer("epub"))
         assertEquals(false, isChainableBookContainer("mkv"))

@@ -3,11 +3,14 @@ package com.raulshma.jellyplay.feature.book.di
 import android.app.ActivityManager
 import android.content.Context
 import com.raulshma.jellyplay.core.data.book.BookTocProber
+import com.raulshma.jellyplay.core.data.local.LocalArchiveExtractionCacheControl
 import com.raulshma.jellyplay.core.data.local.LocalArchiveMetadataReader
 import com.raulshma.jellyplay.core.network.di.NetworkQualifiers
 import com.raulshma.jellyplay.feature.book.AndroidBookDocumentOpener
 import com.raulshma.jellyplay.feature.book.AndroidBookSpeechEngine
 import com.raulshma.jellyplay.feature.book.AndroidSafArchiveOpener
+import com.raulshma.jellyplay.feature.book.ArchiveExtractionCache
+import java.io.File
 import com.raulshma.jellyplay.feature.book.BookContentResolver
 import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookFormatProbe
@@ -46,6 +49,12 @@ fun androidBookPlayerModule(context: Context): Module = module {
             cacheRoot = context.cacheDir.absolutePath.toPath(),
         )
     }
+    // Bounded 512 MB LRU cache for extracted CBT/CB7 pages (ADR-0027 D4).
+    // Shared by local SAF open, Jellyfin cached-file open and settings clear/size.
+    single {
+        ArchiveExtractionCache(File(context.cacheDir, "local-archive-extract"))
+    }
+    single<LocalArchiveExtractionCacheControl> { get<ArchiveExtractionCache>() }
     // The RAR back-end rides the distribution seam: getOrNull resolves the
     // store-bound junrar factory, or null on fdroid (RAR comics unsupported —
     // junrar's UnRAR license is non-free there).
@@ -53,6 +62,8 @@ fun androidBookPlayerModule(context: Context): Module = module {
         AndroidSafArchiveOpener(
             context = context.applicationContext,
             rarEntryReaderFactory = getOrNull(),
+            extractionCache = get<ArchiveExtractionCache>(),
+            treeEnumerator = getOrNull(),
         )
     }
     single<LocalArchiveMetadataReader> { get<AndroidSafArchiveOpener>() }
@@ -60,6 +71,7 @@ fun androidBookPlayerModule(context: Context): Module = module {
         AndroidBookDocumentOpener(
             rarEntryReaderFactory = getOrNull(),
             safArchiveOpener = get(),
+            extractionCache = get<ArchiveExtractionCache>(),
         )
     }
     single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
@@ -80,6 +92,7 @@ fun androidBookPlayerModule(context: Context): Module = module {
             metricsRepository = get(),
             rarEntryReaderFactory = getOrNull(),
             desktop = false,
+            extractionCache = get<ArchiveExtractionCache>(),
         )
     }
     // Read-aloud TTS — the engine connects its service lazily on first

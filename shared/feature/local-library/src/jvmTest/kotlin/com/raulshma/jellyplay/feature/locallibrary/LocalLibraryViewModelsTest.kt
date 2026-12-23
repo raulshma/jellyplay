@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.locallibrary
 
+import com.raulshma.jellyplay.core.data.local.LocalArchiveExtractionCacheControl
 import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
@@ -465,6 +466,48 @@ class LocalLibraryViewModelsTest {
         assertEquals(1, coverCache.clearAllCalls)
         assertEquals(1, metricsRepository.clearCalls)
         assertEquals(0L, vm.uiState.value.cacheSummary.coverCacheBytes)
+    }
+
+    @Test
+    fun settingsClearCaches_alsoClearsExtractionCacheAndShowsCombinedBytes() = runTest(testDispatcher) {
+        seedBasicLibrary()
+        val extractionCache = FakeExtractionCacheControl(bytes = 8192L)
+        val vm = LocalLibrarySettingsViewModel(
+            repository = repository,
+            scanner = scanner,
+            coverCache = coverCache,
+            metricsRepository = metricsRepository,
+            ioDispatcher = testDispatcher,
+            extractionCache = extractionCache,
+        )
+        advance()
+
+        assertEquals(4096L, vm.uiState.value.cacheSummary.coverCacheBytes)
+        assertEquals(8192L, vm.uiState.value.cacheSummary.extractionCacheBytes)
+        assertEquals(12288L, vm.uiState.value.cacheSummary.totalCacheBytes)
+
+        vm.clearCaches()
+        advance()
+
+        assertEquals(1, coverCache.clearAllCalls)
+        assertEquals(1, metricsRepository.clearCalls)
+        assertEquals(1, extractionCache.clearAllCalls)
+        assertEquals(0L, vm.uiState.value.cacheSummary.coverCacheBytes)
+        assertEquals(0L, vm.uiState.value.cacheSummary.extractionCacheBytes)
+        assertEquals(0L, vm.uiState.value.cacheSummary.totalCacheBytes)
+    }
+
+    private class FakeExtractionCacheControl(
+        private var bytes: Long,
+    ) : LocalArchiveExtractionCacheControl {
+        var clearAllCalls: Int = 0
+
+        override suspend fun clearAll() {
+            clearAllCalls++
+            bytes = 0L
+        }
+
+        override suspend fun cacheSizeBytes(): Long = bytes
     }
 
     // ── Fixtures & fakes ───────────────────────────────────────────────────

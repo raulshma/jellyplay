@@ -4,12 +4,14 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
- * The book formats jellyplay can open. [CBZ], [CBR] and [PDF] are PAGE-based:
- * jellyfin-web / Fladder persist their position as
+ * The book formats jellyplay can open. [CBZ], [CBR], [CB7], [CBT], [DIRECTORY]
+ * and [PDF] are PAGE-based: jellyfin-web / Fladder persist their position as
  * `pageIndex (0-based) × 10,000 ticks` in UserData.PlaybackPositionTicks.
  * [EPUB] is the only [isReflowable] format — its progress is not
  * page-addressable and must never be persisted as a page index. Still-unknown
  * reflowable extensions (mobi/azw…) deliberately do not resolve here.
+ * [DIRECTORY] has an empty [extension] and is only produced by explicit
+ * local raw-folder mapping — never by [fromPath] or [fromDownloadMetadata].
  */
 @Immutable
 @Serializable
@@ -17,8 +19,15 @@ enum class BookFormat(val extension: String, val isReflowable: Boolean) {
     CBZ("cbz", false),
     PDF("pdf", false),
     CBR("cbr", false),
+    CB7("cb7", false),
+    CBT("cbt", false),
+    DIRECTORY("", false),
     EPUB("epub", true),
     ;
+
+    /** Comic image-page formats that share the comic pipeline (Webtoon, tiling, spread, crop). */
+    val isComic: Boolean
+        get() = this == CBZ || this == CBR || this == CB7 || this == CBT || this == DIRECTORY
 
     companion object {
         /**
@@ -55,6 +64,12 @@ enum class BookFormat(val extension: String, val isReflowable: Boolean) {
                 "application/vnd.comicbook-rar", "application/x-cbr",
                 "application/vnd.rar", "application/x-rar-compressed",
                 -> CBR
+                "application/x-cb7", "application/vnd.comicbook-7z",
+                "application/x-7z-compressed",
+                -> CB7
+                "application/x-cbt", "application/vnd.comicbook-tar",
+                "application/x-tar",
+                -> CBT
                 else -> null
             }
         }

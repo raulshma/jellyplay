@@ -12,6 +12,9 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.content.res.AssetFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import com.raulshma.jellyplay.core.model.LocalRootStatus
+import com.raulshma.jellyplay.core.data.local.LocalTreeEntry
+import com.raulshma.jellyplay.core.data.local.LocalTreeEnumerator
 import com.raulshma.jellyplay.core.model.LocalChapter
 import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import java.io.ByteArrayOutputStream
@@ -20,11 +23,18 @@ import java.util.Random
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZMethod
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -114,6 +124,7 @@ class AndroidSafArchiveOpenerTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         fallbackDir().deleteRecursively()
+        defaultExtractionDir().deleteRecursively()
         provider = FakeSafProvider(context)
         ShadowContentResolver.registerProviderInternal(AUTHORITY, provider)
         provider.attachInfo(
@@ -129,9 +140,15 @@ class AndroidSafArchiveOpenerTest {
     @After
     fun tearDown() {
         fallbackDir().deleteRecursively()
+        defaultExtractionDir().deleteRecursively()
     }
 
     private fun fallbackDir() = File(context.cacheDir, "local-saf-fallback")
+
+    private fun defaultExtractionDir() = File(context.cacheDir, "local-archive-extract")
+
+    private fun newExtractionCache(): ArchiveExtractionCache =
+        ArchiveExtractionCache(File(context.cacheDir, "test-extract-${System.nanoTime()}"))
 
     private fun fallbackFiles(): List<File> =
         fallbackDir().listFiles()?.filter { it.isFile } ?: emptyList()
@@ -299,8 +316,262 @@ class AndroidSafArchiveOpenerTest {
         assertNull(opener.openCbz(chapter(nonSeekUri, LocalEntryFormat.CBZ, corrupt.length())))
     }
 
+    private fun writeCb7(file: File, entries: List<Pair<String, ByteArray>>): File {
+        SevenZOutputFile(file).use { sz ->
+            sz.setContentCompression(SevenZMethod.LZMA2)
+            for ((name, bytes) in entries) {
+                val entry = SevenZArchiveEntry()
+                entry.name = name
+                entry.size = bytes.size.toLong()
+                sz.putArchiveEntry(entry)
+                if (bytes.isNotEmpty()) sz.write(bytes)
+                sz.closeArchiveEntry()
+            }
+            sz.finish()
+        }
+        return file
+    }
+
+    private fun writeTar(file: File, entries: List<Pair<String, ByteArray>>): File {
+        TarArchiveOutputStream(file.outputStream().buffered()).use { tar ->
+            for ((name, bytes) in entries) {
+                val entry = TarArchiveEntry(name)
+                entry.size = bytes.size.toLong()
+                tar.putArchiveEntry(entry)
+                if (bytes.isNotEmpty()) tar.write(bytes)
+                tar.closeArchiveEntry()
+            }
+            tar.finish()
+        }
+        return file
+    }
+
     @Test
-    fun `openLocal routes CBR zip containers and defers EPUB CB7 CBT and RAW_DIR`() = runTest {
+    fun `local CB7 inspect peeks without disk writes then openLocal extracts and warm inspect reuses`() = runTest {
+        val p0 = pngBytes(0x112233)
+        val p1 = pngBytes(0x445566)
+        val rootXml = "<ComicInfo><Series>Local CB7</Series></ComicInfo>".toByteArray()
+        val cb7 = writeCb7(
+            tempCbz("local.cb7"),
+            listOf("10.png" to p1, "sub/ComicInfo.xml" to "<ComicInfo/>".toByteArray(), "ComicInfo.xml" to rootXml, "2.png" to p0),
+        )
+        val cache = newExtractionCache()
+        try {
+            val localOpener = AndroidSafArchiveOpener(
+                context = context,
+                ioDispatcher = Dispatchers.IO,
+                extractionCache = cache,
+            )
+            val uri = cb7.absolutePath
+
+            val meta = assertNotNull(localOpener.inspect(uri, LocalEntryFormat.CB7))
+            assertEquals(2, meta.pageCount)
+            assertTrue(p0.contentEquals(meta.firstPageBytes))
+            assertTrue(rootXml.contentEquals(meta.comicInfoXml))
+            assertEquals(0L, cache.cacheSizeBytesBlocking(), "cold inspect must not extract pages to disk")
+
+            val ch = chapter(uri, LocalEntryFormat.CB7, cb7.length())
+            val doc1 = assertIs<ComicArchiveDocument>(localOpener.openLocal(ch))
+            assertEquals(2, doc1.pageCount)
+            assertEquals(listOf("2.png", "10.png"), doc1.pageEntryNames)
+            assertNotNull(doc1.renderPage(0, 200))
+            doc1.close()
+
+            assertTrue(cache.cacheSizeBytesBlocking() > 0L)
+            val slotDir = cache.rootDir.listFiles()!!.single { it.isDirectory }
+            val fileMtimesBefore = slotDir.listFiles()!!.associate { it.name to it.lastModified() }
+
+            val warmMeta = assertNotNull(localOpener.inspect(uri, LocalEntryFormat.CB7))
+            assertEquals(2, warmMeta.pageCount)
+            assertTrue(p0.contentEquals(warmMeta.firstPageBytes))
+
+            val doc2 = assertNotNull(localOpener.openLocal(ch))
+            assertEquals(2, doc2.pageCount)
+            doc2.close()
+
+            assertEquals(fileMtimesBefore, slotDir.listFiles()!!.associate { it.name to it.lastModified() })
+            assertTrue(slotDir.listFiles()!!.none { it.name.endsWith(".tmp") })
+        } finally {
+            cache.rootDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `SAF content URI CB7 openLocal extracts once warm hit skips fd and non-seekable falls back`() = runTest {
+        val p0 = pngBytes(0x00FF00)
+        val p1 = pngBytes(0xFF00FF)
+        val cb7 = writeCb7(tempCbz("saf.cb7"), listOf("b.png" to p1, "a.png" to p0))
+        val cache = newExtractionCache()
+        try {
+            val safOpener = AndroidSafArchiveOpener(
+                context = context,
+                ioDispatcher = Dispatchers.IO,
+                extractionCache = cache,
+            )
+            provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) cb7 else null }
+
+            val uri = "content://$AUTHORITY/comics/one.cb7"
+            val ch = chapter(uri, LocalEntryFormat.CB7, cb7.length())
+
+            val doc1 = assertNotNull(safOpener.openLocal(ch))
+            assertEquals(2, doc1.pageCount)
+            assertNotNull(doc1.renderPage(0, 200))
+            doc1.close()
+            assertTrue(fallbackFiles().isEmpty(), "seekable SAF CB7 must use fd channel directly")
+
+            val openedAfterFirst = provider.openedUris.size
+            val doc2 = assertNotNull(safOpener.openLocal(ch))
+            assertEquals(2, doc2.pageCount)
+            doc2.close()
+            assertEquals(openedAfterFirst, provider.openedUris.size, "warm SAF CB7 open must not reopen the archive fd")
+
+            // Non-seekable first fd → materializes into fallback cache and still opens via extraction cache.
+            val nonSeekUri = "content://$AUTHORITY/comics/nonseek.cb7"
+            provider.nonSeekableFirstOpenUris += Uri.parse(nonSeekUri)
+            val docNonSeek = assertNotNull(
+                safOpener.openLocal(chapter(nonSeekUri, LocalEntryFormat.CB7, cb7.length(), id = "ns")),
+            )
+            assertEquals(2, docNonSeek.pageCount)
+            docNonSeek.close()
+            assertEquals(1, fallbackFiles().size)
+            assertTrue(fallbackFiles().single().name.endsWith(".cb7"))
+        } finally {
+            cache.rootDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `CBT inspect openLocal warm reuse and corrupt handling for SAF and local files`() = runTest {
+        val p0 = pngBytes(0x123456)
+        val p1 = pngBytes(0x654321)
+        val rootXml = "<ComicInfo><Series>Tar</Series></ComicInfo>".toByteArray()
+        val cbt = writeTar(
+            tempCbz("book.cbt"),
+            listOf("10.jpg" to p1, "2.jpg" to p0, "ComicInfo.xml" to rootXml),
+        )
+        val cache = newExtractionCache()
+        try {
+            val cbtOpener = AndroidSafArchiveOpener(
+                context = context,
+                ioDispatcher = Dispatchers.IO,
+                extractionCache = cache,
+            )
+            provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) cbt else null }
+
+            val safUri = "content://$AUTHORITY/comics/book.cbt"
+            val coldMeta = assertNotNull(cbtOpener.inspect(safUri, LocalEntryFormat.CBT))
+            assertEquals(2, coldMeta.pageCount)
+            assertTrue(p0.contentEquals(coldMeta.firstPageBytes))
+            assertTrue(rootXml.contentEquals(coldMeta.comicInfoXml))
+            assertEquals(0L, cache.cacheSizeBytesBlocking(), "cold CBT inspect must not touch extraction cache")
+
+            val ch = chapter(safUri, LocalEntryFormat.CBT, cbt.length())
+            val doc1 = assertIs<ComicArchiveDocument>(cbtOpener.openLocal(ch))
+            assertEquals(2, doc1.pageCount)
+            assertEquals(listOf("2.jpg", "10.jpg"), doc1.pageEntryNames)
+            assertNotNull(doc1.renderPage(0, 200))
+            doc1.close()
+
+            val openedAfterFirst = provider.openedUris.size
+            val doc2 = assertNotNull(cbtOpener.openLocal(ch))
+            assertEquals(2, doc2.pageCount)
+            doc2.close()
+            assertEquals(openedAfterFirst, provider.openedUris.size, "warm CBT open must not reopen archive stream")
+
+            // Corrupt local + SAF CBT return null cleanly.
+            val corrupt = File(context.cacheDir, "bad-${System.nanoTime()}.cbt").apply {
+                writeBytes(ByteArray(1500) { 0x33 })
+                deleteOnExit()
+            }
+            assertNull(cbtOpener.openLocal(chapter(corrupt.absolutePath, LocalEntryFormat.CBT, corrupt.length())))
+            assertNull(cbtOpener.inspect(corrupt.absolutePath, LocalEntryFormat.CBT))
+            provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) corrupt else null }
+            val badUri = "content://$AUTHORITY/comics/bad.cbt"
+            assertNull(cbtOpener.openLocal(chapter(badUri, LocalEntryFormat.CBT, corrupt.length())))
+            assertNull(cbtOpener.inspect(badUri, LocalEntryFormat.CBT))
+            assertTrue(cache.rootDir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+        } finally {
+            cache.rootDir.deleteRecursively()
+        }
+    }
+
+    private class FakeTreeEnumerator(
+        var children: List<LocalTreeEntry>?,
+    ) : LocalTreeEnumerator {
+        override suspend fun listChildren(treeUri: String, parentUri: String): List<LocalTreeEntry>? = children
+        override suspend fun isAccessible(treeUri: String): LocalRootStatus = LocalRootStatus.AVAILABLE
+    }
+
+    @Test
+    fun `SAF RAW_DIR openLocal streams children zero-copy with natural sort and sibling ComicInfo`() = runTest {
+        val p0 = pngBytes(0xABCDEF)
+        val p1 = pngBytes(0xFEDCBA)
+        val filesByUri = mapOf(
+            "content://$AUTHORITY/raw/2.png" to p0,
+            "content://$AUTHORITY/raw/10.png" to p1,
+            "content://$AUTHORITY/raw/ci" to "<ComicInfo><Series>RawDir</Series></ComicInfo>".toByteArray(),
+        )
+        val backingFiles = mutableMapOf<String, File>()
+        filesByUri.forEach { (uri, bytes) ->
+            backingFiles[uri] = File(context.cacheDir, "child-${System.nanoTime()}.bin").apply {
+                writeBytes(bytes)
+                deleteOnExit()
+            }
+        }
+        provider.fileForUri = { uri -> backingFiles[uri.toString()] }
+
+        val dirUri = "content://$AUTHORITY/raw"
+        val enumerator = FakeTreeEnumerator(
+            listOf(
+                LocalTreeEntry("content://$AUTHORITY/raw/10.png", "10.png", "10.png", false, p1.size.toLong(), 1L),
+                LocalTreeEntry("$dirUri/sub", "sub", "sub", true, 0L, 1L),
+                LocalTreeEntry("content://$AUTHORITY/raw/2.png", "2.png", "2.png", false, p0.size.toLong(), 1L),
+                LocalTreeEntry("content://$AUTHORITY/raw/ci", "ComicInfo.xml", "ComicInfo.xml", false, 30L, 1L),
+            ),
+        )
+        val cache = newExtractionCache()
+        try {
+            val rawOpener = AndroidSafArchiveOpener(
+                context = context,
+                ioDispatcher = Dispatchers.IO,
+                extractionCache = cache,
+                treeEnumerator = enumerator,
+            )
+            val rawChapter = chapter(dirUri, LocalEntryFormat.RAW_DIR)
+
+            val doc = assertIs<ComicArchiveDocument>(rawOpener.openLocal(rawChapter))
+            assertEquals(2, doc.pageCount)
+            assertEquals(listOf("2.png", "10.png"), doc.pageEntryNames)
+            assertNotNull(doc.renderPage(0, 200))
+            assertNotNull(doc.renderPage(1, 200))
+            doc.close()
+
+            assertEquals(0L, cache.cacheSizeBytesBlocking(), "raw dirs are zero-copy and must not extract into cache")
+            assertTrue(fallbackFiles().isEmpty())
+            assertNull(rawOpener.inspect(dirUri, LocalEntryFormat.RAW_DIR))
+
+            // Missing enumerator or empty listing → null.
+            val noEnumOpener = AndroidSafArchiveOpener(
+                context = context,
+                ioDispatcher = Dispatchers.IO,
+                extractionCache = cache,
+                treeEnumerator = null,
+            )
+            assertNull(noEnumOpener.openLocal(rawChapter))
+
+            enumerator.children = emptyList()
+            assertNull(rawOpener.openLocal(rawChapter))
+
+            enumerator.children = null
+            assertNull(rawOpener.openLocal(rawChapter))
+        } finally {
+            cache.rootDir.deleteRecursively()
+        }
+        assertFalse(backingFiles.isEmpty())
+    }
+
+    @Test
+    fun `openLocal routes CBR zip containers and returns null for non-matching containers and EPUB`() = runTest {
         val zipCbr = writeZip(tempCbz("fake.cbr"), listOf("1.png" to pngBytes(0x123456)))
         provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) zipCbr else null }
         val cbrUri = "content://$AUTHORITY/comics/vol.cbr"

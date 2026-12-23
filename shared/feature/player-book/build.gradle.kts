@@ -41,8 +41,10 @@ kotlin {
         getByName("jvmShared").dependencies {
             // Plain GET streaming for the reader cache (BookContentResolver).
             implementation(libs.okhttp)
-            // Apache-2.0 zip over SeekableByteChannel (CBZ zero-copy + future CBT/CB7).
+            // Apache-2.0 zip/tar/7z (CBZ zero-copy + CBT/CB7 extraction).
             implementation(libs.commons.compress)
+            // 0BSD LZMA/LZMA2 codec backing SevenZFile for CB7.
+            implementation(libs.tukaani.xz)
             // (junrar dropped: RAR extraction went behind the public
             // RarEntryReaderFactory seam — hosts bind their own adapter, so
             // the UnRAR-licensed code stays out of the fdroid classpath. The

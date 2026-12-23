@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
  * [BookDocumentOpener.openLocal] (SAF zero-copy channel on Android) with a
  * local-file zero-copy fallback; Jellyfin items resolve through the reader
  * cache ([BookContentResolver]) so opening a tile session alongside the
- * reader's [BookDocument] never re-downloads a cached file. Only CBZ/CBR
- * archives enter this path — PDF and EPUB keep their own back-ends.
+ * reader's [BookDocument] never re-downloads a cached file. Only comic formats
+ * ([BookFormat.isComic]) enter this path — PDF and EPUB keep their own back-ends.
  */
 internal class JvmComicSessionOpener(
     private val detailFeed: DetailFeed,
@@ -36,6 +36,7 @@ internal class JvmComicSessionOpener(
     private val rarEntryReaderFactory: RarEntryReaderFactory?,
     private val desktop: Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val extractionCache: ArchiveExtractionCache? = null,
 ) : ComicSessionOpener {
 
     override suspend fun open(
@@ -43,7 +44,7 @@ internal class JvmComicSessionOpener(
         format: BookFormat,
         onProgress: (Float?) -> Unit,
     ): ComicRenderSession? {
-        if (format != BookFormat.CBZ && format != BookFormat.CBR) return null
+        if (!format.isComic) return null
         val imageExtensions = if (desktop) {
             ComicArchiveDocument.IMAGE_EXTENSIONS - "webp"
         } else {
@@ -115,7 +116,7 @@ internal class JvmComicSessionOpener(
         } else {
             File(documentUri)
         }
-        if (!file.isFile) return null
+        if (!file.isFile && !file.isDirectory) return null
         return openFileZeroCopySafe(file, imageExtensions)
     }
 
@@ -125,6 +126,7 @@ internal class JvmComicSessionOpener(
                 file = file,
                 imageExtensions = imageExtensions,
                 rarEntryReaderFactory = rarEntryReaderFactory,
+                extractionCache = extractionCache,
             )
         }.getOrNull()
 }

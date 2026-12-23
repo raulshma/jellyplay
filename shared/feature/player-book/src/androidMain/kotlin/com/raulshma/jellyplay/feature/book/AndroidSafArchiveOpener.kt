@@ -4,16 +4,22 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import com.raulshma.jellyplay.core.data.local.ArchiveMetadata
 import com.raulshma.jellyplay.core.data.local.LocalArchiveMetadataReader
+import com.raulshma.jellyplay.core.data.local.LocalTreeEnumerator
 import com.raulshma.jellyplay.core.model.LocalChapter
 import com.raulshma.jellyplay.core.model.LocalEntryFormat
+import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +38,11 @@ import okio.Path.Companion.toPath
  * pipe whose `channel.size()` throws) does it stream once into the LRU-bounded
  * `<cacheDir>/local-saf-fallback` cache and open from `FileChannel` there.
  *
+ * CB7 (7z over seekable channel or fallback copy) and CBT (sequential tar stream)
+ * extract once into `extractionCache` (`<cacheDir>/local-archive-extract`); warm
+ * opens and warm `inspect` calls never re-read or re-decompress the archive.
+ * RAW_DIR streams pages zero-copy over `treeEnumerator` + `openInputStream`.
+ *
  * Also implements [LocalArchiveMetadataReader] so `LocalLibraryScanner` reads
  * `ComicInfo.xml`, page count and page-0 cover bytes without binding
  * `commons-compress` into `core:data`.
@@ -41,6 +52,10 @@ class AndroidSafArchiveOpener(
     private val rarEntryReaderFactory: RarEntryReaderFactory? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val maxFallbackBytes: Long = DEFAULT_MAX_FALLBACK_BYTES,
+    private val extractionCache: ArchiveExtractionCache = ArchiveExtractionCache(
+        File(context.cacheDir, EXTRACTION_CACHE_DIR_NAME),
+    ),
+    private val treeEnumerator: LocalTreeEnumerator? = null,
 ) : LocalArchiveMetadataReader {
 
     private val appContext: Context = context.applicationContext
@@ -52,10 +67,12 @@ class AndroidSafArchiveOpener(
     suspend fun openLocal(chapter: LocalChapter): BookDocument? = when (chapter.format) {
         LocalEntryFormat.CBZ -> openCbz(chapter)
         LocalEntryFormat.CBR -> openCbr(chapter)
+        LocalEntryFormat.CB7 -> openCb7(chapter)
+        LocalEntryFormat.CBT -> openCbt(chapter)
+        LocalEntryFormat.RAW_DIR -> openRawDir(chapter)
         LocalEntryFormat.PDF -> openPdf(chapter)
-        // EPUB renders in the reflowable WebView host via resolveReflowableFile;
-        // CB7 / CBT / RAW_DIR land in Phase 4.
-        LocalEntryFormat.EPUB, LocalEntryFormat.CB7, LocalEntryFormat.CBT, LocalEntryFormat.RAW_DIR -> null
+        // EPUB renders in the reflowable WebView host via resolveReflowableFile.
+        LocalEntryFormat.EPUB -> null
     }
 
     suspend fun openCbz(chapter: LocalChapter): ComicArchiveDocument? =
@@ -66,6 +83,36 @@ class AndroidSafArchiveOpener(
 
     suspend fun openPdf(chapter: LocalChapter): AndroidPdfDocument? =
         withContext(ioDispatcher) { openPdfBlocking(chapter) }
+
+    suspend fun openCb7(chapter: LocalChapter): ComicArchiveDocument? =
+        withContext(ioDispatcher) { openCb7Blocking(chapter) }
+
+    suspend fun openCbt(chapter: LocalChapter): ComicArchiveDocument? =
+        withContext(ioDispatcher) { openCbtBlocking(chapter) }
+
+    suspend fun openRawDir(chapter: LocalChapter): ComicArchiveDocument? =
+        withContext(ioDispatcher) {
+            val uriString = chapter.documentUri
+            val local = localFileOrNull(uriString)
+            if (local != null) {
+                RawDirFilePageSource.open(local, ComicArchiveDocument.IMAGE_EXTENSIONS)
+                    ?.let(ComicArchiveDocument::openSource)
+            } else {
+                val enumerator = treeEnumerator
+                if (enumerator == null) {
+                    null
+                } else {
+                    val source = RawDirSafPageSource.open(
+                        treeEnumerator = enumerator,
+                        treeUri = uriString,
+                        dirUri = uriString,
+                        openStream = { childUri -> openRawChildStream(childUri) },
+                        imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+                    )
+                    source?.let(ComicArchiveDocument::openSource)
+                }
+            }
+        }
 
     suspend fun resolveReflowableFile(chapter: LocalChapter): Path? =
         withContext(ioDispatcher) { resolveReflowableBlocking(chapter) }
@@ -132,12 +179,172 @@ class AndroidSafArchiveOpener(
         return AndroidPdfDocument.open(cacheFile)
     }
 
+    private fun openCb7Blocking(chapter: LocalChapter): ComicArchiveDocument? {
+        val uriString = chapter.documentUri
+        val local = localFileOrNull(uriString)
+        val openChannel: () -> SeekableByteChannel? = if (local != null) {
+            {
+                if (!local.isFile) null
+                else runCatching { Files.newByteChannel(local.toPath(), StandardOpenOption.READ) }.getOrNull()
+            }
+        } else {
+            val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+            { openSevenZChannel(uri, chapter.sizeBytes) }
+        }
+        val source = Cb7ExtractionPageSource.open(
+            openChannel = openChannel,
+            cacheKey = uriString,
+            fingerprint = documentFingerprint(uriString, chapter.sizeBytes, chapter.lastModifiedMs),
+            extractionCache = extractionCache,
+            imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+        ) ?: return null
+        return ComicArchiveDocument.openSource(source)
+    }
+
+    private fun openCbtBlocking(chapter: LocalChapter): ComicArchiveDocument? {
+        val uriString = chapter.documentUri
+        val local = localFileOrNull(uriString)
+        val openStream: () -> InputStream? = if (local != null) {
+            { local.takeIf { it.isFile }?.inputStream()?.buffered() }
+        } else {
+            { openCbtStream(uriString, chapter.sizeBytes) }
+        }
+        val source = CbtExtractionPageSource.open(
+            openStream = openStream,
+            cacheKey = uriString,
+            fingerprint = documentFingerprint(uriString, chapter.sizeBytes, chapter.lastModifiedMs),
+            extractionCache = extractionCache,
+            imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+        ) ?: return null
+        return ComicArchiveDocument.openSource(source)
+    }
+
+    private fun openSevenZChannel(uri: Uri, expectedSize: Long): SeekableByteChannel? {
+        val handle = openSeekableFdChannel(uri)
+        if (handle != null) {
+            return seekableChannelWithExtras(handle.channel, handle.input)
+        }
+        val cacheFile = materializeToCache(uri, CB7_EXT, expectedSize) ?: return null
+        return runCatching {
+            seekableChannelWithExtras(Files.newByteChannel(cacheFile.toPath(), StandardOpenOption.READ))
+        }.getOrNull()
+    }
+
+    private fun openCbtStream(uriString: String, expectedSize: Long): InputStream? {
+        localFileOrNull(uriString)?.let { file ->
+            return runCatching { if (file.isFile) file.inputStream().buffered() else null }.getOrNull()
+        }
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+        val direct = runCatching { contentResolver.openInputStream(uri) }.getOrNull()
+        if (direct != null) return direct.buffered()
+        return materializeToCache(uri, CBT_EXT, expectedSize)?.let { file ->
+            runCatching { file.inputStream().buffered() }.getOrNull()
+        }
+    }
+
+    private fun openRawChildStream(childUri: String): InputStream? {
+        localFileOrNull(childUri)?.let { file ->
+            return runCatching { if (file.isFile) file.inputStream() else null }.getOrNull()
+        }
+        val uri = runCatching { Uri.parse(childUri) }.getOrNull() ?: return null
+        return runCatching { contentResolver.openInputStream(uri) }.getOrNull()
+    }
+
+    private fun seekableChannelWithExtras(
+        channel: SeekableByteChannel,
+        vararg extras: Closeable,
+    ): SeekableByteChannel = object : SeekableByteChannel by channel {
+        override fun close() {
+            try {
+                channel.close()
+            } finally {
+                extras.forEach { closeable -> runCatching { closeable.close() } }
+            }
+        }
+    }
+
     private fun inspectBlocking(uriString: String, format: LocalEntryFormat): ArchiveMetadata? = when (format) {
         LocalEntryFormat.CBZ -> inspectZipLikeBlocking(uriString, CBZ_EXT)
         LocalEntryFormat.CBR -> {
             inspectZipLikeBlocking(uriString, CBR_EXT) ?: inspectRarBlocking(uriString)
         }
-        else -> null
+        LocalEntryFormat.CB7 -> inspectCb7Blocking(uriString)
+        LocalEntryFormat.CBT -> inspectCbtBlocking(uriString)
+        // RAW_DIR metadata is read natively by LocalLibraryScanner; PDF/EPUB never inspect here.
+        LocalEntryFormat.RAW_DIR, LocalEntryFormat.PDF, LocalEntryFormat.EPUB -> null
+    }
+
+    private fun inspectCb7Blocking(uriString: String): ArchiveMetadata? {
+        val local = localFileOrNull(uriString)
+        val openChannel: () -> SeekableByteChannel? = if (local != null) {
+            {
+                if (!local.isFile) null
+                else runCatching { Files.newByteChannel(local.toPath(), StandardOpenOption.READ) }.getOrNull()
+            }
+        } else {
+            val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+            { openSevenZChannel(uri, -1L) }
+        }
+        return Cb7ExtractionPageSource.inspect(
+            openChannel = openChannel,
+            cacheKey = uriString,
+            fingerprint = documentFingerprint(uriString, -1L, 0L),
+            extractionCache = extractionCache,
+            imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+        )
+    }
+
+    private fun inspectCbtBlocking(uriString: String): ArchiveMetadata? {
+        val local = localFileOrNull(uriString)
+        val openStream: () -> InputStream? = if (local != null) {
+            { local.takeIf { it.isFile }?.inputStream()?.buffered() }
+        } else {
+            { openCbtStream(uriString, -1L) }
+        }
+        return CbtExtractionPageSource.inspectStream(
+            openStream = openStream,
+            cacheKey = uriString,
+            fingerprint = documentFingerprint(uriString, -1L, 0L),
+            extractionCache = extractionCache,
+            imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+        )
+    }
+
+    private fun documentFingerprint(uriString: String, fallbackSize: Long, fallbackModified: Long): String {
+        localFileOrNull(uriString)?.let { file ->
+            if (file.exists()) return extractionFileFingerprint(file)
+        }
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return "$fallbackSize:$fallbackModified"
+        val queried = querySizeAndModified(uri)
+        val size = queried?.first ?: fallbackSize
+        val modified = queried?.second ?: fallbackModified
+        return "$size:$modified"
+    }
+
+    private fun querySizeAndModified(uri: Uri): Pair<Long, Long>? {
+        val fullProjection = arrayOf(OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+        val full = runCatching {
+            contentResolver.query(uri, fullProjection, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) {
+                    null
+                } else {
+                    val size = if (!c.isNull(0)) c.getLong(0) else -1L
+                    val modified = if (c.columnCount > 1 && !c.isNull(1)) c.getLong(1) else 0L
+                    size to modified
+                }
+            }
+        }.getOrNull()
+        if (full != null) return full
+        return runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (!c.moveToFirst()) {
+                    null
+                } else {
+                    val size = if (!c.isNull(0)) c.getLong(0) else -1L
+                    size to 0L
+                }
+            }
+        }.getOrNull()
     }
 
     private fun inspectZipLikeBlocking(uriString: String, extension: String): ArchiveMetadata? {
@@ -311,6 +518,9 @@ class AndroidSafArchiveOpener(
         private const val KEY_HEX_LEN = 24
         private const val CBZ_EXT = ".cbz"
         private const val CBR_EXT = ".cbr"
+        private const val CB7_EXT = ".cb7"
+        private const val CBT_EXT = ".cbt"
+        private const val EXTRACTION_CACHE_DIR_NAME = "local-archive-extract"
         private const val PDF_EXT = ".pdf"
         private const val EPUB_EXT = ".epub"
         private const val HEX_CHARS = "0123456789abcdef"

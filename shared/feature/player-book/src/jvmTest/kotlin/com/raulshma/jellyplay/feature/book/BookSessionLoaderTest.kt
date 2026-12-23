@@ -456,24 +456,50 @@ class BookSessionLoaderTest {
     }
 
     @Test
-    fun `local unimplemented formats classify unsupported without opening or latching format`() = runTest {
+    fun `local cb7 cbt and raw dir chapters open locally as paged comics`() = runTest {
         val localRepo = mockk<LocalLibraryRepository>()
         coEvery { localRepo.getChapter("cb7") } returns localChapter(id = "cb7", format = LocalEntryFormat.CB7)
+        coEvery { localRepo.getChapter("cbt") } returns localChapter(id = "cbt", format = LocalEntryFormat.CBT)
         coEvery { localRepo.getChapter("raw") } returns localChapter(id = "raw", format = LocalEntryFormat.RAW_DIR)
         val formats = mutableListOf<BookFormat>()
 
         val cb7 = loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
             .open(BookSource.LocalChapter("cb7"), jump = null)
-        val cb7Err = assertIs<BookOpenError.UnsupportedFormat>(assertIs<BookSessionOutcome.Failed>(cb7).error)
-        assertEquals(".cb7", cb7Err.fileExtension)
+        val cb7Paged = assertIs<BookSessionOutcome.Paged>(cb7)
+        assertEquals(BookFormat.CB7, cb7Paged.format)
+        assertEquals("Local cb7", cb7Paged.title)
 
-        val raw = loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
-            .open(BookSource.LocalChapter("raw"), jump = null)
-        val rawErr = assertIs<BookOpenError.UnsupportedFormat>(assertIs<BookSessionOutcome.Failed>(raw).error)
-        assertNull(rawErr.fileExtension)
+        val cbt = assertIs<BookSessionOutcome.Paged>(
+            loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
+                .open(BookSource.LocalChapter("cbt"), jump = null),
+        )
+        assertEquals(BookFormat.CBT, cbt.format)
 
-        assertTrue(formats.isEmpty())
-        assertEquals(0, documentOpener.localOpens)
+        val raw = assertIs<BookSessionOutcome.Paged>(
+            loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
+                .open(BookSource.LocalChapter("raw"), jump = null),
+        )
+        assertEquals(BookFormat.DIRECTORY, raw.format)
+
+        assertEquals(listOf(BookFormat.CB7, BookFormat.CBT, BookFormat.DIRECTORY), formats)
+        assertEquals(3, documentOpener.localOpens)
+        assertEquals(0, documentOpener.opens)
+        assertNoJellyfinOrNetworkCalls()
+    }
+
+    @Test
+    fun `local cb7 failed local open classifies cannot open`() = runTest {
+        val localRepo = mockk<LocalLibraryRepository>()
+        coEvery { localRepo.getChapter("cb7") } returns localChapter(id = "cb7", format = LocalEntryFormat.CB7)
+        documentOpener.fail = true
+        val formats = mutableListOf<BookFormat>()
+
+        val outcome = loader(localLibraryRepository = localRepo, onFormatResolved = { formats += it })
+            .open(BookSource.LocalChapter("cb7"), jump = null)
+
+        assertEquals(BookOpenError.CannotOpen, assertIs<BookSessionOutcome.Failed>(outcome).error)
+        assertEquals(listOf(BookFormat.CB7), formats)
+        assertEquals(0, documentOpener.opens)
         assertNoJellyfinOrNetworkCalls()
     }
 

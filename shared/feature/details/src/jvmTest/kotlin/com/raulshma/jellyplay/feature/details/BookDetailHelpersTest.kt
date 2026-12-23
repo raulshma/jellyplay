@@ -68,6 +68,9 @@ class BookDetailHelpersTest {
         assertEquals("PDF", bookFormatLabel(BookFormat.PDF, "Comic"))
         assertEquals("Comic", bookFormatLabel(BookFormat.CBZ, "Comic"))
         assertEquals("Comic", bookFormatLabel(BookFormat.CBR, "Comic"))
+        assertEquals("Comic", bookFormatLabel(BookFormat.CB7, "Comic"))
+        assertEquals("Comic", bookFormatLabel(BookFormat.CBT, "Comic"))
+        assertEquals("Comic", bookFormatLabel(BookFormat.DIRECTORY, "Comic"))
     }
 
     @Test

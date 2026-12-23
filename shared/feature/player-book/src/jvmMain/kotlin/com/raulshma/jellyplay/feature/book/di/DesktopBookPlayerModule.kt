@@ -1,11 +1,13 @@
 package com.raulshma.jellyplay.feature.book.di
 
 import com.raulshma.jellyplay.core.data.book.BookTocProber
+import com.raulshma.jellyplay.core.data.local.LocalArchiveExtractionCacheControl
 import com.raulshma.jellyplay.core.network.di.NetworkQualifiers
 import com.raulshma.jellyplay.feature.book.BookContentResolver
 import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookFormatProbe
 import com.raulshma.jellyplay.feature.book.BookHttpFetcher
+import com.raulshma.jellyplay.feature.book.ArchiveExtractionCache
 import com.raulshma.jellyplay.feature.book.BookSpeechEngine
 import com.raulshma.jellyplay.feature.book.ComicSessionOpener
 import com.raulshma.jellyplay.feature.book.ComicTileCacheRegistry
@@ -49,7 +51,16 @@ fun desktopBookPlayerModule(dataDir: okio.Path): Module = module {
     // The RAR back-end is host-supplied: getOrNull resolves the desktop
     // module's junrar binding (apps/desktop), or null in hosts that bind none
     // (RAR comics unsupported there).
-    single<BookDocumentOpener> { DesktopBookDocumentOpener(rarEntryReaderFactory = getOrNull()) }
+    single {
+        ArchiveExtractionCache(rootDir = (dataDir / "local-archive-extract").toFile())
+    }
+    single<LocalArchiveExtractionCacheControl> { get<ArchiveExtractionCache>() }
+    single<BookDocumentOpener> {
+        DesktopBookDocumentOpener(
+            rarEntryReaderFactory = getOrNull(),
+            extractionCache = get<ArchiveExtractionCache>(),
+        )
+    }
     single<ImageBoundsDecoder> { platformImageBoundsDecoder() }
     single { PageDimensionProber(get(), get()) }
     single {
@@ -67,6 +78,7 @@ fun desktopBookPlayerModule(dataDir: okio.Path): Module = module {
             metricsRepository = get(),
             rarEntryReaderFactory = getOrNull(),
             desktop = true,
+            extractionCache = get<ArchiveExtractionCache>(),
         )
     }
     // Read-aloud: Windows speaks through SAPI (ISpVoice via the jna-platform

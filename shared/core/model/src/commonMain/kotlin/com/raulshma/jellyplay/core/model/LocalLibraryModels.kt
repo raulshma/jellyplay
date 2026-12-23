@@ -65,29 +65,31 @@ enum class LocalRootStatus {
 }
 
 /**
- * Local-library container format (ADR-0027 D5). Deliberately separate from
- * [BookFormat] in Phase 1: CB7/CBT/RAW_DIR index locally before their readers
- * land in Phases 3–4, and must not light up Jellyfin's Read button early.
+ * Local-library container format (ADR-0027 D5). Kept separate from
+ * [BookFormat] so raw folders (`extension == null`) and SAF-only formats
+ * never resolve from a Jellyfin path or MIME type.
  */
 @Immutable
 @Serializable
-enum class LocalEntryFormat(val extension: String?, val readableInPhase1: Boolean) {
+enum class LocalEntryFormat(val extension: String?, val isReadable: Boolean) {
     CBZ("cbz", true),
     CBR("cbr", true),
-    CB7("cb7", false),
-    CBT("cbt", false),
-    RAW_DIR(null, false),
+    CB7("cb7", true),
+    CBT("cbt", true),
+    RAW_DIR(null, true),
     PDF("pdf", true),
     EPUB("epub", true),
     ;
 
-    /** Maps onto [BookFormat] only where that reader exists in the current phase. */
+    /** Maps every local format onto its [BookFormat] reader identity. */
     fun toBookFormatOrNull(): BookFormat? = when (this) {
         CBZ -> BookFormat.CBZ
         CBR -> BookFormat.CBR
+        CB7 -> BookFormat.CB7
+        CBT -> BookFormat.CBT
+        RAW_DIR -> BookFormat.DIRECTORY
         PDF -> BookFormat.PDF
         EPUB -> BookFormat.EPUB
-        CB7, CBT, RAW_DIR -> null
     }
 
     companion object {

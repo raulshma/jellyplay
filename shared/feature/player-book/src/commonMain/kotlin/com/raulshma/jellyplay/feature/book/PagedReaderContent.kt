@@ -106,11 +106,9 @@ internal fun PagedReaderContent(
     comicSheets: ReaderSheetStack? = null,
     comicFitMode: ReaderFitMode? = null,
 ) {
-    // CBZ/CBR upgrades onto the comic pipeline when a controller is supplied;
+    // Comic formats upgrade onto the comic pipeline when a controller is supplied;
     // PDF (and legacy callers without a controller) keep the legacy body verbatim.
-    if (comicController != null && comicProfile != null &&
-        (content.format == BookFormat.CBZ || content.format == BookFormat.CBR)
-    ) {
+    if (comicController != null && comicProfile != null && content.format.isComic) {
         ComicPagedReaderBody(
             state = state,
             content = content,

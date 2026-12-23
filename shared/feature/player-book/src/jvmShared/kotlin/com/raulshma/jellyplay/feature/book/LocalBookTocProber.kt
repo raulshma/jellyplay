@@ -20,9 +20,10 @@ import okio.Path.Companion.toPath
  * - **CBZ**: image-entry count only (comic archives have no TOC story) —
  *   this is what lets the detail screen say "Page N of M" before the book
  *   was ever opened.
- * - **CBR**: null — RAR walking lives in junrar's streaming archive open
- *   (ComicArchiveDocument); the count arrives via the cache the first time
- *   the book is read.
+ * - **CBR / CB7 / CBT / DIRECTORY**: null — RAR lives in junrar's streaming
+ *   open, CB7 is solid and must never be re-decompressed speculatively on
+ *   detail open, and CBT/raw folders already get page counts from the scanner
+ *   (or cache on first read); their counts arrive via `book_toc_cache`.
  *
  * Everything runs on [Dispatchers.IO] and folds every failure to null — a
  * probe is a speculative enrichment, never an error surface.
@@ -51,9 +52,9 @@ class LocalBookTocProber(
                 }
 
                 BookFormat.CBZ -> probeComicPageCount(file, BookFormat.CBZ)
-                // junrar's Archive open is a streaming object with its own
-                // lifecycle; the page count comes from the cache on first read.
-                BookFormat.CBR -> null
+                // Page count comes from scanner / book_toc_cache on first open —
+                // never re-decompress a solid CB7 speculatively on detail open.
+                BookFormat.CBR, BookFormat.CB7, BookFormat.CBT, BookFormat.DIRECTORY -> null
             }
         }
     }

@@ -199,7 +199,7 @@ fun LocalLibrarySettingsScreen(
                         Text(
                             text = stringResource(
                                 Res.string.local_library_cache_size,
-                                state.cacheSummary.coverCacheBytes.formatBytes(),
+                                state.cacheSummary.totalCacheBytes.formatBytes(),
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -12,11 +12,13 @@ back to the server so you can pick up on any device.
 
 ## Feature overview
 
-- 📖 **Read in-app** — CBZ, CBR, PDF, and EPUB books open in the built-in
-  reader straight from a book's detail screen (**Read** / **Continue**).
-- ⏸️ **Download-only formats** — `azw`, `azw3`, `mobi`, `cb7`, and `cbt`
-  items have no in-app reader today; the detail screen offers the download
-  action instead of Read.
+- 📖 **Read in-app** — CBZ, CBR, CB7, CBT, PDF, and EPUB books open in the
+  built-in reader straight from a book's detail screen (**Read** /
+  **Continue**). The **Local Library** also opens raw image folders
+  directly without packing them into an archive.
+- ⏸️ **Download-only formats** — `azw`, `azw3`, and `mobi` items have no
+  in-app reader today; the detail screen offers the download action
+  instead of Read.
 - 🔖 **Bookmarks** — save any position (page or exact EPUB spot) from the
   top bar; the bookmarks sheet lists and jumps to them. Local-first (see
   ADR 0003); with companion-plugin profile sync on, bookmarks roam across
@@ -90,8 +92,12 @@ jellyfin-web:
 
 | Format | Ticks mean | Example |
 |---|---|---|
-| CBZ / CBR / PDF | `pageIndex × 10,000` (0-based) | 12th page (index 11) → 110,000 |
+| CBZ / CBR / CB7 / CBT / PDF | `pageIndex × 10,000` (0-based) | 12th page (index 11) → 110,000 |
 | EPUB | `percent × 10,000,000` | 34% (0.34) → 3,400,000 |
+
+Local Library chapters (including raw image folders) use the same page
+encoding in the on-device local library database rather than reporting
+progress ticks to Jellyfin.
 
 On the same install, EPUB resume is exact: the reader also stores the
 last position's CFI (character-fragment identifier) locally and prefers it
@@ -109,9 +115,42 @@ count — into a local `book_toc_cache` table (added in schema v56; current
 Room schema is v65), and the detail screen reads that. A book that has never been opened
 but **is downloaded** gets one fallback parse of the local file (same parsers
 as the reader: PDFBox outline, container NCX/nav, comic page count — except
-CBR, whose RAR count only arrives via the cache on first read); a remote
-never-downloaded book simply hides the Contents section rather than fetching
-the whole file for a speculative parse.
+CBR and CB7, whose page counts only arrive from the Local Library scanner
+or `book_toc_cache` on first read; CBT likewise is never re-read from a
+remote detail screen for a speculative count); a remote never-downloaded
+book simply hides the Contents section rather than fetching the whole
+file for a speculative parse.
+
+## Comic containers, extraction cache, and raw folders
+
+- **Jellyfin & Local Library coverage** — CB7 (7z) and CBT (tar) comics open
+  both from Jellyfin book libraries and from Local Library roots; CBZ and
+  CBR open as before (CBR on store builds and desktop — see F-Droid note
+  under Limitations). Chapter chaining to previous/next siblings and comic
+  features (spread/double-page, reading direction, fit modes, comic
+  auto-mark-read) apply to every comic container.
+- **One-time extraction for CB7 & CBT** — 7z blocks are solid and tar is a
+  sequential stream, so on first open the archive is streamed **once**
+  into a bounded **512 MB** extraction cache in the app's cache directory.
+  Pages are staged in a temporary `.tmp` directory, renamed to flat
+  numbered files (`00000.jpg`, `00001.png`, …) in natural entry order, and
+  promoted atomically with a `manifest.json` and `.complete` marker — entry
+  names never become filesystem paths (zip-slip and nested paths are
+  flattened safely). Later opens reuse the extracted files with zero
+  re-decompression and instant page access.
+- **LRU eviction & open-chapter protection** — least-recently-used complete
+  chapters are evicted when the cache exceeds 512 MB, but the currently open
+  chapter is pinned and never evicted out from under the reader (even if
+  its pages exceed the budget). Local Library **Settings → Clear caches**
+  clears both the cover cache and this extraction cache; chapters open in
+  a reader stay on disk until closed. Scanner page counts and covers for
+  CB7/CBT are peeked in memory without extracting pages to disk.
+- **Zero-copy raw image folders** — raw folders in Local Library (and local
+  folder opens on desktop) stream page files directly with no extraction
+  and no copy. Listing is non-recursive (only direct child images in the
+  folder, subfolders ignored), ordered by natural filename order (`2`
+  before `10`), and a case-insensitive `ComicInfo.xml` sitting beside the
+  images is read as metadata (nested `sub/ComicInfo.xml` is ignored).
 
 ## The chapter tick rail
 
@@ -187,11 +226,16 @@ the native view — use the system brightness).
   annotations back up only with the default-off `reader` namespace on;
   the Markdown/JSON export from the annotations sheet remains the
   portable escape hatch.
-- **No CB7/CBT/mobi/azw/azw3 rendering** — those containers are
-  download-only.
+- **No mobi/azw/azw3 rendering** — those formats remain download-only.
 - **CBR is extraction-only** — RAR decoding uses junrar, which is licensed
   under the UnRAR freeware license (declared in its POM); it can never
   *create* RAR archives. No code from RAR source is used.
+- **F-Droid format coverage** — F-Droid builds ship without junrar, so CBR
+  comics are unsupported there while CBZ, CB7, CBT, raw image folders
+  (Local Library), PDF, and EPUB all work. CB7/CBT support uses Apache
+  Commons Compress (Apache-2.0) for 7z/tar containers and
+  `org.tukaani:xz` (0BSD) for 7z LZMA/LZMA2 decompression — all
+  permissive free-software licenses.
 - **Vendored web assets** — the EPUB reader embeds epub.js **0.3.93**
   (BSD-2-Clause) and JSZip **3.10.1** (MIT); both licenses are permissive
   and credited here. The reader engine script (`reader.js`) is original

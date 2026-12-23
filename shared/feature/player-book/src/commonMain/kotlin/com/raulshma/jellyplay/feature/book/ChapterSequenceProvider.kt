@@ -31,8 +31,8 @@ internal interface ChapterSequenceProvider {
 /**
  * Story-order sibling chain for local chapters from `local_chapters`. Always
  * ascending `sortOrder` (story order) regardless of the series screen's UI
- * `sortDescending` toggle, and never chains into rows with no reader
- * (`CB7`/`CBT`/`RAW_DIR`) or rows currently missing from disk.
+ * `sortDescending` toggle, and never chains into rows currently missing
+ * from disk (all 7 local formats are readable since Phase 4).
  */
 internal class LocalChapterSequenceProvider(
     private val localLibraryRepository: LocalLibraryRepository,
@@ -45,7 +45,7 @@ internal class LocalChapterSequenceProvider(
         }.getOrNull() ?: return EMPTY_CHAPTER_SEQUENCE
 
         val current = chapter.toChapterLink(sourceOverride = chapterSource)
-        if (chapter.format.toBookFormatOrNull() == null) {
+        if (!chapter.format.isReadable) {
             return ChapterSequence(current = current, previous = null, next = null)
         }
 
@@ -54,7 +54,7 @@ internal class LocalChapterSequenceProvider(
         }.getOrNull() ?: return ChapterSequence(current = current, previous = null, next = null)
 
         val ordered = chapters
-            .filter { it.format.toBookFormatOrNull() != null && !it.missing }
+            .filter { it.format.isReadable && !it.missing }
             .sortedBy { it.sortOrder }
         val index = ordered.indexOfFirst { it.id == chapter.id }
         if (index < 0) return ChapterSequence(current = current, previous = null, next = null)
@@ -140,6 +140,8 @@ internal fun jellyfinContainerBookFormat(container: String?): BookFormat? {
     return when (normalized) {
         "cbz", "zip" -> BookFormat.CBZ
         "cbr", "rar" -> BookFormat.CBR
+        "cb7", "7z" -> BookFormat.CB7
+        "cbt", "tar" -> BookFormat.CBT
         "pdf" -> BookFormat.PDF
         "epub" -> BookFormat.EPUB
         else -> BookFormat.fromPath("book.$normalized")
@@ -156,7 +158,7 @@ internal fun jellyfinContainerBookFormat(container: String?): BookFormat? {
 internal fun isChainableBookContainer(container: String?): Boolean {
     if (container.isNullOrBlank()) return true
     return when (jellyfinContainerBookFormat(container)) {
-        BookFormat.CBZ, BookFormat.CBR, BookFormat.PDF -> true
+        BookFormat.CBZ, BookFormat.CBR, BookFormat.CB7, BookFormat.CBT, BookFormat.PDF, BookFormat.DIRECTORY -> true
         BookFormat.EPUB, null -> false
     }
 }

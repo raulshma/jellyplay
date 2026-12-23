@@ -303,6 +303,22 @@ class LocalLibraryFilterPolicyTest {
     }
 
     @Test
+    fun cb7CbtAndRawDirFormats_areReadableAndEligibleNextChaptersWithPageProgress() {
+        val chapters = listOf(
+            chapter("cb7", sortOrder = 1, format = LocalEntryFormat.CB7, rawFileName = "a.cb7", pageCount = 20, positionTicks = BookProgressPolicy.pageToTicks(5)),
+            chapter("cbt", sortOrder = 2, format = LocalEntryFormat.CBT, rawFileName = "b.cbt", pageCount = 20, positionTicks = BookProgressPolicy.pageToTicks(10)),
+            chapter("raw", sortOrder = 3, format = LocalEntryFormat.RAW_DIR, rawFileName = "raw", pageCount = 20, positionTicks = BookProgressPolicy.pageToTicks(15)),
+        )
+        for (ch in chapters) {
+            assertTrue(ch.format.isReadable, "${ch.format} must be readable")
+        }
+        assertEquals("cb7", LocalLibraryFilterPolicy.nextChapterToRead(series("s1"), chapters)?.id)
+        assertEquals(0.25f, LocalLibraryFilterPolicy.chapterProgressFraction(chapters[0]))
+        assertEquals(0.5f, LocalLibraryFilterPolicy.chapterProgressFraction(chapters[1]))
+        assertEquals(0.75f, LocalLibraryFilterPolicy.chapterProgressFraction(chapters[2]))
+    }
+
+    @Test
     fun chapterProgressFraction_handlesReadPageAndPercentTicksAndBounds() {
         val readChapter = chapter("r", isRead = true, pageCount = 10, positionTicks = 0L)
         assertEquals(1f, LocalLibraryFilterPolicy.chapterProgressFraction(readChapter))

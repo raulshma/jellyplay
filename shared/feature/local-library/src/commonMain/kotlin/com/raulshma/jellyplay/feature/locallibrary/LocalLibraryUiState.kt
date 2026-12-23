@@ -33,7 +33,10 @@ data class LocalSeriesDetailUiState(
 @Immutable
 data class RootCacheSummary(
     val coverCacheBytes: Long = 0L,
-)
+    val extractionCacheBytes: Long = 0L,
+) {
+    val totalCacheBytes: Long get() = coverCacheBytes + extractionCacheBytes
+}
 
 @Immutable
 data class LocalLibrarySettingsUiState(

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.data.local
 
+import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.ComicInfo
 import com.raulshma.jellyplay.core.model.EpochMillisSource
 import com.raulshma.jellyplay.core.model.LocalChapter
@@ -346,13 +347,13 @@ class LocalLibraryScannerTest {
         assertEquals(300L, raw.sizeBytes)
         assertEquals("Chapter 2.cbz", bChapters.first { it.format == LocalEntryFormat.CBZ }.rawFileName)
         assertEquals(600L, raw.lastModifiedMs)
-        assertNull(raw.format.toBookFormatOrNull())
+        assertEquals(BookFormat.DIRECTORY, raw.format.toBookFormatOrNull())
         assertTrue(rawCh1 !in inspectUris, "RAW_DIR chapter directory must never go to archive inspect")
         assertTrue(inspectUris.none { it.startsWith(rawCh1 + "/") }, "raw page images must never go to archive inspect")
     }
 
     @Test
-    fun `cb7 cbt raw index without lighting up BookFormat in phase 1`() = runTest {
+    fun `cb7 cbt and archive formats all map to readable BookFormats`() = runTest {
         val rootUri = "tree:formats"
         val root = addRoot(rootUri, "Formats", RootLayoutMode.GENERIC)
         file(rootUri, "archive.cb7")
@@ -366,13 +367,13 @@ class LocalLibraryScannerTest {
         val chapters = chapterRows.values.filter { !it.missing }
         assertEquals(5, chapters.size)
         val byFormat = chapters.associateBy { it.format }
-        assertNull(byFormat[LocalEntryFormat.CB7]?.format?.toBookFormatOrNull())
-        assertNull(byFormat[LocalEntryFormat.CBT]?.format?.toBookFormatOrNull())
-        assertFalse(byFormat[LocalEntryFormat.CB7]!!.format.readableInPhase1)
-        assertFalse(byFormat[LocalEntryFormat.CBT]!!.format.readableInPhase1)
-        assertTrue(byFormat[LocalEntryFormat.CBR]!!.format.readableInPhase1)
-        assertTrue(byFormat[LocalEntryFormat.PDF]!!.format.readableInPhase1)
-        assertTrue(byFormat[LocalEntryFormat.EPUB]!!.format.readableInPhase1)
+        assertEquals(BookFormat.CB7, byFormat[LocalEntryFormat.CB7]?.format?.toBookFormatOrNull())
+        assertEquals(BookFormat.CBT, byFormat[LocalEntryFormat.CBT]?.format?.toBookFormatOrNull())
+        assertTrue(byFormat[LocalEntryFormat.CB7]!!.format.isReadable)
+        assertTrue(byFormat[LocalEntryFormat.CBT]!!.format.isReadable)
+        assertTrue(byFormat[LocalEntryFormat.CBR]!!.format.isReadable)
+        assertTrue(byFormat[LocalEntryFormat.PDF]!!.format.isReadable)
+        assertTrue(byFormat[LocalEntryFormat.EPUB]!!.format.isReadable)
     }
 
     @Test

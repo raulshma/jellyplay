@@ -78,3 +78,9 @@ interface LocalCoverCache {
     /** Absolute file path for a [storeCover]-returned cache key, when resolvable by the platform. */
     fun coverFilePath(coverCacheKey: String): String? = null
 }
+
+/** App-cache extracted-chapter store for sequential/solid CBT & CB7 archives (ADR-0027 D4). */
+interface LocalArchiveExtractionCacheControl {
+    suspend fun clearAll()
+    suspend fun cacheSizeBytes(): Long
+}

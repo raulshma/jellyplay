@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.locallibrary
 
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalArchiveExtractionCacheControl
 import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
@@ -24,9 +25,11 @@ class LocalLibrarySettingsViewModel(
     private val coverCache: LocalCoverCache? = null,
     private val metricsRepository: LocalPageMetricsRepository? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val extractionCache: LocalArchiveExtractionCacheControl? = null,
 ) : JellyPlayViewModel() {
 
     private val cacheSizeBytesState = MutableStateFlow(0L)
+    private val extractionCacheBytesState = MutableStateFlow(0L)
     private val removeTargetState = MutableStateFlow<LocalLibraryRoot?>(null)
 
     val uiState: StateFlow<LocalLibrarySettingsUiState> = stateIn(
@@ -36,12 +39,16 @@ class LocalLibrarySettingsViewModel(
             repository.observeRoots(),
             scanner.scanState,
             cacheSizeBytesState,
+            extractionCacheBytesState,
             removeTargetState,
-        ) { roots, scanState, cacheBytes, removeTarget ->
+        ) { roots, scanState, cacheBytes, extractionBytes, removeTarget ->
             LocalLibrarySettingsUiState(
                 roots = roots,
                 scanState = scanState,
-                cacheSummary = RootCacheSummary(coverCacheBytes = cacheBytes),
+                cacheSummary = RootCacheSummary(
+                    coverCacheBytes = cacheBytes,
+                    extractionCacheBytes = extractionBytes,
+                ),
                 pendingRemoveRoot = removeTarget,
             )
         },
@@ -125,6 +132,7 @@ class LocalLibrarySettingsViewModel(
             withContext(ioDispatcher) {
                 runCatchingRethrowingCancellation { coverCache?.clearAll() }
                 runCatchingRethrowingCancellation { metricsRepository?.clear() }
+                runCatchingRethrowingCancellation { extractionCache?.clearAll() }
             }
             refreshCacheSizeInternal()
         }
@@ -135,6 +143,11 @@ class LocalLibrarySettingsViewModel(
             runCatchingRethrowingCancellation { coverCache?.cacheSizeBytes() ?: 0L }
                 .getOrDefault(0L)
         }
+        val extractionBytes = withContext(ioDispatcher) {
+            runCatchingRethrowingCancellation { extractionCache?.cacheSizeBytes() ?: 0L }
+                .getOrDefault(0L)
+        }
         cacheSizeBytesState.value = bytes
+        extractionCacheBytesState.value = extractionBytes
     }
 }

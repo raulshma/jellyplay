@@ -149,7 +149,7 @@ fun BookReaderScreen(
     val detailFeed = remember(koin) { koin?.getOrNull<DetailFeed>() }
     val userDataWriteOperations = remember(koin) { koin?.getOrNull<UserDataWriteOperations>() }
 
-    val comicFormat = knownFormat?.takeIf { it == BookFormat.CBZ || it == BookFormat.CBR }
+    val comicFormat = knownFormat?.takeIf { it.isComic }
     val preferences = viewModel.preferences
     // Lives OUTSIDE the uiState `when` branch so a chapter-advance Loading veil
     // never disposes the controller mid-handoff.
@@ -192,9 +192,7 @@ fun BookReaderScreen(
             is BookReaderUiState.Ready -> when (val content = state.content) {
                 is ReadyContent.Paged -> {
                     val activeController = comicController
-                    if (activeController != null &&
-                        (content.format == BookFormat.CBZ || content.format == BookFormat.CBR)
-                    ) {
+                    if (activeController != null && content.format.isComic) {
                         key(activeSource.bookKey) {
                             ComicReaderContent(
                                 state = state,

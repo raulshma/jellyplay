@@ -104,7 +104,7 @@ internal fun shouldAutoMarkComicRead(
     progressFraction: Float,
 ): Boolean {
     if (alreadyMarked || !profile.autoMarkRead) return false
-    if (format != BookFormat.CBZ && format != BookFormat.CBR) return false
+    if (!format.isComic) return false
     when (source) {
         is BookSource.LocalChapter -> Unit
         is BookSource.Jellyfin -> if (!isJellyfinSeriesBook) return false
@@ -237,7 +237,7 @@ internal class ComicReaderController(
     }
 
     private suspend fun openSessionAndMetadata() {
-        if (format != BookFormat.CBZ && format != BookFormat.CBR) return
+        if (!format.isComic) return
         val opened = runCatchingRethrowingCancellation {
             sessionOpener.open(source, format, onProgress = {})
         }.getOrNull() ?: return
@@ -404,7 +404,7 @@ internal class ComicReaderController(
         _preloadState.value = ChapterPreloadState.PRELOADING
         val ready = runCatchingRethrowingCancellation {
             val nextFormat = resolveNextComicFormat(nextLink.source)
-            if (nextFormat != BookFormat.CBZ && nextFormat != BookFormat.CBR) {
+            if (nextFormat == null || !nextFormat.isComic) {
                 false
             } else {
                 val nextSession = sessionOpener.open(nextLink.source, nextFormat, onProgress = {})

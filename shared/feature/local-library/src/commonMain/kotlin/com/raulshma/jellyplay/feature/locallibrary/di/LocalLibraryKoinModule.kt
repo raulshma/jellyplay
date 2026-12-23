@@ -29,6 +29,7 @@ val localLibraryModule: Module = module {
             scanner = get(),
             coverCache = getOrNull(),
             metricsRepository = getOrNull(),
+            extractionCache = getOrNull(),
         )
     }
 }
