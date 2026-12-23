@@ -97,4 +97,10 @@
     <string name="local_library_reading_mode_manga_rtl">만화 (우선)</string>
     <string name="local_library_reading_mode_manhwa_webtoon">만화 (웹툰)</string>
     <string name="local_library_reading_mode_ltr">코믹스 (좌선)</string>
+    <string name="local_library_reading_stats_title">독서 통계</string>
+    <string name="local_library_reading_stats_today">오늘: %1$s</string>
+    <string name="local_library_reading_stats_streak">연속 기록: %1$d</string>
+    <string name="local_library_reading_stats_chapters">챕터: %1$d</string>
+    <string name="local_library_duration_hm">%1$d시간 %2$d분</string>
+    <string name="local_library_duration_m">%1$d분</string>
 </resources>

@@ -129,7 +129,7 @@ class RoutePredicatesTest {
                 // misc
                 "Newsletter", "ActivityFeed", "CatchUp", "LeavingSoon", "Favorites", "PhotoAlbum", "About", "WhatsNew",
                 "Licenses",
-                "WatchProgressHeatmap", "SubtitleTester",
+                "WatchProgressHeatmap", "ReadingStats", "SubtitleTester",
                 // home
                 "NextUpExcluded",
                 "LocalLibrarySettings",

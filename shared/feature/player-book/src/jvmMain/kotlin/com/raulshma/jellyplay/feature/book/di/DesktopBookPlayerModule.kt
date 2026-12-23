@@ -24,6 +24,7 @@ import com.raulshma.jellyplay.feature.book.PdfOutlineParser
 import com.raulshma.jellyplay.feature.book.platformImageBoundsDecoder
 import com.raulshma.jellyplay.feature.book.SapiBookSpeechEngine
 import com.sun.jna.Platform
+import com.raulshma.jellyplay.feature.book.epub.EpubCustomFontStore
 import com.raulshma.jellyplay.feature.book.epub.EpubDesktopEnv
 import com.raulshma.jellyplay.feature.book.epub.KcefRuntime
 import okhttp3.OkHttpClient
@@ -101,4 +102,5 @@ fun desktopBookPlayerModule(dataDir: okio.Path): Module = module {
         )
     }
     single { KcefRuntime(get()) }
+    single { EpubCustomFontStore(dataDir / "reader-fonts") }
 }

@@ -8,6 +8,13 @@ import com.raulshma.jellyplay.core.model.LocalLibraryRoot
 import com.raulshma.jellyplay.core.model.LocalSeries
 
 @Immutable
+data class ReadingStatsBadge(
+    val todayDurationMs: Long,
+    val currentStreakDays: Int,
+    val chaptersCompleted: Int,
+)
+
+@Immutable
 data class LocalLibraryUiState(
     val series: List<LocalSeries> = emptyList(),
     val visibleSeries: List<LocalSeries> = emptyList(),
@@ -16,6 +23,7 @@ data class LocalLibraryUiState(
     val sources: List<String> = emptyList(),
     val query: LocalLibraryQuery = LocalLibraryQuery(),
     val scanState: LocalScanState = LocalScanState.Idle,
+    val readingStatsBadge: ReadingStatsBadge? = null,
 )
 
 @Immutable

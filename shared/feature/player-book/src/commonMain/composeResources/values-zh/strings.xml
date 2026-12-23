@@ -112,6 +112,9 @@
     <string name="book_reader_background_auto">自动</string>
     <string name="book_reader_color_filter_label">色彩滤镜</string>
     <string name="book_reader_color_filter_none">无</string>
+    <string name="book_reader_pdf_view_mode">视图模式</string>
+    <string name="book_reader_pdf_view_paged">分页</string>
+    <string name="book_reader_pdf_view_continuous">连续滚动</string>
     <string name="book_reader_color_filter_grayscale">灰度</string>
     <string name="book_reader_color_filter_sepia">棕褐色</string>
     <string name="book_reader_color_filter_invert">反色</string>
@@ -139,4 +142,14 @@
     <string name="book_reader_auto_mark_read">自动标记已读</string>
     <string name="book_reader_chapter_transition">章节过渡卡片</string>
     <string name="book_reader_preload_next">预加载下一话</string>
+    <string name="book_reader_lightbox_close">关闭图片查看器</string>
+    <string name="book_reader_footnote_title">脚注</string>
+    <string name="book_reader_footnote_dismiss">关闭</string>
+    <string name="book_reader_footnote_jump">跳转到脚注</string>
+    <string name="book_reader_import_custom_font">导入字体 (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">无法使用此字体文件。请选择有效的 TTF 或 OTF 字体。</string>
+    <string name="book_reader_custom_font_desktop_unsupported">桌面端不支持导入自定义字体。</string>
+    <string name="book_reader_delete_custom_font">移除自定义字体</string>
+    <string name="book_reader_custom_fonts">自定义字体</string>
+    <string name="book_reader_custom_font_default">默认字体</string>
 </resources>

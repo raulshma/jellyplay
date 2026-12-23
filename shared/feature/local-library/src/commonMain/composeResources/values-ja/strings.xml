@@ -97,4 +97,10 @@
     <string name="local_library_reading_mode_manga_rtl">マンガ（右綴じ）</string>
     <string name="local_library_reading_mode_manhwa_webtoon">マンファ（ウェブトゥーン）</string>
     <string name="local_library_reading_mode_ltr">コミック（左綴じ）</string>
+    <string name="local_library_reading_stats_title">読書統計</string>
+    <string name="local_library_reading_stats_today">今日: %1$s</string>
+    <string name="local_library_reading_stats_streak">連続日数: %1$d</string>
+    <string name="local_library_reading_stats_chapters">チャプター: %1$d</string>
+    <string name="local_library_duration_hm">%1$d時間 %2$d分</string>
+    <string name="local_library_duration_m">%1$d分</string>
 </resources>

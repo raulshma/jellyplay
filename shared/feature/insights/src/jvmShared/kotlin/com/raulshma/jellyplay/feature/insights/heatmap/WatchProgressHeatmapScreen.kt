@@ -83,6 +83,7 @@ import com.raulshma.jellyplay.feature.insights.generated.resources.Res
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_activity_grid
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_configure_heatmap
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_next_year
+import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_open_reading_stats
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_previous_year
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_share
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_day_sat
@@ -116,6 +117,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.composables.icons.tabler.outline.AlertTriangle
+import com.composables.icons.tabler.outline.Books
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ChevronLeft
 import com.composables.icons.tabler.outline.ChevronRight
@@ -154,6 +156,7 @@ import java.time.LocalDate
 fun WatchProgressHeatmapScreen(
     onBack: () -> Unit,
     onItemClick: (String) -> Unit = {},
+    onOpenReadingStats: () -> Unit = {},
     viewModel: WatchProgressHeatmapViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -200,6 +203,18 @@ fun WatchProgressHeatmapScreen(
         title = stringResource(Res.string.insights_title_watch_progress),
         onBack = onBack,
         actions = {
+            val readingStatsFocusState = rememberTvFocusState()
+            IconButton(
+                onClick = onOpenReadingStats,
+                modifier = Modifier
+                    .then(readingStatsFocusState.focusModifier)
+                    .tvFocusIndicator(readingStatsFocusState, CircleShape),
+            ) {
+                Icon(
+                    Tabler.Outline.Books,
+                    contentDescription = stringResource(Res.string.insights_cd_open_reading_stats),
+                )
+            }
             if (share != null) {
                 val shareFocusState = rememberTvFocusState()
                 IconButton(

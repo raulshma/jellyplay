@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.datastore.reader.AutoSpreadMode
 import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
 import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
+import com.raulshma.jellyplay.core.datastore.reader.CustomEpubFont
 import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
 import com.raulshma.jellyplay.core.datastore.reader.PerBookAppearance
 import com.raulshma.jellyplay.core.datastore.reader.ReaderBackground
@@ -230,6 +231,24 @@ class ReaderPreferences(
     fun setScrollMode(scrollMode: Boolean) {
         write(persist = { store.setScrollMode(scrollMode) }) {
             it.copy(global = it.global.copy(scrollMode = scrollMode))
+        }
+    }
+
+    fun setPdfScrollMode(enabled: Boolean) {
+        write(persist = { store.setPdfScrollMode(enabled) }) {
+            it.copy(global = it.global.copy(pdfScrollMode = enabled))
+        }
+    }
+
+    fun setCustomEpubFonts(fonts: List<CustomEpubFont>) {
+        write(persist = { store.setCustomEpubFonts(fonts) }) {
+            it.copy(global = it.global.copy(customEpubFonts = fonts))
+        }
+    }
+
+    fun setSelectedCustomFontId(id: String) {
+        write(persist = { store.setSelectedCustomFontId(id) }) {
+            it.copy(global = it.global.copy(selectedCustomFontId = id))
         }
     }
 

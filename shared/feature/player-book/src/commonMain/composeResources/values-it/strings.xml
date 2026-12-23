@@ -112,6 +112,9 @@
     <string name="book_reader_background_auto">Automatico</string>
     <string name="book_reader_color_filter_label">Filtro colore</string>
     <string name="book_reader_color_filter_none">Nessuno</string>
+    <string name="book_reader_pdf_view_mode">Modalità vista</string>
+    <string name="book_reader_pdf_view_paged">A pagine</string>
+    <string name="book_reader_pdf_view_continuous">Scorrimento continuo</string>
     <string name="book_reader_color_filter_grayscale">Scala di grigi</string>
     <string name="book_reader_color_filter_sepia">Seppia</string>
     <string name="book_reader_color_filter_invert">Inverti</string>
@@ -139,4 +142,14 @@
     <string name="book_reader_auto_mark_read">Segna come letto automaticamente</string>
     <string name="book_reader_chapter_transition">Scheda di transizione capitolo</string>
     <string name="book_reader_preload_next">Precarica capitolo successivo</string>
+    <string name="book_reader_lightbox_close">Chiudi visualizzatore immagini</string>
+    <string name="book_reader_footnote_title">Nota a piè di pagina</string>
+    <string name="book_reader_footnote_dismiss">Chiudi</string>
+    <string name="book_reader_footnote_jump">Vai alla nota a piè di pagina</string>
+    <string name="book_reader_import_custom_font">Importa carattere (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">Impossibile usare questo file di carattere. Scegli un carattere TTF o OTF valido.</string>
+    <string name="book_reader_custom_font_desktop_unsupported">L'importazione dei caratteri non è disponibile su desktop.</string>
+    <string name="book_reader_delete_custom_font">Rimuovi carattere personalizzato</string>
+    <string name="book_reader_custom_fonts">Caratteri personalizzati</string>
+    <string name="book_reader_custom_font_default">Carattere predefinito</string>
 </resources>

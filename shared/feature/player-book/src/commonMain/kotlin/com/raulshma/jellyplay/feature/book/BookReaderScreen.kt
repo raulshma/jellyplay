@@ -29,13 +29,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Book
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
+import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookSource
@@ -46,7 +52,13 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error_no_path
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_error_unsupported_with_format
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_loading
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.mp.KoinPlatform
@@ -149,6 +161,110 @@ fun BookReaderScreen(
     val detailFeed = remember(koin) { koin?.getOrNull<DetailFeed>() }
     val userDataWriteOperations = remember(koin) { koin?.getOrNull<UserDataWriteOperations>() }
 
+    val readingStatsRepository = remember(koin) { koin?.getOrNull<ReadingStatsRepository>() }
+    val statsFlushScope = remember(koin) {
+        koin?.getOrNull<CoroutineScope>(DatastoreQualifiers.applicationScope)
+    }
+    val sessionTracker = remember(readingStatsRepository) {
+        readingStatsRepository?.let { ReadingSessionTracker(repository = it) }
+    }
+    val onReaderUserActivity: () -> Unit = remember(sessionTracker) {
+        { sessionTracker?.onUserActivity() }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val readyState = uiState as? BookReaderUiState.Ready
+    val effectiveFormat: BookFormat? = when (val c = readyState?.content) {
+        is ReadyContent.Paged -> c.format
+        is ReadyContent.Reflowable -> BookFormat.EPUB
+        null -> null
+    }
+
+    LaunchedEffect(sessionTracker, activeSource, effectiveFormat, readyState != null) {
+        val tracker = sessionTracker ?: return@LaunchedEffect
+        val format = effectiveFormat ?: return@LaunchedEffect
+        if (readyState == null) return@LaunchedEffect
+        // Flush outgoing chapter segments BEFORE resetting state for the new source;
+        // both run in this one coroutine so flush-then-start cannot interleave.
+        tracker.flush(endNow = true)
+        val (seriesKey, seriesTitle) = resolveSessionSeriesMeta(
+            source = activeSource,
+            fallbackTitle = readyState.title.ifBlank { activeSource.bookKey },
+            localLibraryRepository = localLibraryRepository,
+            detailFeed = detailFeed,
+        )
+        tracker.start(source = activeSource, seriesKey = seriesKey, title = seriesTitle, format = format)
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            tracker.onLifecyclePaused()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, sessionTracker, statsFlushScope) {
+        val tracker = sessionTracker
+        if (tracker == null) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> tracker.onLifecycleResumed()
+                    Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                        tracker.onLifecyclePaused()
+                        statsFlushScope?.launch { tracker.flush() }
+                    }
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                tracker.onLifecyclePaused()
+            }
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                tracker.onLifecyclePaused()
+                statsFlushScope?.launch { tracker.flush(endNow = true) }
+            }
+        }
+    }
+
+    LaunchedEffect(sessionTracker) {
+        val tracker = sessionTracker ?: return@LaunchedEffect
+        while (true) {
+            delay(TRACKER_CHECKPOINT_INTERVAL_MS)
+            tracker.flush()
+        }
+    }
+
+    LaunchedEffect(sessionTracker) {
+        val tracker = sessionTracker ?: return@LaunchedEffect
+        viewModel.uiState
+            .mapNotNull { (it as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged }
+            .map { it.currentPage to (it.pageCount to it.format) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { (page, meta) ->
+                val (pageCount, format) = meta
+                tracker.onUserActivity(pagesTurnedDelta = 1)
+                if (format.isComic && pageCount > 0 && page >= pageCount - 1) {
+                    tracker.onChapterCompleted()
+                }
+            }
+    }
+
+    LaunchedEffect(sessionTracker) {
+        val tracker = sessionTracker ?: return@LaunchedEffect
+        viewModel.currentEpubLocation
+            .mapNotNull { it }
+            .map { Triple(it.cfi, it.percent, it.remainingPages) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { (_, percent, remainingPages) ->
+                tracker.onUserActivity()
+                if (remainingPages == 0 || percent >= EPUB_COMPLETION_PERCENT) {
+                    tracker.onChapterCompleted()
+                }
+            }
+    }
+
     val comicFormat = knownFormat?.takeIf { it.isComic }
     val preferences = viewModel.preferences
     // Lives OUTSIDE the uiState `when` branch so a chapter-advance Loading veil
@@ -210,6 +326,7 @@ fun BookReaderScreen(
                             direction = direction,
                             viewModel = viewModel,
                             onBack = onBack,
+                            onUserActivity = onReaderUserActivity,
                         )
                     }
                 }
@@ -280,5 +397,36 @@ private fun ErrorVeil(state: BookReaderUiState.Error, onBack: () -> Unit) {
             )
             Text(text = message, style = MaterialTheme.typography.bodyLarge, color = Color.White)
         }
+    }
+}
+
+private const val TRACKER_CHECKPOINT_INTERVAL_MS = 30_000L
+private const val EPUB_COMPLETION_PERCENT = 0.995
+
+private suspend fun resolveSessionSeriesMeta(
+    source: BookSource,
+    fallbackTitle: String,
+    localLibraryRepository: LocalLibraryRepository?,
+    detailFeed: DetailFeed?,
+): Pair<String?, String> = when (source) {
+    is BookSource.LocalChapter -> {
+        val chapter = localLibraryRepository?.let { repo ->
+            runCatchingRethrowingCancellation { repo.getChapter(source.chapterId) }.getOrNull()
+        }
+        val series = chapter?.let { ch ->
+            localLibraryRepository?.let { repo ->
+                runCatchingRethrowingCancellation { repo.getSeries(ch.seriesId) }.getOrNull()
+            }
+        }
+        val seriesKey = chapter?.seriesId?.let { "local:$it" }
+        seriesKey to (series?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle)
+    }
+    is BookSource.Jellyfin -> {
+        val detail = detailFeed?.let { feed ->
+            runCatchingRethrowingCancellation { feed.getMediaDetail(source.itemId, false).getOrNull() }.getOrNull()
+        }
+        val item = detail?.item
+        val seriesKey = item?.seriesId?.takeIf { it.isNotBlank() }?.let { "jf:$it" }
+        seriesKey to (item?.seriesName?.takeIf { it.isNotBlank() } ?: fallbackTitle)
     }
 }

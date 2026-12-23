@@ -193,6 +193,9 @@ class ReaderStore constructor(
         val READER_MARGIN_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_MARGIN_PCT.keyName)
         val READER_JUSTIFY = booleanPreferencesKey(ReaderPreferenceSpecs.READER_JUSTIFY.keyName)
         val READER_SCROLL_MODE = booleanPreferencesKey(ReaderPreferenceSpecs.READER_SCROLL_MODE.keyName)
+        val READER_PDF_SCROLL_MODE = booleanPreferencesKey(ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.keyName)
+        val READER_CUSTOM_EPUB_FONTS = stringPreferencesKey(ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.keyName)
+        val READER_SELECTED_CUSTOM_FONT_ID = stringPreferencesKey(ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.keyName)
         val READER_BRIGHTNESS_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.keyName)
         val READER_VOLUME_KEY_PAGING = booleanPreferencesKey(ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.keyName)
         val READER_ANIMATED_PAGE_TURNS = booleanPreferencesKey(ReaderPreferenceSpecs.READER_ANIMATED_PAGE_TURNS.keyName)
@@ -299,6 +302,9 @@ class ReaderStore constructor(
             .coerceIn(MIN_MARGIN_PCT, MAX_MARGIN_PCT),
         justify = ReaderPreferenceSpecs.READER_JUSTIFY.readStored(prefs),
         scrollMode = ReaderPreferenceSpecs.READER_SCROLL_MODE.readStored(prefs),
+        pdfScrollMode = ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.readStored(prefs),
+        customEpubFonts = ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.readFrom(prefs),
+        selectedCustomFontId = ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.readFrom(prefs),
         brightnessPct = ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.readFrom(prefs)
             .coerceIn(MIN_BRIGHTNESS_PCT, MAX_BRIGHTNESS_PCT),
         volumeKeyPaging = ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.readStored(prefs),
@@ -422,6 +428,18 @@ class ReaderStore constructor(
         dataStore.edit { prefs ->
             prefs[Keys.READER_SCROLL_MODE] = scrollMode
         }
+    }
+
+    suspend fun setPdfScrollMode(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_PDF_SCROLL_MODE] = enabled }
+    }
+
+    suspend fun setCustomEpubFonts(fonts: List<CustomEpubFont>) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.writeTo(prefs, fonts) }
+    }
+
+    suspend fun setSelectedCustomFontId(id: String) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.writeTo(prefs, id) }
     }
 
     /** Stored clamped into [MIN_BRIGHTNESS_PCT]..[MAX_BRIGHTNESS_PCT] (100 = system brightness). */
@@ -723,6 +741,9 @@ data class ReaderSlice(
     val marginPct: Int = ReaderPreferenceSpecs.READER_MARGIN_PCT.default,
     val justify: Boolean = ReaderPreferenceSpecs.READER_JUSTIFY.default,
     val scrollMode: Boolean = ReaderPreferenceSpecs.READER_SCROLL_MODE.default,
+    val pdfScrollMode: Boolean = ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.default,
+    val customEpubFonts: List<CustomEpubFont> = ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.default,
+    val selectedCustomFontId: String = ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.default,
     val brightnessPct: Int = ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.default,
     val volumeKeyPaging: Boolean = ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.default,
     val animatedPageTurns: Boolean = ReaderPreferenceSpecs.READER_ANIMATED_PAGE_TURNS.default,

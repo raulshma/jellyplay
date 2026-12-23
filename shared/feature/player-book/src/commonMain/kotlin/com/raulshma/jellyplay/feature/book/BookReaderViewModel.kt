@@ -535,12 +535,34 @@ class BookReaderViewModel(
                 document = session.document
                 currentPage = session.resumePage
                 pageCache.onPageChanged(session.resumePage)
+                val pdfAspects = if (session.format == BookFormat.PDF) {
+                    buildMap {
+                        for (index in 0 until session.document.pageCount) {
+                            val size = runCatchingRethrowingCancellation { session.document.pageSize(index) }.getOrNull()
+                            if (size != null && size.width > 0f && size.height > 0f) {
+                                put(index, size.width / size.height)
+                            }
+                        }
+                    }
+                } else {
+                    emptyMap()
+                }
+                val pdfFingerprint = if (session.format == BookFormat.PDF) {
+                    okio.FileSystem.SYSTEM.metadataOrNull(session.file)?.let { meta ->
+                        "${meta.size ?: 0}:${meta.lastModifiedAtMillis ?: 0}"
+                    }.orEmpty()
+                } else {
+                    ""
+                }
                 _uiState.value = BookReaderUiState.Ready(
                     title = session.title,
                     content = ReadyContent.Paged(
                         pageCount = session.document.pageCount,
                         currentPage = session.resumePage,
                         format = session.format,
+                        pageAspects = pdfAspects,
+                        sourceFingerprint = pdfFingerprint,
+                        bookKey = source.bookKey,
                     ),
                 )
                 // TOC cache write-through AFTER the Ready write (the old
@@ -686,6 +708,8 @@ class BookReaderViewModel(
             is EpubEvent.SpeechContext -> onSpeechContext(event.paragraphs)
             EpubEvent.AutoScrollStopped -> Unit // screen-local auto-scroll controller
             is EpubEvent.DisplayError -> Unit // reader.js keeps the current page — no VM fallback
+            is EpubEvent.ImageTap -> Unit // screen-local lightbox
+            is EpubEvent.FootnoteTap -> Unit // screen-local footnote sheet
         }
     }
 

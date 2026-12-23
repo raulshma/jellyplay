@@ -55,6 +55,7 @@ import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationColor
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationSpec
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationStyle
 import com.raulshma.jellyplay.feature.book.epub.EpubAppearance
+import com.raulshma.jellyplay.feature.book.epub.EpubCustomFontStore
 import com.raulshma.jellyplay.feature.book.epub.EpubReaderHandle
 import com.raulshma.jellyplay.feature.book.epub.EpubReaderStatus
 import com.raulshma.jellyplay.feature.book.epub.EpubTocItem
@@ -70,6 +71,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okio.Path
 import org.jetbrains.compose.resources.stringResource
+import org.koin.mp.KoinPlatform
 
 /**
  * The reflowable reader renderer (split from ReaderContent.kt alongside its
@@ -352,6 +354,8 @@ internal fun ReflowableReaderContent(
             autoScrollSpeed = { viewModel.prefs.value.global.autoScrollSpeedPxPerSec },
             onToggleControls = viewModel::toggleControls,
             forward = viewModel::onEpubEvent,
+            onImageTap = { sheets.lightboxImage = it },
+            onFootnoteTap = { sheets.footnote = it },
         )
     }
     // The VM's speech loop + sleep timer execute their host-side halves
@@ -396,6 +400,41 @@ internal fun ReflowableReaderContent(
     // apply on READY entry, incremental diffs after — see ReaderAnnotationSync).
     LaunchedEffect(session.status, annotations) {
         session.syncAnnotations(annotations)
+    }
+
+    // Imported custom font push — separate from EpubAppearance so the boot
+    // ladder's appearance pushes never clobber it; re-pushed on READY, flow
+    // flip and selection change. Blank family clears it in reader.js.
+    val koin = remember { runCatching { KoinPlatform.getKoin() }.getOrNull() }
+    val customFontStore = remember(koin) { koin?.getOrNull<EpubCustomFontStore>() }
+    val selectedCustomFont = global.customEpubFonts.firstOrNull { it.id == global.selectedCustomFontId }
+    val selectedCustomFontId = selectedCustomFont?.id
+    val selectedCustomFontFile = selectedCustomFont?.fileName
+    val selectedCustomFontFormat = selectedCustomFont?.format
+    val selectedCustomFontFamily = selectedCustomFont?.cssFamilyName
+    val customFontSourceUrl = selectedCustomFont?.let { font ->
+        if (currentPlatform == PlatformKind.ANDROID) {
+            "https://jellyplay.local/__reader_fonts/${font.fileName}"
+        } else {
+            customFontStore?.fileFor(font)?.toString()
+        }
+    }
+    LaunchedEffect(
+        hostHolder.value,
+        session.status,
+        selectedCustomFontId,
+        customFontSourceUrl,
+        scrollMode,
+    ) {
+        val boundHost = hostHolder.value ?: return@LaunchedEffect
+        if (session.status != EpubReaderStatus.READY) return@LaunchedEffect
+        if (selectedCustomFontFamily != null && selectedCustomFontFormat != null &&
+            !customFontSourceUrl.isNullOrBlank()
+        ) {
+            boundHost.setCustomFont(selectedCustomFontFamily, customFontSourceUrl, selectedCustomFontFormat)
+        } else {
+            boundHost.setCustomFont("", "", "")
+        }
     }
 
     // The selection bar must know whether the live selection sits on an
@@ -851,6 +890,8 @@ internal fun ReflowableReaderContent(
                 },
                 onOpenToc = { sheets.showSettings = false; sheets.showToc = true },
                 onDismissRequest = { sheets.showSettings = false },
+                customFontStore = customFontStore,
+                fontPreferences = viewModel.preferences,
             )
         }
         if (sheets.showSleepTimer) {
@@ -913,6 +954,16 @@ internal fun ReflowableReaderContent(
                 },
             )
         }
+        sheets.footnote?.let { footnote ->
+            EpubFootnoteSheet(
+                footnote = footnote,
+                onJump = { href ->
+                    sheets.footnote = null
+                    sheetsHost.goTo(href)
+                },
+                onDismiss = { sheets.footnote = null },
+            )
+        }
         sheets.noteTarget?.let { target ->
             NoteDialog(
                 initialNote = (target as? NoteDialogTarget.Existing)?.annotation?.note,
@@ -930,6 +981,13 @@ internal fun ReflowableReaderContent(
                 onDismiss = { sheets.noteTarget = null },
             )
         }
+    }
+
+    sheets.lightboxImage?.let { image ->
+        EpubImageLightboxDialog(
+            event = image,
+            onDismiss = { sheets.lightboxImage = null },
+        )
     }
 }
 

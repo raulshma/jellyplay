@@ -307,6 +307,34 @@ class ReaderStoreTest {
     }
 
     @Test
+    fun `pdf scroll mode and custom epub fonts round-trip and degrade cleanly`() = runTest {
+        assertEquals(false, slice().pdfScrollMode)
+        assertTrue(slice().customEpubFonts.isEmpty())
+        assertEquals("", slice().selectedCustomFontId)
+
+        store.setPdfScrollMode(true)
+        val fonts = listOf(
+            CustomEpubFont(id = "abc", displayName = "Lexend", fileName = "abc.ttf", format = "ttf"),
+            CustomEpubFont(id = "def", displayName = "Serif OT", fileName = "def.otf", format = "otf"),
+        )
+        store.setCustomEpubFonts(fonts)
+        store.setSelectedCustomFontId("abc")
+
+        val s = slice()
+        assertEquals(true, s.pdfScrollMode)
+        assertEquals(fonts, s.customEpubFonts)
+        assertEquals("abc", s.selectedCustomFontId)
+
+        dataStore.edit { it[ReaderStore.Keys.READER_CUSTOM_EPUB_FONTS] = "not json {" }
+        assertTrue(slice().customEpubFonts.isEmpty())
+
+        store.clearAll()
+        assertEquals(false, slice().pdfScrollMode)
+        assertTrue(slice().customEpubFonts.isEmpty())
+        assertEquals("", slice().selectedCustomFontId)
+    }
+
+    @Test
     fun `clearAll removes every preference`() = runTest {
         store.setReadingDirection("book-1", ReadingDirection.RTL)
         store.setReadingDirection("book-2", ReadingDirection.RTL)
@@ -317,6 +345,9 @@ class ReaderStoreTest {
         store.setMarginPct(12)
         store.setJustify(true)
         store.setScrollMode(true)
+        store.setPdfScrollMode(true)
+        store.setCustomEpubFonts(listOf(CustomEpubFont("x", "X", "x.ttf", "ttf")))
+        store.setSelectedCustomFontId("x")
         store.setBrightnessPct(40)
         store.setVolumeKeyPaging(true)
         store.setAnimatedPageTurns(false)
@@ -338,6 +369,9 @@ class ReaderStoreTest {
         assertEquals(ReaderStore.DEFAULT_MARGIN_PCT, slice.marginPct)
         assertEquals(false, slice.justify)
         assertEquals(false, slice.scrollMode)
+        assertEquals(false, slice.pdfScrollMode)
+        assertTrue(slice.customEpubFonts.isEmpty())
+        assertEquals("", slice.selectedCustomFontId)
         assertEquals(ReaderStore.DEFAULT_BRIGHTNESS_PCT, slice.brightnessPct)
         assertEquals(false, slice.volumeKeyPaging)
         assertEquals(true, slice.animatedPageTurns)
@@ -361,6 +395,9 @@ class ReaderStoreTest {
                 "reader_margin_pct",
                 "reader_justify",
                 "reader_scroll_mode",
+                "reader_pdf_scroll_mode",
+                "reader_custom_epub_fonts",
+                "reader_selected_custom_font_id",
                 "reader_brightness_pct",
                 "reader_volume_key_paging",
                 "reader_animated_page_turns",

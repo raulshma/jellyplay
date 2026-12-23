@@ -36,4 +36,18 @@
     <plurals name="insights_sessions_watched">
         <item quantity="other">%1$d セッション &#183; %2$s 視聴</item>
     </plurals>
+    <string name="insights_reading_stats_title">読書統計</string>
+    <string name="insights_reading_stats_today">今日</string>
+    <string name="insights_reading_stats_week">今週</string>
+    <string name="insights_reading_stats_month">今月</string>
+    <string name="insights_reading_stats_all_time">累計</string>
+    <string name="insights_reading_pages_turned">ページをめくった回数</string>
+    <string name="insights_reading_chapters_completed">完了したチャプター</string>
+    <string name="insights_reading_format_breakdown">形式別内訳</string>
+    <string name="insights_reading_top_series">よく読むシリーズ・本</string>
+    <string name="insights_reading_stats_empty_title">読書履歴はまだありません</string>
+    <string name="insights_reading_stats_empty">本やコミックを読み始めると、読書時間と連続日数を記録できます。</string>
+    <string name="insights_reading_source_local">ローカル</string>
+    <string name="insights_cd_open_reading_stats">読書統計</string>
+    <string name="insights_reading_chapters_short">チャプター: %1$d</string>
 </resources>

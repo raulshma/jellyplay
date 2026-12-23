@@ -22,6 +22,7 @@ import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.auth.navigation.authSection
 import com.raulshma.jellyplay.feature.book.navigation.bookReaderSection
+import com.raulshma.jellyplay.feature.insights.reading.ReadingStatsScreen
 import com.raulshma.jellyplay.feature.locallibrary.navigation.localLibrarySection
 import com.raulshma.jellyplay.feature.settings.RestoreWizardScreen
 
@@ -161,8 +162,14 @@ fun SignedOutAuthHost(
                         snapshotId = entry.snapshotId,
                     )
                 }
-                localLibrarySection(navigator)
+                localLibrarySection(
+                    navigator = navigator,
+                    onOpenReadingStats = { navigator.navigate(Route.ReadingStats) },
+                )
                 bookReaderSection(navigator)
+                entry<Route.ReadingStats> {
+                    ReadingStatsScreen(onBack = { navigator.goBack() })
+                }
             },
         )
     }

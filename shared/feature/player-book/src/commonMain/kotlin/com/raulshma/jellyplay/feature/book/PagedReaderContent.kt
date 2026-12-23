@@ -105,6 +105,7 @@ internal fun PagedReaderContent(
     onAdvanceChapter: ((BookSource) -> Unit)? = null,
     comicSheets: ReaderSheetStack? = null,
     comicFitMode: ReaderFitMode? = null,
+    onUserActivity: () -> Unit = {},
 ) {
     // Comic formats upgrade onto the comic pipeline when a controller is supplied;
     // PDF (and legacy callers without a controller) keep the legacy body verbatim.
@@ -138,6 +139,37 @@ internal fun PagedReaderContent(
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val pdfOutline by viewModel.pdfOutline.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    if (content.format == BookFormat.PDF && prefs.global.pdfScrollMode) {
+        PdfScrollReaderContent(
+            state = state,
+            content = content,
+            direction = direction,
+            viewModel = viewModel,
+            onBack = onBack,
+            onUserActivity = onUserActivity,
+        )
+        return
+    }
+    val isPdf = content.format == BookFormat.PDF
+    val autoCropBorders = isPdf && prefs.global.autoCropBorders
+    val pdfPageMetrics = rememberPdfBorderCrops(viewModel = viewModel, content = content, enabled = autoCropBorders)
+    val pdfColorFilter = remember(
+        isPdf,
+        prefs.global.colorFilterPreset,
+        prefs.global.colorFilterWarmth,
+        prefs.global.colorFilterContrast,
+    ) {
+        if (!isPdf) {
+            null
+        } else {
+            ReaderColorFilterPolicy.colorMatrix(
+                prefs.global.colorFilterPreset,
+                prefs.global.colorFilterWarmth,
+                prefs.global.colorFilterContrast,
+            )?.let(ColorFilter::colorMatrix)
+        }
+    }
+    val pdfBackgroundColor = readerBackgroundColor(prefs.global.readerBackground, MaterialTheme.colorScheme.background)
     // Per-book double-page (spread) mode — the pager steps slots, everything
     // else stays page-based (see SpreadSlots).
     val layout by viewModel.readingLayout.collectAsStateWithLifecycle()
@@ -175,6 +207,7 @@ internal fun PagedReaderContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(if (isPdf) Modifier.background(pdfBackgroundColor) else Modifier)
             .onSizeChanged {
                 surfaceWidthPx = it.width.coerceAtLeast(1)
                 surfaceHeightPx = it.height.coerceAtLeast(1)
@@ -269,6 +302,9 @@ internal fun PagedReaderContent(
                                     fitMode = fitMode,
                                     doubleTapZoomToken = if (page == content.currentPage) doubleTapZoomToken else 0,
                                     viewModel = viewModel,
+                                    colorFilter = pdfColorFilter,
+                                    cropMetrics = if (isPdf) pdfPageMetrics[page] else null,
+                                    autoCropBorders = autoCropBorders,
                                 )
                             }
                         }
@@ -282,6 +318,9 @@ internal fun PagedReaderContent(
                         fitMode = fitMode,
                         doubleTapZoomToken = if (page == content.currentPage) doubleTapZoomToken else 0,
                         viewModel = viewModel,
+                        colorFilter = pdfColorFilter,
+                        cropMetrics = if (isPdf) pdfPageMetrics[page] else null,
+                        autoCropBorders = autoCropBorders,
                     )
                 }
             }
@@ -357,6 +396,7 @@ internal fun PagedReaderContent(
                 tocAvailable = content.format == BookFormat.PDF,
                 fitMode = fitMode,
                 prefs = prefs,
+                preferences = viewModel.preferences,
                 onSetDirection = viewModel::setReadingDirection,
                 onSetLayout = viewModel::setReadingLayout,
                 onSetFitMode = { fitMode = it },
@@ -417,6 +457,9 @@ private fun PageTile(
     fitMode: ReaderFitMode,
     doubleTapZoomToken: Int,
     viewModel: BookReaderViewModel,
+    colorFilter: ColorFilter? = null,
+    cropMetrics: LocalPageMetrics? = null,
+    autoCropBorders: Boolean = false,
 ) {
     val bitmap = remember(pageIndex, widthPx, heightPx, fitMode) { mutableStateOf<ImageBitmap?>(null) }
     val failed = remember(pageIndex, widthPx, heightPx, fitMode) { mutableStateOf(false) }
@@ -503,22 +546,38 @@ private fun PageTile(
     ) {
         val current = bitmap.value
         when {
-            current != null -> Image(
-                bitmap = current,
-                contentDescription = null,
-                // At raster > 1 the re-rastered bitmap displays 1:1 (its
-                // intrinsic pixels carry the zoom); at raster 1 the fitted
-                // bitmap fills the tile as before.
-                contentScale = if (zoomState.raster > 1f) ContentScale.None else ContentScale.Fit,
-                modifier = Modifier
+            current != null -> {
+                val crop = cropMetrics?.let {
+                    pdfCropInBitmap(it, autoCropBorders, current.width, current.height)
+                }
+                val zoomModifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         scaleX = zoomState.zoom
                         scaleY = zoomState.zoom
                         translationX = zoomState.pan.x
                         translationY = zoomState.pan.y
-                    },
-            )
+                    }
+                if (crop != null) {
+                    PdfBitmapImage(
+                        bitmap = current,
+                        crop = crop,
+                        colorFilter = colorFilter,
+                        modifier = zoomModifier,
+                    )
+                } else {
+                    Image(
+                        bitmap = current,
+                        contentDescription = null,
+                        // At raster > 1 the re-rastered bitmap displays 1:1 (its
+                        // intrinsic pixels carry the zoom); at raster 1 the fitted
+                        // bitmap fills the tile as before.
+                        contentScale = if (zoomState.raster > 1f) ContentScale.None else ContentScale.Fit,
+                        colorFilter = colorFilter,
+                        modifier = zoomModifier,
+                    )
+                }
+            }
             // A corrupt archive entry resolves null once — an error tile beats
             // a spinner that can never finish.
             failed.value -> Icon(

@@ -167,6 +167,7 @@ class DataKoinModulesTest {
             assertResolves<PlaybackRepository>(koin)
             assertResolves<com.raulshma.jellyplay.core.data.local.LocalLibraryRepository>(koin)
             assertResolves<com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository>(koin)
+            assertResolves<com.raulshma.jellyplay.core.data.local.ReadingStatsRepository>(koin)
             assertResolves<com.raulshma.jellyplay.core.data.local.LocalLibraryScanner>(koin)
             assertResolves<com.raulshma.jellyplay.core.data.playback.PlaybackIdentity>(koin)
             assertResolves<OfflineRepository>(koin)

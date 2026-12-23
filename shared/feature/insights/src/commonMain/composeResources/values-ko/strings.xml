@@ -36,4 +36,18 @@
     <plurals name="insights_sessions_watched">
         <item quantity="other">%1$d 세션 &#183; %2$s 시청</item>
     </plurals>
+    <string name="insights_reading_stats_title">독서 통계</string>
+    <string name="insights_reading_stats_today">오늘</string>
+    <string name="insights_reading_stats_week">이번 주</string>
+    <string name="insights_reading_stats_month">이번 달</string>
+    <string name="insights_reading_stats_all_time">전체 기간</string>
+    <string name="insights_reading_pages_turned">넘긴 페이지</string>
+    <string name="insights_reading_chapters_completed">완료한 챕터</string>
+    <string name="insights_reading_format_breakdown">형식별 분석</string>
+    <string name="insights_reading_top_series">주요 시리즈 및 책</string>
+    <string name="insights_reading_stats_empty_title">아직 독서 기록이 없습니다</string>
+    <string name="insights_reading_stats_empty">책이나 만화를 읽기 시작하면 독서 시간과 연속 기록을 추적할 수 있습니다.</string>
+    <string name="insights_reading_source_local">로컬</string>
+    <string name="insights_cd_open_reading_stats">독서 통계</string>
+    <string name="insights_reading_chapters_short">챕터: %1$d</string>
 </resources>

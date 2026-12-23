@@ -112,6 +112,9 @@
     <string name="book_reader_background_auto">Automático</string>
     <string name="book_reader_color_filter_label">Filtro de color</string>
     <string name="book_reader_color_filter_none">Ninguno</string>
+    <string name="book_reader_pdf_view_mode">Modo de vista</string>
+    <string name="book_reader_pdf_view_paged">Por páginas</string>
+    <string name="book_reader_pdf_view_continuous">Desplazamiento continuo</string>
     <string name="book_reader_color_filter_grayscale">Escala de grises</string>
     <string name="book_reader_color_filter_sepia">Sepia</string>
     <string name="book_reader_color_filter_invert">Invertir</string>
@@ -139,4 +142,14 @@
     <string name="book_reader_auto_mark_read">Marcar como leído automáticamente</string>
     <string name="book_reader_chapter_transition">Tarjeta de cambio de capítulo</string>
     <string name="book_reader_preload_next">Precargar siguiente capítulo</string>
+    <string name="book_reader_lightbox_close">Cerrar visor de imágenes</string>
+    <string name="book_reader_footnote_title">Nota al pie</string>
+    <string name="book_reader_footnote_dismiss">Cerrar</string>
+    <string name="book_reader_footnote_jump">Ir a la nota al pie</string>
+    <string name="book_reader_import_custom_font">Importar fuente (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">No se pudo usar este archivo de fuente. Elige una fuente TTF u OTF válida.</string>
+    <string name="book_reader_custom_font_desktop_unsupported">La importación de fuentes no está disponible en escritorio.</string>
+    <string name="book_reader_delete_custom_font">Eliminar fuente personalizada</string>
+    <string name="book_reader_custom_fonts">Fuentes personalizadas</string>
+    <string name="book_reader_custom_font_default">Fuente predeterminada</string>
 </resources>

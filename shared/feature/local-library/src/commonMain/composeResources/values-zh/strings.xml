@@ -97,4 +97,10 @@
     <string name="local_library_reading_mode_manga_rtl">日漫（右翻）</string>
     <string name="local_library_reading_mode_manhwa_webtoon">韩漫（条漫）</string>
     <string name="local_library_reading_mode_ltr">美漫（左翻）</string>
+    <string name="local_library_reading_stats_title">阅读统计</string>
+    <string name="local_library_reading_stats_today">今天: %1$s</string>
+    <string name="local_library_reading_stats_streak">连续: %1$d</string>
+    <string name="local_library_reading_stats_chapters">章节: %1$d</string>
+    <string name="local_library_duration_hm">%1$d小时 %2$d分钟</string>
+    <string name="local_library_duration_m">%1$d分钟</string>
 </resources>

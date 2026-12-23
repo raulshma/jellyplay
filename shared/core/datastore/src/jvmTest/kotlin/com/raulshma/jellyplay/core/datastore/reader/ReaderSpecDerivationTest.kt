@@ -48,6 +48,9 @@ class ReaderSpecDerivationTest {
         "reader_margin_pct" to Int::class,
         "reader_justify" to Boolean::class,
         "reader_scroll_mode" to Boolean::class,
+        "reader_pdf_scroll_mode" to Boolean::class,
+        "reader_custom_epub_fonts" to String::class,
+        "reader_selected_custom_font_id" to String::class,
         "reader_brightness_pct" to Int::class,
         "reader_volume_key_paging" to Boolean::class,
         "reader_animated_page_turns" to Boolean::class,
@@ -85,7 +88,7 @@ class ReaderSpecDerivationTest {
     )
 
     /**
-     * The rows carrying the documented write opt-out (the sixteen plain boolean
+     * The rows carrying the documented write opt-out (the seventeen plain boolean
      * declarations — their keys were born outside `PreferenceCodec`'s
      * migration lists, so they carry no derived encoding — and the six
      * map rows whose writes are the store's read-modify-write verbs),
@@ -95,6 +98,7 @@ class ReaderSpecDerivationTest {
     private val optOutRepresentativeWrites: Map<String, Any> = mapOf(
         "reader_justify" to true,
         "reader_scroll_mode" to false,
+        "reader_pdf_scroll_mode" to true,
         "reader_volume_key_paging" to true,
         "reader_animated_page_turns" to false,
         "reader_toc_rail" to true,
@@ -187,6 +191,9 @@ class ReaderSpecDerivationTest {
                 "reader_margin_pct",
                 "reader_justify",
                 "reader_scroll_mode",
+                "reader_pdf_scroll_mode",
+                "reader_custom_epub_fonts",
+                "reader_selected_custom_font_id",
                 "reader_brightness_pct",
                 "reader_volume_key_paging",
                 "reader_animated_page_turns",
@@ -251,6 +258,9 @@ class ReaderSpecDerivationTest {
         assertEquals(ReaderPreferenceSpecs.READER_MARGIN_PCT.default, slice.marginPct)
         assertEquals(ReaderPreferenceSpecs.READER_JUSTIFY.default, slice.justify)
         assertEquals(ReaderPreferenceSpecs.READER_SCROLL_MODE.default, slice.scrollMode)
+        assertEquals(ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.default, slice.pdfScrollMode)
+        assertEquals(ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.default, slice.customEpubFonts)
+        assertEquals(ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.default, slice.selectedCustomFontId)
         assertEquals(ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.default, slice.brightnessPct)
         assertEquals(ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.default, slice.volumeKeyPaging)
         assertEquals(ReaderPreferenceSpecs.READER_ANIMATED_PAGE_TURNS.default, slice.animatedPageTurns)
@@ -285,18 +295,18 @@ class ReaderSpecDerivationTest {
         assertEquals(ReaderPreferenceSpecs.READER_LAST_CFIS.default, slice.lastCfis)
         assertEquals(ReaderPreferenceSpecs.READER_SERIES_PROFILES.default, slice.seriesProfiles)
         assertEquals(ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.default, slice.chapterOverrides)
-        // Totality: the 43 pinned properties are ALL the slice's fields. A
+        // Totality: the 46 pinned properties are ALL the slice's fields. A
         // field added without a spec-default pin above (and without bumping
         // this count) fails here. Statics (the @Serializable Companion,
         // Compose's $stable) don't count.
         val instanceFields = ReaderSlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(43, instanceFields)
+        assertEquals(46, instanceFields)
     }
 
     @Test
     fun `the born-typed boolean rows keep plain declarations beside the encoded rows`() {
-        // Read-policy pin: the sixteen booleans were born outside
+        // Read-policy pin: the seventeen booleans were born outside
         // PreferenceCodec's legacy migration lists (no string slot can ever
         // have existed under their names), so their rows are the plain
         // declarations (generic readStored, no derived encoding) — while the
@@ -304,6 +314,7 @@ class ReaderSpecDerivationTest {
         val plainRowNames = setOf(
             "reader_justify",
             "reader_scroll_mode",
+            "reader_pdf_scroll_mode",
             "reader_volume_key_paging",
             "reader_animated_page_turns",
             "reader_toc_rail",
@@ -319,7 +330,7 @@ class ReaderSpecDerivationTest {
             "reader_show_chapter_transition",
             "reader_preload_next_chapter",
         )
-        assertEquals(16, plainRowNames.size)
+        assertEquals(17, plainRowNames.size)
         ReaderPreferenceSpecs.all.forEach { spec ->
             if (spec.keyName in plainRowNames) {
                 assertNull(

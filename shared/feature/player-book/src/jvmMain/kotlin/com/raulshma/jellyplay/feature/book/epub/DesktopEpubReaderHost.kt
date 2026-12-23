@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.multiplatform.webview.web.LoadingState
@@ -19,6 +20,7 @@ import dev.datlag.kcef.KCEF
 import androidx.compose.runtime.State
 import androidx.compose.runtime.SideEffect
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.datastore.reader.CustomEpubFont
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,7 +28,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.ByteString
+import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 import org.koin.compose.koinInject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -398,13 +403,60 @@ internal actual fun rememberEpubReaderHost(
         }
     }
 
-    return remember {
+    val delegateHandle = remember {
         EvaluatingEpubReaderHandle(
             viewerDownloadProgress = downloadProgress,
             eval = { script -> navigatorRef.value?.evaluateJavaScript(script, null) },
         )
     }
+    val fontScope = rememberCoroutineScope()
+    return remember(delegateHandle, fontScope) {
+        object : EpubReaderHandle by delegateHandle {
+            private var fontGeneration = 0
+
+            override fun setCustomFont(familyName: String, url: String, format: String) {
+                fontGeneration += 1
+                val generation = fontGeneration
+                if (familyName.isBlank() || url.isBlank()) {
+                    delegateHandle.setCustomFont("", "", "")
+                    return
+                }
+                val fmt = if (format.equals(CustomEpubFont.FORMAT_OTF, ignoreCase = true)) {
+                    CustomEpubFont.FORMAT_OTF
+                } else {
+                    CustomEpubFont.FORMAT_TTF
+                }
+                fontScope.launch {
+                    val base64 = withContext(Dispatchers.IO) {
+                        runCatchingRethrowingCancellation {
+                            val path = url.toPath()
+                            val size = FileSystem.SYSTEM.metadataOrNull(path)?.size ?: -1L
+                            if (size <= 0L || size > MAX_DESKTOP_CUSTOM_FONT_BYTES) {
+                                null
+                            } else {
+                                val bytes = FileSystem.SYSTEM.read(path) { readByteArray() }
+                                if (bytes.size > MAX_DESKTOP_CUSTOM_FONT_BYTES) {
+                                    null
+                                } else {
+                                    ByteString.of(*bytes).base64()
+                                }
+                            }
+                        }.getOrNull()
+                    }
+                    if (base64 != null && generation == fontGeneration) {
+                        delegateHandle.setCustomFont(
+                            familyName,
+                            "data:font/$fmt;base64,$base64",
+                            fmt,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
+
+private const val MAX_DESKTOP_CUSTOM_FONT_BYTES = 4L * 1024L * 1024L
 
 private const val EVENT_POLL_MS = 500L
 

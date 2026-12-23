@@ -12,6 +12,9 @@ interface ReadingSessionDao {
     @Upsert
     suspend fun upsert(session: ReadingSessionEntity)
 
+    @Query("SELECT * FROM reading_sessions ORDER BY startedAtMs ASC, id ASC")
+    fun observeAll(): Flow<List<ReadingSessionEntity>>
+
     @Query("SELECT * FROM reading_sessions WHERE localDayKey BETWEEN :startDayKey AND :endDayKey ORDER BY startedAtMs ASC, id ASC")
     fun observeByDayRange(startDayKey: Int, endDayKey: Int): Flow<List<ReadingSessionEntity>>
 

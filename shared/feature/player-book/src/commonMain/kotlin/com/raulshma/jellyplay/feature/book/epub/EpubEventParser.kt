@@ -49,6 +49,12 @@ internal sealed interface EpubEvent {
 
     /** A `display(cfi)` failed (goToCfi / flow switch) — native falls back to percent. */
     data class DisplayError(val cfi: String) : EpubEvent
+
+    /** Tap on a non-link book image (full-size data URL for the lightbox). */
+    data class ImageTap(val dataUrl: String, val alt: String) : EpubEvent
+
+    /** Tap on a footnote/endnote reference (inline preview sheet + jump href). */
+    data class FootnoteTap(val title: String, val text: String, val href: String) : EpubEvent
 }
 
 internal data class EpubTocItem(val label: String, val href: String)
@@ -114,6 +120,22 @@ internal object EpubEventParser {
             "speechContext" -> EpubEvent.SpeechContext(speechParagraphs(map["paragraphs"]))
             "autoScrollStopped" -> EpubEvent.AutoScrollStopped
             "displayError" -> EpubEvent.DisplayError((map["cfi"] as? String).orEmpty())
+            "imageTap" -> (map["dataUrl"] as? String)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { EpubEvent.ImageTap(dataUrl = it, alt = (map["alt"] as? String).orEmpty()) }
+            "footnoteTap" -> {
+                val text = (map["text"] as? String)?.takeIf { it.isNotBlank() }
+                val href = (map["href"] as? String)?.takeIf { it.isNotBlank() }
+                if (text != null && href != null) {
+                    EpubEvent.FootnoteTap(
+                        title = (map["title"] as? String).orEmpty(),
+                        text = text,
+                        href = href,
+                    )
+                } else {
+                    null
+                }
+            }
             else -> null
         }
     }

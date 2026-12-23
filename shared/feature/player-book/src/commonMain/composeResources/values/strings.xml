@@ -113,6 +113,9 @@
     <string name="book_reader_background_auto">Auto</string>
     <string name="book_reader_color_filter_label">Color filter</string>
     <string name="book_reader_color_filter_none">None</string>
+    <string name="book_reader_pdf_view_mode">View mode</string>
+    <string name="book_reader_pdf_view_paged">Paged</string>
+    <string name="book_reader_pdf_view_continuous">Continuous scroll</string>
     <string name="book_reader_color_filter_grayscale">Grayscale</string>
     <string name="book_reader_color_filter_sepia">Sepia</string>
     <string name="book_reader_color_filter_invert">Invert</string>
@@ -140,4 +143,14 @@
     <string name="book_reader_auto_mark_read">Auto-mark as read</string>
     <string name="book_reader_chapter_transition">Chapter transition card</string>
     <string name="book_reader_preload_next">Preload next chapter</string>
+    <string name="book_reader_lightbox_close">Close image viewer</string>
+    <string name="book_reader_footnote_title">Footnote</string>
+    <string name="book_reader_footnote_dismiss">Close</string>
+    <string name="book_reader_footnote_jump">Jump to footnote</string>
+    <string name="book_reader_import_custom_font">Import font (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">Couldn't use this font file. Choose a valid TTF or OTF font.</string>
+    <string name="book_reader_custom_font_desktop_unsupported">Custom font import isn't available on desktop.</string>
+    <string name="book_reader_delete_custom_font">Remove custom font</string>
+    <string name="book_reader_custom_fonts">Custom fonts</string>
+    <string name="book_reader_custom_font_default">Default font</string>
 </resources>

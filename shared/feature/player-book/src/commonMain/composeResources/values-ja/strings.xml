@@ -112,6 +112,9 @@
     <string name="book_reader_background_auto">自動</string>
     <string name="book_reader_color_filter_label">カラーフィルター</string>
     <string name="book_reader_color_filter_none">なし</string>
+    <string name="book_reader_pdf_view_mode">表示モード</string>
+    <string name="book_reader_pdf_view_paged">ページ単位</string>
+    <string name="book_reader_pdf_view_continuous">連続スクロール</string>
     <string name="book_reader_color_filter_grayscale">グレースケール</string>
     <string name="book_reader_color_filter_sepia">セピア</string>
     <string name="book_reader_color_filter_invert">反転</string>
@@ -139,4 +142,14 @@
     <string name="book_reader_auto_mark_read">自動で既読にする</string>
     <string name="book_reader_chapter_transition">章の切り替えカード</string>
     <string name="book_reader_preload_next">次の章を先読み</string>
+    <string name="book_reader_lightbox_close">画像ビューアーを閉じる</string>
+    <string name="book_reader_footnote_title">脚注</string>
+    <string name="book_reader_footnote_dismiss">閉じる</string>
+    <string name="book_reader_footnote_jump">脚注へ移動</string>
+    <string name="book_reader_import_custom_font">フォントをインポート (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">このフォントファイルは使用できません。有効なTTFまたはOTFフォントを選択してください。</string>
+    <string name="book_reader_custom_font_desktop_unsupported">デスクトップではフォントのインポートは利用できません。</string>
+    <string name="book_reader_delete_custom_font">カスタムフォントを削除</string>
+    <string name="book_reader_custom_fonts">カスタムフォント</string>
+    <string name="book_reader_custom_font_default">デフォルトフォント</string>
 </resources>

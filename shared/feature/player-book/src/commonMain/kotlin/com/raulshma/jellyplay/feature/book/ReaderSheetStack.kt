@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.book
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.raulshma.jellyplay.feature.book.epub.EpubEvent
 
 /**
  * The reader's sheet admission fold — ONE answer to "does a sheet or dialog
@@ -32,9 +33,12 @@ internal class ReaderSheetStack {
     var showSearch by mutableStateOf(false)
     var showSleepTimer by mutableStateOf(false)
     var noteTarget: NoteDialogTarget? by mutableStateOf(null)
+    var lightboxImage: EpubEvent.ImageTap? by mutableStateOf(null)
+    var footnote: EpubEvent.FootnoteTap? by mutableStateOf(null)
 
     /** Any sheet or dialog holding the screen. */
     val open: Boolean
         get() = showSettings || showToc || showBookmarks || showAnnotations ||
-            showSearch || showSleepTimer || noteTarget != null
+            showSearch || showSleepTimer || noteTarget != null ||
+            lightboxImage != null || footnote != null
 }

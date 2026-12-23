@@ -8,6 +8,8 @@ import com.raulshma.jellyplay.core.data.local.LocalLibraryRepositoryImpl
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepositoryImpl
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepositoryImpl
 import com.raulshma.jellyplay.core.data.random.RandomPickerController
 import com.raulshma.jellyplay.core.data.random.RandomPickerControllerImpl
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
@@ -384,6 +386,9 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<LocalPageMetricsRepository> {
         LocalPageMetricsRepositoryImpl(dao = get(), timeSource = get())
+    }
+    single<ReadingStatsRepository> {
+        ReadingStatsRepositoryImpl(dao = get())
     }
     single<BookSeriesSiblings> {
         JellyfinBookSeriesSiblings(libraryApiClient = get())

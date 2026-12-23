@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.feature.locallibrary.LocalSeriesDetailScreen
 
 fun EntryProviderScope<NavKey>.localLibrarySection(
     navigator: Navigator,
+    onOpenReadingStats: () -> Unit = { navigator.navigate(Route.ReadingStats) },
 ) {
     entry<Route.LocalLibrary> {
         LocalLibraryScreen(
@@ -25,6 +26,7 @@ fun EntryProviderScope<NavKey>.localLibrarySection(
             },
             onOpenSettings = { navigator.navigate(Route.LocalLibrarySettings) },
             onBack = { navigator.goBack() },
+            onOpenReadingStats = onOpenReadingStats,
         )
     }
     entry<Route.LocalSeriesDetail> { key ->

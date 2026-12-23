@@ -36,4 +36,18 @@
     <plurals name="insights_sessions_watched">
         <item quantity="other">%1$d 个会话 &#183; 已观看 %2$s</item>
     </plurals>
+    <string name="insights_reading_stats_title">阅读统计</string>
+    <string name="insights_reading_stats_today">今天</string>
+    <string name="insights_reading_stats_week">本周</string>
+    <string name="insights_reading_stats_month">本月</string>
+    <string name="insights_reading_stats_all_time">总计</string>
+    <string name="insights_reading_pages_turned">翻页数</string>
+    <string name="insights_reading_chapters_completed">已完成章节</string>
+    <string name="insights_reading_format_breakdown">格式分布</string>
+    <string name="insights_reading_top_series">热门系列与书籍</string>
+    <string name="insights_reading_stats_empty_title">暂无阅读记录</string>
+    <string name="insights_reading_stats_empty">开始阅读书籍或漫画，以记录你的阅读时长和连续天数。</string>
+    <string name="insights_reading_source_local">本地</string>
+    <string name="insights_cd_open_reading_stats">阅读统计</string>
+    <string name="insights_reading_chapters_short">章节: %1$d</string>
 </resources>

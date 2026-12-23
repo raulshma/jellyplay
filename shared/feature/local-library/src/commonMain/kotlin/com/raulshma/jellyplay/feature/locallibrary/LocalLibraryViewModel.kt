@@ -4,14 +4,22 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
+import com.raulshma.jellyplay.core.model.ReadingDayKeys
+import com.raulshma.jellyplay.core.model.ReadingSession
+import com.raulshma.jellyplay.core.model.ReadingStreakPolicy
 import com.raulshma.jellyplay.core.model.RootLayoutMode
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
@@ -20,9 +28,21 @@ class LocalLibraryViewModel(
     private val scanner: LocalLibraryScanner,
     private val coverCache: LocalCoverCache? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val readingStatsRepository: ReadingStatsRepository? = null,
+    private val todayDayKeyProvider: () -> Int = { ReadingDayKeys.keyFor(Clock.System.now().toEpochMilliseconds()) },
 ) : JellyPlayViewModel() {
 
     private val queryState = MutableStateFlow(LocalLibraryQuery())
+
+    private val readingBadgeFlow: Flow<ReadingStatsBadge?> =
+        readingStatsRepository?.observeAll()?.map { sessions ->
+            val summary = ReadingStreakPolicy.summarize(sessions, todayDayKeyProvider())
+            ReadingStatsBadge(
+                todayDurationMs = summary.todayDurationMs,
+                currentStreakDays = summary.currentStreakDays,
+                chaptersCompleted = summary.totalChaptersCompleted,
+            )
+        } ?: flowOf(null)
 
     val uiState: StateFlow<LocalLibraryUiState> = stateIn(
         initial = LocalLibraryUiState(),
@@ -32,7 +52,8 @@ class LocalLibraryViewModel(
             repository.observeRoots(),
             scanner.scanState,
             queryState,
-        ) { allSeries, roots, scanState, query ->
+            readingBadgeFlow,
+        ) { allSeries, roots, scanState, query, badge ->
             val effectiveQuery = query.copy(
                 rootAddedAtMs = roots.associate { it.id to it.addedAtMs },
             )
@@ -44,6 +65,7 @@ class LocalLibraryViewModel(
                 sources = LocalLibraryFilterPolicy.availableSources(allSeries),
                 query = effectiveQuery,
                 scanState = scanState,
+                readingStatsBadge = badge,
             )
         },
     )

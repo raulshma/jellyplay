@@ -104,7 +104,10 @@ fun EntryProviderScope<NavKey>.appSections(
     audioPlayerSection(navigator)
     bookReaderSection(navigator)
     downloadsSection(navigator)
-    localLibrarySection(navigator)
+    localLibrarySection(
+        navigator = navigator,
+        onOpenReadingStats = { navigator.navigate(Route.ReadingStats) },
+    )
     authSection(navigator, onAuthenticated = { navigator.goBack() })
     settingsSection(
         navigator = navigator,

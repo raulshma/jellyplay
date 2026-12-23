@@ -27,6 +27,7 @@ import com.raulshma.jellyplay.feature.book.OkHttpBookFormatProbe
 import com.raulshma.jellyplay.feature.book.PageDimensionProber
 import com.raulshma.jellyplay.feature.book.PdfOutlineParser
 import com.raulshma.jellyplay.feature.book.platformImageBoundsDecoder
+import com.raulshma.jellyplay.feature.book.epub.EpubCustomFontStore
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toPath
 import org.koin.core.module.Module
@@ -104,4 +105,5 @@ fun androidBookPlayerModule(context: Context): Module = module {
     // The detail screen's TOC probe (never-opened books) — same PDFBox
     // binding, plus the jvmShared EPUB/comic parsers.
     single<BookTocProber> { LocalBookTocProber(get()) }
+    single { EpubCustomFontStore(File(context.filesDir, "reader-fonts").absolutePath.toPath()) }
 }

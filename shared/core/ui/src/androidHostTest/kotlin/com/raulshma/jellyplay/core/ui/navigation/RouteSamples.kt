@@ -174,6 +174,7 @@ internal val allRouteSamples: List<Route> = listOf(
     Route.WhatsNew,
     Route.Licenses,
     Route.WatchProgressHeatmap,
+    Route.ReadingStats,
     Route.Requests,
     Route.ActivityFeed,
     Route.CatchUp,

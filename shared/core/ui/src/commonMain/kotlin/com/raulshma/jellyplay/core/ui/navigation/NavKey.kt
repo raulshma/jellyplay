@@ -989,6 +989,9 @@ sealed class Route : NavKey {
 
     @Serializable data object WatchProgressHeatmap : Route()
 
+    /** Cross-source reading statistics & daily streak view (local + Jellyfin books). */
+    @Serializable data object ReadingStats : Route()
+
     @Serializable data object Requests : Route() {
         override val isModal = true
     }

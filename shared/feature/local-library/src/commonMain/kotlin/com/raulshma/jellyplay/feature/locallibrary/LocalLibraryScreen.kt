@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,12 +44,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Books
+import com.composables.icons.tabler.outline.ChartBar
+import com.composables.icons.tabler.outline.ChevronRight
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.data.local.LocalScanState
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
@@ -68,6 +72,8 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_continue
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_continue_reading
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_dismiss
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_duration_hm
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_duration_m
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_empty_description
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_empty_title
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_filter_source_all
@@ -77,6 +83,10 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_no_results_title
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_open_settings
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_picker_android_only
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_stats_chapters
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_stats_streak
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_stats_title
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_stats_today
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_search_cd
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_search_hint
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_sort_prefix
@@ -93,6 +103,7 @@ fun LocalLibraryScreen(
     onOpenSettings: () -> Unit,
     onOpenChapter: (String) -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onOpenReadingStats: () -> Unit = {},
     viewModel: LocalLibraryViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -195,6 +206,16 @@ fun LocalLibraryScreen(
                             }
                         }
                     },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+
+            state.readingStatsBadge?.let { badge ->
+                LocalReadingStatsCard(
+                    badge = badge,
+                    onClick = onOpenReadingStats,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -338,6 +359,75 @@ fun LocalLibraryScreen(
 }
 
 private enum class LocalLibraryFilterMenu { Source, Sort }
+
+@Composable
+private fun LocalReadingStatsCard(
+    badge: ReadingStatsBadge,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cardShape = ShapeCache.smooth12
+    Card(
+        modifier = modifier
+            .clip(cardShape)
+            .clickable(onClick = onClick),
+        shape = cardShape,
+        colors = settingsGroupCardColors(),
+        elevation = CardDefaults.cardElevation(defaultElevation = flatPanelElevation(1.dp)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Tabler.Outline.ChartBar,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.local_library_reading_stats_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                val todayText = stringResource(
+                    Res.string.local_library_reading_stats_today,
+                    localReadingDurationText(badge.todayDurationMs),
+                )
+                val streakText = stringResource(Res.string.local_library_reading_stats_streak, badge.currentStreakDays)
+                val chaptersText = stringResource(Res.string.local_library_reading_stats_chapters, badge.chaptersCompleted)
+                Text(
+                    text = "$todayText  ·  $streakText  ·  $chaptersText",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Tabler.Outline.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun localReadingDurationText(durationMs: Long): String {
+    val totalMinutes = durationMs.coerceAtLeast(0L) / 60_000L
+    val hours = totalMinutes / 60L
+    val mins = totalMinutes % 60L
+    return when {
+        hours > 0L -> stringResource(Res.string.local_library_duration_hm, hours.toInt(), mins.toInt())
+        else -> stringResource(Res.string.local_library_duration_m, totalMinutes.toInt())
+    }
+}
 
 @Composable
 private fun LocalLibraryFilterBar(

@@ -13,6 +13,7 @@ val localLibraryModule: Module = module {
             repository = get(),
             scanner = get(),
             coverCache = getOrNull(),
+            readingStatsRepository = getOrNull(),
         )
     }
     viewModel {

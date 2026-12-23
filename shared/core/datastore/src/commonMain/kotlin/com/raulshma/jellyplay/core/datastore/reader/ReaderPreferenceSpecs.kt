@@ -6,6 +6,8 @@ import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 
 /**
  * The four JSON carriers + their lenient decodes, moved here from
@@ -65,6 +67,14 @@ internal fun decodeSeriesProfiles(raw: String?): Map<String, SeriesReaderProfile
 
 internal fun decodeChapterOverrides(raw: String?): Map<String, SeriesReaderProfile> =
     decodeMap(raw) { PreferenceCodec.json.decodeFromString<EncodedChapterOverrides>(it).overrides }
+
+internal fun decodeCustomEpubFonts(raw: String?): List<CustomEpubFont> =
+    if (raw.isNullOrBlank()) emptyList()
+    else runCatching { PreferenceCodec.json.decodeFromString<List<CustomEpubFont>>(raw) }
+        .getOrDefault(emptyList())
+
+internal fun encodeCustomEpubFonts(fonts: List<CustomEpubFont>): String =
+    PreferenceCodec.json.encodeToString(fonts)
 
 /**
  * The reader domain's single preference declaration: one [PreferenceSpec] row
@@ -200,6 +210,27 @@ object ReaderPreferenceSpecs {
             keyName = "reader_scroll_mode",
             default = false,
             resetCategory = null,
+        ),
+        // Continuous vertical PDF scroll — independent of EPUB reader_scroll_mode.
+        PreferenceSpec.boolean(
+            keyName = "reader_pdf_scroll_mode",
+            default = false,
+            resetCategory = null,
+        ),
+        // Imported EPUB font descriptors (bytes live in filesDir/reader-fonts/).
+        PreferenceSpec.derived(
+            keyName = "reader_custom_epub_fonts",
+            default = emptyList<CustomEpubFont>(),
+            resetCategory = null,
+            read = { _, raw -> decodeCustomEpubFonts(raw) },
+            encode = { fonts -> encodeCustomEpubFonts(fonts) },
+        ),
+        PreferenceSpec.derived(
+            keyName = "reader_selected_custom_font_id",
+            default = "",
+            resetCategory = null,
+            read = { _, raw -> raw.orEmpty() },
+            encode = { id -> id },
         ),
     )
 
@@ -454,14 +485,22 @@ object ReaderPreferenceSpecs {
         all.mapNotNull { it.search }
 
     /**
-     * The store's per-device rows — keyed by install-local series/chapter IDs
+     * The store's per-device rows — keyed by install-local series/chapter IDs or
+     * install-local font file descriptors
      * (ADR-0027 D15: series profiles stay install-local and never enter plugin
      * sync or a server admin's default catalog). [PreferenceSyncPolicy]
      * consumes this face so the rows stay out of both the sync wire and the
      * admin settings catalog. `by lazy` so the `all` list is initialized first.
      */
     val perDeviceRowNames: Set<String> by lazy {
-        setOf(READER_SERIES_PROFILES.keyName, READER_CHAPTER_OVERRIDES.keyName)
+        setOf(
+            READER_SERIES_PROFILES.keyName,
+            READER_CHAPTER_OVERRIDES.keyName,
+            // Font descriptors point at files inside this install's filesDir —
+            // syncing them to another device would reference missing files.
+            READER_CUSTOM_EPUB_FONTS.keyName,
+            READER_SELECTED_CUSTOM_FONT_ID.keyName,
+        )
     }
 
     // ------------------------------------------------------------------
@@ -489,6 +528,11 @@ object ReaderPreferenceSpecs {
     val READER_JUSTIFY: PreferenceSpec<Boolean> get() = row("reader_justify")
 
     val READER_SCROLL_MODE: PreferenceSpec<Boolean> get() = row("reader_scroll_mode")
+    val READER_PDF_SCROLL_MODE: PreferenceSpec<Boolean> get() = row("reader_pdf_scroll_mode")
+
+    val READER_CUSTOM_EPUB_FONTS: PreferenceSpec<List<CustomEpubFont>> get() = row("reader_custom_epub_fonts")
+
+    val READER_SELECTED_CUSTOM_FONT_ID: PreferenceSpec<String> get() = row("reader_selected_custom_font_id")
 
     val READER_BRIGHTNESS_PCT: PreferenceSpec<Int> get() = row("reader_brightness_pct")
 

@@ -97,4 +97,10 @@
     <string name="local_library_reading_mode_manga_rtl">Manga (D-a-I)</string>
     <string name="local_library_reading_mode_manhwa_webtoon">Manhwa (Webtoon)</string>
     <string name="local_library_reading_mode_ltr">Cómics (I-a-D)</string>
+    <string name="local_library_reading_stats_title">Estadísticas de lectura</string>
+    <string name="local_library_reading_stats_today">Hoy: %1$s</string>
+    <string name="local_library_reading_stats_streak">Racha: %1$d</string>
+    <string name="local_library_reading_stats_chapters">Capítulos: %1$d</string>
+    <string name="local_library_duration_hm">%1$dh %2$dm</string>
+    <string name="local_library_duration_m">%1$dm</string>
 </resources>

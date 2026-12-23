@@ -82,6 +82,8 @@ internal class ReflowableReaderSession(
     private val onToggleControls: () -> Unit,
     /** The VM-bound event kinds ride [BookReaderViewModel.onEpubEvent]'s funnel. */
     private val forward: (EpubEvent) -> Unit,
+    private val onImageTap: (EpubEvent.ImageTap) -> Unit = {},
+    private val onFootnoteTap: (EpubEvent.FootnoteTap) -> Unit = {},
 ) : ReaderSessionPort {
 
     /**
@@ -150,6 +152,8 @@ internal class ReflowableReaderSession(
             is EpubEvent.SpeechContext -> forward(event)
             EpubEvent.AutoScrollStopped -> autoScroll.onHostStopped()
             is EpubEvent.DisplayError -> Unit
+            is EpubEvent.ImageTap -> onImageTap(event)
+            is EpubEvent.FootnoteTap -> onFootnoteTap(event)
         }
     }
 

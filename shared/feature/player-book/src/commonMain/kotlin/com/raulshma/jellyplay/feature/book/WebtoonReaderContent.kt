@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -76,6 +77,7 @@ private const val WEBTOON_DOUBLE_TAP_SCALE = 2f
 private const val DEFAULT_PAGE_ASPECT = 0.6667f
 private const val WEBTOON_FLING_DEBOUNCE_MS = 220L
 private const val WEBTOON_PREFETCH_IDLE_MS = 160L
+private const val WEBTOON_ZOOM_SETTLE_MS = 300L
 private const val WEBTOON_COLUMN_MAX_WIDTH_DP = 840
 
 /** Clamps horizontal strip translation to half the overflow of a [scale]× scaled strip of [containerWidthPx]. */
@@ -335,7 +337,7 @@ internal fun WebtoonReaderContent(
 
 /** Readable centered strip column: capped on wide screens, `sidePaddingPct` inset on phones/tablets. */
 @Composable
-private fun WebtoonColumnFrame(
+internal fun WebtoonColumnFrame(
     sidePaddingPct: Int,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -366,10 +368,11 @@ private fun WebtoonColumnFrame(
  * via the M3 motion scheme, and `webtoonDisableZoomOut` floors scale at 1×.
  */
 @Composable
-private fun WebtoonZoomContainer(
+internal fun WebtoonZoomContainer(
     doubleTapZoomToken: Int,
     disableZoomOut: Boolean,
     modifier: Modifier = Modifier,
+    onScaleSettled: (Float) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -377,6 +380,16 @@ private fun WebtoonZoomContainer(
     val containerWidthPx = remember { mutableIntStateOf(1080) }
     val minScale = if (disableZoomOut) 1f else WEBTOON_MIN_SCALE
     val readerMotionScheme = MaterialTheme.motionScheme
+    val latestOnScaleSettled by rememberUpdatedState(onScaleSettled)
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { scale }
+            .distinctUntilChanged()
+            .collectLatest { settled ->
+                delay(WEBTOON_ZOOM_SETTLE_MS)
+                latestOnScaleSettled(settled)
+            }
+    }
 
     LaunchedEffect(minScale) {
         if (scale < minScale) {

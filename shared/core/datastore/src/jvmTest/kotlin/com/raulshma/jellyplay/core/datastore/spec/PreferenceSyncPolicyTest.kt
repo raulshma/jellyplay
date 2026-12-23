@@ -79,6 +79,8 @@ class PreferenceSyncPolicyTest {
                 "session_restore_dismissed",
                 "reader_series_profiles",
                 "reader_chapter_overrides",
+                "reader_custom_epub_fonts",
+                "reader_selected_custom_font_id",
             ),
             PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS,
         )

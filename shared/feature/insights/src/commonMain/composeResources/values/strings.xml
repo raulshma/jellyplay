@@ -38,4 +38,18 @@
         <item quantity="one">%1$d session &#183; %2$s watched</item>
         <item quantity="other">%1$d sessions &#183; %2$s watched</item>
     </plurals>
+    <string name="insights_reading_stats_title">Reading Stats</string>
+    <string name="insights_reading_stats_today">Today</string>
+    <string name="insights_reading_stats_week">This Week</string>
+    <string name="insights_reading_stats_month">This Month</string>
+    <string name="insights_reading_stats_all_time">All Time</string>
+    <string name="insights_reading_pages_turned">Pages Turned</string>
+    <string name="insights_reading_chapters_completed">Chapters Completed</string>
+    <string name="insights_reading_format_breakdown">Format Breakdown</string>
+    <string name="insights_reading_top_series">Top Series &amp; Books</string>
+    <string name="insights_reading_stats_empty_title">No Reading Activity Yet</string>
+    <string name="insights_reading_stats_empty">Start reading a book or comic to track your time and streak.</string>
+    <string name="insights_reading_source_local">Local</string>
+    <string name="insights_cd_open_reading_stats">Reading stats</string>
+    <string name="insights_reading_chapters_short">Chapters: %1$d</string>
 </resources>

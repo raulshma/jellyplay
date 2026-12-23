@@ -3,6 +3,8 @@ package com.raulshma.jellyplay.feature.book.epub
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,10 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.Path
+import java.io.File
+import java.io.FileInputStream
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 
 /**
  * Android EPUB host: a stock `android.webkit.WebView` rendering the inlined
@@ -129,11 +135,19 @@ internal actual fun rememberEpubReaderHost(
                 settings.allowContentAccess = false
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 addJavascriptInterface(bridge, HOST_BRIDGE_NAME)
+                val fontsDir = File(ctx.filesDir, READER_FONTS_DIR_NAME)
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
                         pageLoaded = true
                         delivery.onPageLoadFinished()
                     }
+
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): WebResourceResponse? =
+                        interceptEpubFontRequest(request.url?.toString(), fontsDir)
+                            ?: super.shouldInterceptRequest(view, request)
                 }
                 webViewRef.value = this
             }
@@ -171,3 +185,43 @@ private val neverDownloads = mutableStateOf<Float?>(null)
 
 private const val BASE_URL = "https://jellyplay.local/"
 private const val HOST_BRIDGE_NAME = "hostBridge"
+private const val READER_FONTS_DIR_NAME = "reader-fonts"
+private const val READER_FONT_URL_PREFIX = "https://jellyplay.local/__reader_fonts/"
+
+/**
+ * Serves imported custom fonts to the EPUB rendition over the page's own
+ * `https://jellyplay.local` origin (so `@font-face` never needs `file://`
+ * access or large base64 evaluateJavascript payloads). Only a single
+ * URL-decoded `.ttf`/`.otf` file segment whose canonical parent is exactly
+ * [fontsDir] is served; anything else returns `null` (WebView default).
+ */
+internal fun interceptEpubFontRequest(url: String?, fontsDir: File): WebResourceResponse? {
+    if (url == null || !url.startsWith(READER_FONT_URL_PREFIX)) return null
+    val tail = url.substring(READER_FONT_URL_PREFIX.length)
+    if (tail.isEmpty() || tail.contains('/') || tail.contains('\\') ||
+        tail.contains('?') || tail.contains('#')
+    ) {
+        return null
+    }
+    val decoded = runCatching { URLDecoder.decode(tail, StandardCharsets.UTF_8.name()) }.getOrNull()
+        ?: return null
+    if (decoded.isEmpty() || decoded.contains('/') || decoded.contains('\\') ||
+        decoded.contains("..") || decoded.any { it.isISOControl() }
+    ) {
+        return null
+    }
+    val mime = when {
+        decoded.endsWith(".ttf", ignoreCase = true) -> "font/ttf"
+        decoded.endsWith(".otf", ignoreCase = true) -> "font/otf"
+        else -> return null
+    }
+    val canonicalDir = runCatching { fontsDir.canonicalFile }.getOrNull() ?: return null
+    val canonicalFile = runCatching { File(canonicalDir, decoded).canonicalFile }.getOrNull()
+        ?: return null
+    if (canonicalFile.parentFile != canonicalDir || !canonicalFile.isFile) return null
+    val stream = runCatching { FileInputStream(canonicalFile) }.getOrNull() ?: return null
+    return WebResourceResponse(mime, "utf-8", stream).apply {
+        setStatusCodeAndReasonPhrase(200, "OK")
+        setResponseHeaders(mapOf("Access-Control-Allow-Origin" to "*"))
+    }
+}

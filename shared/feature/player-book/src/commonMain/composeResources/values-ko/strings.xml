@@ -112,6 +112,9 @@
     <string name="book_reader_background_auto">자동</string>
     <string name="book_reader_color_filter_label">색상 필터</string>
     <string name="book_reader_color_filter_none">없음</string>
+    <string name="book_reader_pdf_view_mode">보기 모드</string>
+    <string name="book_reader_pdf_view_paged">페이지별</string>
+    <string name="book_reader_pdf_view_continuous">연속 스크롤</string>
     <string name="book_reader_color_filter_grayscale">회색조</string>
     <string name="book_reader_color_filter_sepia">세피아</string>
     <string name="book_reader_color_filter_invert">반전</string>
@@ -139,4 +142,14 @@
     <string name="book_reader_auto_mark_read">자동 읽음 표시</string>
     <string name="book_reader_chapter_transition">챕터 전환 카드</string>
     <string name="book_reader_preload_next">다음 화 미리 불러오기</string>
+    <string name="book_reader_lightbox_close">이미지 뷰어 닫기</string>
+    <string name="book_reader_footnote_title">각주</string>
+    <string name="book_reader_footnote_dismiss">닫기</string>
+    <string name="book_reader_footnote_jump">각주로 이동</string>
+    <string name="book_reader_import_custom_font">글꼴 가져오기 (.ttf, .otf)</string>
+    <string name="book_reader_custom_font_invalid">이 글꼴 파일을 사용할 수 없습니다. 올바른 TTF 또는 OTF 글꼴을 선택하세요.</string>
+    <string name="book_reader_custom_font_desktop_unsupported">데스크톱에서는 글꼴 가져오기를 사용할 수 없습니다.</string>
+    <string name="book_reader_delete_custom_font">사용자 지정 글꼴 삭제</string>
+    <string name="book_reader_custom_fonts">사용자 지정 글꼴</string>
+    <string name="book_reader_custom_font_default">기본 글꼴</string>
 </resources>

@@ -427,4 +427,37 @@ class EpubEventParserTest {
                 "(the delivery ladder must hold the generation before the screen reacts)",
         )
     }
+
+    @Test
+    fun `imageTap decodes data url and alt and rejects blank data urls`() {
+        assertEquals(
+            listOf(EpubEvent.ImageTap("data:image/png;base64,AAAA", "Plate 1")),
+            EpubEventParser.parse("""{"type":"imageTap","dataUrl":"data:image/png;base64,AAAA","alt":"Plate 1"}"""),
+        )
+        assertEquals(
+            listOf(EpubEvent.ImageTap("data:image/jpeg;base64,BBBB", "")),
+            EpubEventParser.parse("""{"type":"imageTap","dataUrl":"data:image/jpeg;base64,BBBB"}"""),
+        )
+        assertTrue(EpubEventParser.parse("""{"type":"imageTap","dataUrl":"","alt":"x"}""").isEmpty())
+        assertTrue(EpubEventParser.parse("""{"type":"imageTap","dataUrl":"   "}""").isEmpty())
+        assertTrue(EpubEventParser.parse("""{"type":"imageTap","alt":"missing url"}""").isEmpty())
+    }
+
+    @Test
+    fun `footnoteTap decodes title text href and rejects blank text or href`() {
+        assertEquals(
+            listOf(EpubEvent.FootnoteTap("Chapter 2", "1. A note.", "notes.xhtml#fn1")),
+            EpubEventParser.parse(
+                """{"type":"footnoteTap","title":"Chapter 2","text":"1. A note.","href":"notes.xhtml#fn1"}""",
+            ),
+        )
+        assertEquals(
+            listOf(EpubEvent.FootnoteTap("", "Note body", "#n2")),
+            EpubEventParser.parse("""{"type":"footnoteTap","text":"Note body","href":"#n2"}"""),
+        )
+        assertTrue(EpubEventParser.parse("""{"type":"footnoteTap","title":"T","text":"","href":"#n2"}""").isEmpty())
+        assertTrue(EpubEventParser.parse("""{"type":"footnoteTap","title":"T","href":"#n2"}""").isEmpty())
+        assertTrue(EpubEventParser.parse("""{"type":"footnoteTap","title":"T","text":"body","href":" "}""").isEmpty())
+        assertTrue(EpubEventParser.parse("""{"type":"footnoteTap","title":"T","text":"body"}""").isEmpty())
+    }
 }
