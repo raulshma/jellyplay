@@ -15,6 +15,7 @@
     <string name="local_library_clear_search">Suche löschen</string>
     <string name="local_library_clear_selection">Auswahl aufheben</string>
     <string name="local_library_continue">Fortsetzen</string>
+    <string name="local_library_continue_chapter">Bei Kap. %1$s fortsetzen</string>
     <string name="local_library_continue_reading">Weiterlesen</string>
     <string name="local_library_default_folder_name">Ordner</string>
     <string name="local_library_detected_layout_label">Erkannt: %1$s</string>
@@ -103,6 +104,4 @@
     <string name="local_library_reading_stats_chapters">Kapitel: %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="local_library_continue_chapter">Continue Ch. %1$s</string>
 </resources>

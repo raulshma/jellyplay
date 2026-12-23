@@ -15,6 +15,7 @@
     <string name="local_library_clear_search">검색 지우기</string>
     <string name="local_library_clear_selection">선택 해제</string>
     <string name="local_library_continue">이어서 읽기</string>
+    <string name="local_library_continue_chapter">제%1$s화부터 이어서 읽기</string>
     <string name="local_library_continue_reading">계속 읽기</string>
     <string name="local_library_default_folder_name">폴더</string>
     <string name="local_library_detected_layout_label">감지된 레이아웃: %1$s</string>
@@ -103,6 +104,4 @@
     <string name="local_library_reading_stats_chapters">챕터: %1$d</string>
     <string name="local_library_duration_hm">%1$d시간 %2$d분</string>
     <string name="local_library_duration_m">%1$d분</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="local_library_continue_chapter">Continue Ch. %1$s</string>
 </resources>

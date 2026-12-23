@@ -96,7 +96,7 @@
     <string name="book_reader_mode_ltr">从左到右</string>
     <string name="book_reader_mode_rtl">从右到左</string>
     <string name="book_reader_mode_webtoon">条漫</string>
-    <string name="book_reader_mode_webtoon_gaps">条漫（带间距）</string>
+    <string name="book_reader_mode_webtoon_gaps">条漫（带页面间距）</string>
     <string name="book_reader_spread_mode">跨页视图</string>
     <string name="book_reader_spread_single">单页</string>
     <string name="book_reader_spread_double">双页</string>
@@ -140,6 +140,7 @@
     <string name="book_reader_orientation_landscape">横屏</string>
     <string name="book_reader_keep_screen_on">保持屏幕常亮</string>
     <string name="book_reader_auto_mark_read">自动标记已读</string>
+    <string name="book_reader_auto_mark_threshold">自动标记已读阈值</string>
     <string name="book_reader_chapter_transition">章节过渡卡片</string>
     <string name="book_reader_preload_next">预加载下一话</string>
     <string name="book_reader_lightbox_close">关闭图片查看器</string>
@@ -152,6 +153,4 @@
     <string name="book_reader_delete_custom_font">移除自定义字体</string>
     <string name="book_reader_custom_fonts">自定义字体</string>
     <string name="book_reader_custom_font_default">默认字体</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>

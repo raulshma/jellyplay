@@ -96,7 +96,7 @@
     <string name="book_reader_mode_ltr">Links nach rechts</string>
     <string name="book_reader_mode_rtl">Rechts nach links</string>
     <string name="book_reader_mode_webtoon">Webtoon</string>
-    <string name="book_reader_mode_webtoon_gaps">Webtoon mit Abständen</string>
+    <string name="book_reader_mode_webtoon_gaps">Webtoon mit Seitenabständen</string>
     <string name="book_reader_spread_mode">Doppelseiten-Ansicht</string>
     <string name="book_reader_spread_single">Einzelne Seite</string>
     <string name="book_reader_spread_double">Doppelte Seite</string>
@@ -140,6 +140,7 @@
     <string name="book_reader_orientation_landscape">Querformat</string>
     <string name="book_reader_keep_screen_on">Bildschirm eingeschaltet lassen</string>
     <string name="book_reader_auto_mark_read">Automatisch als gelesen markieren</string>
+    <string name="book_reader_auto_mark_threshold">Schwelle zum automatischen Als-gelesen-Markieren</string>
     <string name="book_reader_chapter_transition">Kapitelübergangskarte</string>
     <string name="book_reader_preload_next">Nächstes Kapitel vorladen</string>
     <string name="book_reader_lightbox_close">Bildansicht schließen</string>
@@ -152,6 +153,4 @@
     <string name="book_reader_delete_custom_font">Benutzerdefinierte Schriftart entfernen</string>
     <string name="book_reader_custom_fonts">Benutzerdefinierte Schriftarten</string>
     <string name="book_reader_custom_font_default">Standardschrift</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>

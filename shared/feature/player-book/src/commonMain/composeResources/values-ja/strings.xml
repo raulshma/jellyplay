@@ -96,7 +96,7 @@
     <string name="book_reader_mode_ltr">左から右へ</string>
     <string name="book_reader_mode_rtl">右から左へ</string>
     <string name="book_reader_mode_webtoon">ウェブトゥーン</string>
-    <string name="book_reader_mode_webtoon_gaps">ウェブトゥーン（余白あり）</string>
+    <string name="book_reader_mode_webtoon_gaps">ウェブトゥーン（ページ間余白あり）</string>
     <string name="book_reader_spread_mode">見開き表示</string>
     <string name="book_reader_spread_single">1ページ</string>
     <string name="book_reader_spread_double">見開き</string>
@@ -140,6 +140,7 @@
     <string name="book_reader_orientation_landscape">横向き</string>
     <string name="book_reader_keep_screen_on">画面を常時点灯</string>
     <string name="book_reader_auto_mark_read">自動で既読にする</string>
+    <string name="book_reader_auto_mark_threshold">自動で既読にする閾値</string>
     <string name="book_reader_chapter_transition">章の切り替えカード</string>
     <string name="book_reader_preload_next">次の章を先読み</string>
     <string name="book_reader_lightbox_close">画像ビューアーを閉じる</string>
@@ -152,6 +153,4 @@
     <string name="book_reader_delete_custom_font">カスタムフォントを削除</string>
     <string name="book_reader_custom_fonts">カスタムフォント</string>
     <string name="book_reader_custom_font_default">デフォルトフォント</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>

@@ -15,6 +15,7 @@
     <string name="local_library_clear_search">清除搜索</string>
     <string name="local_library_clear_selection">取消选择</string>
     <string name="local_library_continue">继续阅读</string>
+    <string name="local_library_continue_chapter">继续阅读第%1$s话</string>
     <string name="local_library_continue_reading">继续阅读</string>
     <string name="local_library_default_folder_name">文件夹</string>
     <string name="local_library_detected_layout_label">检测到的布局：%1$s</string>
@@ -103,6 +104,4 @@
     <string name="local_library_reading_stats_chapters">章节: %1$d</string>
     <string name="local_library_duration_hm">%1$d小时 %2$d分钟</string>
     <string name="local_library_duration_m">%1$d分钟</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="local_library_continue_chapter">Continue Ch. %1$s</string>
 </resources>

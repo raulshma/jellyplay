@@ -96,7 +96,7 @@
     <string name="book_reader_mode_ltr">왼쪽에서 오른쪽</string>
     <string name="book_reader_mode_rtl">오른쪽에서 왼쪽</string>
     <string name="book_reader_mode_webtoon">웹툰</string>
-    <string name="book_reader_mode_webtoon_gaps">웹툰 (간격 있음)</string>
+    <string name="book_reader_mode_webtoon_gaps">웹툰 (페이지 간격 있음)</string>
     <string name="book_reader_spread_mode">두 페이지 보기</string>
     <string name="book_reader_spread_single">한 페이지</string>
     <string name="book_reader_spread_double">두 페이지</string>
@@ -140,6 +140,7 @@
     <string name="book_reader_orientation_landscape">가로</string>
     <string name="book_reader_keep_screen_on">화면 켜짐 유지</string>
     <string name="book_reader_auto_mark_read">자동 읽음 표시</string>
+    <string name="book_reader_auto_mark_threshold">자동 읽음 표시 기준</string>
     <string name="book_reader_chapter_transition">챕터 전환 카드</string>
     <string name="book_reader_preload_next">다음 화 미리 불러오기</string>
     <string name="book_reader_lightbox_close">이미지 뷰어 닫기</string>
@@ -152,6 +153,4 @@
     <string name="book_reader_delete_custom_font">사용자 지정 글꼴 삭제</string>
     <string name="book_reader_custom_fonts">사용자 지정 글꼴</string>
     <string name="book_reader_custom_font_default">기본 글꼴</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="book_reader_auto_mark_threshold">Auto-mark read threshold</string>
 </resources>
