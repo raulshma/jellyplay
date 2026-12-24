@@ -14,10 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,11 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.ManagedUserPolicy
 import com.raulshma.jellyplay.core.model.ParentalRatingOption
 import com.raulshma.jellyplay.core.model.UnratedItemOption
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_allow_tags
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_allow_tags_desc
@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_max_parent
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_max_parental_rating_desc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_no_limit
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_rating
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Parental Control tab: max-rating dropdown (score + subScore), block-unrated
@@ -82,6 +83,7 @@ fun ParentalControlTab(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 UnratedItemOption.entries.forEach { item ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = item in policy.blockUnratedItems,
                         onClick = {
                             val next = if (item in policy.blockUnratedItems) {
@@ -164,6 +166,7 @@ private fun MaxParentalRatingField(
                 // and the pager's prefetcher composes this page during every
                 // tab switch, so Access/Parental/Account all crashed.
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            colors = houseTextFieldColors(),
         )
         jellyPlayExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->

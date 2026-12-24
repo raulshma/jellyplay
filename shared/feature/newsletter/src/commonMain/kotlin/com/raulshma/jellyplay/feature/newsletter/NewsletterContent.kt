@@ -1,24 +1,18 @@
 package com.raulshma.jellyplay.feature.newsletter
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.NewsletterSectionType
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -43,10 +37,10 @@ fun NewsletterContent(
 
     val contentPadding = PaddingValues(bottom = 24.dp)
 
-    // Sections that already played their entrance, hoisted above the
-    // LazyColumn so the record outlives item disposal — a section scrolled
-    // out and back composes settled instead of re-running its fade.
-    val entranceSeenSections = remember { mutableSetOf<String>() }
+    // One shared scalar drives the section reveal in the draw phase
+    // (ADR-0025 decisions 9/19): sections composed later after scrolling
+    // render settled and own no animation state or coroutines.
+    val sectionEntrance = rememberDetailEntrance()
 
     LazyColumn(
         modifier = Modifier
@@ -64,7 +58,6 @@ fun NewsletterContent(
 
         if (state.libraryStats != null) {
             item(key = "aggregated_stats") {
-                val alpha by animateEntranceAlpha(key = "aggregated_stats", seenSections = entranceSeenSections)
                 NewsletterAggregatedStats(
                     stats = state.libraryStats,
                     recentlyAddedCount = state.recentlyAdded.size,
@@ -72,10 +65,7 @@ fun NewsletterContent(
                     continueWatchingCount = state.continueWatching.size,
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
-                        .graphicsLayer {
-                            this.alpha = alpha
-                            translationY = (1f - alpha) * 8.dp.toPx()
-                        },
+                        .detailEntrance(progress = { sectionEntrance.value }),
                 )
             }
         }
@@ -97,14 +87,10 @@ fun NewsletterContent(
             }
             if (!hasContent) return@items
 
-            val alpha by animateEntranceAlpha(key = sectionType.name, seenSections = entranceSeenSections)
-            val sectionModifier = Modifier.graphicsLayer {
-                this.alpha = alpha
-                val scale = 0.97f + (0.03f * alpha)
-                scaleX = scale
-                scaleY = scale
-                translationY = (1f - alpha) * 8.dp.toPx()
-            }
+            val sectionModifier = Modifier.detailEntrance(
+                progress = { sectionEntrance.value },
+                itemIndex = index + 1,
+            )
 
             when (sectionType) {
                 NewsletterSectionType.RECENTLY_ADDED -> {
@@ -154,30 +140,6 @@ fun NewsletterContent(
             }
         }
     }
-}
-
-@Composable
-private fun animateEntranceAlpha(
-    key: String,
-    seenSections: MutableSet<String>,
-): State<Float> {
-    // The visible flip lives in the effect coroutine — never a snapshot write
-    // during composition — and the hoisted [seenSections] record means a
-    // section re-entering view after disposal starts settled (alreadyVisible)
-    // instead of replaying the entrance.
-    val alreadyVisible = key in seenSections
-    var hasBeenVisible by remember { mutableStateOf(alreadyVisible) }
-    if (!alreadyVisible) {
-        LaunchedEffect(Unit) {
-            hasBeenVisible = true
-            seenSections += key
-        }
-    }
-    return animateFloatAsState(
-        targetValue = if (hasBeenVisible) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "entrance",
-    )
 }
 
 /**

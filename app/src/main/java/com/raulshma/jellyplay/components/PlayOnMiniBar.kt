@@ -40,9 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Cast
 import com.composables.icons.tabler.outline.ChevronUp
@@ -103,8 +101,6 @@ fun PlayOnMiniBar(
         Surface(
             shape = ShapeCache.smooth28,
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier
@@ -222,8 +218,6 @@ fun PlayOnMiniBar(
 
 @Composable
 private fun sliderColors() = SliderDefaults.colors(
-    thumbColor = MaterialTheme.colorScheme.primary,
-    activeTrackColor = MaterialTheme.colorScheme.primary,
     inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
 )
 

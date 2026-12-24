@@ -2,4 +2,7 @@
 <resources>
     <color name="window_background">#FFF7F9FF</color>
     <color name="widget_accent">#FF43A4F2</color>
+    <!-- The brand surface behind the launcher mark and the TV banner. The Beta
+         app overrides it (app/src/beta/res) so its icon reads apart. -->
+    <color name="brand_surface">#FF13131A</color>
 </resources>

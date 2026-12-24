@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +39,9 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ExternalLink
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.seerr.IssueThread
 import com.raulshma.jellyplay.core.model.seerr.IssueThreadPhase
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssueComment
@@ -47,10 +49,10 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrIssueStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 import com.raulshma.jellyplay.core.model.seerr.SeerrUser
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.episodeCode
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.components.episodeCode
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_close
@@ -61,7 +63,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_no
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_no_description
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_reopen
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_reported_by
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_status_open
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_status_resolved
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_status_unknown
@@ -72,6 +73,7 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_ty
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_type_video
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_unknown_user
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_issue_view_media
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import org.jetbrains.compose.resources.StringResource
@@ -204,7 +206,7 @@ fun SeerrIssueThreadSheet(
                 }
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+            HorizontalDivider(color = fadedOutlineVariantColor())
 
             Text(
                 text = issue.displayMessage ?: stringResource(Res.string.core_ui_seerr_issue_no_description),
@@ -271,10 +273,7 @@ fun SeerrIssueThreadSheet(
                     minLines = 1,
                     maxLines = 4,
                     shape = ShapeCache.smooth12,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colorScheme.primary,
-                        unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    ),
+                    colors = houseTextFieldColors(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -310,6 +309,7 @@ fun SeerrIssueThreadSheet(
                 }
                 if (canComment) {
                     Button(
+                        colors = primaryButtonColors(),
                         onClick = {
                             onComment(draft)
                             draft = ""

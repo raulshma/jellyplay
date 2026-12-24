@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.core.ui.player
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,9 +56,5 @@ fun SpeedSlider(
         steps = PlaybackSpeedLadder.stepCount,
         dpadStep = PlaybackSpeedLadder.stepSize,
         onValueChangeFinished = { onSelect(sliderValue) },
-        colors = SliderDefaults.colors(
-            thumbColor = MaterialTheme.colorScheme.primary,
-            activeTrackColor = MaterialTheme.colorScheme.primary,
-        ),
     )
 }

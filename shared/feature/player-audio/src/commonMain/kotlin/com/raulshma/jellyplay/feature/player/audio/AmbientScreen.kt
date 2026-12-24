@@ -48,7 +48,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.rememberArtworkColors
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import com.raulshma.jellyplay.core.ui.components.LaunchBlobDrift
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.rememberBlobStops
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -228,7 +228,7 @@ private fun AmbientScreenContent(
 
 @Composable
 private fun AmbientBackground(colors: List<Color>) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
     val blobCount = 4
     val blobProgress = remember(blobCount) {
         List(blobCount) { mutableFloatStateOf(0f) }

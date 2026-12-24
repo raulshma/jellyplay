@@ -1,21 +1,10 @@
 package com.raulshma.jellyplay.feature.syncplay
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,13 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -42,13 +29,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,46 +43,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.DetailEntranceTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.SyncPlayGroup
+import com.raulshma.jellyplay.core.model.SyncPlayRepeatMode
+import com.raulshma.jellyplay.core.model.SyncPlayShuffleMode
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
-import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
-import com.raulshma.jellyplay.core.ui.message.asText
-import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
-import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.ConfirmState
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
-import com.raulshma.jellyplay.core.ui.components.rememberConfirmState
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
+import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.TooltipIconButton
+import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.rememberConfirmState
 import com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
+import com.raulshma.jellyplay.core.ui.message.UiMessage
+import com.raulshma.jellyplay.core.ui.message.asText
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.model.SyncPlayRepeatMode
-import com.raulshma.jellyplay.core.model.SyncPlayShuffleMode
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.Res
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_cancel
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_connected
@@ -127,7 +114,10 @@ import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_play
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_retry
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_stop
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.syncplay_title
-import com.raulshma.jellyplay.core.ui.message.UiMessage
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -365,23 +355,13 @@ private fun SyncPlayGroupsFace(
     when (face) {
         "inGroup" -> {
         val group = currentGroup ?: return@FadeThroughAnimatedContent
-        val defaultEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-        AnimatedContent(
+        // The transition keys on the GROUP identity, not the
+        // state object: group-state copies (progress, members
+        // updating) re-render the content in place instead of
+        // replaying the swap.
+        FadeThroughAnimatedContent(
             targetState = group,
-            // The transition keys on the GROUP identity, not the
-            // state object: group-state copies (progress, members
-            // updating) re-render the content in place instead of
-            // re-running the slide transition.
             contentKey = { it.groupId },
-            transitionSpec = {
-                // Decision 10: a group switch has no spatial hierarchy —
-                // fade through (same profile as UiStateAnimatedContent),
-                // never slide.
-                (fadeIn(defaultEffectsSpec) + scaleIn(initialScale = 0.98f, animationSpec = fastSpatialSpec))
-                    .togetherWith(fadeOut(fastEffectsSpec))
-            },
             label = "activeGroup",
         ) { group ->
             ActiveGroupView(
@@ -427,7 +407,7 @@ private fun SyncPlayGroupsFace(
                     onJoin = { onJoin(group) },
                     modifier = Modifier.detailEntrance(
                         progress = { entrance.value },
-                        slideDivisor = 10f,
+                        slideDivisor = DetailEntranceTokens.ROW_SLIDE_DIVISOR,
                         itemIndex = index,
                     ),
                 )
@@ -667,9 +647,7 @@ private fun ActiveGroupView(
             items(groupInfo.participants, key = { it.userId }, contentType = { "participant" }) { participant ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    colors = settingsGroupCardColors(),
                 ) {
                     Row(
                         modifier = Modifier
@@ -726,6 +704,7 @@ private fun CreateGroupDialog(
                 label = { Text(stringResource(Res.string.syncplay_group_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
         },
         confirmButton = {

@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.feature.music.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,6 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.compose.ui.focus.FocusDirection
@@ -51,7 +49,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.ui.animation.pressScale
+import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
+import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
+import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -144,17 +146,21 @@ private fun RecentTrackCard(
 ) {
     val focusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "track_card_scale"
-    )
+    val playInteractionSource = remember { MutableInteractionSource() }
+    val pressProgress = rememberPressProgress(interactionSource)
+    val hoverScale = rememberHoverScale(interactionSource)
+    val decodeSize = rememberDpDecodeSize(144.dp, 120.dp)
+    val sharedArtwork = rememberMusicCardArtwork(track.id, imageUrl, ShapeCache.smooth12)
+    val clickIndication = suppressedPressIndication()
 
     Column(
         modifier = modifier
             .width(160.dp)
             .graphicsLayer {
+                val scale = pressScaleProgressValue(
+                    pressProgress.value,
+                    AnimationTokens.CardPressScale,
+                ) * hoverScale.value
                 scaleX = scale
                 scaleY = scale
             }
@@ -164,8 +170,10 @@ private fun RecentTrackCard(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
+                indication = clickIndication,
+                onClick = {
+                    sharedArtwork.onClick(decodeSize, track) { onClick() }
+                }
             )
             .padding(8.dp),
     ) {
@@ -181,12 +189,16 @@ private fun RecentTrackCard(
                     url = imageUrl,
                     contentDescription = track.name,
                     blurHash = track.blurHashes.primary,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(sharedArtwork.artwork.returningUrl),
+                    onDisplayedUrlChanged = if (sharedArtwork.isShared) sharedArtwork.artwork.onDisplayedUrlChanged else null,
+                    crossfade = false,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(120.dp)
-                        .clip(ShapeCache.smooth12),
-                    size = rememberDpDecodeSize(144.dp, 120.dp),
+                        .clip(ShapeCache.smooth12)
+                        .then(sharedArtwork.sharedModifier),
+                    size = decodeSize,
                 )
             }
 
@@ -196,9 +208,15 @@ private fun RecentTrackCard(
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
                     .size(32.dp)
+                    .pressScale(
+                        interactionSource = playInteractionSource,
+                        defaultScale = AnimationTokens.IconPressScale,
+                    )
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(
+                        interactionSource = playInteractionSource,
+                        indication = clickIndication,
                         onClick = onPlayClick
                     ),
                 contentAlignment = Alignment.Center,

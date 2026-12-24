@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.database.dao.BookBookmarkDao
 import com.raulshma.jellyplay.core.database.dao.BookBookmarkJoinKey
 import com.raulshma.jellyplay.core.database.entity.BookBookmarkEntity
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -46,7 +47,12 @@ class JellyPlayBookmarksSyncAdapter(
     /** The mirror's persistence home — the SAME user-prefs store the prefs adapter mirrors, under a reserved prefix. */
     mirrorStore: DataStore<Preferences>,
     namespace: String = NAMESPACE,
-) : MirrorProfileSyncAdapter(namespace, mirrorStore, tombstonesRoam = true) {
+) : MirrorProfileSyncAdapter(
+    namespace,
+    mirrorStore,
+    shouldMirror = { key -> !isLocalBookmarkKey(key) },
+    tombstonesRoam = true,
+) {
 
     // ------------------------------------------------------------------
     // key <-> (itemId, positionTicks) — the join key. Item ids are Jellyfin
@@ -72,7 +78,9 @@ class JellyPlayBookmarksSyncAdapter(
     }
 
     override suspend fun snapshot(): Map<String, JsonObject> =
-        bookmarkDao.getAll().associate { keyOf(it) to valueOf(it) }
+        bookmarkDao.getAll()
+            .filterNot { LocalBookKeys.isLocal(it.itemId) }
+            .associate { keyOf(it) to valueOf(it) }
 
     override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         if (entries.isEmpty()) return
@@ -80,6 +88,7 @@ class JellyPlayBookmarksSyncAdapter(
         val upserts = mutableListOf<BookBookmarkEntity>()
         for ((key, value) in entries) {
             val location = parseKey(key) ?: continue
+            if (LocalBookKeys.isLocal(location.first)) continue
             val entity = value.toEntityOrNull(location) ?: continue
             // The join key IS the row identity in the sync model (the reader's
             // own toggle-match rule): every local twin at this position goes
@@ -98,7 +107,9 @@ class JellyPlayBookmarksSyncAdapter(
 
     override suspend fun deleteLocally(keys: Set<String>) {
         for (key in keys) {
-            parseKey(key)?.let { (itemId, ticks) -> bookmarkDao.deleteAtPosition(itemId, ticks) }
+            parseKey(key)
+                ?.takeUnless { (itemId, _) -> LocalBookKeys.isLocal(itemId) }
+                ?.let { (itemId, ticks) -> bookmarkDao.deleteAtPosition(itemId, ticks) }
         }
     }
 
@@ -128,5 +139,10 @@ class JellyPlayBookmarksSyncAdapter(
 
     private companion object {
         const val NAMESPACE = "books"
+
+        fun isLocalBookmarkKey(key: String): Boolean {
+            val itemId = key.substringBeforeLast('/')
+            return itemId != key && LocalBookKeys.isLocal(itemId)
+        }
     }
 }

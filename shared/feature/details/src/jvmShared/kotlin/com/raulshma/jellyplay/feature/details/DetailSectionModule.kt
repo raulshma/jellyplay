@@ -413,7 +413,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        state.core.pluginRatings.isNotEmpty()
+        state.core.late.pluginRatings.isNotEmpty()
 
     /**
      * The module's arm: the plugin probe + mdblist fetch, verbatim from the
@@ -439,7 +439,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
             host.updateState {
                 // Scoreless entries would render an empty chip — dropped here so
                 // the section's emptiness check matches what it can render.
-                it.copy(pluginRatings = ratingsResult.filter { r -> r.score != null })
+                it.copy(late = it.late.copy(pluginRatings = ratingsResult.filter { r -> r.score != null }))
             }
         },
     )
@@ -452,7 +452,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
      */
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
-        val ratings = scope.state.core.pluginRatings
+        val ratings = scope.state.core.late.pluginRatings
         StaggeredDetailSection(visible = ratings.isNotEmpty(), delayIndex = kind.delayIndex) {
             Column(modifier = Modifier.padding(horizontal = scope.bodyContentPad)) {
                 FadingItem {
@@ -504,21 +504,21 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                         if (
                             externalRatingsMergedIntoPluginRow(
                                 hasPluginRatings = ratings.isNotEmpty(),
-                                external = scope.state.core.externalRatings,
-                                externalSuppressedByPlugin = scope.state.core.externalRatingsSuppressedByPlugin,
+                                external = scope.state.core.late.externalRatings,
+                                externalSuppressedByPlugin = scope.state.core.late.externalRatingsSuppressedByPlugin,
                             )
                         ) {
                             // Non-compact: these chips sit beside the plugin
                             // TagChips above, whose height they keep.
                             RatingsRow(
-                                critics = scope.state.core.externalRatings.critics,
-                                audience = scope.state.core.externalRatings.audience,
-                                imdb = scope.state.core.externalRatings.imdb,
-                                tmdb = scope.state.core.externalRatings.tmdb,
-                                rtUrl = scope.state.core.externalRatings.rtUrl,
-                                imdbUrl = scope.state.core.externalRatings.imdbUrl,
-                                tmdbUrl = scope.state.core.externalRatings.tmdbUrl,
-                                awards = scope.state.core.externalRatings.awards,
+                                critics = scope.state.core.late.externalRatings.critics,
+                                audience = scope.state.core.late.externalRatings.audience,
+                                imdb = scope.state.core.late.externalRatings.imdb,
+                                tmdb = scope.state.core.late.externalRatings.tmdb,
+                                rtUrl = scope.state.core.late.externalRatings.rtUrl,
+                                imdbUrl = scope.state.core.late.externalRatings.imdbUrl,
+                                tmdbUrl = scope.state.core.late.externalRatings.tmdbUrl,
+                                awards = scope.state.core.late.externalRatings.awards,
                                 compact = false,
                             )
                         }
@@ -545,7 +545,7 @@ internal object TmdbReviewsSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        state.preferences.showReviews && state.core.tmdbReviews.isNotEmpty()
+        state.preferences.showReviews && state.core.late.tmdbReviews.isNotEmpty()
 
     // The enrichment arm is deliberately empty: the reviews fetch rides the
     // seerrDiscovery declaration's TmdbCompanion leg — the shared 350ms
@@ -563,11 +563,11 @@ internal object TmdbReviewsSectionModule : DetailSectionModule {
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
         StaggeredDetailSection(
-            visible = scope.state.core.tmdbReviews.isNotEmpty(),
+            visible = scope.state.core.late.tmdbReviews.isNotEmpty(),
             delayIndex = kind.delayIndex,
         ) {
             ReviewsSection(
-                reviews = scope.state.core.tmdbReviews,
+                reviews = scope.state.core.late.tmdbReviews,
                 onAllReviews = {
                     scope.callbacks.navigation.onNavigate(
                         com.raulshma.jellyplay.core.ui.navigation.Route.Reviews(scope.state.itemId),
@@ -646,7 +646,7 @@ internal object SpecialFeaturesSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        state.core.capabilities.remoteDiscovery && state.core.specialFeatures.isNotEmpty()
+        state.core.capabilities.remoteDiscovery && state.core.late.specialFeatures.isNotEmpty()
 
     /** The module's arm, verbatim from the former hand-written entry (strip roles only). */
     fun enrichments(
@@ -663,7 +663,7 @@ internal object SpecialFeaturesSectionModule : DetailSectionModule {
             strip.specialFeatures(inputs.itemId)
                 .onSuccess { extras ->
                     if (!host.isCurrent(inputs.itemId)) return@onSuccess
-                    host.updateState { it.copy(specialFeatures = extras) }
+                    host.updateState { it.copy(late = it.late.copy(specialFeatures = extras)) }
                 }
         },
     )
@@ -715,7 +715,7 @@ internal object CollectionItemsSectionModule : DetailSectionModule {
             strip.collectionItems(collectionId = inputs.itemId, limit = 100)
                 .onSuccess { result ->
                     if (!host.isCurrent(inputs.itemId)) return@onSuccess
-                    host.updateState { it.copy(collectionItems = result.items) }
+                    host.updateState { it.copy(late = it.late.copy(collectionItems = result.items)) }
                 }
         },
     )
@@ -804,7 +804,7 @@ internal object UpcomingEpisodesSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        state.preferences.showUpcomingStrip && state.core.upcomingEpisodes.isNotEmpty()
+        state.preferences.showUpcomingStrip && state.core.late.upcomingEpisodes.isNotEmpty()
 
     /** The module's arm, verbatim from the former hand-written entry (strip roles only). */
     fun enrichments(
@@ -822,7 +822,7 @@ internal object UpcomingEpisodesSectionModule : DetailSectionModule {
             strip.upcomingEpisodes(parentId = inputs.itemId, limit = host.detailPreferences().upcomingEpisodesLimit)
                 .onSuccess { upcoming ->
                     if (!host.isCurrent(inputs.itemId)) return@onSuccess
-                    host.updateState { it.copy(upcomingEpisodes = upcoming) }
+                    host.updateState { it.copy(late = it.late.copy(upcomingEpisodes = upcoming)) }
                 }
         },
     )
@@ -865,7 +865,7 @@ internal object MoreInCollectionSectionModule : DetailSectionModule {
             // eye-hid is excluded here (not just render-side) so a fully
             // hidden row family doesn't leave an empty admitted slot's gap in
             // the body column.
-            state.core.franchiseCollections.any { collection ->
+            state.core.late.franchiseCollections.any { collection ->
                 collection.id !in state.core.hiddenFranchiseCollections[state.itemId].orEmpty()
             }
 
@@ -933,7 +933,7 @@ internal object MoreInCollectionSectionModule : DetailSectionModule {
             }.filterNotNull()
             if (rows.isEmpty()) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(franchiseCollections = rows) }
+            host.updateState { it.copy(late = it.late.copy(franchiseCollections = rows)) }
         },
     )
 
@@ -964,7 +964,7 @@ internal object ElsewhereSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean {
-        val elsewhere = state.core.elsewhere ?: return false
+        val elsewhere = state.core.late.elsewhere ?: return false
         val config = state.preferences.elsewhereConfig
         if (!config.enabled) return false
         val mediaType = detail.item.mediaType
@@ -1017,7 +1017,7 @@ internal object ElsewhereSectionModule : DetailSectionModule {
             val pluginResolved = ratings.pluginElsewhere(inputs.itemId, tmdbId, tmdbMediaType, activeRegion)
             if (pluginResolved != null) {
                 if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-                host.updateState { it.copy(elsewhere = pluginResolved) }
+                host.updateState { it.copy(late = it.late.copy(elsewhere = pluginResolved)) }
                 return@DetailEnrichment
             }
 
@@ -1069,13 +1069,13 @@ internal object ElsewhereSectionModule : DetailSectionModule {
                 config = config,
             )
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
-            host.updateState { it.copy(elsewhere = resolved) }
+            host.updateState { it.copy(late = it.late.copy(elsewhere = resolved)) }
         },
     )
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
-        val elsewhere = scope.state.core.elsewhere ?: return
+        val elsewhere = scope.state.core.late.elsewhere ?: return
         StaggeredDetailSection(visible = true, delayIndex = kind.delayIndex) {
             ElsewhereSection(
                 delayIndex = kind.delayIndex,

@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,20 +38,19 @@ import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Checks
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Heart
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
-import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.calendar.generated.resources.Res
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_badge_downloaded
-import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_badge_missing
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_badge_monitored
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_badge_requested
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_badge_unmonitored
@@ -96,9 +93,7 @@ fun CalendarCard(
             .then(if (!enabled) Modifier.alpha(0.55f) else Modifier),
         shape = ShapeCache.smooth12,
         border = borderStroke,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Row(modifier = Modifier.padding(10.dp)) {
             MediaImage(
@@ -215,7 +210,7 @@ fun CalendarBackdropCard(
             .then(if (enabled) Modifier.combinedClickable(onClick = onClick) else Modifier)
             .then(if (!enabled) Modifier.alpha(0.55f) else Modifier),
         shape = ShapeCache.smooth12,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = settingsGroupCardColors(),
     ) {
         Box(
             modifier = Modifier
@@ -343,7 +338,7 @@ fun CalendarPosterGridCard(
             .then(if (!enabled) Modifier.alpha(0.55f) else Modifier),
         shape = ShapeCache.smooth12,
         border = borderStroke,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = settingsGroupCardColors(),
     ) {
         Column {
             Box(
@@ -430,7 +425,7 @@ fun CalendarPosterGridCard(
 @Composable
 private fun AirTimeBadge(timeLabel: String) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = ShapeCache.smooth6,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
     ) {
         Row(
@@ -460,7 +455,7 @@ private fun HighlightBadge(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = ShapeCache.smooth6,
         color = color.copy(alpha = 0.18f),
     ) {
         Row(
@@ -494,7 +489,7 @@ private fun ServiceBadge(item: ArrCalendarItem) {
         else -> "Sonarr" to StatusColors.pending
     }
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = ShapeCache.smooth6,
         color = color.copy(alpha = 0.15f),
     ) {
         Text(
@@ -515,7 +510,7 @@ private fun StatusPill(hasFile: Boolean, monitored: Boolean) {
         else -> stringResource(Res.string.calendar_badge_unmonitored) to StatusColors.warning
     }
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = ShapeCache.smooth6,
         color = color.copy(alpha = 0.15f),
     ) {
         Text(

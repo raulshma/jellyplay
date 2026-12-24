@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,7 +72,7 @@ internal fun PlaybackAdvisoryCard(
                 modifier = Modifier
                     .width(4.dp)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(ShapeCache.smooth2)
                     .background(accentColor),
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

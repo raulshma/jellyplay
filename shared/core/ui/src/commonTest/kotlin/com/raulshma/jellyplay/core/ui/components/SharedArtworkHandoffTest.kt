@@ -94,22 +94,52 @@ class SharedArtworkHandoffTest {
         val first = homeArtworkKey("recent", item.id)
         val second = homeArtworkKey("next_up", item.id)
         assertNotEquals(first, second)
+        var clicks = 0
         val poster = CardArtwork(item.id, first, "poster")
-        poster.handOff(CoilSize(360, 540), item)
+        poster.onClick(CoilSize(360, 540), item) { clicks++ }
+        assertEquals(1, clicks)
         assertNull(SharedArtworkHandoff.peek(item.id))
         poster.onDisplayedUrlChanged("poster")
-        poster.handOff(CoilSize(360, 540), item)
+        poster.onClick(CoilSize(360, 540), item) { clicks++ }
+        assertEquals(2, clicks)
         assertEquals(first, SharedArtworkHandoff.peek(item.id)?.sharedElementKey)
         val wide = CardArtwork(item.id, second, "backdrop")
         wide.onDisplayedUrlChanged("actual-fallback")
-        wide.handOff(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP, matchesBackdrop = true)
+        wide.onClick(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP, matchesBackdrop = true) {
+            clicks++
+        }
+        assertEquals(3, clicks)
         val tapped = SharedArtworkHandoff.peek(item.id)!!
         assertEquals(second, tapped.sharedElementKey)
         assertEquals("actual-fallback", tapped.url)
         assertFalse(tapped.matchesBackdrop)
         assertEquals(1, SharedArtworkHandoff.size)
         wide.onDisplayedUrlChanged(null)
-        wide.handOff(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP)
+        wide.onClick(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP) { clicks++ }
+        assertEquals(4, clicks)
+        assertNull(SharedArtworkHandoff.peek(item.id))
+    }
+
+    @Test
+    fun `a tap without eligible displayed art clears the previous entry and still clicks once`() {
+        val item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE)
+        SharedArtworkHandoff.put(item.id, entry("https://x/previous.jpg"))
+
+        // Returning placeholder is registered but not yet displayed: tapping
+        // must not treat the placeholder URL as ready artwork.
+        val returning = CardArtwork(item.id, "poster_m1", "poster", returningUrl = "poster")
+        var clicks = 0
+        returning.onClick(CoilSize(360, 540), item) { clicks++ }
+        assertEquals(1, clicks)
+        assertNull(SharedArtworkHandoff.peek(item.id))
+
+        // A backdrop-only thumb has no shared key: even a successful decode
+        // must never reuse the previous tap.
+        SharedArtworkHandoff.put(item.id, entry("https://x/previous.jpg"))
+        val ineligible = CardArtwork(item.id, null, "backdrop")
+        ineligible.onDisplayedUrlChanged("backdrop")
+        ineligible.onClick(CoilSize(320, 180), item) { clicks++ }
+        assertEquals(2, clicks)
         assertNull(SharedArtworkHandoff.peek(item.id))
     }
 

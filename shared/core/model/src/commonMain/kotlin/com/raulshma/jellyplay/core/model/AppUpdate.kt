@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
  * Result of an app self-update check against the GitHub Releases API.
  *
  * @property latestVersion The newest version on the checked release line,
- *   derived from the release tag with any leading `v` stripped — `1.2.3`, or
- *   `1.2.3-beta.2` when the beta channel is on and no newer stable is out.
+ *   derived from the release tag with any leading `v` stripped — `1.2.3` on
+ *   the stable line, or `1.2.3-beta.2` on the Beta app's line.
  * @property htmlUrl Web URL of the release page.
  * @property releaseNotes The release body (GitHub-flavoured markdown) shown
  *   to the user as "what's new".
@@ -57,17 +57,14 @@ enum class UpdateDismissPeriod(
 }
 
 /**
- * Which release line the in-app updater follows.
+ * Which release line the in-app updater follows — a property of the BUILD,
+ * handed down at build time (the store app's `app_release_line` resValue) and
+ * never a device setting.
  *
- * [STABLE] is every device's default: the stable line only. GitHub's
- * `/releases/latest` hides pre-releases, which is what keeps a beta away from
- * a device that never asked for one. [BETA] is the opt-in tester channel: it
- * follows the newest Android release overall, stables included, so a tester
- * rolls forward to the stable the moment it publishes.
- *
- * The choice is device-local (never synced, `self_update_channel`): it is a
- * tester's decision about one device, and a beta cannot install over a stable
- * that never opted in.
+ * [STABLE] is the stable app's line: GitHub's `/releases/latest`, which hides
+ * pre-releases, so a beta can never reach that package. [BETA] is the Beta
+ * app's line (its own package, ADR-0026): the newest `X.Y.Z-beta.N` tag. A
+ * stable is not the Beta app's update, so that line never offers one.
  */
 @Immutable
 @Serializable
@@ -77,9 +74,15 @@ enum class UpdateChannel {
     ;
 
     companion object {
-        val DEFAULT = STABLE
-
+        /**
+         * Parses the build's `app_release_line` resValue. The build declares
+         * `stable` or `beta`; matching ignores case, and an unknown or absent
+         * value fails loudly rather than silently landing the Beta app on the
+         * stable line.
+         */
         fun fromName(name: String?): UpdateChannel =
-            name?.let { candidate -> entries.find { it.name == candidate } } ?: DEFAULT
+            requireNotNull(name?.let { candidate -> entries.find { it.name.equals(candidate, ignoreCase = true) } }) {
+                "Unknown UpdateChannel '$name' — expected STABLE or BETA"
+            }
     }
 }

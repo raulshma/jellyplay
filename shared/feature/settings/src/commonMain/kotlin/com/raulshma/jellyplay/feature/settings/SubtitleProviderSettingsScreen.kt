@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -29,20 +27,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bolt
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderCredentials
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
-import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.CenteredBringIntoView
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_integrations_subtitles
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_subtitles_api_key
@@ -54,6 +51,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_subt
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_subtitles_username
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_subtitles_wyzie
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_subtitles_wyzie_help
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Settings surface for subtitle providers (Wyzie Subs + OpenSubtitles). Wyzie
@@ -228,6 +227,7 @@ private fun ProviderSection(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
         }
         if (usernameLabel != null) {
@@ -238,6 +238,7 @@ private fun ProviderSection(
                 label = { Text(usernameLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
         }
         if (passwordLabel != null) {
@@ -249,6 +250,7 @@ private fun ProviderSection(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
         }
         Spacer(Modifier.height(12.dp))

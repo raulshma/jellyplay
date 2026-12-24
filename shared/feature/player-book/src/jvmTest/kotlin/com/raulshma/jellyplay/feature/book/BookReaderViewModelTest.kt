@@ -22,10 +22,12 @@ import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationSpec
 import com.raulshma.jellyplay.feature.book.epub.EpubReaderHandle
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModelStore
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -115,6 +117,7 @@ class BookReaderViewModelTest {
         // The read-aloud sentence split hops to this dispatcher — the test
         // main, so advanceUntilIdle() drives the split deterministically.
         speechSplitDispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher,
+        ioDispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher,
     ): BookReaderViewModel = BookReaderViewModel(
         detailFeed = detailFeed,
         playbackRepository = playbackRepository,
@@ -127,6 +130,8 @@ class BookReaderViewModelTest {
         speechEngine = speechEngine,
         playbackFocus = playbackFocus,
         speechSplitDispatcher = speechSplitDispatcher,
+        parseDispatcher = mainDispatcherRule.testDispatcher,
+        ioDispatcher = ioDispatcher,
         flushScope = CoroutineScope(UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)),
     )
 
@@ -931,6 +936,161 @@ class BookReaderViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.sleepTimerState.value.running)
         assertEquals(1, port.sleepFires)
+    }
+
+    // ------------------------------------------------------------------
+    // PDF page-cache / border-crop probe isolation and fingerprint
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `requestPage with useCache false renders outside cache and never replaces display width`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDetail("doc.pdf", positionTicks = 0L)
+            val doc = RecordingRenderDocument(pageCount = 12)
+            val vm = viewModel(
+                documentOpener = object : BookDocumentOpener {
+                    override suspend fun open(path: Path, format: BookFormat): BookDocument = doc
+                },
+            )
+            vm.load("item-1")
+            advanceUntilIdle()
+
+            val display = vm.requestPage(0, 1200)
+            assertTrue(display != null)
+            assertEquals(1, doc.renderCount(page = 0, width = 1200))
+            assertTrue(vm.requestPage(0, 1200) != null)
+            assertEquals(1, doc.renderCount(page = 0, width = 1200), "display page hits cache")
+
+            assertTrue(vm.requestPage(0, 320, useCache = false) != null)
+            assertTrue(vm.requestPage(0, 320, useCache = false) != null)
+            assertEquals(2, doc.renderCount(page = 0, width = 320), "uncached probe renders every time")
+
+            // Display-width entry survived probes and is still served from cache.
+            assertTrue(vm.requestPage(0, 1200) != null)
+            assertEquals(1, doc.renderCount(page = 0, width = 1200), "probe must not evict or replace display entry")
+        }
+
+    @Test
+    fun `onPageChanged to same page still re-anchors cache eviction window`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDetail("doc.pdf", positionTicks = 0L)
+            val doc = RecordingRenderDocument(pageCount = 12)
+            val vm = viewModel(
+                documentOpener = object : BookDocumentOpener {
+                    override suspend fun open(path: Path, format: BookFormat): BookDocument = doc
+                },
+            )
+            vm.load("item-1")
+            advanceUntilIdle()
+            assertEquals(0, assertIs<ReadyContent.Paged>(assertIs<BookReaderUiState.Ready>(vm.uiState.value).content).currentPage)
+
+            // Out-of-window put survives until the next cache re-anchor.
+            assertTrue(vm.requestPage(6, 1000) != null)
+            assertEquals(1, doc.renderCount(page = 6, width = 1000))
+            assertTrue(vm.requestPage(6, 1000) != null)
+            assertEquals(1, doc.renderCount(page = 6, width = 1000))
+
+            vm.onPageChanged(0) // same as currentPage — must still re-anchor pageCache
+            assertTrue(vm.requestPage(6, 1000) != null)
+            assertEquals(2, doc.renderCount(page = 6, width = 1000), "same-page onPageChanged must re-anchor cache window")
+        }
+
+    @Test
+    fun `PDF Ready carries non-blank source fingerprint and populates page aspects after Ready`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDetail("doc.pdf", positionTicks = 0L)
+            val doc = RecordingRenderDocument(pageCount = 40)
+            val vm = viewModel(
+                documentOpener = object : BookDocumentOpener {
+                    override suspend fun open(path: Path, format: BookFormat): BookDocument = doc
+                },
+            )
+            vm.load("item-1")
+            // Ready is written without waiting for all N pageSize probes.
+            advanceUntilIdle()
+
+            val paged = assertIs<ReadyContent.Paged>(assertIs<BookReaderUiState.Ready>(vm.uiState.value).content)
+            assertTrue(paged.sourceFingerprint.isNotBlank(), "PDF fingerprint must never be blank")
+            assertEquals(2f / 3f, paged.pageAspects[39] ?: 0f, absoluteTolerance = 0.001f)
+        }
+
+    @Test
+    fun `reload and teardown hand outgoing document close to injected io dispatcher`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { detailFeed.getMediaDetail("item-1", force = false) } returns Result.success(
+                MediaDetail(
+                    item = MediaItem(id = "item-1", name = "First", mediaType = MediaType.BOOK),
+                    path = "doc.cbz",
+                    playbackPositionTicks = 0L,
+                ),
+            )
+            val firstDoc = RecordingRenderDocument(pageCount = 4)
+            val secondDoc = RecordingRenderDocument(pageCount = 5)
+            var openCount = 0
+            val queued = mutableListOf<Runnable>()
+            val ioDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    queued += block
+                }
+            }
+            val vm = viewModel(
+                documentOpener = object : BookDocumentOpener {
+                    override suspend fun open(path: Path, format: BookFormat): BookDocument =
+                        if (openCount++ == 0) firstDoc else secondDoc
+                },
+                ioDispatcher = ioDispatcher,
+            )
+            vm.load("item-1")
+            advanceUntilIdle()
+            assertEquals(1, openCount)
+            assertFalse(firstDoc.closed)
+
+            coEvery { detailFeed.getMediaDetail("item-2", force = false) } returns Result.success(
+                MediaDetail(
+                    item = MediaItem(id = "item-2", name = "Second", mediaType = MediaType.BOOK),
+                    path = "doc2.cbz",
+                    playbackPositionTicks = 0L,
+                ),
+            )
+            vm.load("item-2")
+            advanceUntilIdle()
+
+            assertEquals(2, openCount, "new session must open without waiting for the old document close")
+            assertTrue(assertIs<BookReaderUiState.Ready>(vm.uiState.value).content is ReadyContent.Paged)
+            assertFalse(firstDoc.closed, "old document close must be scheduled, not run inline on main")
+            assertTrue(queued.isNotEmpty(), "releasing an outgoing document must go through ioDispatcher")
+            while (queued.isNotEmpty()) queued.removeAt(0).run()
+            assertTrue(firstDoc.closed, "queued io task must close the outgoing document")
+            assertFalse(secondDoc.closed)
+
+            // ViewModelStore teardown (onCleared) closes the live document the same way.
+            val store = ViewModelStore()
+            store.put("reader", vm)
+            store.clear()
+            assertFalse(secondDoc.closed, "onCleared must not close the live document inline")
+            assertTrue(queued.isNotEmpty())
+            while (queued.isNotEmpty()) queued.removeAt(0).run()
+            assertTrue(secondDoc.closed)
+        }
+
+    private class RecordingRenderDocument(override val pageCount: Int) : BookDocument {
+        private val renders = mutableMapOf<Pair<Int, Int>, Int>()
+
+        var closed: Boolean = false
+
+        fun renderCount(page: Int, width: Int): Int = renders[page to width] ?: 0
+
+        override suspend fun pageSize(pageIndex: Int) =
+            androidx.compose.ui.geometry.Size(600f, 900f)
+
+        override suspend fun renderPage(pageIndex: Int, widthPx: Int): ImageBitmap {
+            renders[pageIndex to widthPx] = renderCount(pageIndex, widthPx) + 1
+            return ImageBitmap(widthPx.coerceAtLeast(1), 2)
+        }
+
+        override fun close() {
+            closed = true
+        }
     }
 }
 

@@ -28,7 +28,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -51,8 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +60,8 @@ import com.composables.icons.tabler.outline.Shield
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.MediaCleanupConfig
 import com.raulshma.jellyplay.core.model.MediaItemStub
 import com.raulshma.jellyplay.core.model.ScanPhase
@@ -73,6 +74,7 @@ import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -266,6 +268,7 @@ private fun MediaCleanupSortDropdown(
             textStyle = MaterialTheme.typography.labelMedium,
             singleLine = true,
             shape = ShapeCache.smooth12,
+            colors = houseTextFieldColors(),
         )
         jellyPlayExposedDropdownMenu(
             expanded = expanded,
@@ -329,9 +332,7 @@ private fun ScanResultsTab(
         if (state.scanProgress.phase == ScanPhase.SCANNING) {
             Card(
                 shape = ShapeCache.smooth16,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                colors = settingsGroupCardColors(),
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -555,9 +556,7 @@ private fun MediaCleanupDeleteConfirmationSheet(
                 items(items, key = { it.itemId }, contentType = { "cleanupConfirmationItem" }) { item ->
                     Card(
                         shape = ShapeCache.smooth12,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
+                        colors = settingsGroupCardColors(),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),

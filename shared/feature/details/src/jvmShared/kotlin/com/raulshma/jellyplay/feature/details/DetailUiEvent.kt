@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 
@@ -160,11 +159,11 @@ sealed interface DetailUiEvent {
      */
     data class PlayPlaylistAudio(val tracks: List<MediaItem>, val startIndex: Int) : DetailUiEvent
 
-    /** Reorders [entry] to [newIndex] in the current playlist (optimistic with server rollback). */
-    data class MovePlaylistEntry(val entry: PlaylistEntry, val newIndex: Int) : DetailUiEvent
+    /** Reorders the selected playlist occurrence to [newIndex] (optimistic with server rollback). */
+    data class MovePlaylistEntry(val selection: PlaylistEditSelection, val newIndex: Int) : DetailUiEvent
 
-    /** Removes [entry] from the current playlist (optimistic with undo snackbar). */
-    data class RemovePlaylistEntry(val entry: PlaylistEntry) : DetailUiEvent
+    /** Removes the selected playlist occurrence (optimistic with undo snackbar). */
+    data class RemovePlaylistEntry(val selection: PlaylistEditSelection) : DetailUiEvent
 
     /** Restores a recently removed item back into the current playlist (Undo action). */
     data class RestorePlaylistEntry(val itemId: String) : DetailUiEvent

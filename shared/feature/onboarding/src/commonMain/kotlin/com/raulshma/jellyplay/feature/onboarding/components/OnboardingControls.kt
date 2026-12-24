@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.feature.onboarding.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,8 +45,8 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
 /**
@@ -142,8 +140,7 @@ private fun OnboardingOptionRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val reducedMotion = LocalReducedMotion.current
-    val colorSpec = if (reducedMotion) snap<Color>() else MaterialTheme.motionScheme.defaultEffectsSpec()
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val backgroundColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
         animationSpec = colorSpec,
@@ -236,9 +233,8 @@ fun OnboardingOptionCard(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val reducedMotion = LocalReducedMotion.current
-    val floatSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec()
-    val colorSpec = if (reducedMotion) snap<Color>() else MaterialTheme.motionScheme.defaultEffectsSpec()
+    val floatSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val selectionScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = floatSpec,
@@ -347,9 +343,8 @@ fun OnboardingToggleRow(
     enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val reducedMotion = LocalReducedMotion.current
-    val floatSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.fastSpatialSpec()
-    val colorSpec = if (reducedMotion) snap<Color>() else MaterialTheme.motionScheme.defaultEffectsSpec()
+    val floatSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -408,8 +403,9 @@ fun OnboardingToggleRow(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors = SwitchDefaults.colors(
-                disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+            colors = settingsSwitchColors(
+                disabledUncheckedThumbColor =
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
             ),
             modifier = Modifier.focusProperties { canFocus = false },

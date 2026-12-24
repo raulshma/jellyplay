@@ -115,6 +115,7 @@
     <string name="detail_playlist_offline">Mit dem Server verbinden, um Wiedergabelisten-Einträge anzuzeigen</string>
     <string name="detail_playlist_load_failed">Wiedergabelisten-Einträge konnten nicht geladen werden</string>
     <string name="detail_playlist_move_up">Nach oben</string>
+    <string name="detail_playlist_entry_not_editable">Dieser Eintrag kann nicht neu angeordnet oder entfernt werden</string>
     <string name="detail_playlist_move_down">Nach unten</string>
     <string name="detail_playlist_remove">Aus Wiedergabeliste entfernen</string>
     <string name="detail_playlist_removed">„%1$s" aus Wiedergabeliste entfernt</string>

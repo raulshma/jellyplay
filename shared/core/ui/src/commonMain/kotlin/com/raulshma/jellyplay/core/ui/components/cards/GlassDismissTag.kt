@@ -1,9 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_remove
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,19 +19,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
-
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_remove
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GlassDismissTag(
@@ -46,31 +44,32 @@ fun GlassDismissTag(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val baseScale by animateFloatAsState(
+    val baseScale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "tagPressedScale"
     )
-    val scale = baseScale * focusState.scale
 
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "tagShapeMorph"
     )
     // Derived boolean so the shape swap invalidates the composition only when
     // the morph crosses 0.5f, not on every animation frame.
-    val morphed by remember { derivedStateOf { shapeMorphProgress > 0.5f } }
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     val shape = if (morphed) ShapeCache.smooth16 else ShapeCache.smooth12
 
-    val isLight = LocalIsLightTheme.current
-    val glassBg = if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f)
+    val glassBg =
+        if (LocalIsLightTheme.current) Color.Black.copy(alpha = 0.08f)
+        else Color.White.copy(alpha = 0.12f)
     val textColor = MaterialTheme.colorScheme.onSurface
     val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = modifier
             .graphicsLayer {
+                val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
             }

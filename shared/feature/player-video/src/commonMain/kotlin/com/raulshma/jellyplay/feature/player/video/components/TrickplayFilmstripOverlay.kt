@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
@@ -92,7 +94,7 @@ internal fun TrickplayFilmstripOverlay(
         Row(
             horizontalArrangement = Arrangement.spacedBy(FILMSTRIP_TILE_GAP),
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(ShapeCache.smooth8)
                 .background(playerScrimColor().copy(alpha = 0.35f))
                 .padding(FILMSTRIP_TILE_GAP),
         ) {
@@ -103,7 +105,7 @@ internal fun TrickplayFilmstripOverlay(
                     modifier = Modifier
                         .width(tileWidth)
                         .height(FILMSTRIP_TILE_HEIGHT)
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(ShapeCache.smooth5)
                         .background(playerScrimColor().copy(alpha = 0.25f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -123,13 +125,16 @@ internal fun TrickplayFilmstripOverlay(
         if (showTimestamp) {
             Text(
                 text = formatDurationMs(positionMs, paddedMinutes = true),
-                style = MaterialTheme.typography.labelSmall,
+                style = LocalThemeAppearance.current.monoStyleOr(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                ),
                 color = playerOnScrim().copy(alpha = 0.85f),
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace,
                 modifier = Modifier
                     .padding(top = 4.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(ShapeCache.smooth6)
                     .background(playerScrimColor().copy(alpha = 0.4f))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )

@@ -24,6 +24,7 @@ import com.raulshma.jellyplay.core.network.di.toImageOkHttpClient
 import com.raulshma.jellyplay.deeplink.AndroidDeepLinkComponentController
 import com.raulshma.jellyplay.distribution.DistributionPlatform
 import com.raulshma.jellyplay.di.androidKoinModules
+import com.raulshma.jellyplay.feature.book.ComicTileCacheRegistry
 import com.raulshma.jellyplay.startup.AppStartupPrewarms
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
@@ -230,4 +231,9 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
     }
 
     override fun newImageLoader(context: Context): ImageLoader = imageLoader
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        KoinPlatform.getKoin()?.getOrNull<ComicTileCacheRegistry>()?.onTrimMemory(level)
+    }
 }

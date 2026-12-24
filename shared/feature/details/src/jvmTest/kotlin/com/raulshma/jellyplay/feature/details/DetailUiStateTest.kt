@@ -1,8 +1,11 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
+import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,13 +69,13 @@ class DetailUiStateTest {
         assertEquals(0, state.episodes.size)
         assertEquals(0, state.sortedEpisodes.size)
         assertEquals(0, state.albumTracks.size)
-        assertEquals(0, state.collectionItems.size)
-        assertEquals(0, state.relatedItems.size)
-        assertEquals(0, state.specialFeatures.size)
-        assertEquals(0, state.localRelatedItems.size)
+        assertEquals(0, state.late.collectionItems.size)
+        assertEquals(0, state.late.relatedItems.size)
+        assertEquals(0, state.late.specialFeatures.size)
+        assertEquals(0, state.late.localRelatedItems.size)
         assertFalse(state.sonarrServersResolved)
-        assertFalse(state.hasIntroSegment)
-        assertFalse(state.hasCreditSegment)
+        assertFalse(state.late.hasIntroSegment)
+        assertFalse(state.late.hasCreditSegment)
         assertNull(state.selectedSubtitleIndex)
         assertNull(state.selectedAudioIndex)
         assertNull(state.selectedLocalSubtitleIndex)
@@ -166,6 +169,33 @@ class DetailUiStateTest {
         assertFalse(offline.accessDenied)
     }
 
+    // ── clearedForReload late reset ─────────────────────────────────────────
+
+    @Test
+    fun clearedForReload_resetsPopulatedLateEnrichments_forNavigationAndRefresh() {
+        val detail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE))
+        val video = SeerrRelatedVideo(key = "r1")
+        val late = DetailLateEnrichments(
+            relatedVideos = listOf(video),
+            trailers = listOf(DetailUiState.TrailerEntry.Remote(video)),
+            tmdbReviews = listOf(TmdbReview(id = "rev1", author = "a", content = "c")),
+            specialFeatures = listOf(MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE)),
+            smartPlayTarget = target(),
+            hasIntroSegment = true,
+        )
+        val loaded = DetailUiState(detail = detail, loadState = DetailUiLoadState.Loaded, late = late)
+
+        val navigating = loaded.clearedForReload(keepDetail = false)
+        assertNull(navigating.detail)
+        assertEquals(DetailUiLoadState.Loading, navigating.loadState)
+        assertEquals(DetailLateEnrichments(), navigating.late)
+
+        val refreshing = loaded.clearedForReload(keepDetail = true)
+        assertEquals(detail, refreshing.detail)
+        assertEquals(DetailUiLoadState.Refreshing, refreshing.loadState)
+        assertEquals(DetailLateEnrichments(), refreshing.late)
+    }
+
     // ── DetailContentState unified-provider defaults ────────────────────────
 
     @Test
@@ -183,9 +213,9 @@ class DetailUiStateTest {
         assertNull(state.core.selectedLocalSubtitleIndex)
         assertTrue(state.core.localSubtitles.isEmpty())
         assertTrue(state.downloads.downloadedEpisodeIds.isEmpty(), "no per-episode delete badges without downloads")
-        assertFalse(state.core.hasIntroSegment)
-        assertFalse(state.core.hasCreditSegment)
-        assertTrue(state.core.tmdbReviews.isEmpty())
+        assertFalse(state.core.late.hasIntroSegment)
+        assertFalse(state.core.late.hasCreditSegment)
+        assertTrue(state.core.late.tmdbReviews.isEmpty())
         assertEquals(DownloadPickerState(), state.downloads.downloadPicker, "picker starts closed")
     }
 }

@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.book.epub.EpubSearchResult
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_search
@@ -68,6 +69,7 @@ internal fun SearchSheet(
             placeholder = { Text(stringResource(Res.string.book_reader_search_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            colors = houseTextFieldColors(),
         )
         // Debounce: only a query that survives 400 ms fires a scan. The
         // token stamping (and the late-result drop it buys) is the session's,
@@ -87,7 +89,7 @@ internal fun SearchSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                JellyPlayCircularProgressIndicator(modifier = Modifier.size(28.dp))
                 Text(
                     text = stringResource(Res.string.book_reader_search_searching),
                     style = MaterialTheme.typography.bodyMedium,

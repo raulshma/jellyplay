@@ -110,4 +110,5 @@ internal fun BaseItemDtoQueryResult.toSearchResult(
     items = items.toFilteredMediaItems(maxParentalRating),
     totalRecordCount = totalRecordCount,
     startIndex = startIndex,
+    serverPageCount = items.size,
 )

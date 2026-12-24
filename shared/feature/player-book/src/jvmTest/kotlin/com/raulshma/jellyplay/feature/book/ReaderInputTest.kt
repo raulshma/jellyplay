@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.ui.input.key.Key
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
+import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
 import com.raulshma.jellyplay.feature.book.epub.EpubTapZone
 import com.raulshma.jellyplay.feature.book.epub.tapZoneFor
 import kotlin.test.Test
@@ -136,5 +137,84 @@ class ReaderInputTest {
     fun `programmatic turns animate only when the preference is on`() {
         assertEquals(PageTurnScroll.ANIMATED, pageTurnScroll(animatedPageTurns = true))
         assertEquals(PageTurnScroll.SNAP, pageTurnScroll(animatedPageTurns = false))
+    }
+
+    @Test
+    fun `space pages forward and shift space pages backward independent of direction`() {
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Spacebar, shiftPressed = false, direction = ReadingDirection.LTR, volumeKeyPaging = false))
+        assertEquals(ReaderNavDecision.BACKWARD, readerKeyAction(Key.Spacebar, shiftPressed = true, direction = ReadingDirection.LTR, volumeKeyPaging = false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Spacebar, shiftPressed = false, direction = ReadingDirection.RTL, volumeKeyPaging = false))
+        assertEquals(ReaderNavDecision.BACKWARD, readerKeyAction(Key.Spacebar, shiftPressed = true, direction = ReadingDirection.RTL, volumeKeyPaging = false))
+    }
+
+    @Test
+    fun `readerKeyAction keeps arrows page keys and volume precedence`() {
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.DirectionLeft, false, ReadingDirection.RTL, false))
+        assertEquals(ReaderNavDecision.BACKWARD, readerKeyAction(Key.DirectionLeft, false, ReadingDirection.LTR, false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.PageDown, false, ReadingDirection.RTL, false))
+        assertNull(readerKeyAction(Key.VolumeDown, false, ReadingDirection.LTR, false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.VolumeDown, false, ReadingDirection.LTR, true))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false))
+    }
+
+    @Test
+    fun `enter pages forward off tv and is left to chrome toggle on tv`() {
+        // Non-TV: Enter is a reading-order forward turn (independent of RTL like Space).
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false, isTv = false))
+        assertEquals(ReaderNavDecision.FORWARD, readerKeyAction(Key.Enter, false, ReadingDirection.RTL, false, isTv = false))
+        // TV: Enter is left unconsumed by paging so bubble chromeToggleKey can toggle chrome.
+        assertNull(readerKeyAction(Key.Enter, false, ReadingDirection.LTR, false, isTv = true))
+        assertNull(readerKeyAction(Key.Enter, false, ReadingDirection.RTL, false, isTv = true))
+        // D-pad center / Menu stay out of readerKeyAction on both form factors.
+        assertNull(readerKeyAction(Key.DirectionCenter, false, ReadingDirection.LTR, false, isTv = false))
+        assertNull(readerKeyAction(Key.Menu, false, ReadingDirection.LTR, false, isTv = true))
+    }
+
+    @Test
+    fun `stylus scroll maps vertical axis first and horizontal fallback physically`() {
+        assertEquals(ReaderNavDecision.FORWARD, stylusScrollNavDecision(axisVScroll = 1f, axisHScroll = -1f))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusScrollNavDecision(axisVScroll = -0.5f, axisHScroll = 1f))
+        assertEquals(ReaderNavDecision.FORWARD, stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = 2f))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = -2f))
+        assertNull(stylusScrollNavDecision(axisVScroll = 0f, axisHScroll = 0f))
+    }
+
+    @Test
+    fun `stylus scroll debounce consumes first tick then only after window elapses`() {
+        val t0 = 10_000L
+        assertEquals(t0, stylusScrollDebouncedEventTime(t0, lastConsumedEventTimeMs = -1L))
+        assertNull(stylusScrollDebouncedEventTime(t0 + 299L, lastConsumedEventTimeMs = t0))
+        assertEquals(t0 + 300L, stylusScrollDebouncedEventTime(t0 + 300L, lastConsumedEventTimeMs = t0))
+        assertEquals(t0 + 600L, stylusScrollDebouncedEventTime(t0 + 600L, lastConsumedEventTimeMs = t0 + 300L))
+    }
+
+    @Test
+    fun `readerTapAction routes presets through TapZonePolicy and null preset through legacy thirds`() {
+        // Legacy thirds (preset null) keep the broken-geometry chrome-toggle fallback.
+        assertEquals(ReaderNavDecision.TOGGLE_CONTROLS, readerTapAction(0f, 0f, width = 0f, height = 800f, preset = null, direction = ReadingDirection.LTR))
+        assertEquals(ReaderNavDecision.BACKWARD, readerTapAction(x = 50f, y = 400f, width = 1000f, height = 800f, preset = null, direction = ReadingDirection.LTR))
+        assertEquals(ReaderNavDecision.FORWARD, readerTapAction(x = 50f, y = 400f, width = 1000f, height = 800f, preset = null, direction = ReadingDirection.LTR, invertTapZones = true))
+
+        // EDGE preset ignores 30% zone (center), LEFT at 10%, invert swaps sides not center.
+        assertEquals(ReaderNavDecision.BACKWARD, readerTapAction(x = 100f, y = 400f, width = 1000f, height = 800f, preset = TapZonePreset.EDGE, direction = ReadingDirection.LTR))
+        assertEquals(ReaderNavDecision.TOGGLE_CONTROLS, readerTapAction(x = 300f, y = 400f, width = 1000f, height = 800f, preset = TapZonePreset.EDGE, direction = ReadingDirection.LTR))
+        assertEquals(ReaderNavDecision.FORWARD, readerTapAction(x = 100f, y = 400f, width = 1000f, height = 800f, preset = TapZonePreset.EDGE, direction = ReadingDirection.LTR, invertTapZones = true))
+        // Preset non-null degrades broken geometry to IGNORE (TapZonePolicy guard).
+        assertEquals(ReaderNavDecision.IGNORE, readerTapAction(x = 0f, y = 0f, width = 0f, height = 0f, preset = TapZonePreset.EDGE, direction = ReadingDirection.LTR))
+        // L_SHAPED: top strip is back zone even when x is centered.
+        assertEquals(ReaderNavDecision.BACKWARD, readerTapAction(x = 500f, y = 100f, width = 1000f, height = 800f, preset = TapZonePreset.L_SHAPED, direction = ReadingDirection.LTR))
+        // LEFT_HANDED mirrors L_SHAPED: right strip back, left side forward in LTR.
+        assertEquals(ReaderNavDecision.FORWARD, readerTapAction(x = 100f, y = 600f, width = 1000f, height = 800f, preset = TapZonePreset.LEFT_HANDED, direction = ReadingDirection.LTR))
+        // DISABLED: only center toggles, elsewhere ignored.
+        assertEquals(ReaderNavDecision.TOGGLE_CONTROLS, readerTapAction(x = 500f, y = 400f, width = 1000f, height = 800f, preset = TapZonePreset.DISABLED, direction = ReadingDirection.LTR))
+        assertEquals(ReaderNavDecision.IGNORE, readerTapAction(x = 50f, y = 400f, width = 1000f, height = 800f, preset = TapZonePreset.DISABLED, direction = ReadingDirection.LTR))
+    }
+
+    @Test
+    fun `stylus button mapping forwards on primary and backs on barrel with invert`() {
+        assertEquals(ReaderNavDecision.FORWARD, stylusButtonNavDecision(StylusButton.PRIMARY))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusButtonNavDecision(StylusButton.SECONDARY))
+        assertEquals(ReaderNavDecision.BACKWARD, stylusButtonNavDecision(StylusButton.PRIMARY, invertTapZones = true))
+        assertEquals(ReaderNavDecision.FORWARD, stylusButtonNavDecision(StylusButton.SECONDARY, invertTapZones = true))
     }
 }

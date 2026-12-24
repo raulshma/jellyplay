@@ -23,17 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.ClientCertificateStatus
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.formatDate
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_client_certificate
@@ -56,6 +58,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_clie
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_client_certificate_use
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_client_certificate_validity
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_client_certificate_validity_range
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * App-level "Client certificate (mTLS)" security group. When a
@@ -74,7 +77,10 @@ internal fun ClientCertificateSection(
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = settingsGroupCardColors(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -277,6 +283,7 @@ internal fun CertificateImportSheet(
                 label = { Text(stringResource(Res.string.settings_client_certificate_passphrase)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
             Spacer(Modifier.height(20.dp))
             Row(
@@ -287,6 +294,7 @@ internal fun CertificateImportSheet(
                 Spacer(Modifier.width(8.dp))
                 val canImport = certificatePick != null && (!certificateIsPem || keyPick != null)
                 androidx.compose.material3.Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         val cert = checkNotNull(certificatePick)
                         onImport(

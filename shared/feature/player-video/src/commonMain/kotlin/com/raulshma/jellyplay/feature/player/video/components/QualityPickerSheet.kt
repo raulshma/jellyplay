@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -26,9 +25,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Video
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.StreamingQuality
 import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
@@ -43,8 +46,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_quality_source
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_quality_title
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_quality_unavailable
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Video
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -214,16 +216,8 @@ fun QualityPickerOptions(
                             )
                         },
                         shape = ShapeCache.smoothPill,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            borderColor = Color.Transparent,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                            enabled = true,
-                            selected = isSelected,
-                        ),
+                        colors = legacyAccentFilterChipColors(),
+                        border = legacyAccentFilterChipBorder(selected = isSelected),
                     )
                 }
             }
@@ -382,6 +376,7 @@ private fun AdaptiveBitrateToggle(
             )
         }
         Switch(
+            colors = settingsSwitchColors(),
             checked = enabled,
             onCheckedChange = onToggle,
         )

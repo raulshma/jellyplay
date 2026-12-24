@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.FisheyeRailMath
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -202,7 +202,7 @@ internal fun ReaderTocRail(
         Box(
             modifier = Modifier
                 .width(RAIL_WIDTH)
-                .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                .background(Color.Black.copy(alpha = 0.3f), ShapeCache.smooth12),
             contentAlignment = Alignment.Center,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -256,7 +256,7 @@ internal fun ReaderTocRail(
                                     } else {
                                         Color.White.copy(alpha = baseAlpha)
                                     },
-                                    shape = RoundedCornerShape(2.dp),
+                                    shape = ShapeCache.smooth2,
                                 ),
                         )
                     }
@@ -321,7 +321,7 @@ internal fun ReaderTocRail(
                             val y = bubbleRowState.value * rowPx - bubbleHeightPx / 2f
                             IntOffset(xPx.toInt(), y.toInt())
                         }
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primary, ShapeCache.smooth8)
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {

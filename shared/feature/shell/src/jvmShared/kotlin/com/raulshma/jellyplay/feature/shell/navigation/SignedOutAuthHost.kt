@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.shell.navigation
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -9,11 +10,20 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.ui.animation.NavDirection
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.animation.resolveNavTransition
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.auth.navigation.authSection
+import com.raulshma.jellyplay.feature.book.navigation.bookReaderSection
+import com.raulshma.jellyplay.feature.insights.reading.ReadingStatsScreen
+import com.raulshma.jellyplay.feature.locallibrary.navigation.localLibrarySection
 import com.raulshma.jellyplay.feature.settings.RestoreWizardScreen
 
 /**
@@ -58,6 +68,9 @@ import com.raulshma.jellyplay.feature.settings.RestoreWizardScreen
  * @param savedStateConfiguration `null` on Android; desktop passes its
  *   NavKey-polymorphic serializer configuration.
  * @param onAuthenticated empty in both shells today (see above).
+ * @param supportsPredictivePop phone passes true (the predictive-pop
+ *   scrub); desktop passes false (Esc/Alt+Left commit, decision 16). TV
+ *   tempers regardless via `LocalTvMode` (decision 15).
  * @param content `(navigator, backStackDepth, display) -> Unit` — compose
  *   [NavDisplay]-provided `display` inside any per-shell chrome.
  */
@@ -66,6 +79,10 @@ fun SignedOutAuthHost(
     modifier: Modifier = Modifier,
     savedStateConfiguration: SavedStateConfiguration? = null,
     onAuthenticated: () -> Unit = {},
+    // Phone supports the predictive-pop scrub; desktop commits back
+    // (Esc/Alt+Left, ADR-0025 decision 16) and passes false. TV tempers
+    // regardless (decision 15, read from LocalTvMode below).
+    supportsPredictivePop: Boolean = true,
     content: @Composable (navigator: Navigator, backStackDepth: () -> Int, display: @Composable () -> Unit) -> Unit =
         { _, _, display -> display() },
 ) {
@@ -94,10 +111,40 @@ fun SignedOutAuthHost(
         userMessageBus.messages.collect { }
     }
 
+    // Read @Composable values ONCE — the spec lambdas below are not
+    // composable scopes (the MainNavDisplay pattern). Same resolution as
+    // the signed-in shell: the ONE shared resolver + policy, so the
+    // sign-in flow animates on the identical tokenized M3 Expressive
+    // vocabulary instead of Nav3's library defaults (ADR-0025 d17/d20).
+    val motionScheme = MaterialTheme.motionScheme
+    val motionLevel = LocalThemeAppearance.current.motion.level
+    val isTv = LocalTvMode.current
+    val reducedMotion = isMotionSuppressed() ||
+        LocalPerformanceConfig.current.navTransitionsInstant
+    val supportsPredictive = supportsPredictivePop && !isTv
+
     content(navigator, { backStack.size }) {
         NavDisplay(
             backStack = backStack,
             onBack = { navigator.goBack() },
+            transitionSpec = {
+                resolveNavTransition(
+                    motionScheme, motionLevel, isTv, reducedMotion,
+                    supportsPredictive, NavDirection.FORWARD,
+                )
+            },
+            popTransitionSpec = {
+                resolveNavTransition(
+                    motionScheme, motionLevel, isTv, reducedMotion,
+                    supportsPredictive, NavDirection.POP,
+                )
+            },
+            predictivePopTransitionSpec = { _ ->
+                resolveNavTransition(
+                    motionScheme, motionLevel, isTv, reducedMotion,
+                    supportsPredictive, NavDirection.PREDICTIVE_POP,
+                )
+            },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(saveableStateHolder),
             ),
@@ -106,6 +153,7 @@ fun SignedOutAuthHost(
                     navigator,
                     onAuthenticated,
                     onRestoreBackup = { navigator.navigate(Route.RestoreWizard()) },
+                    onBrowseLocalLibrary = { navigator.navigate(Route.LocalLibrary) },
                 )
                 entry<Route.RestoreWizard> { entry ->
                     RestoreWizardScreen(
@@ -113,6 +161,14 @@ fun SignedOutAuthHost(
                         uri = entry.uri,
                         snapshotId = entry.snapshotId,
                     )
+                }
+                localLibrarySection(
+                    navigator = navigator,
+                    onOpenReadingStats = { navigator.navigate(Route.ReadingStats) },
+                )
+                bookReaderSection(navigator)
+                entry<Route.ReadingStats> {
+                    ReadingStatsScreen(onBack = { navigator.goBack() })
                 }
             },
         )

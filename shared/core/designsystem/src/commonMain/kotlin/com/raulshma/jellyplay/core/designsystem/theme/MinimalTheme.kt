@@ -18,28 +18,36 @@ import androidx.compose.ui.unit.sp
 /**
  * The T3 Code unthemed-neutral tokens the Minimal variant is derived from
  * (ADR-0023) — the app's shipped default in both appearances, NOT the pink
- * `t3-chat` built-in. Every value below is one of T3 Code's own role colours,
- * so the variant carries T3's ramp rather than an approximation of it.
+ * `t3-chat` built-in. Every hue below is one of T3 Code's own role colours.
  *
  * The two appearance maps are T3 Code's default dark/light role sets, with the
  * default theme's own overrides applied: dark `canvas` is `#000000` (not the
  * raw `#0a0a0a` the role map carries) and `messageSurface` is `#1e1e1e`; light
  * `messageSurface` is `#ebebed`.
+ *
+ * **2026-12-20 device-pass lift (POCO F1):** the shipped T3 ladder steps
+ * collapsed on a phone display — dark `border #191919` hairlines vanished on
+ * the `#000000` canvas, and the container steps (`#111111`→`#141414`→
+ * `#1e1e1e`) were indistinguishable, so selected chips/tabs and panel edges
+ * carried no visible signal. The surface ladder steps and both border roles
+ * are widened here (hues, accent, error and text colours unchanged); the
+ * light ladder gets the same widening. Scheme role mapping below is
+ * unchanged — only the step values moved.
  */
 object MinimalColors {
-    // T3 dark.
+    // T3 dark (ladder/border steps lifted per the device-pass note above).
     val darkCanvas = Color(0xFF000000)
-    val darkChrome = Color(0xFF0A0A0A)
-    val darkSurface = Color(0xFF111111)
+    val darkChrome = Color(0xFF101010)
+    val darkSurface = Color(0xFF171717)
     val darkSidebar = Color(0xFF000000)
-    val darkSidebarBorder = Color(0xFF141414)
-    val darkAccentSurface = Color(0xFF141414)
-    val darkMessageSurface = Color(0xFF1E1E1E)
-    val darkInput = Color(0xFF1E1E1E)
+    val darkSidebarBorder = Color(0xFF2C2C2C)
+    val darkAccentSurface = Color(0xFF1E1E1E)
+    val darkMessageSurface = Color(0xFF282828)
+    val darkInput = Color(0xFF282828)
     val darkText = Color(0xFFF5F5F5)
-    val darkMuted = Color(0xFF818181)
+    val darkMuted = Color(0xFF9A9A9A)
     val darkSidebarMuted = Color(0xFFA3A3A3)
-    val darkBorder = Color(0xFF191919)
+    val darkBorder = Color(0xFF383838)
     val darkAccent = Color(0xFF346BF1)
     val darkAccentForeground = Color(0xFFFFFFFF)
     val darkUpdateSurface = Color(0xFF121B34)
@@ -48,17 +56,17 @@ object MinimalColors {
     val darkErrorForeground = Color(0xFFFF6467)
     val darkErrorSurface = Color(0xFF301214)
 
-    // T3 light.
+    // T3 light (ladder/border steps lifted per the device-pass note above).
     val lightCanvas = Color(0xFFFCFCFC)
     val lightSurface = Color(0xFFFFFFFF)
-    val lightSidebar = Color(0xFFFAFAFA)
-    val lightAccentSurface = Color(0xFFF4F4F5)
-    val lightMessageSurface = Color(0xFFEBEBED)
-    val lightInput = Color(0xFFD4D4D8)
+    val lightSidebar = Color(0xFFF3F3F6)
+    val lightAccentSurface = Color(0xFFEAEAF0)
+    val lightMessageSurface = Color(0xFFDFDFE7)
+    val lightInput = Color(0xFFC6C6D0)
     val lightText = Color(0xFF27272A)
-    val lightMuted = Color(0xFF71717B)
+    val lightMuted = Color(0xFF63636E)
     val lightAccentSurfaceForeground = Color(0xFF18181B)
-    val lightBorder = Color(0xFFE4E4E7)
+    val lightBorder = Color(0xFFB9B9C2)
     val lightAccent = Color(0xFF1B4ED8)
     val lightAccentForeground = Color(0xFFFFFFFF)
     val lightUpdateSurface = Color(0xFFE0E6F7)

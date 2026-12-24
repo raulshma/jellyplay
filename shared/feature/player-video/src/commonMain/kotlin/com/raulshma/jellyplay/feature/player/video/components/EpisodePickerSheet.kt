@@ -1,11 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.background
-import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
-import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,15 +39,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
+import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.hasWatchProgress
 import com.raulshma.jellyplay.core.model.progressFraction
-import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
+import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
+import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.ifElse
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_episodes
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_no_episodes_available
@@ -60,22 +74,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_season_n
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_time_left
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_watched
-
-
-
-
-
-
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.ifElse
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
-import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
-import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -128,16 +127,16 @@ internal fun EpisodePickerSheet(
                 ) {
                     items(seasons, key = { it.id }, contentType = { "season" }) { season ->
                         val isSelected = season.id == currentSeasonId
-                        val containerColor = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                        }
-                        val contentColor = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        val appearance = LocalThemeAppearance.current
+                        val containerColor = appearance.chipContainerColor(
+                            selected = isSelected,
+                            legacyUnselected = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        )
+                        val contentColor = appearance.chipContentColor(
+                            selected = isSelected,
+                            legacyUnselectedContent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            legacySelectedContent = MaterialTheme.colorScheme.onPrimary,
+                        )
 
                         val seasonFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         val shape = ShapeCache.smoothPill
@@ -151,7 +150,7 @@ internal fun EpisodePickerSheet(
                                 .clickable { onSeasonSelect(season.id) },
                             color = containerColor,
                             contentColor = contentColor,
-                            tonalElevation = if (isSelected) 0.dp else 1.dp,
+                            tonalElevation = if (isSelected || appearance.flatPanels) 0.dp else 1.dp,
                         ) {
                             Text(
                                 text = season.name ?: stringResource(Res.string.player_video_season_n, season.indexNumber ?: 1),
@@ -224,12 +223,12 @@ internal fun EpisodePickerSheet(
                             modifier = Modifier.ifElse(isFirstOrCurrent, Modifier.focusRequester(episodeFocusRequester))
                         )
                         if (index < episodes.lastIndex) {
-                            Box(
+                            HorizontalDivider(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .height(1.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                                    .padding(horizontal = 20.dp),
+                                thickness = 1.dp,
+                                color = fadedOutlineVariantColor(),
                             )
                         }
                     }

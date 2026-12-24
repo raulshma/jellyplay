@@ -1,8 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.feature.player.video.CustomButtonAction
 import com.raulshma.jellyplay.feature.player.video.CustomButtonSide
 import com.raulshma.jellyplay.feature.player.video.CustomPlayerButton
@@ -128,7 +127,7 @@ private fun ButtonStack(
             // Chrome-styled pill: the same dark-scrim / light-text family the
             // control bars use (labels are user-authored — no app strings).
             Surface(
-                shape = RoundedCornerShape(percent = 50),
+                shape = ShapeCache.smoothPill,
                 color = Color.Black.copy(alpha = 0.5f),
                 contentColor = Color.White,
                 border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))),

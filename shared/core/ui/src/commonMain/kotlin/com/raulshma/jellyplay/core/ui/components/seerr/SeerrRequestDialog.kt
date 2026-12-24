@@ -1,37 +1,4 @@
 package com.raulshma.jellyplay.core.ui.components.seerr
-import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
-import com.raulshma.jellyplay.core.ui.generated.resources.core_close
-import com.raulshma.jellyplay.core.ui.generated.resources.core_done
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_all_seasons
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_destination_server_radarr
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_destination_server_sonarr
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_episodes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_options
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_seasons
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quality_profile
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_body
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_title
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_remaining
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_reset_now
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_days
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_hours
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_minutes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request_success
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_automatic
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_manual_hint
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_body
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_title
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_root_folder
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tags
-import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_select
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
-import com.raulshma.jellyplay.core.ui.components.ConfirmPanel
-import com.raulshma.jellyplay.core.ui.components.SheetDragHandle
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.ui.components.logUiDebug
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -53,34 +20,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-
-import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -93,12 +49,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.model.seerr.SeerrQuota
 import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaReset
 import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaSide
@@ -109,13 +74,48 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrServiceDetail
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import com.raulshma.jellyplay.core.model.seerr.seerrQuotaResetAt
+import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
+import com.raulshma.jellyplay.core.ui.components.ConfirmPanel
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.SheetDragHandle
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.jellyPlayExposedDropdownMenu
+import com.raulshma.jellyplay.core.ui.components.logUiDebug
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
+import com.raulshma.jellyplay.core.ui.generated.resources.core_close
+import com.raulshma.jellyplay.core.ui.generated.resources.core_done
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_all_seasons
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_destination_server_radarr
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_destination_server_sonarr
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_episodes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_options
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_seasons
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quality_profile
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_title
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_remaining
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_reset_now
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_days
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_hours
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_minutes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request_success
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_root_folder
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tags
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_automatic
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_manual_hint
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_title
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_select
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import kotlin.time.Clock
 import kotlin.time.Instant
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
+import org.jetbrains.compose.resources.stringResource
 
 private const val TAG = "SeerrRequestDialog"
 
@@ -227,8 +227,8 @@ fun SeerrRequestDialog(
         ModalBottomSheet(
             onDismissRequest = { if (!isRequesting) onDismiss() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = ShapeCache.smoothTop28,
-            containerColor = colorScheme.surfaceContainer,
+            shape = LocalThemeAppearance.current.topSheetShape(ShapeCache.smoothTop28),
+            containerColor = colorScheme.surface,
             dragHandle = { SheetDragHandle() },
             content = content,
         )
@@ -544,10 +544,24 @@ internal fun SeerrRequestPanel(
                                                 )
                                             },
                                             colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                                                selectedLabelColor = colorScheme.primary,
-                                                containerColor = colorScheme.onSurface.copy(alpha = 0.08f),
-                                                labelColor = colorScheme.onSurfaceVariant,
+                                                selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+                                                    selected = true,
+                                                    legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                                                    legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                                                ),
+                                                selectedLabelColor = LocalThemeAppearance.current.chipContentColor(
+                                                    selected = true,
+                                                    legacySelectedContent = colorScheme.primary,
+                                                ),
+                                                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                                    selected = false,
+                                                    legacyUnselected = colorScheme.onSurface.copy(alpha = 0.08f),
+                                                    legacySelected = colorScheme.primary.copy(alpha = 0.2f),
+                                                ),
+                                                labelColor = LocalThemeAppearance.current.chipContentColor(
+                                                    selected = false,
+                                                    legacyUnselectedContent = colorScheme.onSurfaceVariant,
+                                                ),
                                             ),
                                             border = null,
                                         )
@@ -575,9 +589,7 @@ internal fun SeerrRequestPanel(
                                     Switch(
                                         checked = session.selectAllSeasons,
                                         onCheckedChange = { session.setAllSeasonsSelected(it) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedTrackColor = colorScheme.primary,
-                                        ),
+                                        colors = settingsSwitchColors(),
                                         modifier = Modifier.height(24.dp),
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -611,9 +623,6 @@ internal fun SeerrRequestPanel(
                                         onCheckedChange = { checked ->
                                             if (!singleSeasonOnly || checked) session.toggleSeason(seasonNumber)
                                         },
-                                        colors = CheckboxDefaults.colors(
-                                            checkedColor = colorScheme.primary,
-                                        ),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -687,10 +696,7 @@ internal fun SeerrRequestPanel(
                                     enabled = !isRequesting,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = ShapeCache.smooth12,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = colorScheme.primary,
-                                        unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    ),
+                                    colors = houseTextFieldColors(),
                                     textStyle = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -726,10 +732,7 @@ internal fun SeerrRequestPanel(
                                 onClick = { onConfirm(session.selection()) },
                                 enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (if (singleSeasonOnly) session.selectedSeasonNumbers.size == 1 else (session.selectAllSeasons || session.selectedSeasonNumbers.isNotEmpty())))),
                                 shape = ShapeCache.smooth12,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colorScheme.primary,
-                                    contentColor = colorScheme.onPrimary,
-                                ),
+                                colors = primaryButtonColors(),
                                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                             ) {
                                 if (isRequesting) {

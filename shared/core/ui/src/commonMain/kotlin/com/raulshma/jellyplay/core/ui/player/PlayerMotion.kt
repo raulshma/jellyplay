@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.core.ui.player
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
+import com.raulshma.jellyplay.core.designsystem.theme.playerPressSpec
+import com.raulshma.jellyplay.core.designsystem.theme.playerSettleSpec
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -14,7 +17,9 @@ import androidx.compose.ui.unit.Dp
 
 /**
  * Motion specs for player chrome (top bar slide-in, bottom bar slide-in,
- * center play button scale-in, button press springs, seek bar tweens).
+ * center play button scale-in, button press, seek bar tweens). Chrome
+ * spatial legs ride the designsystem `playerSettleSpec` token
+ * (ADR-0025 video-player amendment P3); exits stay on fast scheme slots.
  * Promoted from :feature:player:video so :feature:player:live reuses them.
  *
  * The chrome-transition pair carries an [animated] flag (default true) so the
@@ -27,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 fun playerTopControlsEnter(animated: Boolean = true) = fadeIn(
     if (animated) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
 ) + slideInVertically(
-    if (animated) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
+    if (animated) playerSettleSpec() else snap(),
 ) { -it }
 
 @Composable
@@ -41,8 +46,8 @@ fun playerTopControlsExit(animated: Boolean = true) = fadeOut(
 fun playerPlayButtonEnter(animated: Boolean = true) = fadeIn(
     if (animated) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
 ) + scaleIn(
-    animationSpec = if (animated) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
-    initialScale = 0.85f,
+    animationSpec = if (animated) playerSettleSpec() else snap(),
+    initialScale = PlayerOverlayTokens.PLAY_BUTTON_SCALE,
 )
 
 @Composable
@@ -50,14 +55,14 @@ fun playerPlayButtonExit(animated: Boolean = true) = fadeOut(
     if (animated) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
 ) + scaleOut(
     animationSpec = if (animated) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
-    targetScale = 0.85f,
+    targetScale = PlayerOverlayTokens.PLAY_BUTTON_SCALE,
 )
 
 @Composable
 fun playerBottomControlsEnter(animated: Boolean = true) = fadeIn(
     if (animated) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
 ) + slideInVertically(
-    if (animated) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
+    if (animated) playerSettleSpec() else snap(),
 ) { it }
 
 @Composable
@@ -67,17 +72,27 @@ fun playerBottomControlsExit(animated: Boolean = true) = fadeOut(
     if (animated) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
 ) { it }
 
+/**
+ * Transport press feedback (ADR-0025 video-player amendment P2/P5):
+ * rides the fast-effects [playerPressSpec] token at every level —
+ * never the bouncy spatial springs — so a press settles without
+ * overshoot under the EXPRESSIVE level too.
+ */
 @Composable
 fun playerButtonPressSpec(): AnimationSpec<Float> =
-    MaterialTheme.motionScheme.defaultSpatialSpec()
+    playerPressSpec()
 
+/**
+ * Tempered zone (ADR-0025 decision 12): seek geometry animates in direct
+ * response to press/drag/focus while the finger is down, so it must never
+ * ride the EXPRESSIVE dial's bouncy spatial springs — a spring-lagged,
+ * overshooting thumb/track reads as input lag mid-scrub. The fast-effects
+ * slot — the gesture-feedback precedent in player-video — still
+ * collapses to zero under reduced motion via the one fold.
+ */
 @Composable
 fun playerSeekbarDpSpec(): AnimationSpec<Dp> =
-    MaterialTheme.motionScheme.fastSpatialSpec()
-
-@Composable
-fun playerSeekbarSpec(): AnimationSpec<Float> =
-    MaterialTheme.motionScheme.fastSpatialSpec()
+    MaterialTheme.motionScheme.fastEffectsSpec()
 
 @Composable
 fun playerCrossfadeSpec(): AnimationSpec<Float> =

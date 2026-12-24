@@ -28,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.SeerrRowMedia
 import com.raulshma.jellyplay.core.model.SeerrRowSort
 import com.raulshma.jellyplay.core.model.TmdbGenres
@@ -130,6 +133,7 @@ fun SeerrDiscoverFiltersSheet(
                     SeerrRowSort.entries.forEach { sort ->
                         val value = sort.apiValueFor(media)
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = draft.sortBy == value,
                             onClick = { draft = draft.copy(sortBy = value) },
                             label = { Text(sortLabel(sort)) },
@@ -178,6 +182,7 @@ fun SeerrDiscoverFiltersSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     genreTable.forEach { genre ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = genre.id in draft.genreIds,
                             onClick = {
                                 draft = draft.copy(
@@ -197,6 +202,7 @@ fun SeerrDiscoverFiltersSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     genreTable.forEach { genre ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = genre.id in draft.withoutGenreIds,
                             onClick = {
                                 draft = draft.copy(
@@ -221,6 +227,7 @@ fun SeerrDiscoverFiltersSheet(
                     placeholder = { Text(stringResource(Res.string.requests_discover_search_languages_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 val visible = state.languageOptions
                     .filter { languageQuery.isBlank() || it.name.contains(languageQuery, ignoreCase = true) || it.iso.contains(languageQuery, ignoreCase = true) }
@@ -228,6 +235,7 @@ fun SeerrDiscoverFiltersSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     visible.forEach { option ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = option.iso in draft.originalLanguages,
                             onClick = {
                                 draft = draft.copy(
@@ -250,6 +258,7 @@ fun SeerrDiscoverFiltersSheet(
                         .take(LANGUAGE_CHIP_CAP)
                         .forEach { option ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = option.iso in draft.withoutOriginalLanguages,
                                 onClick = {
                                     draft = draft.copy(
@@ -272,6 +281,7 @@ fun SeerrDiscoverFiltersSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.certificationOptions.forEach { option ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = option.certification in draft.certifications,
                                 onClick = {
                                     draft = draft.copy(
@@ -293,6 +303,7 @@ fun SeerrDiscoverFiltersSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.watchProviderOptions.forEach { option ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = option.id in draft.watchProviderIds,
                                 onClick = {
                                     draft = draft.copy(
@@ -358,6 +369,7 @@ fun SeerrDiscoverFiltersSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.roleOptions.forEach { role ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = role in draft.crewRoles,
                                 onClick = {
                                     draft = draft.copy(
@@ -394,6 +406,7 @@ fun SeerrDiscoverFiltersSheet(
                     Text(stringResource(Res.string.requests_discover_clear))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         onApply(
                             draft.copy(
@@ -440,6 +453,7 @@ private fun RangeRow(
             label = { Text(firstLabel) },
             singleLine = true,
             modifier = Modifier.weight(1f),
+            colors = houseTextFieldColors(),
         )
         OutlinedTextField(
             value = second,
@@ -447,6 +461,7 @@ private fun RangeRow(
             label = { Text(secondLabel) },
             singleLine = true,
             modifier = Modifier.weight(1f),
+            colors = houseTextFieldColors(),
         )
     }
 }
@@ -465,6 +480,7 @@ private fun KeywordPicker(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 picked.forEach { ref ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = true,
                         onClick = { onToggle(ref) },
                         label = { Text(ref.name) },
@@ -478,11 +494,13 @@ private fun KeywordPicker(
             placeholder = { Text(stringResource(Res.string.requests_discover_keywords_search_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+            colors = houseTextFieldColors(),
         )
         if (results.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 results.take(20).forEach { ref ->
                     FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = picked.any { it.id == ref.id },
                         onClick = { onToggle(ref) },
                         label = { Text(ref.name) },
@@ -538,8 +556,10 @@ fun SeerrDiscoverSavedSheet(
                     placeholder = { Text(stringResource(Res.string.requests_discover_saved_name_hint)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
+                    colors = houseTextFieldColors(),
                 )
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         onSaveCurrent(name)
                         name = ""

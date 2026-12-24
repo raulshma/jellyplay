@@ -512,7 +512,7 @@ Client-side architecture, sync semantics and the wire contract are documented in
 - **Newsletter digest** — weekly server library-activity digest (Recently Added, Continue Watching, Next Up, Fresh Picks, Activity Digest, Library Stats) with Home banner, pull-to-refresh, and configurable schedule
 - **Settings search** — find any setting instantly by name
 - **New media notifications** — real-time per-library notifications when new content is added, with quiet hours, seen-media tracking, grouped notifications, and notification actions (configurable check interval, per-library channels, 30-day seen pruning, Open-detail / Mark-as-seen actions)
-- **In-app self-update** — check, download, and install new releases directly from GitHub Releases (auto-check toggle + manual check in Settings → About; dismissed versions are suppressed for 24h; APK downloads survive restarts with cancel/re-download support and an opt-in auto-download of new releases). Every update URL is **fail-closed against a compiled-in GitHub owner/repo allow-list** before a download or browse starts. Testers can opt in to **beta updates** _(Android)_ (Settings → About → Beta updates): release-candidate builds that install over the stable app with data kept and hand over to the stable once it publishes
+- **In-app self-update** — check, download, and install new releases directly from GitHub Releases (auto-check toggle + manual check in Settings → About; dismissed versions are suppressed for 24h; APK downloads survive restarts with cancel/re-download support and an opt-in auto-download of new releases). Every update URL is **fail-closed against a compiled-in GitHub owner/repo allow-list** before a download or browse starts. Testers can install **JellyPlay Beta** _(Android)_ — a separate app that sits beside the stable one with its own icon and data, updates itself from `X.Y.Z-beta.N` pre-releases only and never turns into the stable release. Get it from a beta pre-release's assets, or follow this repository in Obtainium a second time — as a new app, with *Include prereleases* on and *Filter release titles by regex* set to `-beta\.`
 - **Desktop idle screen** _(desktop)_ — a configurable "Ready to play" ambient overlay after inactivity, respecting the screensaver-consent setting
 - **Navigation customization** — global overflow menu on the navigation bar with active-download count badges, plus a tablet navigation-rail toggle
 - **Settings deep-linking** — search from the home bar jumps straight into the matching settings screen with entry highlighting
@@ -547,7 +547,7 @@ Settings opens on a flat, media-first root: 24 entrances grouped under seven non
 - **JellyPlay plugin**: companion-plugin features & settings/profile sync (only when the server plugin is present)
 - **Integrations**: **Seerr Integration** (direct API Key/Jellyfin/Local sign-in or Via JellyPlay server, feature toggles, Content Regions), **Radarr / Sonarr** (merged server list — plugin-brokered, manual, Seerr-discovered — auto-discovery, and connection testing; queue management lives on the Activity Queue screen), subtitle providers (Jellyfin/Wyzie/OpenSubtitles), Discord Rich Presence (calendar preferences live on the calendar screen itself)
 - **Experimental**: feature flags for in-development capabilities
-- **About**: version, auto-generated open-source licenses (AboutLibraries), in-app update checker (auto-check toggle + manual check, beta channel opt-in), What's New
+- **About**: version, auto-generated open-source licenses (AboutLibraries), in-app update checker (auto-check toggle + manual check), What's New
 - **Settings search**: find any of the 540 searchable settings rows instantly by name
 
 </details>
@@ -623,7 +623,8 @@ Settings opens on a flat, media-first root: 24 entrances grouped under seven non
 
 # Release builds (store line; the release lane adds the universal APK
 # with -PbuildUniversal=true).
-# -PversionName=X.Y.Z or X.Y.Z-beta.N names the release and sets its versionCode
+# -PversionName=X.Y.Z or X.Y.Z-beta.N names the release and sets its versionCode.
+# A beta name also builds JellyPlay Beta, the separate beta app (ADR-0026).
 ./gradlew assemblePhoneStoreRelease
 ./gradlew assembleTvStoreRelease
 
@@ -745,7 +746,7 @@ Ten GitHub Actions workflows under `.github/workflows/` build, verify and ship J
 
 - `release.yml` — stable releases. Triggered on push to `v[0-9]+*` or `release/**` branches (dashed pre-release names are excluded); auto-calculates the version from the branch name with git tag-based patch incrementing, builds signed release APKs for the phone and TV flavors plus desktop installers for Linux, Windows and macOS, and opens a **draft** GitHub Release with auto-generated release notes for manual review and publishing. The same run cuts the matching desktop alpha pre-release.
 - `kmp-release.yml` — desktop alpha channel: a push to `release-alpha/**` packages the desktop installers and publishes them as a pre-release that is never marked "latest".
-- `beta-release.yml` — Android beta channel: a push to `release-beta/**` runs the `kmp-build` gate, builds the phone and TV APKs, checks every APK's `versionCode` against the version scheme and publishes a pre-release that is never marked "latest".
+- `beta-release.yml` — Android betas: a push to `release-beta/**` runs the `kmp-build` gate, builds the phone and TV APKs of **JellyPlay Beta** (the separate beta app), checks every APK's application id, `versionCode` and `versionName`, and publishes a pre-release that is never marked "latest".
 - `fdroid-release.yml` — when a stable release is published, builds the reproducible F-Droid APKs and attaches the developer-signed binaries to that release.
 - `fdroid-determinism.yml` — weekly double build on the F-Droid buildserver toolchain that byte-compares the two APK sets.
 

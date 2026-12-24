@@ -58,8 +58,9 @@ class VersionComparisonTest {
         assertTrue(compareVersions("0.12.0", "0.11.0-alpha.9") > 0)
     }
 
-    // The beta channel's pick rides on this ordering: a tester moves from
-    // beta to beta, and from the last beta to the stable.
+    // The release ordering rides on this comparison: a beta sorts below its
+    // own stable (the shared version-code space), and beta ordinals order
+    // within a release; the beta line only ever compares betas against betas.
     @Test
     fun `compareVersions orders Android beta ordinals then the stable`() {
         assertTrue(compareVersions("0.11.18-beta.2", "0.11.18-beta.1") > 0)
@@ -83,21 +84,27 @@ class VersionComparisonTest {
     }
 
     @Test
-    fun `isAndroidReleaseVersion accepts stables and betas only`() {
-        assertTrue(isAndroidReleaseVersion("0.11.18"))
-        assertTrue(isAndroidReleaseVersion("0.11.18-beta.1"))
-        assertTrue(isAndroidReleaseVersion("0.11.18-beta.10"))
+    fun `isAndroidStableVersion requires X Y Z and nothing else`() {
+        // The desktop alpha lane's tags, a would-be rc, two-segment names,
+        // and the raw GitHub tag (callers strip the leading `v` first) are
+        // not Android stables.
+        assertTrue(isAndroidStableVersion("0.11.18"))
+        assertFalse(isAndroidStableVersion("0.11.18-beta.1"))
+        assertFalse(isAndroidStableVersion("0.11.0-alpha.1"))
+        assertFalse(isAndroidStableVersion("0.11.18-rc.1"))
+        assertFalse(isAndroidStableVersion("0.11"))
+        assertFalse(isAndroidStableVersion("v0.11.18"))
+        assertFalse(isAndroidStableVersion(""))
     }
 
     @Test
-    fun `isAndroidReleaseVersion rejects everything else`() {
-        // The desktop alpha lane's tags, a would-be rc, two-segment names,
-        // and the raw GitHub tag (callers strip the leading `v` first).
-        assertFalse(isAndroidReleaseVersion("0.11.0-alpha.1"))
-        assertFalse(isAndroidReleaseVersion("0.11.18-rc.1"))
-        assertFalse(isAndroidReleaseVersion("0.11.18-beta"))
-        assertFalse(isAndroidReleaseVersion("0.11"))
-        assertFalse(isAndroidReleaseVersion("v0.11.18"))
-        assertFalse(isAndroidReleaseVersion(""))
+    fun `isAndroidBetaVersion requires a beta ordinal in 1 through 97`() {
+        assertTrue(isAndroidBetaVersion("0.12.1-beta.1"))
+        assertTrue(isAndroidBetaVersion("0.12.1-beta.97"))
+        assertFalse(isAndroidBetaVersion("0.12.1-beta.0"))
+        assertFalse(isAndroidBetaVersion("0.12.1-beta.98"))
+        assertFalse(isAndroidBetaVersion("0.12.1"))
+        assertFalse(isAndroidBetaVersion("0.12.1-alpha.1"))
+        assertFalse(isAndroidBetaVersion("0.11.18-beta"))
     }
 }

@@ -18,6 +18,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Database
 import com.composables.icons.tabler.outline.Settings
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 
 /**
  * Full-screen "this feature has nothing to work with" state, mirroring
@@ -56,7 +57,7 @@ fun FeatureDisabledState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onOpenSettings, shape = ShapeCache.smooth12) {
+            Button(colors = primaryButtonColors(), onClick = onOpenSettings, shape = ShapeCache.smooth12) {
                 Icon(Tabler.Outline.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(ctaLabel)

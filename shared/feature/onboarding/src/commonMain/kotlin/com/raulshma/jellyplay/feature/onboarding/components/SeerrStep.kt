@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -17,10 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -49,13 +44,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
+import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
-import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
 import com.raulshma.jellyplay.feature.onboarding.SeerrEditActions
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_api_key
@@ -187,6 +184,7 @@ fun SeerrStep(
                 leadingIcon = { Icon(Tabler.Outline.Link, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -261,6 +259,7 @@ fun SeerrStep(
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics { contentType = ContentType.Username },
+                        colors = houseTextFieldColors(),
                     )
                     Spacer(Modifier.height(4.dp))
                     PasswordTextField(
@@ -290,6 +289,7 @@ fun SeerrStep(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = houseTextFieldColors(),
                     )
                     Spacer(Modifier.height(4.dp))
                     PasswordTextField(

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -29,8 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Trash
-import com.composables.icons.tabler.outline.Plus
-import com.raulshma.jellyplay.core.model.SubtitleStyle
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.SubtitleStylePreset
 import com.raulshma.jellyplay.feature.player.video.SubtitleStylePresetPolicy
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
@@ -43,8 +41,8 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_preset_netflixish
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_preset_save
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_preset_save_dialog_title
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_presets_title
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_preset_subtle
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_presets_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -166,6 +164,7 @@ private fun SavePresetNameDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("subtitle-preset-name"),
+                colors = houseTextFieldColors(),
             )
         },
         confirmButton = {

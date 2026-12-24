@@ -1,29 +1,26 @@
 package com.raulshma.jellyplay.feature.shortcuts.customize
 
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -69,15 +66,22 @@ import com.composables.icons.tabler.outline.Restore
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.ShortcutDefinition
 import com.raulshma.jellyplay.core.model.ShortcutSurface
 import com.raulshma.jellyplay.core.model.ShortcutTargetKind
-import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.matchesPickerQuery
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.matchesPickerQuery
 import com.raulshma.jellyplay.core.ui.icons.ShortcutIconRegistry
+import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.shortcuts.ShortcutCategory
@@ -87,11 +91,11 @@ import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_cu
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_also_in_header
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_also_in_menu
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_available_section
-import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_edit
-import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_empty_overflow
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_cancel
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_clear_search
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_edit
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_empty_no_definitions
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_empty_overflow
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_empty_unpinned
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_header_capacity
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_header_empty_message
@@ -104,7 +108,6 @@ import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_cu
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_overflow_full
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_pick_icon
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_pick_target
-import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_search_targets
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_pin_header
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_pin_overflow
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_pin_section
@@ -117,6 +120,7 @@ import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_cu
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_reset_confirm_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_save
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_screen_badge
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_search_targets
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_tab_header
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_tab_menu
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_customize_title
@@ -401,8 +405,8 @@ private fun SurfacePreviewCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = ShapeCache.smooth16,
+        color = settingsGroupContainerColor(),
         modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -552,7 +556,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(title: 
                 }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = fadedOutlineVariantColor())
     }
 }
 
@@ -596,8 +600,8 @@ private fun PinnedEmptyState(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = ShapeCache.smooth16,
+        color = settingsGroupContainerColor(),
         modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
         Column(
@@ -629,7 +633,7 @@ private fun PinnedEmptyState(
                 )
             }
             Spacer(Modifier.size(12.dp))
-            Button(onClick = onAdd) {
+            Button(colors = primaryButtonColors(), onClick = onAdd) {
                 Icon(Tabler.Outline.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.shortcuts_customize_add))
@@ -668,8 +672,8 @@ private fun PinnedShortcutRow(
     onRemove: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = ShapeCache.smooth14,
+        color = settingsGroupContainerColor(),
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
     ) {
         Row(
@@ -729,8 +733,8 @@ private fun AvailableShortcutRow(
     }
     val alsoInText: String? = if (alsoInRes != null) stringResource(alsoInRes) else null
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = ShapeCache.smooth14,
+        color = settingsGroupContainerColor(),
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
     ) {
         Row(
@@ -967,6 +971,7 @@ private fun ShortcutEditorSheet(
                 label = { Text(stringResource(Res.string.shortcuts_customize_label_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
 
             // ── 5 · Actions: explicit Cancel (swipe/back also dismiss) ────
@@ -978,6 +983,7 @@ private fun ShortcutEditorSheet(
                     Text(stringResource(Res.string.shortcuts_customize_cancel))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = { onSave(current) },
                     enabled = current.kind != null && current.targetId != null,
                 ) {
@@ -1017,6 +1023,7 @@ private fun ShortcutTargetPicker(
         },
         placeholder = { Text(stringResource(Res.string.shortcuts_customize_search_targets)) },
         modifier = Modifier.fillMaxWidth(),
+        colors = houseTextFieldColors(),
     )
     // The matcher runs on resolved strings — labels (and their category, so a
     // category word like "Services" finds every entry under it) — and a
@@ -1056,7 +1063,7 @@ private fun ShortcutTargetPicker(
                         // Tint is the selection face; the tinted icon alone read as
                         // hover noise, so the whole row carries the container color
                         // and a trailing check anchors it.
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(ShapeCache.smooth10)
                         .background(
                             if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                         )
@@ -1127,7 +1134,7 @@ private fun SurfacePinCard(
     onChecked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = ShapeCache.smooth14
     Surface(
         modifier = modifier.toggleable(
             value = checked,
@@ -1139,7 +1146,7 @@ private fun SurfacePinCard(
         color = if (checked) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            settingsGroupContainerColor()
         },
         border = LocalThemeAppearance.current.bundleBorder(
             if (checked) {

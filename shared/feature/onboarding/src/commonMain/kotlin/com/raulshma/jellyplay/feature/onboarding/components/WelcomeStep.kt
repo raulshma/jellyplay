@@ -1,23 +1,11 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.OnboardingEntranceTokens
-
-import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -51,13 +38,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayExpressiveTitles
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.OnboardingEntranceTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
 import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_download
@@ -73,7 +62,7 @@ fun WelcomeStep(
     modifier: Modifier = Modifier,
 ) {
     var visible by remember { mutableStateOf(false) }
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
     val floatingOffset = remember { Animatable(-6f) }
     val glowScale = remember { Animatable(0.85f) }
 
@@ -151,8 +140,8 @@ fun WelcomeStep(
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .offset(y = floatingOffset.value.dp)
                 .graphicsLayer {
+                    translationY = floatingOffset.value.dp.toPx()
                     scaleX = iconScale
                     scaleY = iconScale
                 }
@@ -195,7 +184,6 @@ fun WelcomeStep(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            lineHeight = 44.sp,
             modifier = Modifier.graphicsLayer {
                 alpha = titleAlpha
                 translationY = titleOffset

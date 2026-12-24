@@ -1,16 +1,9 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,11 +35,16 @@ import com.composables.icons.tabler.outline.Power
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Server
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 import com.raulshma.jellyplay.core.model.SystemInfo
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restart
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restarting
@@ -57,7 +52,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_libra
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_progress_pct
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scanning_library
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown
-import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ServerHeroHeader(
@@ -76,14 +71,12 @@ fun ServerHeroHeader(
     val shutdownFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     val scanFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
-    val reducedMotion = LocalReducedMotion.current
+    val motionSuppressed = isMotionSuppressed()
     // Server status pulse is a continuous two-channel infinite animation. In
     // performance/reduced-motion mode freeze it at the resting state values.
-    val pulseAlpha: Float
-    val pulseScale: Float
-    if (!reducedMotion) {
+    val pulse = if (!motionSuppressed) {
         val infiniteTransition = rememberInfiniteTransition(label = "statusPulse")
-        pulseAlpha = infiniteTransition.animateFloat(
+        val alpha = infiniteTransition.animateFloat(
             initialValue = 0.4f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -91,8 +84,8 @@ fun ServerHeroHeader(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseAlpha",
-        ).value
-        pulseScale = infiniteTransition.animateFloat(
+        )
+        val scale = infiniteTransition.animateFloat(
             initialValue = 0.85f,
             targetValue = 1.15f,
             animationSpec = infiniteRepeatable(
@@ -100,10 +93,10 @@ fun ServerHeroHeader(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseScale",
-        ).value
+        )
+        alpha to scale
     } else {
-        pulseAlpha = 1f
-        pulseScale = 1f
+        null
     }
 
     Box(
@@ -126,9 +119,10 @@ fun ServerHeroHeader(
                         modifier = Modifier
                             .size(10.dp)
                             .graphicsLayer {
-                                scaleX = pulseScale
-                                scaleY = pulseScale
-                                alpha = pulseAlpha
+                                val scale = pulse?.second?.value ?: 1f
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = pulse?.first?.value ?: 1f
                             }
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
@@ -308,12 +302,12 @@ private fun ScanLibraryButton(
                 .height(6.dp)
                 .clip(ShapeCache.smooth4)
             if (progress != null) {
-                LinearProgressIndicator(
+                JellyPlayLinearProgressIndicator(
                     progress = { (progress / 100.0).toFloat() },
                     modifier = progressModifier,
                 )
             } else {
-                LinearProgressIndicator(modifier = progressModifier)
+                JellyPlayLinearProgressIndicator(modifier = progressModifier)
             }
         }
     }

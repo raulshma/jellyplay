@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.feature.admin.plugins.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -13,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -21,13 +21,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.PluginInfo
 import com.raulshma.jellyplay.core.model.PluginPackage
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_no_plugins
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_search_plugins
 import com.raulshma.jellyplay.feature.admin.plugins.PluginCategory
 import com.raulshma.jellyplay.feature.admin.plugins.PluginStatusFilter
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CatalogTab(
@@ -95,6 +96,7 @@ fun CatalogTab(
                     singleLine = true,
                     shape = ShapeCache.smooth16,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    colors = houseTextFieldColors(),
                 )
 
                 // Status filter chips (All / Installed / Available).
@@ -114,6 +116,7 @@ fun CatalogTab(
                 LazyRow(modifier = Modifier.tvFocusGroupRestorer(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PluginCategory.entries, key = { it.name }) { category ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = categoryFilter == category,
                             onClick = { onCategoryFilterChange(category) },
                             label = { Text(category.displayName) },

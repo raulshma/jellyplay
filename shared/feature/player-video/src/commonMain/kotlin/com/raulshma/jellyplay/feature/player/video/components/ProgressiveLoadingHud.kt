@@ -1,11 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
@@ -55,8 +53,8 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_warning_slow_connection
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_warning_slow_server
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_warning_transcoding
-import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Progressive loading HUD replacing the uninformative black void during initial
@@ -169,9 +167,11 @@ fun ProgressiveLoadingHud(
                             "$targetSec",
                             "${(progressFraction * 100).toInt()}%",
                         ),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                            ),
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

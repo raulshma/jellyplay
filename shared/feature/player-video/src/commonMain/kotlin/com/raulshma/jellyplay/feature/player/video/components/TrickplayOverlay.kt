@@ -1,11 +1,8 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
-import com.raulshma.jellyplay.feature.player.video.asPlatformImageBitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_trickplay_thumbnail
-
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
-import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
-import com.raulshma.jellyplay.core.ui.components.formatDurationMs
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,19 +22,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
+import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.formatDurationMs
+import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
+import com.raulshma.jellyplay.feature.player.video.asPlatformImageBitmap
+import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_trickplay_thumbnail
+import kotlin.math.abs
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -68,7 +66,7 @@ fun TrickplayOverlay(
     Surface(
         modifier = modifier
             .width(240.dp)
-            .shadow(20.dp, shape = ShapeCache.smooth20)
+            .shadow(flatPanelElevation(20.dp), shape = ShapeCache.smooth20)
             .appearanceBorder(
                 LocalThemeAppearance.current.bundleBorder(BorderStroke(0.5.dp, playerOnScrim().copy(alpha = 0.1f))),
                 ShapeCache.smooth20,
@@ -176,10 +174,11 @@ fun TrickplayOverlay(
                                     append(if (isForward) "+" else "-")
                                     append(formatDurationMs(abs(deltaMs), paddedMinutes = true))
                                 },
-                                style = MaterialTheme.typography.titleSmall,
+                                style = LocalThemeAppearance.current.monoStyleOr(
+                                    MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
+                                ),
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
                             )
                         }
                     }
@@ -188,10 +187,11 @@ fun TrickplayOverlay(
                 if (showTimestamp) {
                     Text(
                         text = formatDurationMs(positionMs, paddedMinutes = true),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = LocalThemeAppearance.current.monoStyleOr(
+                            MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                        ),
                         color = playerOnScrim().copy(alpha = 0.85f),
                         fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace,
                     )
                 }
 

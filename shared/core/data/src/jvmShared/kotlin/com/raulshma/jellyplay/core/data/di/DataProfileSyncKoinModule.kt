@@ -112,8 +112,10 @@ internal val dataProfileSyncModule: Module = module {
             // theirs landed) are swept by the adapter's one-time prune.
             // SYNC_EXCLUDED_KEYS adds the install-global bookkeeping markers
             // (home_ns_migrated, home_v3_upgrade_baseline_done) — raw
-            // non-namespaced keys the policy documents; a marker that
-            // synced before this exclusion lands is swept by the same prune.
+            // non-namespaced keys the policy documents; a marker that synced
+            // before this exclusion lands is swept by the same prune — and
+            // the retired keys (self_update_channel): a row no store declares
+            // any more is still mirrored unless it is skipped by name.
             excludedKeys = PreferenceSyncPolicy.SYNC_EXCLUDED_KEYS,
         )
     } bind ProfileSyncAdapter::class

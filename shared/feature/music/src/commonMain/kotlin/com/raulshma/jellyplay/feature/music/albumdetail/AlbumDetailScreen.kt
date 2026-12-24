@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.music.albumdetail
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,34 +9,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ExperimentalMaterial3Api
-import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
-import com.raulshma.jellyplay.core.ui.components.DeferredRefreshEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -46,14 +41,46 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.feature.music.generated.resources.Res
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.model.DownloadItem
+import com.raulshma.jellyplay.core.model.DownloadStatus
+import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
+import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
+import com.raulshma.jellyplay.core.ui.components.DeferredRefreshEffect
+import com.raulshma.jellyplay.core.ui.components.ErrorScreen
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
+import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
+import com.raulshma.jellyplay.core.ui.components.rememberConfirmState
+import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.core_delete
+import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.message.asText
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
+import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_add_to_queue
 import com.raulshma.jellyplay.feature.music.generated.resources.music_delete_album_downloads_confirm_message
 import com.raulshma.jellyplay.feature.music.generated.resources.music_delete_album_downloads_confirm_title
@@ -62,34 +89,8 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_download_t
 import com.raulshma.jellyplay.feature.music.generated.resources.music_instant_mix
 import com.raulshma.jellyplay.feature.music.generated.resources.music_play_all
 import com.raulshma.jellyplay.feature.music.generated.resources.music_tracks
-import androidx.compose.foundation.shape.CircleShape
-import com.raulshma.jellyplay.core.model.DownloadItem
-import com.raulshma.jellyplay.core.model.DownloadStatus
-import com.raulshma.jellyplay.core.model.MediaDetail
-import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
-import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
-import com.raulshma.jellyplay.core.ui.components.ConfirmState
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
-import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
-import com.raulshma.jellyplay.core.ui.components.rememberConfirmState
-import com.raulshma.jellyplay.core.ui.components.AnimatedEntrance
-import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
-import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
-import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,94 +134,15 @@ fun AlbumDetailScreen(
         tag = "album_detail_init",
     )
 
-    PullToRefreshBox(
-        isRefreshing = viewModel.isLoading && viewModel.detail != null,
-        onRefresh = {
-            viewModel.refreshAlbum(albumId)
-        },
-    ) {
-FadeThroughAnimatedContent(
-    targetState = when {
-        viewModel.isLoading && viewModel.detail == null -> "loading"
-        viewModel.error != null && viewModel.detail == null -> "error"
-        viewModel.detail != null -> "content"
-        else -> "blank" // no detail/error/loading yet: render nothing (former fallthrough)
-    },
-    label = "albumDetail",
-) { extracted ->
-when (extracted) {
-        "loading" -> {
-            ScreenLoadingState()
-        }
-        "error" -> {
-            ErrorScreen(
-                message = viewModel.error?.asText().orEmpty(),
-                onRetry = { viewModel.loadAlbum(albumId) },
-            )
-        }
-        "content" -> {
-            val snapshotDetail = viewModel.detail ?: return@FadeThroughAnimatedContent
-            AnimatedEntrance(visible = true) {
-                AlbumDetailContent(
-                    detail = snapshotDetail,
-                    tracks = viewModel.tracks,
-                    trackDownloads = trackDownloads,
-                    artworkUrls = artworkUrls,
-                    onTrackClick = onTrackClick,
-                    onPlayAlbum = { tracks, startIndex ->
-                        viewModel.playAlbum(tracks, startIndex)
-                        tracks.getOrNull(startIndex)?.let { firstTrack ->
-                            onTrackClick(firstTrack.id)
-                        }
-                    },
-                    onAddToQueue = { track -> viewModel.addToQueue(track) },
-                    onInstantMix = { viewModel.startInstantMix(albumId) },
-                    isStartingMix = mixState.isStarting,
-                    onDownloadTrack = { track -> viewModel.downloadTrack(track) },
-                    onDownloadAlbum = { viewModel.downloadAlbum() },
-                    onDeleteAlbum = { viewModel.deleteAlbumDownloads() },
-                    onArtistClick = onArtistClick,
-                    onBack = onBack,
-                    listFocusRequester = listFocusRequester,
-                )
-            }
-        }
-    }
-}
-    }
-}
+    val tapped = remember(albumId) { SharedArtworkHandoff.peek(albumId) }
+    val artwork = tapped?.takeIf { it.sharedElementKey != null && artworkTransitionsEnabled() }
+    val detail = viewModel.detail
+    val returning = remember(albumId) { detail != null }
+    val entering = !returning && artwork != null &&
+        LocalAnimatedVisibilityScope.current?.transition?.currentState == EnterExitState.PreEnter
+    val contentVisible = detail != null && !entering
 
-@Composable
-private fun AlbumDetailContent(
-    detail: MediaDetail,
-    tracks: List<MediaItem>,
-    trackDownloads: Map<String, DownloadItem>,
-    artworkUrls: ArtworkUrls,
-    onTrackClick: (String) -> Unit,
-    onPlayAlbum: (List<MediaItem>, Int) -> Unit,
-    onAddToQueue: (MediaItem) -> Unit,
-    onInstantMix: () -> Unit,
-    isStartingMix: Boolean,
-    onDownloadTrack: (MediaItem) -> Unit,
-    onDownloadAlbum: () -> Unit,
-    onDeleteAlbum: () -> Unit,
-    onArtistClick: (String) -> Unit,
-    onBack: () -> Unit,
-    listFocusRequester: FocusRequester,
-) {
-    val item = detail.item
-
-    val adaptiveInfo = LocalAdaptiveInfo.current
-    val isTv = LocalTvMode.current
-    val contentPad = adaptiveInfo.contentPadding(isTv)
     val backgroundColorState = rememberScreenBackgroundColorState()
-
-    val deleteAlbumConfirm = rememberConfirmState()
-
-    // Header scrim rebuilt only when the theme surface colour changes, not on
-    // every recomposition (the remembered-fadeBrush pattern from the detail
-    // screens; this body recomposes per download-progress tick while a track
-    // of the album downloads).
     val surfaceColor = MaterialTheme.colorScheme.surface
     val headerScrimBrush = remember(surfaceColor) {
         Brush.verticalGradient(
@@ -232,6 +154,17 @@ private fun AlbumDetailContent(
             )
         )
     }
+    val heroUrl = when {
+        detail != null -> artworkUrls.backdrop(detail.item).ifBlank {
+            artwork?.url ?: artworkUrls.poster(detail.item)
+        }
+        else -> artwork?.url.orEmpty()
+    }
+    val sharedHeroModifier = rememberSharedElementModifier(
+        key = artwork?.sharedElementKey,
+        crossfade = true,
+        renderInOverlay = false,
+    )
 
     Box(
         modifier = Modifier
@@ -239,13 +172,16 @@ private fun AlbumDetailContent(
             .drawBehind { drawRect(backgroundColorState.value) }
     ) {
         MediaImage(
-            url = artworkUrls.backdrop(item),
+            url = heroUrl,
             contentDescription = null,
-            blurHash = item.blurHashes.backdrop,
+            blurHash = detail?.item?.blurHashes?.backdrop,
+            placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork?.url ?: heroUrl),
+            crossfade = artwork == null || artwork.url != heroUrl,
             size = coil3.size.Size(1280, 720),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp),
+                .height(300.dp)
+                .then(sharedHeroModifier),
             contentScale = ContentScale.Crop,
         )
 
@@ -256,6 +192,59 @@ private fun AlbumDetailContent(
                 .background(headerScrimBrush)
         )
 
+        PullToRefreshBox(
+            isRefreshing = viewModel.isLoading && detail != null,
+            onRefresh = {
+                viewModel.refreshAlbum(albumId)
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    contentVisible -> "content"
+                    viewModel.isLoading && detail == null -> "loading"
+                    viewModel.error != null && detail == null -> "error"
+                    else -> "blank"
+                },
+                label = "albumDetail",
+            ) { extracted ->
+                when (extracted) {
+                    "loading" -> {
+                        ScreenLoadingState()
+                    }
+                    "error" -> {
+                        ErrorScreen(
+                            message = viewModel.error?.asText().orEmpty(),
+                            onRetry = { viewModel.loadAlbum(albumId) },
+                        )
+                    }
+                    "content" -> {
+                        val snapshotDetail = detail ?: return@FadeThroughAnimatedContent
+                        AlbumDetailContent(
+                            detail = snapshotDetail,
+                            tracks = viewModel.tracks,
+                            trackDownloads = trackDownloads,
+                            onTrackClick = onTrackClick,
+                            onPlayAlbum = { tracks, startIndex ->
+                                viewModel.playAlbum(tracks, startIndex)
+                                tracks.getOrNull(startIndex)?.let { firstTrack ->
+                                    onTrackClick(firstTrack.id)
+                                }
+                            },
+                            onAddToQueue = { track -> viewModel.addToQueue(track) },
+                            onInstantMix = { viewModel.startInstantMix(albumId) },
+                            isStartingMix = mixState.isStarting,
+                            onDownloadTrack = { track -> viewModel.downloadTrack(track) },
+                            onDownloadAlbum = { viewModel.downloadAlbum() },
+                            onDeleteAlbum = { viewModel.deleteAlbumDownloads() },
+                            onArtistClick = onArtistClick,
+                            listFocusRequester = listFocusRequester,
+                        )
+                    }
+                }
+            }
+        }
+
         // No explicit iconColor: the default hero path (white icon + the
         // ArtworkIconScrim chip) keeps the arrow legible over bright artwork,
         // where the surface-based header gradient offers no contrast.
@@ -263,7 +252,34 @@ private fun AlbumDetailContent(
             onClick = onBack,
             modifier = Modifier.statusBarsPadding(),
         )
+    }
+}
 
+@Composable
+private fun AlbumDetailContent(
+    detail: MediaDetail,
+    tracks: List<MediaItem>,
+    trackDownloads: Map<String, DownloadItem>,
+    onTrackClick: (String) -> Unit,
+    onPlayAlbum: (List<MediaItem>, Int) -> Unit,
+    onAddToQueue: (MediaItem) -> Unit,
+    onInstantMix: () -> Unit,
+    isStartingMix: Boolean,
+    onDownloadTrack: (MediaItem) -> Unit,
+    onDownloadAlbum: () -> Unit,
+    onDeleteAlbum: () -> Unit,
+    onArtistClick: (String) -> Unit,
+    listFocusRequester: FocusRequester,
+) {
+    val item = detail.item
+
+    val adaptiveInfo = LocalAdaptiveInfo.current
+    val isTv = LocalTvMode.current
+    val contentPad = adaptiveInfo.contentPadding(isTv)
+
+    val deleteAlbumConfirm = rememberConfirmState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -313,6 +329,7 @@ private fun AlbumDetailContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
+                            colors = primaryButtonColors(),
                             onClick = {
                                 if (tracks.isNotEmpty()) {
                                     onPlayAlbum(tracks, 0)

@@ -295,14 +295,10 @@ fun MediaImage(
     // resolved placeholders row (was: performance mode alone).
     val effectiveBlurHash = if (perfConfig.blurHashPlaceholders) blurHash else null
     // Crossfade is a motion effect, so it needs BOTH the resolved crossfade
-    // row AND a not-reduced motion posture (the config's reducedMotion fold =
-    // suppressAnimations || reduce-motion, preserving the legacy "off when
-    // performance mode OR reduce motion" behavior). The blurHash gate above
-    // stays a pure memory/quality optimization and ignores the motion fold.
-    val effectiveCrossfade = if (perfConfig.imageCrossfade && !perfConfig.reducedMotion) crossfade else false
-    // Level-folded duration (decision 10): fast-effects token per dial,
-    // 0 when the gate above disables crossfade or posture suppresses it.
-    val crossfadeMillis = if (effectiveCrossfade) imageCrossfadeMillis() else 0
+    // row AND a non-suppressed posture. The duration token folds the whole
+    // suppression contract (reduced posture OR INSTANT level -> 0), so the
+    // gate and the duration can never disagree.
+    val crossfadeMillis = if (perfConfig.imageCrossfade && crossfade) imageCrossfadeMillis() else 0
     val effectiveUrl = remember(url, qualityCap) { mediaImageUrl(url, qualityCap) }
     // Nothing to request at all: an empty primary URL with no fallback is a
     // slot whose artwork is known to be absent (an untagged person's portrait,

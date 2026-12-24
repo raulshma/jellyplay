@@ -23,8 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -37,17 +37,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.MediaCleanupConfig
 import com.raulshma.jellyplay.core.model.MediaItemStub
-import com.raulshma.jellyplay.feature.admin.mediacleanup.MediaCleanupScreenScaffold
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -71,9 +75,9 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_movie
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_music_video
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_series
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_use_date_added
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.feature.admin.mediacleanup.MediaCleanupScreenScaffold
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun StaleMediaScreen(
@@ -129,7 +133,7 @@ private fun StaleItemCard(
         shape = ShapeCache.smooth12,
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.surfaceContainerLow,
+            else settingsGroupContainerColor(),
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -263,9 +267,7 @@ private fun ConfigurationTab(
         item {
             Card(
                 shape = ShapeCache.smooth20,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                colors = settingsGroupCardColors(),
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
@@ -292,6 +294,7 @@ private fun ConfigurationTab(
                     ) {
                         Text(stringResource(Res.string.admin_use_date_added), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(
+                            colors = settingsSwitchColors(),
                             checked = config.useDateAdded,
                             onCheckedChange = { onConfigChange(config.copy(useDateAdded = it)) },
                         )
@@ -305,6 +308,7 @@ private fun ConfigurationTab(
                     ) {
                         Text(stringResource(Res.string.admin_include_never_played), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(
+                            colors = settingsSwitchColors(),
                             checked = config.includeNeverPlayed,
                             onCheckedChange = { onConfigChange(config.copy(includeNeverPlayed = it)) },
                         )
@@ -330,6 +334,7 @@ private fun ConfigurationTab(
                     ) {
                         allTypes.forEach { (type, typeRes) ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = config.includeItemTypes.contains(type),
                                 onClick = {
                                     val newTypes = if (config.includeItemTypes.contains(type)) {
@@ -352,6 +357,7 @@ private fun ConfigurationTab(
                     ) {
                         Text(stringResource(Res.string.admin_dry_run), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(
+                            colors = settingsSwitchColors(),
                             checked = config.dryRun,
                             onCheckedChange = { onConfigChange(config.copy(dryRun = it)) },
                         )

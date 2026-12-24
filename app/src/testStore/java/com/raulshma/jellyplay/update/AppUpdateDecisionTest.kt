@@ -7,7 +7,6 @@ import com.raulshma.jellyplay.shell.ShellSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -214,62 +213,28 @@ class AppUpdateDecisionTest {
     }
 
     // ── shouldRestorePending ──────────────────────────────────────────
+    // A pending file is offered on the line it was downloaded on, and on no
+    // other: the stable app must not surface a beta the pre-ADR-0026 opt-in
+    // updater left behind, the Beta app has no use for a stable.
 
     @Test
-    fun `shouldRestorePending offers a stable on either channel`() {
+    fun `shouldRestorePending offers a stable on the stable line only`() {
         assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3", UpdateChannel.STABLE))
-        assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3", UpdateChannel.BETA))
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3", UpdateChannel.BETA))
     }
 
     @Test
-    fun `shouldRestorePending offers a beta on the beta channel only`() {
+    fun `shouldRestorePending offers a beta on the beta line only`() {
         assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3-beta.1", UpdateChannel.BETA))
         assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-beta.1", UpdateChannel.STABLE))
     }
 
-    // ── stateAfterChannelChange ───────────────────────────────────────
-
     @Test
-    fun `stateAfterChannelChange drops a pre-release sheet - offered, downloading, or install-ready`() {
-        val beta = info("1.2.3-beta.1")
-
-        assertEquals(
-            UpdateState.Idle,
-            AppUpdateDecision.stateAfterChannelChange(UpdateState.UpdateAvailable(beta)),
-        )
-        assertEquals(
-            UpdateState.Idle,
-            AppUpdateDecision.stateAfterChannelChange(UpdateState.Downloading(beta, 0.5f, 500L, 1000L)),
-        )
-        assertEquals(
-            UpdateState.Idle,
-            AppUpdateDecision.stateAfterChannelChange(UpdateState.Downloaded(beta, File("x.apk"))),
-        )
-    }
-
-    @Test
-    fun `stateAfterChannelChange keeps a stable sheet as is - it is on both release lines`() {
-        val offered = UpdateState.UpdateAvailable(info("1.2.3"))
-        val downloading = UpdateState.Downloading(info("1.2.3"), 0.5f, 500L, 1000L)
-        val ready = UpdateState.Downloaded(info("1.2.3"), File("x.apk"))
-
-        assertSame(offered, AppUpdateDecision.stateAfterChannelChange(offered))
-        assertSame(downloading, AppUpdateDecision.stateAfterChannelChange(downloading))
-        assertSame(ready, AppUpdateDecision.stateAfterChannelChange(ready))
-    }
-
-    @Test
-    fun `stateAfterChannelChange keeps the states that offer no release`() {
-        // "Up to date" (even about a beta), an error, a check in flight, or
-        // nothing at all: none of them is a release the device could stop
-        // following.
-        val noUpdate = UpdateState.NoUpdate(info("1.2.3-beta.1"))
-        val error = UpdateState.Error("boom")
-
-        assertSame(UpdateState.Idle, AppUpdateDecision.stateAfterChannelChange(UpdateState.Idle))
-        assertSame(UpdateState.Checking, AppUpdateDecision.stateAfterChannelChange(UpdateState.Checking))
-        assertSame(noUpdate, AppUpdateDecision.stateAfterChannelChange(noUpdate))
-        assertSame(error, AppUpdateDecision.stateAfterChannelChange(error))
+    fun `shouldRestorePending rejects malformed or out-of-range pre-releases on both lines`() {
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-beta.0", UpdateChannel.BETA))
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-beta.98", UpdateChannel.BETA))
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-beta.98", UpdateChannel.STABLE))
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-alpha.1", UpdateChannel.STABLE))
     }
 
     // ── shouldShowOverlay ─────────────────────────────────────────────

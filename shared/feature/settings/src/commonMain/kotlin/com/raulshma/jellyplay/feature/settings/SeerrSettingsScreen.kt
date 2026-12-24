@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,109 +44,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.JellyPlayPluginStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
+import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
-import org.jetbrains.compose.resources.stringResource
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_advanced_discover
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_advanced_discover_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_api_key_label
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_api_key_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_connected_to
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_connecting
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_content_regions
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_content_regions_summary
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_configure_server_address
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_credentials_configured
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_region
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_region_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disconnect
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disabled
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_email_label
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_seerr_integration
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_seerr_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_features_active
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_integration_features
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_integrations_arr
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyfin_password_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyfin_username_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_password_label
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_movies
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_movies_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_series
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_series_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_recommendations_similar
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_recommendations_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_integration
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_integration_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_api_key_method
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_email_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_header_description
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_jellyfin_method
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_local_method
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_password_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_request_hub
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_server_reached
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_settings
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_sign_in
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_connection
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_reached_version
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_url
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_url_placeholder
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_streaming_region
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_streaming_region_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_test_connection
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_trending
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_trending_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_movies
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_movies_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_series
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_series_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_username_label
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_bridge_checking
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_bridge_linked_with
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_bridge_login
@@ -172,7 +100,79 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_see
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_qc_waiting
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_summary_linked
 import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_seerr_summary_unlinked
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_advanced_discover
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_advanced_discover_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_api_key_label
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_api_key_placeholder
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_clear_cd
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_configure_server_address
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_connected_to
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_connecting
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_content_regions
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_content_regions_summary
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_credentials_configured
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_disconnect
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_region
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_discover_region_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_email_label
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_seerr_integration
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_seerr_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_features_active
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_integration_features
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyfin_password_placeholder
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyfin_username_placeholder
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_password_label
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_movies
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_movies_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_series
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_popular_series_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_recommendations_similar
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_recommendations_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_integration
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_integration_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_api_key_method
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_email_placeholder
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_header_description
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_jellyfin_method
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_local_method
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_password_placeholder
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_request_hub
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_server_reached
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_settings
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_sign_in
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_connection
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_reached_version
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_url
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_server_url_placeholder
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_streaming_region
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_streaming_region_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_test_connection
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_trending
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_trending_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_movies
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_movies_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_series
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_upcoming_series_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_username_label
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 // Region pickers flow through the shared `PickerState` dispatcher; no screen-local
 // sealed dialog enum is needed.
@@ -758,7 +758,7 @@ private fun ViaServerBridgeContent(viewModel: SeerrSettingsViewModel) {
                 )
                 Text(
                     text = qcCode,
-                    style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
+                    style = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace)),
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -854,6 +854,7 @@ private fun ViaServerBridgeContent(viewModel: SeerrSettingsViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = viewModel::startBridgeQuickConnect,
                     enabled = !busy,
                     modifier = Modifier
@@ -1018,6 +1019,7 @@ private fun SeerrDirectConnectionContent(
             modifier = Modifier.fillMaxWidth(),
             enabled = !isTesting,
             shape = ShapeCache.smooth16,
+            colors = houseTextFieldColors(),
         )
 
         SingleChoiceSegmentedButtonRow(
@@ -1060,6 +1062,7 @@ private fun SeerrDirectConnectionContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Button(
+                colors = primaryButtonColors(),
                 onClick = { viewModel.testConnection() },
                 enabled = !isTesting && viewModel.serverUrl.isNotBlank() && when (viewModel.authMethod) {
                     SeerrAuthMethod.API_KEY -> viewModel.apiKey.isNotBlank()
@@ -1153,6 +1156,7 @@ private fun JellyfinAuthFields(viewModel: SeerrSettingsViewModel, isTesting: Boo
             modifier = Modifier.fillMaxWidth(),
             enabled = !isTesting,
             shape = ShapeCache.smooth16,
+            colors = houseTextFieldColors(),
         )
         PasswordTextField(
             value = viewModel.password,
@@ -1183,6 +1187,7 @@ private fun LocalAuthFields(viewModel: SeerrSettingsViewModel, isTesting: Boolea
             modifier = Modifier.fillMaxWidth(),
             enabled = !isTesting,
             shape = ShapeCache.smooth16,
+            colors = houseTextFieldColors(),
         )
         PasswordTextField(
             value = viewModel.password,

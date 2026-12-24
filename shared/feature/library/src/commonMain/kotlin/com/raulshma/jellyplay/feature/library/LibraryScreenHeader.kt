@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,9 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyRow
-import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,37 +33,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Dice
+import com.composables.icons.tabler.outline.Restore
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
 import com.raulshma.jellyplay.core.model.Genre
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryBrowserState
 import com.raulshma.jellyplay.core.model.LibraryFilterDimension
 import com.raulshma.jellyplay.core.model.LibraryFolder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.components.ActiveFiltersBar
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.core.ui.components.rememberSimpleCollectionStatus
-import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.tv.ifElse
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.library.components.ErrorAwareStatusIndicator
 import com.raulshma.jellyplay.feature.library.components.GlassPill
 import com.raulshma.jellyplay.feature.library.components.LibraryActionChipRow
 import com.raulshma.jellyplay.feature.library.components.LibraryFilterChipRow
 import com.raulshma.jellyplay.feature.library.components.groupByLabel
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Dice
-import com.composables.icons.tabler.outline.Restore
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_action_group
 import com.raulshma.jellyplay.feature.library.generated.resources.library_all
@@ -72,6 +69,8 @@ import com.raulshma.jellyplay.feature.library.generated.resources.library_item_c
 import com.raulshma.jellyplay.feature.library.generated.resources.library_reset
 import com.raulshma.jellyplay.feature.library.generated.resources.library_title
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_title
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * This screen's active-filter bar vocabulary: which dimensions render as
@@ -243,11 +242,7 @@ internal fun LibraryHeaderSection(
                     onClick = onOpenRandomPicker,
                     containerColor = LocalThemeAppearance.current.chipContainerColor(
                         selected = false,
-                        legacyUnselected = if (LocalIsLightTheme.current) {
-                            Color.Black.copy(alpha = 0.06f)
-                        } else {
-                            Color.White.copy(alpha = 0.12f)
-                        },
+                        legacyUnselected = glassChipWashColor(),
                     ),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.padding(start = 8.dp),
@@ -266,11 +261,7 @@ internal fun LibraryHeaderSection(
                         onClick = { viewModel.onEvent(LibraryUiEvent.ResetClicked) },
                         containerColor = LocalThemeAppearance.current.chipContainerColor(
                             selected = false,
-                            legacyUnselected = if (LocalIsLightTheme.current) {
-                                Color.Black.copy(alpha = 0.06f)
-                            } else {
-                                Color.White.copy(alpha = 0.12f)
-                            },
+                            legacyUnselected = glassChipWashColor(),
                         ),
                         modifier = Modifier
                             .padding(start = 4.dp)

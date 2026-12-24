@@ -2,16 +2,20 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
+import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.book.epub.EpubTapZone
 import com.raulshma.jellyplay.feature.book.epub.tapZoneFor
 
@@ -84,6 +88,31 @@ internal enum class PageTurnScroll { ANIMATED, SNAP }
 internal fun pageTurnScroll(animatedPageTurns: Boolean): PageTurnScroll =
     if (animatedPageTurns) PageTurnScroll.ANIMATED else PageTurnScroll.SNAP
 
+internal fun readerKeyAction(
+    key: Key,
+    shiftPressed: Boolean,
+    direction: ReadingDirection,
+    volumeKeyPaging: Boolean,
+    isTv: Boolean = false,
+): ReaderNavDecision? {
+    if (volumeKeyPaging) {
+        volumeKeyPagingAction(key)?.let { return it }
+    }
+    return when (key) {
+        // Arrows follow the reading direction; PageUp/PageDown stay physical.
+        Key.DirectionLeft -> if (direction.isForwardFromLeft()) ReaderNavDecision.FORWARD else ReaderNavDecision.BACKWARD
+        Key.DirectionRight -> if (direction.isForwardFromLeft()) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+        Key.PageUp, Key.MediaRewind -> ReaderNavDecision.BACKWARD
+        Key.PageDown, Key.MediaFastForward -> ReaderNavDecision.FORWARD
+        // Space pages forward in reading order; Shift+Space steps back.
+        Key.Spacebar -> if (shiftPressed) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+        // Non-TV keyboards page forward with Enter like Space; on TV Enter belongs to
+        // chrome toggle (left unconsumed here so bubble chromeToggleKey sees it).
+        Key.Enter -> if (isTv) null else ReaderNavDecision.FORWARD
+        else -> null
+    }
+}
+
 internal fun handleKeyEvent(
     event: KeyEvent,
     direction: ReadingDirection,
@@ -91,43 +120,16 @@ internal fun handleKeyEvent(
     onBackward: () -> Unit,
     onBack: () -> Unit,
     volumeKeyPaging: Boolean = false,
+    isTv: Boolean = false,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
-    if (volumeKeyPaging) {
-        volumeKeyPagingAction(event.key)?.let { action ->
-            when (action) {
-                ReaderNavDecision.FORWARD -> onForward()
-                ReaderNavDecision.BACKWARD -> onBackward()
-                ReaderNavDecision.TOGGLE_CONTROLS -> Unit // unreachable for volume keys
-                ReaderNavDecision.IGNORE -> Unit // unreachable — keys carry no sheet/selection guards
-            }
-            return true
-        }
+    if (event.key == Key.Escape) {
+        onBack()
+        return true
     }
-    return when (event.key) {
-        // Arrows follow the reading direction; PageUp/PageDown stay physical.
-        Key.DirectionLeft -> {
-            if (direction.isForwardFromLeft()) onForward() else onBackward()
-            true
-        }
-        Key.DirectionRight -> {
-            if (direction.isForwardFromLeft()) onBackward() else onForward()
-            true
-        }
-        Key.PageUp, Key.MediaRewind -> {
-            onBackward()
-            true
-        }
-        Key.PageDown, Key.MediaFastForward -> {
-            onForward()
-            true
-        }
-        Key.Escape -> {
-            onBack()
-            true
-        }
-        else -> false
-    }
+    val action = readerKeyAction(event.key, event.isShiftPressed, direction, volumeKeyPaging, isTv) ?: return false
+    action.dispatch(onForward, onBackward, {})
+    return true
 }
 
 /**
@@ -136,11 +138,15 @@ internal fun handleKeyEvent(
  * phase, unlike the paging keys: a focused chrome control (the settings
  * gear) must see center/Enter first — a preview handler would swallow the
  * click and just toggle the chrome away beneath it.
+ *
+ * [isTv] defaults to true for direct modifier callers: non-TV `Key.Enter` is
+ * already consumed by preview [handleKeyEvent] as a forward page turn, and
+ * passing `isTv = false` also keeps it out of this bubble handler.
  */
-internal fun Modifier.chromeToggleKey(onToggleControls: () -> Unit): Modifier =
+internal fun Modifier.chromeToggleKey(onToggleControls: () -> Unit, isTv: Boolean = true): Modifier =
     onKeyEvent { event ->
         if (event.type == KeyEventType.KeyDown &&
-            (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.Menu)
+            (event.key == Key.DirectionCenter || event.key == Key.Menu || (isTv && event.key == Key.Enter))
         ) {
             onToggleControls()
             true
@@ -148,6 +154,73 @@ internal fun Modifier.chromeToggleKey(onToggleControls: () -> Unit): Modifier =
             false
         }
     }
+
+/** Debounce window for stylus scroll-wheel ticks (monotonic `eventTime` domain). */
+internal const val STYLUS_SCROLL_DEBOUNCE_MS: Long = 300L
+
+/**
+ * Physical stylus scroll-wheel mapping (like PageUp/PageDown, independent of RTL and
+ * [StylusButton] invert): positive `AXIS_VSCROLL` (scroll down) or fallback positive
+ * `AXIS_HSCROLL` pages FORWARD, negative pages BACKWARD; zero → null. Pure.
+ */
+internal fun stylusScrollNavDecision(axisVScroll: Float, axisHScroll: Float = 0f): ReaderNavDecision? {
+    val axis = if (axisVScroll != 0f) axisVScroll else axisHScroll
+    return when {
+        axis > 0f -> ReaderNavDecision.FORWARD
+        axis < 0f -> ReaderNavDecision.BACKWARD
+        else -> null
+    }
+}
+
+/**
+ * Monotonic debounce gate for stylus scroll ticks: returns the timestamp to store as
+ * the last consumed tick, or null while still inside [debounceMs] of the last consumed
+ * tick (`lastConsumedEventTimeMs < 0` means none consumed yet). Pure.
+ */
+internal fun stylusScrollDebouncedEventTime(
+    eventTimeMs: Long,
+    lastConsumedEventTimeMs: Long,
+    debounceMs: Long = STYLUS_SCROLL_DEBOUNCE_MS,
+): Long? = when {
+    lastConsumedEventTimeMs < 0L -> eventTimeMs
+    eventTimeMs - lastConsumedEventTimeMs >= debounceMs -> eventTimeMs
+    else -> null
+}
+
+/**
+ * Pure tap-zone resolution: routes non-null [preset] geometries through
+ * [TapZonePolicy.resolveTapZoneAction] and null [preset] through the legacy
+ * thirds ([tapZoneFor] + [readerNavDecision], preserving the broken-geometry
+ * chrome-toggle fallback), applying [invertTapZones] to both.
+ */
+internal fun readerTapAction(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    preset: TapZonePreset?,
+    direction: ReadingDirection,
+    invertTapZones: Boolean = false,
+): ReaderNavDecision {
+    if (preset != null) {
+        return TapZonePolicy.resolveTapZoneAction(
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            preset = preset,
+            direction = direction,
+            invertTapZones = invertTapZones,
+        )
+    }
+    val base = readerNavDecision(tapZoneFor(x.toDouble(), width.toDouble()), direction)
+    if (!invertTapZones) return base
+    return when (base) {
+        ReaderNavDecision.FORWARD -> ReaderNavDecision.BACKWARD
+        ReaderNavDecision.BACKWARD -> ReaderNavDecision.FORWARD
+        else -> base
+    }
+}
 
 /**
  * Direction-aware tap zones: the gesture's thirds resolve through
@@ -164,11 +237,20 @@ internal fun Modifier.readerTapZones(
     onBackward: () -> Unit,
     onToggleControls: () -> Unit,
     onDoubleTap: (() -> Unit)? = null,
-): Modifier = pointerInput(direction) {
+    preset: TapZonePreset? = null,
+    invertTapZones: Boolean = false,
+): Modifier = pointerInput(direction, preset, invertTapZones) {
     detectTapGestures(
         onTap = { offset ->
-            readerNavDecision(tapZoneFor(offset.x.toDouble(), size.width.toDouble()), direction)
-                .dispatch(onForward, onBackward, onToggleControls)
+            readerTapAction(
+                x = offset.x,
+                y = offset.y,
+                width = size.width.toFloat(),
+                height = size.height.toFloat(),
+                preset = preset,
+                direction = direction,
+                invertTapZones = invertTapZones,
+            ).dispatch(onForward, onBackward, onToggleControls)
         },
         onDoubleTap = onDoubleTap?.let { handler -> { _ -> handler() } },
     )
@@ -195,6 +277,7 @@ private fun ReaderNavDecision.dispatch(
  * `pointerInput` overlay swallows every touch, which is exactly what the
  * reflowable WebView must NOT do (text selection needs the raw web events).
  */
+@Composable
 internal fun Modifier.readerInput(
     direction: ReadingDirection,
     onForward: () -> Unit,
@@ -203,6 +286,9 @@ internal fun Modifier.readerInput(
     onToggleControls: () -> Unit,
     volumeKeyPaging: Boolean = false,
     onDoubleTap: (() -> Unit)? = null,
+    preset: TapZonePreset? = null,
+    invertTapZones: Boolean = false,
+    isTv: Boolean = LocalTvMode.current,
 ): Modifier = focusable()
     .onPreviewKeyEvent { event ->
         handleKeyEvent(
@@ -212,15 +298,23 @@ internal fun Modifier.readerInput(
             onBackward = onBackward,
             onBack = onBack,
             volumeKeyPaging = volumeKeyPaging,
+            isTv = isTv,
         )
     }
-    .chromeToggleKey(onToggleControls)
+    .chromeToggleKey(onToggleControls, isTv = isTv)
     .readerTapZones(
         direction = direction,
         onForward = onForward,
         onBackward = onBackward,
         onToggleControls = onToggleControls,
         onDoubleTap = onDoubleTap,
+        preset = preset,
+        invertTapZones = invertTapZones,
+    )
+    .stylusPagingInput(
+        invertTapZones = invertTapZones,
+        onForward = onForward,
+        onBackward = onBackward,
     )
 
 /**
@@ -232,6 +326,7 @@ internal fun Modifier.readerInput(
  * TV/desktop keyboards keep the exact paged-reader behavior; volume keys page
  * when [volumeKeyPaging] is on.
  */
+@Composable
 internal fun Modifier.readerKeys(
     direction: ReadingDirection,
     onForward: () -> Unit,
@@ -239,6 +334,7 @@ internal fun Modifier.readerKeys(
     onBack: () -> Unit,
     onToggleControls: () -> Unit,
     volumeKeyPaging: Boolean = false,
+    isTv: Boolean = LocalTvMode.current,
 ): Modifier = focusable()
     .onPreviewKeyEvent { event ->
         handleKeyEvent(
@@ -248,6 +344,7 @@ internal fun Modifier.readerKeys(
             onBackward = onBackward,
             onBack = onBack,
             volumeKeyPaging = volumeKeyPaging,
+            isTv = isTv,
         )
     }
-    .chromeToggleKey(onToggleControls)
+    .chromeToggleKey(onToggleControls, isTv = isTv)

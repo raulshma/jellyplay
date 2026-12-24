@@ -18,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.raulshma.jellyplay.core.designsystem.theme.AmbientColors
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -63,7 +64,7 @@ fun AmbientColorBackdrop(
     modifier: Modifier = Modifier,
     blobCount: Int = 3,
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
     val blobProgress = remember(blobCount) {
         List(blobCount) { mutableFloatStateOf(0f) }
     }

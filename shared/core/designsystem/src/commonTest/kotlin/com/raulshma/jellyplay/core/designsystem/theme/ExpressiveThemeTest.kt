@@ -116,6 +116,7 @@ class ExpressiveThemeTest {
     @Test
     fun `extended tokens match the design accent block`() {
         assertEquals(Color(0xFF8EC4EC), ExpressiveColors.accent)
+        assertEquals(Color(0xFF0E5274), ExpressiveColors.onAccent)
         assertEquals(Color(0xFFD5D7D8), ExpressiveColors.ctaNeutral)
         assertEquals(Color(0xFF141516), ExpressiveColors.onCtaNeutral)
         assertEquals(Color(0xFF4CAF50), ExpressiveColors.statusOnline)

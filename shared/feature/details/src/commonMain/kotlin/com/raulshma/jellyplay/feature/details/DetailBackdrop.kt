@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -183,12 +184,12 @@ internal fun DetailBackdrop(
                 fadeIn(
                     animationSpec = backdropFadeIn,
                 ) + scaleIn(
-                    initialScale = 1.035f,
+                    initialScale = InScreenTransitionTokens.BACKDROP_ENTER_SCALE,
                     animationSpec = backdropScaleIn,
                 ) togetherWith fadeOut(
                     animationSpec = backdropFadeOut,
                 ) + scaleOut(
-                    targetScale = 0.99f,
+                    targetScale = InScreenTransitionTokens.BACKDROP_EXIT_SCALE,
                     animationSpec = backdropScaleOut,
                 )
             },

@@ -2,10 +2,10 @@ package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,10 +40,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshHideSpec
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshReleaseSpec
 import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshSettleSpec
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import kotlin.math.abs
 
 /**
@@ -111,7 +114,7 @@ fun HorizontalEdgePullRefreshBox(
     val density = LocalDensity.current
     val thresholdPx = with(density) { threshold.toPx() }
     val settlePx = with(density) { RefreshSettle.toPx() }
-    val reducedMotion = isReducedMotion()
+    val reducedMotion = isMotionSuppressed()
 
     // Net accumulated pull in px: positive = pulled toward the start (left
     // edge), negative = toward the end. The chip's side reads the sign.
@@ -297,7 +300,7 @@ private fun EdgePullIndicator(
             .size(36.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))), CircleShape)
             .padding(7.dp),
         contentAlignment = Alignment.Center,
     ) {

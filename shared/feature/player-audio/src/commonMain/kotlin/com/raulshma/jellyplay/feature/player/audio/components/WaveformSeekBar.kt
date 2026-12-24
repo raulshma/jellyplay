@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.player.audio.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,7 +34,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
@@ -91,15 +89,6 @@ fun WaveformSeekBar(
             }
         }
     }
-
-    // Keep the wave's vertical shape (amplitude) at full whether playing or
-    // paused; only the horizontal motion (phase) freezes on pause. Previously
-    // the amplitude collapsed to 0 on pause, flattening the wave into a line.
-    val currentAmplitudeRatio by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
-        label = "amplitudeRatio",
-    )
 
     val density = LocalDensity.current
     val strokeWidthPx = remember(density) { with(density) { 4.dp.toPx() } }
@@ -171,7 +160,7 @@ fun WaveformSeekBar(
                         // echoes the new seek, which makes the bar feel unresponsive.
                         val displayFraction = if (isDragging) dragFraction else progress
                         val clamped = displayFraction.coerceIn(0f, 1f)
-                        val amplitude = (height * 0.15f) * currentAmplitudeRatio
+                        val amplitude = height * 0.15f
                         val progressX = width * clamped
 
                         wavePath.reset()
@@ -231,7 +220,7 @@ fun WaveformSeekBar(
                 Text(
                     text = tooltipTime,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier
                         .offset(x = with(LocalDensity.current) { tooltipX.toDp() })
                         .onGloballyPositioned { tooltipWidthPx = it.size.width.toFloat() }

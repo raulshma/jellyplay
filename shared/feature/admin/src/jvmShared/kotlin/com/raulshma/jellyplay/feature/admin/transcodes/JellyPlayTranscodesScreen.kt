@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,13 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerStop
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Transform
 import com.raulshma.jellyplay.core.data.session.JellyPlayCapabilityState
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
@@ -71,6 +69,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_tit
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_unavailable_body
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_unavailable_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_unknown
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The admin transcodes monitor (Route.JellyPlayTranscodes): the companion
@@ -252,9 +252,7 @@ private fun TranscodeRowCard(
     val unknown = stringResource(Res.string.jellyplay_tr_unknown)
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Row(
             modifier = Modifier

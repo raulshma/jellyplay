@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -16,11 +18,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_add
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_add_tag
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Tag chip editor with autocomplete suggestions (from the server's existing
@@ -95,6 +102,7 @@ fun TagEditor(
                 }
             },
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            colors = houseTextFieldColors(),
         )
         if (filtered.isNotEmpty()) {
             FlowRow(
@@ -102,12 +110,19 @@ fun TagEditor(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 filtered.forEach { s ->
-                    androidx.compose.material3.AssistChip(
+                    AssistChip(
                         onClick = {
                             if (s !in tags) onChange(tags + s)
                             draft = ""
                         },
                         label = { Text(s) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = LocalThemeAppearance.current.chipContainerColor(
+                                selected = false,
+                                legacyUnselected = glassChipWashColor(),
+                            ),
+                            labelColor = LocalThemeAppearance.current.chipContentColor(selected = false),
+                        ),
                     )
                 }
             }

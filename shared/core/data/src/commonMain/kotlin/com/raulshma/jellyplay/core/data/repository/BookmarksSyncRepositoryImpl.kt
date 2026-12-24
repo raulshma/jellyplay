@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.database.dao.BookBookmarkDao
 import com.raulshma.jellyplay.core.database.entity.BookBookmarkEntity
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import com.raulshma.jellyplay.core.network.api.JellyPlayBookmark
 import com.raulshma.jellyplay.core.network.api.JellyPlayBookmarkRequest
 import com.raulshma.jellyplay.core.network.api.JellyPlayUserDataRoutes
@@ -81,6 +82,7 @@ class BookmarksSyncRepositoryImpl(
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
     override suspend fun pullBookmarks(itemId: String) {
+        if (LocalBookKeys.isLocal(itemId)) return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         val remote = apiClient.getBookmarks(itemId).getOrElse { return }
         val local = bookmarkDao.observeByItemId(itemId).first().associateBy { it.positionTicks }
@@ -103,6 +105,7 @@ class BookmarksSyncRepositoryImpl(
     }
 
     override suspend fun pushBookmark(itemId: String, positionTicks: Long, chapterLabel: String) {
+        if (LocalBookKeys.isLocal(itemId)) return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         // The row the caller just wrote — its createdAt is the LWW stamp.
         val local = bookmarkDao.observeByItemId(itemId).first()
@@ -128,6 +131,7 @@ class BookmarksSyncRepositoryImpl(
     }
 
     override suspend fun pushBookmarkDeleted(itemId: String, positionTicks: Long) {
+        if (LocalBookKeys.isLocal(itemId)) return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         val remote = apiClient.getBookmarks(itemId).getOrElse { return }
         val twin = remote.firstOrNull { positionSecondsToTicks(it.position) == positionTicks } ?: return

@@ -1,11 +1,8 @@
 package com.raulshma.jellyplay.feature.requests
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +19,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestFilter
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSort
 import com.raulshma.jellyplay.core.ui.animation.horizontalFadingEdges
@@ -146,12 +149,7 @@ fun RequestsFilterBar(
                             style = MaterialTheme.typography.labelSmall,
                         )
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                        selectedLabelColor = colorScheme.primary,
-                        containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
-                        labelColor = colorScheme.onSurfaceVariant,
-                    ),
+                    colors = requestsChipColors(),
                     border = null,
                 )
             }
@@ -209,12 +207,7 @@ fun RequestsFilterBar(
                                 // (V-48): the media-type row previously used
                                 // secondaryContainer while the status row used
                                 // primary — twin "All" pills, twin colors.
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                                    selectedLabelColor = colorScheme.primary,
-                                    containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
-                                    labelColor = colorScheme.onSurfaceVariant,
-                                ),
+                                colors = requestsChipColors(),
                                 border = null,
                             )
                         }
@@ -235,12 +228,7 @@ fun RequestsFilterBar(
                                     label = {
                                         Text(label, style = MaterialTheme.typography.labelSmall)
                                     },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-                                        selectedLabelColor = colorScheme.primary,
-                                        containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
-                                        labelColor = colorScheme.onSurfaceVariant,
-                                    ),
+                                    colors = requestsChipColors(),
                                     border = null,
                                 )
                             }
@@ -280,9 +268,7 @@ fun RequestsFilterBar(
                                 Switch(
                                     checked = showMyRequestsOnly,
                                     onCheckedChange = { onMyRequestsToggle() },
-                                    colors = SwitchDefaults.colors(
-                                        checkedTrackColor = colorScheme.primary,
-                                    ),
+                                    colors = settingsSwitchColors(),
                                     modifier = Modifier.height(24.dp),
                                 )
                             }
@@ -308,7 +294,7 @@ fun RequestsFilterBar(
             }
         }
 
-        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+        HorizontalDivider(color = fadedOutlineVariantColor())
     }
 }
 
@@ -326,12 +312,7 @@ private fun SectionChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
             )
         },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-            selectedLabelColor = colorScheme.primary,
-            containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
-            labelColor = colorScheme.onSurfaceVariant,
-        ),
+        colors = requestsChipColors(),
         border = null,
     )
 }
@@ -350,12 +331,7 @@ private fun IssueTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
                 style = MaterialTheme.typography.labelSmall,
             )
         },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colorScheme.primary.copy(alpha = 0.2f),
-            selectedLabelColor = colorScheme.primary,
-            containerColor = colorScheme.onSurface.copy(alpha = 0.06f),
-            labelColor = colorScheme.onSurfaceVariant,
-        ),
+        colors = requestsChipColors(),
         border = null,
     )
 }
@@ -363,10 +339,44 @@ private fun IssueTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
 /** The hairline between two chip groups of a row. */
 @Composable
 private fun BarDivider() {
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(20.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    VerticalDivider(
+        modifier = Modifier.height(20.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    )
+}
+
+/**
+ * The bar's one chip palette: the appearance chip token (surface step on
+ * SURFACE_STEP rows, solid accent otherwise) with this bar's legacy
+ * translucent-primary selected treatment preserved on ACCENT rows. Every
+ * chip in the bar (status filters, media type, sort, section + issue tabs)
+ * reads it — a second hand-fold of the quartet is the defect.
+ */
+@Composable
+private fun requestsChipColors(): SelectableChipColors {
+    val appearance = LocalThemeAppearance.current
+    val scheme = MaterialTheme.colorScheme
+    val legacyUnselected = scheme.onSurface.copy(alpha = 0.06f)
+    val legacySelected = scheme.primary.copy(alpha = 0.2f)
+    return FilterChipDefaults.filterChipColors(
+        selectedContainerColor = appearance.chipContainerColor(
+            selected = true,
+            legacyUnselected = legacyUnselected,
+            legacySelected = legacySelected,
+        ),
+        selectedLabelColor = appearance.chipContentColor(
+            selected = true,
+            legacySelectedContent = scheme.primary,
+        ),
+        containerColor = appearance.chipContainerColor(
+            selected = false,
+            legacyUnselected = legacyUnselected,
+            legacySelected = legacySelected,
+        ),
+        labelColor = appearance.chipContentColor(
+            selected = false,
+            legacyUnselectedContent = scheme.onSurfaceVariant,
+            legacySelectedContent = scheme.primary,
+        ),
     )
 }

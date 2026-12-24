@@ -1,8 +1,8 @@
 package com.raulshma.jellyplay.feature.library.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,17 +21,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryGrouper
 import com.raulshma.jellyplay.core.model.LibraryViewMode
@@ -42,6 +41,7 @@ import com.raulshma.jellyplay.core.model.sortedByCachedKey
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.displayTitle
 import com.raulshma.jellyplay.core.ui.components.libraryListSubtitle
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.rememberProgressFraction
 import com.raulshma.jellyplay.core.ui.components.seriesImageFallback
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableColumn
@@ -50,7 +50,6 @@ import com.raulshma.jellyplay.core.ui.tv.TvGridCacheWindow
 import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.rememberInt
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.util.safeItemKey
 import com.raulshma.jellyplay.feature.library.components.LibraryListItem
 
 /**
@@ -118,6 +117,8 @@ fun GroupedLibraryContent(
     /** The tag-aware artwork resolver — posters/backdrops carry the item's image tag. */
     resolver: ArtworkUrls,
     onFocusedItemChange: ((MediaItem?) -> Unit)? = null,
+    /** Shared first-load entrance scalar (screen-owned; read in draw phase per row). */
+    entranceProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
     /** Bumped by the host on completed refreshes; resets the cursor and re-grabs focus on TV. */
     refreshGeneration: Int = 0,
@@ -204,11 +205,19 @@ fun GroupedLibraryContent(
                     fallbackUrls = fallbackUrls,
                     blurHash = item.blurHashes.primary,
                     onClick = memoizedClick,
-                    modifier = itemModifier,
-                    sharedElementKey = "poster_${item.id}",
+                    modifier = itemModifier.detailEntrance(
+                        progress = entranceProgress, itemIndex = idx,
+                    ),
+                    sharedElementKey = posterSharedElementKey(item.id),
                 )
             } else {
-                GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                Box(
+                    modifier = Modifier.detailEntrance(
+                        progress = entranceProgress, itemIndex = idx,
+                    ),
+                ) {
+                    GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                }
             }
         }
     } else {
@@ -273,7 +282,7 @@ fun GroupedLibraryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) posterSharedElementKey(item.id) else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                         modifier = Modifier
                             .ifElse(idx == anchorIdx, Modifier.focusRequester(fallbackRequester))
@@ -282,10 +291,17 @@ fun GroupedLibraryContent(
                                     focusedRowIdx = idx
                                     onFocusedItemChange?.invoke(item)
                                 }
-                            },
+                            }
+                            .detailEntrance(progress = entranceProgress, itemIndex = idx),
                     )
                 } else {
-                    GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                    Box(
+                        modifier = Modifier.detailEntrance(
+                            progress = entranceProgress, itemIndex = idx,
+                        ),
+                    ) {
+                        GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())
+                    }
                 }
             }
         }
@@ -298,8 +314,9 @@ fun GroupedLibraryContent(
  */
 @Composable
 private fun GroupHeader(label: String) {
-    val isLight = LocalIsLightTheme.current
-    val bg = if (isLight) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.10f)
+    val bg =
+        if (LocalIsLightTheme.current) Color.Black.copy(alpha = 0.05f)
+        else Color.White.copy(alpha = 0.10f)
     Surface(
         color = bg,
         shape = ShapeCache.smooth12,

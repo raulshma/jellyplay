@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
@@ -8,10 +9,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,10 +19,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -62,7 +58,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,7 +72,6 @@ import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
@@ -98,21 +92,15 @@ import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutCatalogTarget
 import com.raulshma.jellyplay.core.ui.components.HeaderStatus
 import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockDateString
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockHour
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
-import com.composables.icons.tabler.outline.Cast
 import com.composables.icons.tabler.outline.ArrowsShuffle
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Search
-import com.composables.icons.tabler.outline.Settings
-import com.composables.icons.tabler.outline.Users
-import com.composables.icons.tabler.outline.Wand
-import com.composables.icons.tabler.outline.Wifi
-import com.composables.icons.tabler.outline.WifiOff
 import com.composables.icons.tabler.outline.X
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
@@ -270,8 +258,8 @@ internal fun HomeTopDock(
             Surface(
                 shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth24),
                 color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = expandedAlpha),
-                tonalElevation = if (appearance.flatPanels) 0.dp else 3.dp,
-                shadowElevation = if (appearance.flatPanels) 0.dp else 6.dp,
+                tonalElevation = flatPanelElevation(3.dp),
+                shadowElevation = flatPanelElevation(6.dp),
                 border = panelStroke ?: BorderStroke(
                     width = 1.dp,
                     color = hairlineBorderColor(),
@@ -471,7 +459,7 @@ private fun SyncStatusIcon(
     // ticks (count N → N+1 while queued) recompose only this icon.
     val pendingCount by pendingCountFlow.collectAsStateWithLifecycle()
     val syncFocusState = rememberTvFocusState()
-    val reducedMotion = LocalReducedMotion.current
+    val motionSuppressed = isMotionSuppressed()
     // One remembered fallback rotation shared by both branches — the
     // non-draining branch (badge visible, motor idle: the common state) used
     // to allocate a fresh, un-remembered MutableState per recomposition. The
@@ -479,7 +467,7 @@ private fun SyncStatusIcon(
     // is still the animation's own State, so frames land in the draw phase
     // exactly as before.
     val fallbackRotation = remember { mutableStateOf(0f) }
-    val rotation by if (isDraining && !reducedMotion) {
+    val rotationState: State<Float> = if (isDraining && !motionSuppressed) {
         val infiniteTransition = rememberInfiniteTransition(label = "sync_draining")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -516,7 +504,7 @@ private fun SyncStatusIcon(
                     modifier = Modifier
                         .size(22.dp)
                         .then(
-                            if (isDraining) Modifier.graphicsLayer { rotationZ = rotation }
+                            if (isDraining) Modifier.graphicsLayer { rotationZ = rotationState.value }
                             else Modifier,
                         ),
                 )

@@ -86,7 +86,7 @@ internal fun bookAuthorLabel(detail: MediaDetail, item: MediaItem): String? {
 internal fun bookFormatLabel(format: BookFormat, comicLabel: String): String = when (format) {
     BookFormat.EPUB -> "EPUB"
     BookFormat.PDF -> "PDF"
-    BookFormat.CBZ, BookFormat.CBR -> comicLabel
+    BookFormat.CBZ, BookFormat.CBR, BookFormat.CB7, BookFormat.CBT, BookFormat.DIRECTORY -> comicLabel
 }
 
 /** True when the entry can actually land somewhere in the reader. */

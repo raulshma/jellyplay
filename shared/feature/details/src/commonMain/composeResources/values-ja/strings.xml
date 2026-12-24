@@ -114,6 +114,7 @@
     <string name="detail_playlist_offline">プレイリストの項目を表示するにはサーバーに接続してください</string>
     <string name="detail_playlist_load_failed">プレイリスト項目の読み込みに失敗しました</string>
     <string name="detail_playlist_move_up">上へ移動</string>
+    <string name="detail_playlist_entry_not_editable">この項目は並べ替えや削除ができません</string>
     <string name="detail_playlist_move_down">下へ移動</string>
     <string name="detail_playlist_remove">プレイリストから削除</string>
     <string name="detail_playlist_removed">「%1$s」をプレイリストから削除しました</string>

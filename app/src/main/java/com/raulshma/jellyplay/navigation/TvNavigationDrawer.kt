@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -487,20 +486,20 @@ private fun TvDrawerRow(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val reducedMotion = isMotionSuppressed()
-    val iconScale by animateFloatAsState(
+    val iconScale = animateFloatAsState(
         targetValue = when {
             reducedMotion -> 1.0f
             isFocused -> AnimationTokens.TvFocusScaleDrawerIcon
             selected -> AnimationTokens.TvFocusScaleHero
             else -> 1.0f
         },
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "iconScale",
     )
 
-    val rowScale by animateFloatAsState(
+    val rowScale = animateFloatAsState(
         targetValue = if (!reducedMotion && isFocused) AnimationTokens.TvFocusScaleButton else 1.0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "rowScale",
     )
 
@@ -520,8 +519,8 @@ private fun TvDrawerRow(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = rowScale
-                scaleY = rowScale
+                scaleX = rowScale.value
+                scaleY = rowScale.value
             }
             .focusIndicator(ShapeCache.smooth28)
             .clip(ShapeCache.smooth28)
@@ -542,8 +541,8 @@ private fun TvDrawerRow(
             modifier = Modifier
                 .size(DrawerIconSize)
                 .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
+                    scaleX = iconScale.value
+                    scaleY = iconScale.value
                 },
         )
         if (showLabel) {

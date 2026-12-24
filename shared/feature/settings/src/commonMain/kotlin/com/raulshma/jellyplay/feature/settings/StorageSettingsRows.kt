@@ -10,6 +10,9 @@ import com.raulshma.jellyplay.core.ui.generated.resources.ss_cat_storage
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.settingssearch.SettingsSearchItem
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_local_library
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_local_library_folder_count
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_local_library_no_folders
 import com.raulshma.jellyplay.feature.settings.generated.resources.downloads_auto_delete_after_watch
 import com.raulshma.jellyplay.feature.settings.generated.resources.downloads_auto_delete_after_watch_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_adaptive_bitrate
@@ -759,6 +762,20 @@ internal val DownloadsEntrance = SettingsEntranceSectionRow(
     titleRes = Res.string.settings_downloads,
 )
 
+/**
+ * The local-library hub entrance — opens `Route.LocalLibrarySettings` (the
+ * SAF folder management screen owned by `:shared:feature:local-library`,
+ * reachable even with zero folders configured). Spliced right after
+ * [DownloadsEntrance] under System & data; its live subtitle is the
+ * configured-folder count from [localLibrarySummaryParts].
+ */
+internal val LocalLibraryEntrance = SettingsEntranceSectionRow(
+    key = "item_local_library",
+    rowId = "local_library",
+    icon = Tabler.Outline.Books,
+    titleRes = Res.string.settings_local_library,
+)
+
 // ── Entrance summaries (ADR-0017 decision 3) ────────────────────────────
 // The root Storage & network and Downloads rows' live subtitles. Pure folds
 // over the storage screen's and downloads screen's slices (the
@@ -807,3 +824,11 @@ internal fun downloadsSummaryParts(preferences: DownloadPreferences): List<Setti
     }
     if (isEmpty()) add(SettingsSummaryPart.Token(Res.string.settings_downloads_subtitle))
 }
+
+/** Live summary of the Local library hub row: folder-count plural, or the no-folders face at zero. */
+internal fun localLibrarySummaryParts(rootCount: Int): List<SettingsSummaryPart> =
+    if (rootCount <= 0) {
+        listOf(SettingsSummaryPart.Token(Res.string.settings_local_library_no_folders))
+    } else {
+        listOf(SettingsSummaryPart.Plural(Res.plurals.settings_local_library_folder_count, rootCount))
+    }

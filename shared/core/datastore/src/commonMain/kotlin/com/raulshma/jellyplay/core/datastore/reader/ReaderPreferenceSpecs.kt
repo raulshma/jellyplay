@@ -6,6 +6,8 @@ import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 
 /**
  * The four JSON carriers + their lenient decodes, moved here from
@@ -35,6 +37,14 @@ internal data class EncodedPerBookAppearance(val appearances: Map<String, PerBoo
 @Serializable
 internal data class EncodedLastCfis(val cfis: Map<String, String>)
 
+/** JSON carrier so the series reader-profile map round-trips through the shared lenient codec. */
+@Serializable
+internal data class EncodedSeriesProfiles(val profiles: Map<String, SeriesReaderProfile>)
+
+/** JSON carrier so the chapter reader-override map round-trips through the shared lenient codec. */
+@Serializable
+internal data class EncodedChapterOverrides(val overrides: Map<String, SeriesReaderProfile>)
+
 /** Lenient carrier decode shared by all map prefs: a blank or undecodable blob is an empty map. */
 internal inline fun <T> decodeMap(raw: String?, extract: (String) -> Map<String, T>): Map<String, T> =
     if (raw.isNullOrBlank()) emptyMap()
@@ -51,6 +61,20 @@ internal fun decodePerBookAppearance(raw: String?): Map<String, PerBookAppearanc
 
 internal fun decodeLastCfis(raw: String?): Map<String, String> =
     decodeMap(raw) { PreferenceCodec.json.decodeFromString<EncodedLastCfis>(it).cfis }
+
+internal fun decodeSeriesProfiles(raw: String?): Map<String, SeriesReaderProfile> =
+    decodeMap(raw) { PreferenceCodec.json.decodeFromString<EncodedSeriesProfiles>(it).profiles }
+
+internal fun decodeChapterOverrides(raw: String?): Map<String, SeriesReaderProfile> =
+    decodeMap(raw) { PreferenceCodec.json.decodeFromString<EncodedChapterOverrides>(it).overrides }
+
+internal fun decodeCustomEpubFonts(raw: String?): List<CustomEpubFont> =
+    if (raw.isNullOrBlank()) emptyList()
+    else runCatching { PreferenceCodec.json.decodeFromString<List<CustomEpubFont>>(raw) }
+        .getOrDefault(emptyList())
+
+internal fun encodeCustomEpubFonts(fonts: List<CustomEpubFont>): String =
+    PreferenceCodec.json.encodeToString(fonts)
 
 /**
  * The reader domain's single preference declaration: one [PreferenceSpec] row
@@ -187,6 +211,27 @@ object ReaderPreferenceSpecs {
             default = false,
             resetCategory = null,
         ),
+        // Continuous vertical PDF scroll — independent of EPUB reader_scroll_mode.
+        PreferenceSpec.boolean(
+            keyName = "reader_pdf_scroll_mode",
+            default = false,
+            resetCategory = null,
+        ),
+        // Imported EPUB font descriptors (bytes live in filesDir/reader-fonts/).
+        PreferenceSpec.derived(
+            keyName = "reader_custom_epub_fonts",
+            default = emptyList<CustomEpubFont>(),
+            resetCategory = null,
+            read = { _, raw -> decodeCustomEpubFonts(raw) },
+            encode = { fonts -> encodeCustomEpubFonts(fonts) },
+        ),
+        PreferenceSpec.derived(
+            keyName = "reader_selected_custom_font_id",
+            default = "",
+            resetCategory = null,
+            read = { _, raw -> raw.orEmpty() },
+            encode = { id -> id },
+        ),
     )
 
     /** Display behavior while reading. */
@@ -248,6 +293,130 @@ object ReaderPreferenceSpecs {
         ),
     )
 
+    /** Comic / manga / webtoon reading knobs (ADR-0027 D11–D14). */
+    private val comicReading: List<PreferenceSpec<*>> = listOf(
+        PreferenceSpec.enumRow(
+            keyName = "reader_comic_mode",
+            default = ComicReadingMode.PAGED_LTR,
+            resetCategory = null,
+        ),
+        PreferenceSpec.enumRow(
+            keyName = "reader_auto_spread",
+            default = AutoSpreadMode.LANDSCAPE_ONLY,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_cover_offset",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_gutter_shadow",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_split_wide_pages",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_auto_crop_borders",
+            default = false,
+            resetCategory = null,
+        ),
+        PreferenceSpec.enumRow(
+            keyName = "reader_background",
+            default = ReaderBackground.BLACK,
+            resetCategory = null,
+        ),
+        PreferenceSpec.enumRow(
+            keyName = "reader_color_filter",
+            default = ColorFilterPreset.NONE,
+            resetCategory = null,
+        ),
+        PreferenceSpec.plainInt(
+            keyName = "reader_color_warmth",
+            default = ReaderStore.DEFAULT_COLOR_WARMTH,
+            resetCategory = null,
+            min = ReaderStore.MIN_COLOR_WARMTH,
+            max = ReaderStore.MAX_COLOR_WARMTH,
+        ),
+        PreferenceSpec.plainInt(
+            keyName = "reader_color_contrast",
+            default = ReaderStore.DEFAULT_COLOR_CONTRAST,
+            resetCategory = null,
+            min = ReaderStore.MIN_COLOR_CONTRAST,
+            max = ReaderStore.MAX_COLOR_CONTRAST,
+        ),
+        PreferenceSpec.enumRow(
+            keyName = "reader_tap_zone_preset",
+            default = TapZonePreset.L_SHAPED,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_invert_tap_zones",
+            default = false,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_pan_to_turn_page",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.plainInt(
+            keyName = "reader_webtoon_side_padding_pct",
+            default = ReaderStore.DEFAULT_WEBTOON_SIDE_PADDING_PCT,
+            resetCategory = null,
+            min = ReaderStore.MIN_WEBTOON_SIDE_PADDING_PCT,
+            max = ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT,
+        ),
+        PreferenceSpec.plainInt(
+            keyName = "reader_webtoon_gap_dp",
+            default = ReaderStore.DEFAULT_WEBTOON_GAP_DP,
+            resetCategory = null,
+            min = ReaderStore.MIN_WEBTOON_GAP_DP,
+            max = ReaderStore.MAX_WEBTOON_GAP_DP,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_webtoon_disable_zoom_out",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.enumRow(
+            keyName = "reader_orientation_lock",
+            default = OrientationLock.FREE,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_keep_screen_on",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_auto_mark_read",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.plainInt(
+            keyName = "reader_auto_mark_read_threshold_pct",
+            default = ReaderStore.DEFAULT_AUTO_MARK_READ_THRESHOLD_PCT,
+            resetCategory = null,
+            min = ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT,
+            max = ReaderStore.MAX_AUTO_MARK_READ_THRESHOLD_PCT,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_show_chapter_transition",
+            default = true,
+            resetCategory = null,
+        ),
+        PreferenceSpec.boolean(
+            keyName = "reader_preload_next_chapter",
+            default = true,
+            resetCategory = null,
+        ),
+    )
+
     /**
      * The per-book appearance overrides + the exact-resume CFI map — runtime
      * state with the documented write opt-out (see the object KDoc).
@@ -265,6 +434,18 @@ object ReaderPreferenceSpecs {
             resetCategory = null,
             read = { _, raw -> decodeLastCfis(raw) },
         ),
+        PreferenceSpec.derived(
+            keyName = "reader_series_profiles",
+            default = emptyMap<String, SeriesReaderProfile>(),
+            resetCategory = null,
+            read = { _, raw -> decodeSeriesProfiles(raw) },
+        ),
+        PreferenceSpec.derived(
+            keyName = "reader_chapter_overrides",
+            default = emptyMap<String, SeriesReaderProfile>(),
+            resetCategory = null,
+            read = { _, raw -> decodeChapterOverrides(raw) },
+        ),
     )
 
     /**
@@ -279,6 +460,7 @@ object ReaderPreferenceSpecs {
             globalAppearance +
             displayBehavior +
             pacing +
+            comicReading +
             perBookState
 
     /**
@@ -301,6 +483,25 @@ object ReaderPreferenceSpecs {
      */
     val searchEntries: List<PreferenceSearchSpec> =
         all.mapNotNull { it.search }
+
+    /**
+     * The store's per-device rows — keyed by install-local series/chapter IDs or
+     * install-local font file descriptors
+     * (ADR-0027 D15: series profiles stay install-local and never enter plugin
+     * sync or a server admin's default catalog). [PreferenceSyncPolicy]
+     * consumes this face so the rows stay out of both the sync wire and the
+     * admin settings catalog. `by lazy` so the `all` list is initialized first.
+     */
+    val perDeviceRowNames: Set<String> by lazy {
+        setOf(
+            READER_SERIES_PROFILES.keyName,
+            READER_CHAPTER_OVERRIDES.keyName,
+            // Font descriptors point at files inside this install's filesDir —
+            // syncing them to another device would reference missing files.
+            READER_CUSTOM_EPUB_FONTS.keyName,
+            READER_SELECTED_CUSTOM_FONT_ID.keyName,
+        )
+    }
 
     // ------------------------------------------------------------------
     // Named accessors — the public lookup face of the rows, one per group
@@ -327,6 +528,11 @@ object ReaderPreferenceSpecs {
     val READER_JUSTIFY: PreferenceSpec<Boolean> get() = row("reader_justify")
 
     val READER_SCROLL_MODE: PreferenceSpec<Boolean> get() = row("reader_scroll_mode")
+    val READER_PDF_SCROLL_MODE: PreferenceSpec<Boolean> get() = row("reader_pdf_scroll_mode")
+
+    val READER_CUSTOM_EPUB_FONTS: PreferenceSpec<List<CustomEpubFont>> get() = row("reader_custom_epub_fonts")
+
+    val READER_SELECTED_CUSTOM_FONT_ID: PreferenceSpec<String> get() = row("reader_selected_custom_font_id")
 
     val READER_BRIGHTNESS_PCT: PreferenceSpec<Int> get() = row("reader_brightness_pct")
 
@@ -344,10 +550,60 @@ object ReaderPreferenceSpecs {
 
     val READER_AUTO_SCROLL_SPEED_PX: PreferenceSpec<Int> get() = row("reader_auto_scroll_speed_px")
 
+    val READER_COMIC_MODE: PreferenceSpec<ComicReadingMode> get() = row("reader_comic_mode")
+
+    val READER_AUTO_SPREAD: PreferenceSpec<AutoSpreadMode> get() = row("reader_auto_spread")
+
+    val READER_COVER_OFFSET: PreferenceSpec<Boolean> get() = row("reader_cover_offset")
+
+    val READER_GUTTER_SHADOW: PreferenceSpec<Boolean> get() = row("reader_gutter_shadow")
+
+    val READER_SPLIT_WIDE_PAGES: PreferenceSpec<Boolean> get() = row("reader_split_wide_pages")
+
+    val READER_AUTO_CROP_BORDERS: PreferenceSpec<Boolean> get() = row("reader_auto_crop_borders")
+
+    val READER_BACKGROUND: PreferenceSpec<ReaderBackground> get() = row("reader_background")
+
+    val READER_COLOR_FILTER: PreferenceSpec<ColorFilterPreset> get() = row("reader_color_filter")
+
+    val READER_COLOR_WARMTH: PreferenceSpec<Int> get() = row("reader_color_warmth")
+
+    val READER_COLOR_CONTRAST: PreferenceSpec<Int> get() = row("reader_color_contrast")
+
+    val READER_TAP_ZONE_PRESET: PreferenceSpec<TapZonePreset> get() = row("reader_tap_zone_preset")
+
+    val READER_INVERT_TAP_ZONES: PreferenceSpec<Boolean> get() = row("reader_invert_tap_zones")
+
+    val READER_PAN_TO_TURN_PAGE: PreferenceSpec<Boolean> get() = row("reader_pan_to_turn_page")
+
+    val READER_WEBTOON_SIDE_PADDING_PCT: PreferenceSpec<Int> get() = row("reader_webtoon_side_padding_pct")
+
+    val READER_WEBTOON_GAP_DP: PreferenceSpec<Int> get() = row("reader_webtoon_gap_dp")
+
+    val READER_WEBTOON_DISABLE_ZOOM_OUT: PreferenceSpec<Boolean> get() = row("reader_webtoon_disable_zoom_out")
+
+    val READER_ORIENTATION_LOCK: PreferenceSpec<OrientationLock> get() = row("reader_orientation_lock")
+
+    val READER_KEEP_SCREEN_ON: PreferenceSpec<Boolean> get() = row("reader_keep_screen_on")
+
+    val READER_AUTO_MARK_READ: PreferenceSpec<Boolean> get() = row("reader_auto_mark_read")
+
+    val READER_AUTO_MARK_READ_THRESHOLD_PCT: PreferenceSpec<Int> get() = row("reader_auto_mark_read_threshold_pct")
+
+    val READER_SHOW_CHAPTER_TRANSITION: PreferenceSpec<Boolean> get() = row("reader_show_chapter_transition")
+
+    val READER_PRELOAD_NEXT_CHAPTER: PreferenceSpec<Boolean> get() = row("reader_preload_next_chapter")
+
     val READER_PER_BOOK_APPEARANCE: PreferenceSpec<Map<String, PerBookAppearance>> get() =
         row("reader_per_book_appearance")
 
     val READER_LAST_CFIS: PreferenceSpec<Map<String, String>> get() = row("reader_last_cfis")
+
+    val READER_SERIES_PROFILES: PreferenceSpec<Map<String, SeriesReaderProfile>> get() =
+        row("reader_series_profiles")
+
+    val READER_CHAPTER_OVERRIDES: PreferenceSpec<Map<String, SeriesReaderProfile>> get() =
+        row("reader_chapter_overrides")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

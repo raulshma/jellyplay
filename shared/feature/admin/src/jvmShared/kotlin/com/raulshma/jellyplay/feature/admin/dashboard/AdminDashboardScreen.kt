@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.dashboard
 
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +49,6 @@ import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.model.JellyPlayContractMismatch
-import com.raulshma.jellyplay.core.ui.components.AnimatedSectionEntrance
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
@@ -441,6 +442,7 @@ private fun DashboardContent(
     contentFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val sectionEntrance = rememberDetailEntrance()
     Column(
         modifier = modifier
             .tvFocusRestorer()
@@ -456,7 +458,7 @@ private fun DashboardContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         state.systemInfo?.let { info ->
-            AnimatedSectionEntrance(visible = true) {
+            Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 0)) {
                 ServerHeroHeader(
                     systemInfo = info,
                     isRestarting = state.isRestarting,
@@ -471,7 +473,7 @@ private fun DashboardContent(
         }
 
         state.itemCounts?.let { counts ->
-            AnimatedSectionEntrance(visible = true) {
+            Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 1)) {
                 LibraryStatsRow(counts = counts)
             }
         }
@@ -483,7 +485,7 @@ private fun DashboardContent(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (state.runningTasks.isNotEmpty()) {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 2)) {
                             RunningTasksCard(
                                 tasks = state.runningTasks,
                                 onViewAll = onScheduledTasks,
@@ -493,7 +495,7 @@ private fun DashboardContent(
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (state.sessions.isNotEmpty()) {
-                        AnimatedSectionEntrance(visible = true) {
+                        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 3)) {
                             ActiveSessionsSection(
                                 sessions = state.sessions,
                                 onViewAll = onDevices,
@@ -505,7 +507,7 @@ private fun DashboardContent(
             }
         } else {
             if (state.runningTasks.isNotEmpty()) {
-                AnimatedSectionEntrance(visible = true) {
+                Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 2)) {
                     RunningTasksCard(
                         tasks = state.runningTasks,
                         onViewAll = onScheduledTasks,
@@ -514,7 +516,7 @@ private fun DashboardContent(
             }
 
             if (state.sessions.isNotEmpty()) {
-                AnimatedSectionEntrance(visible = true) {
+                Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 3)) {
                     ActiveSessionsSection(
                         sessions = state.sessions,
                         onViewAll = onDevices,
@@ -525,7 +527,7 @@ private fun DashboardContent(
         }
 
         if (state.recentActivity.isNotEmpty()) {
-            AnimatedSectionEntrance(visible = true) {
+            Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 4)) {
                 RecentActivityTimeline(
                     entries = state.recentActivity,
                     onViewAll = onLogs,
@@ -553,7 +555,7 @@ private fun DashboardContent(
             )
         }
 
-        AnimatedSectionEntrance(visible = true) {
+        Box(modifier = Modifier.detailEntrance(progress = { sectionEntrance.value }, itemIndex = 5)) {
             QuickActionsSection(
                 onScheduledTasks = onScheduledTasks,
                 onDevices = onDevices,

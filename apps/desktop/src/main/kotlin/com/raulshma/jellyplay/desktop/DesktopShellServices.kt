@@ -217,6 +217,8 @@ internal class DesktopShellServices(
     val readSessionRestoreDismissal: suspend () -> String? = { null },
     val persistSessionRestoreDismissal: suspend (SessionRestorationSnapshot) -> Unit = {},
     val readDeepLinkGate: suspend () -> DesktopLinkGate = { DesktopLinkGate() },
+    /** Rail visibility read for the Local Library tab (holder seam so the scaffold carries no Koin read). */
+    val hasLocalLibraryRoots: () -> Flow<Boolean> = { kotlinx.coroutines.flow.flowOf(false) },
 ) {
     /** The shared session-policy wiring — see class KDoc. */
     val sessionController = ShellSessionController(
@@ -378,6 +380,7 @@ internal val desktopShellServicePrewarms: List<(Koin) -> Any> = listOf(
     { it.get<AppRuntimeStateStore>() },
     { it.get<AppearanceStore>() },
     { it.get<OfflineModeManager>() },
+    { it.get<com.raulshma.jellyplay.core.data.local.LocalLibraryRepository>() },
     // The session-restoration seams' Koin reads (factory koinInject order below).
     { it.get<PlaybackStore>() },
     { it.get<LibraryApiClient>() },
@@ -437,6 +440,7 @@ internal fun rememberDesktopShellServices(
     val appRuntimeStateStore: AppRuntimeStateStore = koinInject()
     val appearanceStore: AppearanceStore = koinInject()
     val offlineModeManager: OfflineModeManager = koinInject()
+    val localLibraryRepository: com.raulshma.jellyplay.core.data.local.LocalLibraryRepository = koinInject()
     // The cold-start session restoration's collaborators (holder seam lambdas
     // below): the persisted restore mode and the ONE resume fetch, mapped once
     // and cached nowhere (server-authoritative — incognito histories simply
@@ -469,6 +473,7 @@ internal fun rememberDesktopShellServices(
         appRuntimeStateStore,
         appearanceStore,
         offlineModeManager,
+        localLibraryRepository,
         playbackStore,
         libraryApiClient,
         securityStore,
@@ -497,6 +502,7 @@ internal fun rememberDesktopShellServices(
             appRuntimeStateStore = appRuntimeStateStore,
             appearanceStore = appearanceStore,
             offlineModeManager = offlineModeManager,
+            hasLocalLibraryRoots = { localLibraryRepository.observeHasConfiguredRoots() },
             sessionRestoreMode = { playbackStore.playback.value.sessionRestoreMode },
             fetchResumeSnapshot = {
                 latestResumeVideoSnapshot(

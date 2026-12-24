@@ -5,6 +5,10 @@ plugins {
 kotlin {
     android {
         namespace = "com.raulshma.jellyplay.feature.book"
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
     }
 
     sourceSets {
@@ -37,6 +41,10 @@ kotlin {
         getByName("jvmShared").dependencies {
             // Plain GET streaming for the reader cache (BookContentResolver).
             implementation(libs.okhttp)
+            // Apache-2.0 zip/tar/7z (CBZ zero-copy + CBT/CB7 extraction).
+            implementation(libs.commons.compress)
+            // 0BSD LZMA/LZMA2 codec backing SevenZFile for CB7.
+            implementation(libs.tukaani.xz)
             // (junrar dropped: RAR extraction went behind the public
             // RarEntryReaderFactory seam — hosts bind their own adapter, so
             // the UnRAR-licensed code stays out of the fdroid classpath. The
@@ -90,4 +98,23 @@ kotlin {
 // legacy shape). Explicit override:
 jellyplay {
     resPackage = "com.raulshma.jellyplay.feature.book.generated.resources"
+}
+
+// AGP 9 withHostTest materializes androidHostTest in afterEvaluate — wire its
+// dependencies via configureEach (core:data precedent).
+kotlin.sourceSets.configureEach {
+    if (name == "androidHostTest") {
+        dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.junit)
+            implementation(libs.androidx.test.core)
+            implementation(libs.coroutines.test)
+        }
+    }
+}
+
+tasks.withType<Test>().matching { it.name.contains("AndroidHostTest") || it.name == "testAndroidHostTest" }.configureEach {
+    forkEvery = 1
 }

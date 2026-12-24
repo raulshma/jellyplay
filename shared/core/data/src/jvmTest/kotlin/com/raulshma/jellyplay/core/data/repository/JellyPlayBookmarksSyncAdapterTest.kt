@@ -279,4 +279,45 @@ class JellyPlayBookmarksSyncAdapterTest {
 
         assertEquals(payloadOf(entity), decoded)
     }
+
+
+    @Test
+    fun `local namespaced book keys are excluded from snapshot mirror dirty deletes and remote adoption`() = runTest {
+        val localEntity = seedBookmark(itemId = "local:ch-1", positionTicks = 100L)
+        seedBookmark(itemId = "book-1", positionTicks = 200L)
+
+        val snapshot = adapter.snapshot()
+        assertEquals(setOf("book-1/200"), snapshot.keys)
+
+        // Mirror never dirties, never tombstones, never stores local:* keys.
+        adapter.markSynced(snapshot + mapOf("local:ch-1/100" to payloadOf(localEntity)))
+        assertTrue(adapter.dirtyValues(mapOf("local:ch-1/100" to payloadOf(localEntity))).isEmpty())
+        assertEquals(setOf("book-1/200"), adapter.deletedKeys(emptyMap()))
+        assertTrue(adapter.dirtyValues(snapshot).isEmpty())
+
+        // Remote value and remote tombstone for local:* neither overwrite nor delete local rows.
+        val remoteLocal = localEntity.copy(chapterLabel = "from-remote", createdAt = 5_000L)
+        adapter.applyRemote(
+            mapOf(
+                "local:ch-1/100" to payloadOf(remoteLocal),
+                "local:ch-1/500" to buildJsonObject {
+                    put("itemId", "local:ch-1")
+                    put("positionTicks", 500L)
+                    put("chapterLabel", "injected")
+                    put("createdAt", 6_000L)
+                },
+            ),
+        )
+        adapter.applyRemote(mapOf("local:ch-1/100" to JsonNull))
+
+        val surviving = rows("local:ch-1")
+        assertEquals(1, surviving.size)
+        assertEquals("Chapter 1", surviving.single().chapterLabel)
+        assertEquals(100L, surviving.single().positionTicks)
+
+        // Control: Jellyfin bookmark tombstone still applies.
+        adapter.applyRemote(mapOf("book-1/200" to JsonNull))
+        assertTrue(rows("book-1").isEmpty())
+    }
+
 }

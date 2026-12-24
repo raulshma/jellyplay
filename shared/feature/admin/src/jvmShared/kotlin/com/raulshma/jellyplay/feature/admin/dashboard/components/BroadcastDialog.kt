@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -26,6 +26,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_fie
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_send
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_url_invalid
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The loose link-URL validation behind the broadcast composer's Send gate:
@@ -80,6 +81,7 @@ fun BroadcastDialog(
                     label = { Text(stringResource(Res.string.jellyplay_bc_field_title)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.fillMaxWidth())
                 OutlinedTextField(
@@ -87,6 +89,7 @@ fun BroadcastDialog(
                     onValueChange = onBodyChange,
                     label = { Text(stringResource(Res.string.jellyplay_bc_field_body)) },
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 Spacer(Modifier.fillMaxWidth())
                 OutlinedTextField(
@@ -101,6 +104,7 @@ fun BroadcastDialog(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 if (sendFailed) {
                     Text(

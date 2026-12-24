@@ -16,31 +16,40 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * Pure (non-composable) press-scale value. Unit-testable. Returns [defaultScale]
- * when pressed, 1f otherwise — or 1f always when [reducedMotion] is true.
+ * when pressed, 1f otherwise — or 1f always when [suppressed] is true.
  *
- * Reduced-motion posture (settled): press scales FLATTEN. Under reduced motion
- * this returns 1f so the [Modifier.pressScale] [graphicsLayer] becomes a visual
- * no-op while still attached — micro-movement is exactly what reduced motion
- * opts out of. [pressScaleValueForLogic] and `rememberCardChrome`'s press arm
- * share this contract; chrome that must keep scaling under reduced motion opts in
- * explicitly (`CardChrome.pressScaleOverridesReducedMotion`), never by default.
+ * Suppression posture (settled): press scales FLATTEN under reduced motion,
+ * performance mode, INSTANT rows and TV (decision 15: no press scale on TV) —
+ * composable callers pass [isInteractionScaleSuppressed]. Under suppression
+ * this returns 1f so the [Modifier.pressScale] [graphicsLayer] becomes a
+ * visual no-op while still attached — micro-movement is exactly what the
+ * posture opts out of. [pressScaleTarget] and `rememberCardChrome`'s press
+ * arm share this contract; there is no per-card override.
  */
 fun pressScaleValueForLogic(
     isPressed: Boolean,
-    reducedMotion: Boolean,
+    suppressed: Boolean,
     defaultScale: Float = AnimationTokens.CardPressScale,
 ): Float = when {
-    reducedMotion -> 1f
+    suppressed -> 1f
     isPressed -> defaultScale
     else -> 1f
 }
 
 /**
+ * Pure scale interpolation for a 0..1 press progress state, so custom tier-2
+ * components that read press progress in draw phase get the same token-derived
+ * scale contract as [Modifier.pressScale] without re-deriving the formula.
+ */
+fun pressScaleProgressValue(progress: Float, pressedScale: Float): Float =
+    1f + (pressedScale - 1f) * progress.coerceIn(0f, 1f)
+
+/**
  * Composable press-target fold: [pressScaleValueForLogic] gated on the
- * full suppression fold ([isMotionSuppressed] — reduced posture OR
- * INSTANT level, decision 17). The one spelling every hand-rolled
- * `animateFloatAsState` press target uses, so an INSTANT-row user never
- * gets an instant pop to the pressed scale.
+ * interaction-scale gate ([isInteractionScaleSuppressed] — the full
+ * suppression fold OR TV, decisions 17/15). The one spelling every
+ * hand-rolled `animateFloatAsState` press target uses, so an INSTANT-row
+ * or TV user never gets an instant pop to the pressed scale.
  */
 @Composable
 fun pressScaleTarget(
@@ -48,7 +57,7 @@ fun pressScaleTarget(
     defaultScale: Float = AnimationTokens.CardPressScale,
 ): Float = pressScaleValueForLogic(
     isPressed = isPressed,
-    reducedMotion = isMotionSuppressed(),
+    suppressed = isInteractionScaleSuppressed(),
     defaultScale = defaultScale,
 )
 
@@ -72,6 +81,8 @@ fun pressScaleTarget(
  *   keep its exact motion.
  * @param pressedAlpha pressed alpha dim (e.g. 0.7f) animated with the theme's
  *   fast effects spec, or null for no alpha arm.
+ * @param suppressed gate for the scale arm; defaults to the interaction-scale
+ *   gate (suppression fold OR TV) — the scale stays 1f while true.
  */
 @Composable
 fun Modifier.pressScale(
@@ -79,15 +90,15 @@ fun Modifier.pressScale(
     defaultScale: Float = AnimationTokens.CardPressScale,
     spec: AnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec(),
     pressedAlpha: Float? = null,
-    reducedMotion: Boolean = isMotionSuppressed(),
+    suppressed: Boolean = isInteractionScaleSuppressed(),
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = pressScaleValueForLogic(
         isPressed = isPressed,
-        reducedMotion = reducedMotion,
+        suppressed = suppressed,
         defaultScale = defaultScale,
     )
-    val animatedScale by animateFloatAsState(
+    val animatedScale = animateFloatAsState(
         targetValue = scale,
         animationSpec = spec,
         label = "pressScale",
@@ -102,8 +113,8 @@ fun Modifier.pressScale(
         null
     }
     return this.graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
+        scaleX = animatedScale.value
+        scaleY = animatedScale.value
         if (animatedAlphaState != null) this.alpha = animatedAlphaState.value
     }
 }
@@ -111,41 +122,69 @@ fun Modifier.pressScale(
 /**
  * TV focus-feedback scale via [graphicsLayer]. Scales up to [focusScale] when
  * the element has focus — essential DPAD-navigation feedback. No-op when
- * [reducedMotion] is true (still attaches the [graphicsLayer] as a visual
+ * [suppressed] is true (still attaches the [graphicsLayer] as a visual
  * no-op). Cheap to leave attached on phone where [isFocused] is never true.
+ * Gates on [isMotionSuppressed] alone, not the interaction-scale gate: TV
+ * keeps focus feedback (decision 15).
  */
 @Composable
 fun Modifier.focusScale(
     isFocused: Boolean,
     focusScale: Float = 1.05f,
-    reducedMotion: Boolean = isMotionSuppressed(),
+    suppressed: Boolean = isMotionSuppressed(),
 ): Modifier {
-    val target = if (reducedMotion) 1f else if (isFocused) focusScale else 1f
-    val animatedScale by animateFloatAsState(
+    val target = if (suppressed) 1f else if (isFocused) focusScale else 1f
+    val animatedScale = animateFloatAsState(
         targetValue = target,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "focusScale",
     )
     return this.graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
+        scaleX = animatedScale.value
+        scaleY = animatedScale.value
     }
+}
+
+/**
+ * Animated 0..1 press progress for custom tier-2 components (music cards,
+ * rows, chips) that cannot use the plain [pressScale] modifier because they
+ * also drive shape morph, press tint or rotation. Full suppression
+ * (reduced posture OR INSTANT level) and TV (decision 15: no press scale)
+ * snap the target to 0, and the caller reads the returned state inside
+ * `graphicsLayer`/`drawWithContent` — never in composition — so per-frame
+ * ticks only invalidate draw.
+ */
+@Composable
+fun rememberPressProgress(
+    interactionSource: InteractionSource,
+    animationSpec: AnimationSpec<Float> = MaterialTheme.motionScheme.fastSpatialSpec(),
+    enabled: Boolean = true,
+): State<Float> {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val suppressed = isInteractionScaleSuppressed()
+    val target = if (enabled && isPressed && !suppressed) 1f else 0f
+    return animateFloatAsState(
+        targetValue = target,
+        animationSpec = animationSpec,
+        label = "pressProgress",
+    )
 }
 
 /**
  * Desktop hover affordance: a small scale rise while the pointer hovers,
  * mirroring [pressScale]'s feedback for mouse-first surfaces. Hover
  * interactions never fire on touch, so the scale stays at 1f on touch devices.
- * Flattens to 1f under reduced motion.
+ * Flattens to 1f under motion suppression and on TV
+ * ([isInteractionScaleSuppressed]).
  */
 @Composable
-internal fun rememberHoverScale(
+fun rememberHoverScale(
     interactionSource: InteractionSource,
     hoverScale: Float = AnimationTokens.HoverScale,
-    reducedMotion: Boolean = isMotionSuppressed(),
+    suppressed: Boolean = isInteractionScaleSuppressed(),
 ): State<Float> {
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val target = if (reducedMotion) 1f else if (isHovered) hoverScale else 1f
+    val target = if (suppressed) 1f else if (isHovered) hoverScale else 1f
     return animateFloatAsState(
         targetValue = target,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),

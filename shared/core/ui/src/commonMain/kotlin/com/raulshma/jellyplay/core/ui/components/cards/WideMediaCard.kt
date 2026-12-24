@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.ui.components.backdropSharedElementKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,7 +132,7 @@ fun WideMediaCard(
     clipToShape: Boolean = false,
     bookProgressFractionOverride: Float? = null,
     trickplayPeek: TrickplayPeekTile? = null,
-    sharedElementKey: String = "backdrop_${item.id}",
+    sharedElementKey: String = backdropSharedElementKey(item.id),
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -192,15 +193,13 @@ fun WideMediaCard(
     val fallbackUrls = remember(backdropUrl, imageUrl, handoffUrl) {
         wideCardFallbackUrls(backdropUrl, imageUrl, handoffUrl)
     }
-    val key = sharedElementKey.takeIf { artworkTransitionsEnabled() }
-    val artwork = rememberCardArtwork(item.id, key, handoffUrl, fallbackUrls)
+    val artwork = rememberCardArtwork(item.id, sharedElementKey, handoffUrl, fallbackUrls)
     MediaCardScaffold(
         onClick = {
-            artwork.handOff(
+            artwork.onClick(
                 wideDecodeSize, item, SharedArtworkHandoff.Target.BACKDROP,
                 matchesBackdrop = wideCardMatchesDetailBackdrop(item, backdropUrl),
-            )
-            onClick()
+            ) { onClick() }
         },
         sharedElementKey = artwork.activeKey(),
         crossfadeSharedArtwork = true,
@@ -227,7 +226,7 @@ fun WideMediaCard(
                 contentDescription = item.name,
                 blurHash = item.blurHashes.backdrop,
                 placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
+                onDisplayedUrlChanged = if (artwork.isShared) artwork.onDisplayedUrlChanged else null,
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,

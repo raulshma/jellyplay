@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.onboarding
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,8 +18,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -42,21 +40,37 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ArrowRight
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.AutoDownloadMode
-import com.raulshma.jellyplay.core.model.DownloadQuality
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import com.raulshma.jellyplay.core.ui.components.biometricPromptAvailable
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.onboarding.components.AppearanceStep
+import com.raulshma.jellyplay.feature.onboarding.components.CompletionStep
+import com.raulshma.jellyplay.feature.onboarding.components.DownloadsStep
+import com.raulshma.jellyplay.feature.onboarding.components.HomeLayoutStep
+import com.raulshma.jellyplay.feature.onboarding.components.OnboardingProgressHeader
+import com.raulshma.jellyplay.feature.onboarding.components.PlaybackStep
+import com.raulshma.jellyplay.feature.onboarding.components.ReviewStep
+import com.raulshma.jellyplay.feature.onboarding.components.SecurityStep
+import com.raulshma.jellyplay.feature.onboarding.components.SeerrStep
+import com.raulshma.jellyplay.feature.onboarding.components.SubtitlesStep
+import com.raulshma.jellyplay.feature.onboarding.components.WelcomeStep
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_completion_title
@@ -67,24 +81,11 @@ import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_next_finish
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_playback_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_review_title
-import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_security_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_subtitles_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_up_next
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_welcome_title
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.ArrowRight
-import com.raulshma.jellyplay.feature.onboarding.components.AppearanceStep
-import com.raulshma.jellyplay.feature.onboarding.components.CompletionStep
-import com.raulshma.jellyplay.feature.onboarding.components.DownloadsStep
-import com.raulshma.jellyplay.feature.onboarding.components.HomeLayoutStep
-import com.raulshma.jellyplay.feature.onboarding.components.OnboardingProgressHeader
-import com.raulshma.jellyplay.feature.onboarding.components.PlaybackStep
-import com.raulshma.jellyplay.feature.onboarding.components.ReviewStep
-import com.raulshma.jellyplay.feature.onboarding.components.SeerrStep
-import com.raulshma.jellyplay.feature.onboarding.components.SecurityStep
-import com.raulshma.jellyplay.feature.onboarding.components.SubtitlesStep
-import com.raulshma.jellyplay.feature.onboarding.components.WelcomeStep
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -426,10 +427,10 @@ private fun OnboardingBottomBar(
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        tonalElevation = 3.dp,
+        tonalElevation = flatPanelElevation(3.dp),
         // Only the top is rounded: the bar meets the screen edge, so bottom
         // rounding would expose slivers of the background underneath.
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = LocalThemeAppearance.current.topSheetShape(ShapeCache.smoothTop24),
     ) {
         Column(
             modifier = Modifier
@@ -451,6 +452,7 @@ private fun OnboardingBottomBar(
                 Spacer(Modifier.height(10.dp))
             }
             Button(
+                colors = primaryButtonColors(),
                 onClick = onNext,
                 modifier = Modifier
                     .fillMaxWidth()

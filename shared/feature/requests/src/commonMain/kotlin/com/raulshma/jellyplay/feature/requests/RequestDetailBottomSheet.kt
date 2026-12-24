@@ -47,10 +47,10 @@ import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestItem
-import com.raulshma.jellyplay.core.model.seerr.SeerrRequestStatus
 import com.raulshma.jellyplay.core.model.seerr.effectiveMediaStatus
 import com.raulshma.jellyplay.core.model.seerr.kind
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -240,7 +240,7 @@ fun RequestDetailBottomSheet(
                 )
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+            HorizontalDivider(color = fadedOutlineVariantColor())
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DetailRow(stringResource(Res.string.requests_detail_row_request_id), "#${request.id}")
@@ -287,7 +287,7 @@ fun RequestDetailBottomSheet(
             // its confirm dialog) — this host's labels differ per locale, so
             // they stay this side's resources.
             if (downloadProgress != null && onRemoveFromQueue != null) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+                HorizontalDivider(color = fadedOutlineVariantColor())
                 QueueDeleteConfirmActions(
                     onChoose = onRemoveFromQueue,
                     removeSearchLabel = stringResource(Res.string.requests_action_remove_search),
@@ -298,7 +298,7 @@ fun RequestDetailBottomSheet(
                 )
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+            HorizontalDivider(color = fadedOutlineVariantColor())
 
             OutlinedButton(
                 onClick = { onNavigateToDetail(request.media.tmdbId, request.type) },

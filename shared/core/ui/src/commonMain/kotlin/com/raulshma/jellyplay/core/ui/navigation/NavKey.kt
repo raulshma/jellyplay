@@ -135,6 +135,17 @@ sealed class Route : NavKey {
     /** Leaving Soon: dated removals from Maintainerr/Reclaimerr. */
     @Serializable data object LeavingSoon : Route()
 
+    /** Top-level Local Library tab (hidden until >= 1 SAF root is configured; ADR-0027 D9). */
+    @Serializable data object LocalLibrary : Route()
+
+    /** Local series detail screen (device-global local_series.id). */
+    @Serializable data class LocalSeriesDetail(val seriesId: String) : Route() {
+        override val isDetail = true
+    }
+
+    /** Local Library folder management screen (owned by :shared:feature:local-library). */
+    @Serializable data object LocalLibrarySettings : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**
@@ -231,6 +242,7 @@ sealed class Route : NavKey {
         val itemId: String,
         val jumpHref: String? = null,
         val jumpPage: Int? = null,
+        val localChapterId: String? = null,
     ) : Route() {
         override val isFullScreen = true
         override val isPlayer = true
@@ -976,6 +988,9 @@ sealed class Route : NavKey {
     @Serializable data object Licenses : Route()
 
     @Serializable data object WatchProgressHeatmap : Route()
+
+    /** Cross-source reading statistics & daily streak view (local + Jellyfin books). */
+    @Serializable data object ReadingStats : Route()
 
     @Serializable data object Requests : Route() {
         override val isModal = true

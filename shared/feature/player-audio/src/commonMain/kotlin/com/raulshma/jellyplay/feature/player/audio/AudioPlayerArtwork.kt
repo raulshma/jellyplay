@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.player.audio
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +49,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,10 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.LyricEmphasisTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.defaultContentSizeSpec
+import com.raulshma.jellyplay.core.designsystem.theme.lyricEmphasisWeight
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
@@ -80,6 +82,8 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyr
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyrics_source_embedded
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_reset
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_search
+import kotlin.math.abs
+import org.jetbrains.compose.resources.stringResource
 
 // Constant inputs, so the edge scrim isn't re-allocated on every lyrics tick
 // that recomposes the overlay.
@@ -184,6 +188,14 @@ internal fun LyricsOverlay(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
+                // One scalar for the whole list (ADR-0025 decision 19): rows
+                // derive alpha/scale from their distance to this animated index
+                // in draw phase, with no per-line animation state.
+                val activeIndexState = animateFloatAsState(
+                    targetValue = if (hasSyncedLyrics && currentIndex >= 0) currentIndex.toFloat() else -99f,
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    label = "lyricActiveLineIndex",
+                )
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -194,29 +206,6 @@ internal fun LyricsOverlay(
                 ) {
                     items(lyrics.size, key = { "${lyrics[it].timeMs}_$it" }, contentType = { "lyricsLine" }) { index ->
                         val isCurrent = index == currentIndex && hasSyncedLyrics
-                        val distance = if (currentIndex >= 0) kotlin.math.abs(index - currentIndex) else 99
-                        val targetAlpha = when {
-                            isCurrent -> 1f
-                            distance == 1 -> 0.5f
-                            distance == 2 -> 0.3f
-                            else -> 0.15f
-                        }
-                        val targetScale = if (isCurrent) 1.08f else 1f
-                        val isNearActive = distance <= 3
-                        // Held without `by` delegation: the State objects are read
-                        // only inside the graphicsLayer lambda below (deferred,
-                        // draw-phase read), so animation ticks never recompose
-                        // these lines.
-                        val animatedAlphaState = animateFloatAsState(
-                            targetValue = targetAlpha,
-                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                            label = "lyricAlpha$index",
-                        )
-                        val animatedScaleState = animateFloatAsState(
-                            targetValue = targetScale,
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                            label = "lyricScale$index",
-                        )
                         Text(
                             text = lyrics[index].text.ifBlank { "\u266A" },
                             style = if (isCurrent) {
@@ -232,11 +221,18 @@ internal fun LyricsOverlay(
                                 .graphicsLayer {
                                     // Alpha applied exactly once, here — not also
                                     // baked into the text color.
-                                    val alphaVal = if (isNearActive) animatedAlphaState.value else targetAlpha
-                                    val scaleVal = if (isNearActive) animatedScaleState.value else targetScale
+                                    val distance = abs(index - activeIndexState.value)
+                                    alpha = when {
+                                        distance <= 1f -> 0.5f + 0.5f * (1f - distance)
+                                        distance <= 2f -> 0.3f + 0.2f * (2f - distance)
+                                        distance <= 3f -> 0.15f + 0.15f * (3f - distance)
+                                        else -> 0.15f
+                                    }
+                                    val scaleVal = 1f +
+                                        (LyricEmphasisTokens.AUDIO_LYRIC_ACTIVE_SCALE - 1f) *
+                                        lyricEmphasisWeight(activeIndexState.value, index)
                                     scaleX = scaleVal
                                     scaleY = scaleVal
-                                    alpha = alphaVal
                                 }
                                 .padding(vertical = 6.dp, horizontal = 20.dp),
                             textAlign = TextAlign.Center,
@@ -270,7 +266,6 @@ internal fun LyricsOverlay(
                             Surface(
                                 shape = ShapeCache.smooth8,
                                 color = Color.Black.copy(alpha = 0.6f),
-                                tonalElevation = 0.dp,
                                 modifier = Modifier
                                     .padding(bottom = 6.dp)
                                     .width(220.dp),
@@ -300,10 +295,6 @@ internal fun LyricsOverlay(
                                         valueRange =
                                             com.raulshma.jellyplay.core.data.playback.AudioLyricsManager.MIN_OFFSET_MS.toFloat()..
                                                 com.raulshma.jellyplay.core.data.playback.AudioLyricsManager.MAX_OFFSET_MS.toFloat(),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                        ),
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -458,10 +449,10 @@ internal fun AlbumArtwork(
     val boundsSpec = sharedElementBoundsSpec()
 
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+    val sharedModifier = if (artworkTransitionsEnabled() && sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
-                rememberSharedContentState(key = "audio_player_album_art"),
+                rememberSharedContentState(key = AudioPlayerSharedElementKeys.ALBUM_ART),
                 animatedVisibilityScope = animatedVisibilityScope,
                 boundsTransform = { _, _ -> boundsSpec },
             )
@@ -576,7 +567,7 @@ internal fun SwipeTrackCard(
         modifier = modifier
             .width(260.dp)
             .height(80.dp)
-            .shadow(12.dp, ShapeCache.smooth16),
+            .shadow(flatPanelElevation(12.dp), ShapeCache.smooth16),
     ) {
         Row(
             modifier = Modifier

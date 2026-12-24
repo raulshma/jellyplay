@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.data.cast.GoogleCastIntegration
 import com.raulshma.jellyplay.core.data.cast.GoogleCastIntegrationImpl
 import com.raulshma.jellyplay.core.data.cast.GoogleCastStrategy
@@ -19,6 +20,7 @@ import com.raulshma.jellyplay.core.data.update.ApkInstallBuilder
 import com.raulshma.jellyplay.core.data.update.ApkInstallBuilderImpl
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepositoryImpl
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.network.di.NetworkQualifiers
 import com.raulshma.jellyplay.feature.book.JunrarRarEntryReader
 import com.raulshma.jellyplay.feature.book.RarEntryReaderFactory
@@ -191,6 +193,10 @@ private fun updateModules(app: Application): List<Module> = listOf(
                 appUpdateRepository = get(),
                 apkInstallBuilder = get(),
                 experimentalStore = get(),
+                // The build's release line, declared beside the applicationId
+                // (app/build.gradle.kts — "App identity"): the stable app
+                // follows the stable line, the Beta app the beta line.
+                channel = UpdateChannel.fromName(app.getString(R.string.app_release_line)),
             )
         }
 
@@ -209,12 +215,13 @@ private fun updateModules(app: Application): List<Module> = listOf(
                 // Lazy, like the legacy currentVersionName(): the PackageManager
                 // read happens per check/sweep, not at single construction.
                 currentVersionName = { currentVersionName(app) },
-                // The running product flavor is derived from the package name.
-                // Library modules cannot read `Build.FLAVOR` (it is empty
-                // outside the :app module's flavor), so this is the single
-                // source of truth shared by every caller. TV builds carry a
-                // `.tv` applicationId suffix (see app/build.gradle.kts).
-                flavor = if (app.packageName.endsWith(".tv")) "tv" else "phone",
+                // The running product flavor, declared by the build beside
+                // the flavor's applicationIdSuffix (the app_platform resValue
+                // in app/build.gradle.kts). Library modules cannot read
+                // `Build.FLAVOR` (it is empty outside the :app module's
+                // flavor), so this is the single source of truth shared by
+                // every caller.
+                flavor = app.getString(R.string.app_platform),
                 supportedAbis = android.os.Build.SUPPORTED_ABIS,
                 timeSource = get(),
             )

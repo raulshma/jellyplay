@@ -1,27 +1,19 @@
 package com.raulshma.jellyplay.feature.auth
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,12 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Color
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberAuthCardBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,8 +33,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.Dimensions
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberAuthCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.model.UserInfo
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.AddListRow
+import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
+import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
+import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
+import com.raulshma.jellyplay.core.ui.feedback.rememberSelectionTickHaptic
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_add_user
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_cancel
@@ -61,33 +80,8 @@ import com.raulshma.jellyplay.feature.auth.generated.resources.auth_remove_user_
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_remove_user_title
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_user_placeholder
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_users_load_error_title
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.core.model.UserInfo
-import com.raulshma.jellyplay.core.designsystem.theme.Dimensions
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
-import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
-import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
-import com.raulshma.jellyplay.core.ui.feedback.rememberSelectionTickHaptic
-import com.raulshma.jellyplay.core.ui.components.AddListRow
-import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
-import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
-import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
-import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
-import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)@Composable
 fun UserSelectionScreen(
@@ -126,7 +120,7 @@ fun UserSelectionScreen(
 
     LaunchedEffect(serverId) { loadUsers() }
 
-    val isSynthwave = LocalIsSynthwave.current
+    val hasBackgroundBrush = LocalThemeAppearance.current.backgroundBrush() != null
     val backgroundColorState = rememberScreenBackgroundColorState()
 
     Scaffold(
@@ -136,8 +130,8 @@ fun UserSelectionScreen(
                 title = { Text(serverName) },
                 navigationIcon = { CircleBgBackButton(onClick = onBack) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (isSynthwave) Color.Transparent else MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = if (isSynthwave) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    containerColor = if (hasBackgroundBrush) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = if (hasBackgroundBrush) Color.Transparent else MaterialTheme.colorScheme.surface,
                 )
             )
         },
@@ -265,7 +259,6 @@ private fun UserCard(
     firstFocusModifier: Modifier = Modifier,
 ) {
     var showRemoveConfirm by remember { mutableStateOf(false) }
-    val isSynthwave = LocalIsSynthwave.current
     val isSoothing = LocalIsSoothingTheme.current
     val border = LocalThemeAppearance.current.rememberAuthCardBorder()
 
@@ -283,6 +276,7 @@ private fun UserCard(
             .then(firstFocusModifier)
             .focusIndicator(shape)
             .clickable { selectionTick(); onClick() },
+        colors = settingsGroupCardColors(),
         shape = shape,
         border = border,
     ) {

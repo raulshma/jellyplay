@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -15,13 +16,13 @@ import androidx.compose.runtime.Composable
 @Composable
 fun playerSkipButtonEnter() = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-    initialScale = 0.8f,
+    initialScale = PlayerOverlayTokens.SKIP_BUTTON_SCALE,
 )
 
 @Composable
 fun playerSkipButtonExit() = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-    targetScale = 0.8f,
+    targetScale = PlayerOverlayTokens.SKIP_BUTTON_SCALE,
 )
 
 @Composable
@@ -29,19 +30,19 @@ fun playerGestureFeedbackEnter() = fadeIn(MaterialTheme.motionScheme.fastEffects
     // Decision 12 (tempered zone): gesture feedback tracks the pointer and
     // must never bounce on the EXPRESSIVE dial — effects tween, not spatial.
     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
-    initialScale = 0.7f,
+    initialScale = PlayerOverlayTokens.GESTURE_FEEDBACK_ENTER_SCALE,
 )
 
 @Composable
 fun playerGestureFeedbackExit() = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(
     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
-    targetScale = 0.8f,
+    targetScale = PlayerOverlayTokens.GESTURE_FEEDBACK_EXIT_SCALE,
 )
 
 @Composable
 fun playerEdgeBarEnter() = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-    initialScale = 0.85f,
+    initialScale = PlayerOverlayTokens.EDGE_BAR_SCALE,
 )
 
 @Composable

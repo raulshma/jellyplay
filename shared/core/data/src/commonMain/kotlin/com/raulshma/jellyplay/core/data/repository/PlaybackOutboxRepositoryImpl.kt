@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.model.EpochMillisSource
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.data.util.ioDispatcher
 import com.raulshma.jellyplay.core.database.dao.PlaybackOutboxDao
@@ -44,22 +45,25 @@ class PlaybackOutboxRepositoryImpl constructor(
         sessionId: String,
         playMethod: PlayMethod,
         startPositionTicks: Long?,
-    ) = withContext(ioDispatcher) {
-        val now = nowMillis()
-        dao.upsert(
-            PlaybackOutboxEntity(
-                id = Uuid.random().toString(),
-                itemId = itemId,
-                eventType = PlaybackOutboxEventType.START.name,
-                sessionId = sessionId,
-                positionTicks = startPositionTicks ?: 0L,
-                isPaused = false,
-                playMethod = playMethod.name,
-                mediaSourceId = null,
-                recordedAt = now,
-                createdAt = now,
+    ) {
+        if (LocalBookKeys.isLocal(itemId)) return
+        withContext(ioDispatcher) {
+            val now = nowMillis()
+            dao.upsert(
+                PlaybackOutboxEntity(
+                    id = Uuid.random().toString(),
+                    itemId = itemId,
+                    eventType = PlaybackOutboxEventType.START.name,
+                    sessionId = sessionId,
+                    positionTicks = startPositionTicks ?: 0L,
+                    isPaused = false,
+                    playMethod = playMethod.name,
+                    mediaSourceId = null,
+                    recordedAt = now,
+                    createdAt = now,
+                )
             )
-        )
+        }
     }
 
     override suspend fun enqueueProgress(
@@ -69,27 +73,33 @@ class PlaybackOutboxRepositoryImpl constructor(
         isPaused: Boolean,
         playMethod: PlayMethod,
         mediaSourceId: String?,
-    ) = upsertCoalesced(
-        itemId = itemId,
-        eventType = PlaybackOutboxEventType.PROGRESS,
-        positionTicks = positionTicks,
-        sessionId = sessionId,
-        isPaused = isPaused,
-        playMethod = playMethod,
-        mediaSourceId = mediaSourceId,
-    )
+    ) {
+        if (LocalBookKeys.isLocal(itemId)) return
+        upsertCoalesced(
+            itemId = itemId,
+            eventType = PlaybackOutboxEventType.PROGRESS,
+            positionTicks = positionTicks,
+            sessionId = sessionId,
+            isPaused = isPaused,
+            playMethod = playMethod,
+            mediaSourceId = mediaSourceId,
+        )
+    }
 
-    override suspend fun enqueueBookProgress(itemId: String, positionTicks: Long) = upsertCoalesced(
-        itemId = itemId,
-        eventType = PlaybackOutboxEventType.BOOK_PROGRESS,
-        positionTicks = positionTicks,
-        // Books have no playback session; the session-shaped columns stay at
-        // their STOP-style placeholders.
-        sessionId = "",
-        isPaused = false,
-        playMethod = PlayMethod.DIRECT_PLAY,
-        mediaSourceId = null,
-    )
+    override suspend fun enqueueBookProgress(itemId: String, positionTicks: Long) {
+        if (LocalBookKeys.isLocal(itemId)) return
+        upsertCoalesced(
+            itemId = itemId,
+            eventType = PlaybackOutboxEventType.BOOK_PROGRESS,
+            positionTicks = positionTicks,
+            // Books have no playback session; the session-shaped columns stay at
+            // their STOP-style placeholders.
+            sessionId = "",
+            isPaused = false,
+            playMethod = PlayMethod.DIRECT_PLAY,
+            mediaSourceId = null,
+        )
+    }
 
     /**
      * Coalesced telemetry upsert shared by the position channels (PROGRESS,
@@ -139,92 +149,101 @@ class PlaybackOutboxRepositoryImpl constructor(
         itemId: String,
         sessionId: String,
         positionTicks: Long,
-    ) = withContext(ioDispatcher) {
-        mutex.withLock {
-            // A STOP carries the item's final position, so any pending
-            // PROGRESS for the same item is superseded. Previously the STOP
-            // always inserted a fresh row, so a mid-position PROGRESS could
-            // drain after the STOP and (if the STOP dead-letters while the
-            // PROGRESS succeeds) leave the server at a stale mid position.
-            // Deleting the superseded PROGRESS under the same mutex that
-            // serialises the PROGRESS read-modify-write guarantees no
-            // concurrent PROGRESS report can re-insert between this delete and
-            // the STOP insert. START is intentionally retained: a START then
-            // STOP pair is meaningful (the session lifecycle) and ordering is
-            // preserved by createdAt.
-            dao.deleteForItemByType(itemId, PlaybackOutboxEventType.PROGRESS.name)
+    ) {
+        if (LocalBookKeys.isLocal(itemId)) return
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                // A STOP carries the item's final position, so any pending
+                // PROGRESS for the same item is superseded. Previously the STOP
+                // always inserted a fresh row, so a mid-position PROGRESS could
+                // drain after the STOP and (if the STOP dead-letters while the
+                // PROGRESS succeeds) leave the server at a stale mid position.
+                // Deleting the superseded PROGRESS under the same mutex that
+                // serialises the PROGRESS read-modify-write guarantees no
+                // concurrent PROGRESS report can re-insert between this delete and
+                // the STOP insert. START is intentionally retained: a START then
+                // STOP pair is meaningful (the session lifecycle) and ordering is
+                // preserved by createdAt.
+                dao.deleteForItemByType(itemId, PlaybackOutboxEventType.PROGRESS.name)
+                val now = nowMillis()
+                dao.upsert(
+                    PlaybackOutboxEntity(
+                        id = Uuid.random().toString(),
+                        itemId = itemId,
+                        eventType = PlaybackOutboxEventType.STOP.name,
+                        sessionId = sessionId,
+                        positionTicks = positionTicks,
+                        isPaused = false,
+                        // The Jellyfin PlaybackStopInfo payload does not carry a play
+                        // method, so the worker's STOP replay path ignores this field.
+                        // The entity column is non-null, so we stamp a placeholder—
+                        // it is never read back for STOP events.
+                        playMethod = PlayMethod.DIRECT_PLAY.name,
+                        mediaSourceId = null,
+                        recordedAt = now,
+                        createdAt = now,
+                    )
+                )
+            }
+        }
+    }
+
+    override suspend fun enqueuePlayedState(itemId: String, isPlayed: Boolean) {
+        if (LocalBookKeys.isLocal(itemId)) return
+        withContext(ioDispatcher) {
+            // Deterministic id so a re-flip for the same item lands in place — the
+            // latest user intent wins and there is never more than one row per
+            // item for the played-state channel. `positionTicks`/`isPaused`/
+            // `playMethod` are unused for this event type but the entity requires
+            // them; defaults match STOP's shape.
             val now = nowMillis()
             dao.upsert(
                 PlaybackOutboxEntity(
-                    id = Uuid.random().toString(),
+                    id = playedStateId(itemId),
                     itemId = itemId,
-                    eventType = PlaybackOutboxEventType.STOP.name,
-                    sessionId = sessionId,
-                    positionTicks = positionTicks,
+                    eventType = if (isPlayed) PlaybackOutboxEventType.PLAYED.name else PlaybackOutboxEventType.UNPLAYED.name,
+                    sessionId = "",
+                    positionTicks = 0L,
                     isPaused = false,
-                    // The Jellyfin PlaybackStopInfo payload does not carry a play
-                    // method, so the worker's STOP replay path ignores this field.
-                    // The entity column is non-null, so we stamp a placeholder—
-                    // it is never read back for STOP events.
                     playMethod = PlayMethod.DIRECT_PLAY.name,
                     mediaSourceId = null,
                     recordedAt = now,
-                    createdAt = now,
+                    // Preserve original createdAt on an overwrite so drain ordering
+                    // keeps the first flip's position — only the target state
+                    // changes, not the queue position. Fresh on first insert.
+                    createdAt = dao.getById(playedStateId(itemId))?.createdAt ?: now,
                 )
             )
         }
     }
 
-    override suspend fun enqueuePlayedState(itemId: String, isPlayed: Boolean) = withContext(ioDispatcher) {
-        // Deterministic id so a re-flip for the same item lands in place — the
-        // latest user intent wins and there is never more than one row per
-        // item for the played-state channel. `positionTicks`/`isPaused`/
-        // `playMethod` are unused for this event type but the entity requires
-        // them; defaults match STOP's shape.
-        val now = nowMillis()
-        dao.upsert(
-            PlaybackOutboxEntity(
-                id = playedStateId(itemId),
-                itemId = itemId,
-                eventType = if (isPlayed) PlaybackOutboxEventType.PLAYED.name else PlaybackOutboxEventType.UNPLAYED.name,
-                sessionId = "",
-                positionTicks = 0L,
-                isPaused = false,
-                playMethod = PlayMethod.DIRECT_PLAY.name,
-                mediaSourceId = null,
-                recordedAt = now,
-                // Preserve original createdAt on an overwrite so drain ordering
-                // keeps the first flip's position — only the target state
-                // changes, not the queue position. Fresh on first insert.
-                createdAt = dao.getById(playedStateId(itemId))?.createdAt ?: now,
+    override suspend fun enqueueFavoriteState(itemId: String, isFavorite: Boolean): Unit {
+        if (LocalBookKeys.isLocal(itemId)) return
+        withContext(ioDispatcher) {
+            // Deterministic id so a re-flip for the same item lands in place — the
+            // latest user intent wins and there is never more than one row per
+            // item for the favorite-state channel. `positionTicks`/`isPaused`/
+            // `playMethod` are unused for this event type but the entity requires
+            // them; defaults match STOP's shape.
+            val now = nowMillis()
+            dao.upsert(
+                PlaybackOutboxEntity(
+                    id = favoriteStateId(itemId),
+                    itemId = itemId,
+                    eventType = if (isFavorite) PlaybackOutboxEventType.FAVORITE.name else PlaybackOutboxEventType.UNFAVORITE.name,
+                    sessionId = "",
+                    positionTicks = 0L,
+                    isPaused = false,
+                    playMethod = PlayMethod.DIRECT_PLAY.name,
+                    mediaSourceId = null,
+                    recordedAt = now,
+                    // Preserve original createdAt on an overwrite so drain ordering
+                    // keeps the first flip's position — only the target state
+                    // changes, not the queue position. Fresh on first insert.
+                    createdAt = dao.getById(favoriteStateId(itemId))?.createdAt ?: now,
+                )
             )
-        )
-    }
-
-    override suspend fun enqueueFavoriteState(itemId: String, isFavorite: Boolean) = withContext(ioDispatcher) {
-        // Deterministic id so a re-flip for the same item lands in place — the
-        // latest user intent wins and there is never more than one row per
-        // item for the favorite-state channel. `positionTicks`/`isPaused`/
-        // `playMethod` are unused for this event type but the entity requires
-        // them; defaults match STOP's shape.
-        val now = nowMillis()
-        dao.upsert(
-            PlaybackOutboxEntity(
-                id = favoriteStateId(itemId),
-                itemId = itemId,
-                eventType = if (isFavorite) PlaybackOutboxEventType.FAVORITE.name else PlaybackOutboxEventType.UNFAVORITE.name,
-                sessionId = "",
-                positionTicks = 0L,
-                isPaused = false,
-                playMethod = PlayMethod.DIRECT_PLAY.name,
-                mediaSourceId = null,
-                recordedAt = now,
-                // Preserve original createdAt on an overwrite so drain ordering
-                // keeps the first flip's position — only the target state
-                // changes, not the queue position. Fresh on first insert.
-                createdAt = dao.getById(favoriteStateId(itemId))?.createdAt ?: now,
-            )
-        )
+        }
     }
 
     private companion object {

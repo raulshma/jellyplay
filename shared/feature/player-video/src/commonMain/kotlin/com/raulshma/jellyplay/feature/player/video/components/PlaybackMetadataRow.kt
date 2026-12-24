@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,13 +39,14 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Wifi
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.DirectPlayBadgeKind
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
@@ -486,12 +485,11 @@ private fun MetadataChip(
     }
 }
 
-/** Legacy spec-chip fallback style (Bold tracked labelSmall) when the row declares no mono. */
+/** Legacy spec-chip fallback style (Bold tracked labelMedium) when the row declares no mono. */
 @Composable
-private fun legacySpecChipStyle() = MaterialTheme.typography.labelSmall.copy(
+private fun legacySpecChipStyle() = MaterialTheme.typography.labelMedium.copy(
     fontWeight = FontWeight.Bold,
     letterSpacing = 0.5.sp,
-    fontSize = 12.sp,
 )
 
 private fun deriveResolutionLabel(

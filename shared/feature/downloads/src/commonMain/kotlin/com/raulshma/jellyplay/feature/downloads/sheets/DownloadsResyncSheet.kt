@@ -23,10 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.components.episodeContextLine
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_close
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_force_resync_action
@@ -127,6 +128,7 @@ internal fun DownloadsResyncSheet(
                         }
                     }
                     androidx.compose.material3.Button(
+                        colors = primaryButtonColors(),
                         onClick = { onResyncAll(updateRows.map { it.id }) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !progress.active,

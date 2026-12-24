@@ -143,10 +143,10 @@ private fun DetailRelatedVideosSection(
     state: DetailContentState,
     callbacks: DetailContentCallbacks,
 ) {
-    if (state.core.trailers.isEmpty()) return
+    if (state.core.late.trailers.isEmpty()) return
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         VideosSection(
-            trailers = state.core.trailers,
+            trailers = state.core.late.trailers,
             urls = callbacks.artwork.urls,
             // The detail_show_trailer_badges pref: the Local/remote source
             // badge on the cards (on by default).
@@ -273,7 +273,7 @@ internal object MoreLikeThisSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        !(state.core.pluginSimilarSuppressesStock && state.core.pluginSimilarItems.isNotEmpty())
+        !(state.core.late.pluginSimilarSuppressesStock && state.core.late.pluginSimilarItems.isNotEmpty())
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
@@ -291,7 +291,7 @@ internal object MoreLikeThisSectionModule : DetailSectionModule {
  * The JELLYPLAY_SIMILAR section module: the companion plugin's server-scored
  * "More like this" row (ADR 0010). Admitted whenever the plugin returned
  * items — the `hasPluginSimilar` fold row verbatim (the projection inlined:
- * `state.core.pluginSimilarItems.isNotEmpty()`).
+ * `state.core.late.pluginSimilarItems.isNotEmpty()`).
  */
 internal object JellyPlaySimilarSectionModule : DetailSectionModule {
 
@@ -302,7 +302,7 @@ internal object JellyPlaySimilarSectionModule : DetailSectionModule {
         detail: MediaDetail,
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
-    ): Boolean = state.core.pluginSimilarItems.isNotEmpty()
+    ): Boolean = state.core.late.pluginSimilarItems.isNotEmpty()
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
@@ -333,14 +333,14 @@ internal object SeerrRecommendationsSectionModule : DetailSectionModule {
     ): Boolean =
         state.core.isSeerrConnected &&
             state.core.isSeerrRecommendationsEnabled &&
-            state.core.seerrRecommendations.isNotEmpty()
+            state.core.late.seerrRecommendations.isNotEmpty()
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
         DetailSeerrRowSection(
             delayIndex = kind.delayIndex,
             titleRes = Res.string.detail_section_seerr_recommendations,
-            items = scope.state.core.seerrRecommendations,
+            items = scope.state.core.late.seerrRecommendations,
             keyPrefix = "seerr_rec",
             contentType = "seerrRecItem",
             callbacks = scope.callbacks,
@@ -364,14 +364,14 @@ internal object SeerrSimilarSectionModule : DetailSectionModule {
     ): Boolean =
         state.core.isSeerrConnected &&
             state.core.isSeerrRecommendationsEnabled &&
-            state.core.seerrSimilar.isNotEmpty()
+            state.core.late.seerrSimilar.isNotEmpty()
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {
         DetailSeerrRowSection(
             delayIndex = kind.delayIndex,
             titleRes = Res.string.detail_section_seerr_similar,
-            items = scope.state.core.seerrSimilar,
+            items = scope.state.core.late.seerrSimilar,
             keyPrefix = "seerr_sim",
             contentType = "seerrSimItem",
             callbacks = scope.callbacks,
@@ -395,7 +395,7 @@ internal object SeerrSectionErrorSectionModule : DetailSectionModule {
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
     ): Boolean =
-        state.core.isSeerrConnected && !state.core.seerrSectionError.isNullOrBlank()
+        state.core.isSeerrConnected && !state.core.late.seerrSectionError.isNullOrBlank()
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {

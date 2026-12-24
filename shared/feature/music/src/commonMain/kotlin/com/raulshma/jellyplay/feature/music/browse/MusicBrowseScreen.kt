@@ -230,6 +230,7 @@ private fun ArtistsPage(
         ) { artist, itemModifier ->
             val imageUrl = remember(artist, viewModel.artworkUrls) { viewModel.artworkUrls.musicArtUrl(artist) }
             ArtistCard(
+                itemId = artist.id,
                 name = artist.name,
                 imageUrl = imageUrl,
                 onClick = { onItemClick(artist.id) },
@@ -267,6 +268,7 @@ private fun AlbumsPage(
         ) { album, itemModifier ->
             val imageUrl = remember(album, viewModel.artworkUrls) { viewModel.artworkUrls.musicArtUrl(album) }
             AlbumCard(
+                itemId = album.id,
                 name = album.name,
                 artist = album.albumArtist,
                 year = album.year,
@@ -416,6 +418,7 @@ private fun PlaylistsPage(
             // so this URL stays raw-id and untagged.
             val imageUrl = remember(playlist.id) { viewModel.getImageUrl(playlist.id) }
             AlbumCard(
+                itemId = playlist.id,
                 name = playlist.name,
                 artist = if (playlist.itemCount > 0) stringResource(Res.string.music_items_count, playlist.itemCount) else null,
                 year = null,

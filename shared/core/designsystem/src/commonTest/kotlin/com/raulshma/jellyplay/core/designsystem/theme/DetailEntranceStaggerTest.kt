@@ -24,6 +24,22 @@ class DetailEntranceStaggerTest {
     }
 
     @Test
+    fun tv_isSynchronousUnderExpressive() {
+        assertEquals(
+            0.5f,
+            detailStaggerProgress(0.5f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, isTv = true),
+        )
+        assertEquals(
+            0f,
+            detailStaggerProgress(0f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, isTv = true),
+        )
+        assertEquals(
+            1f,
+            detailStaggerProgress(1f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, isTv = true),
+        )
+    }
+
+    @Test
     fun expressive_firstItem_leadsTheScalar() {
         // Index 0 has no offset; its span is 1 - maxOffset = 0.7, so the
         // shared scalar's midpoint is already >halfway for the lead item.

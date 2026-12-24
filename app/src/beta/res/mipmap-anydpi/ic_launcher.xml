@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The stable icon (app/src/main/res/mipmap-anydpi) without its monochrome
+     layer, with the Beta badge over the mark: a themed icon is drawn from that
+     layer alone, which would render the Beta app and the stable app
+     identically. Without it a themed launcher falls back to this coloured
+     icon. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground_beta" />
+</adaptive-icon>

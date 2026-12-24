@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio
 
+import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -168,10 +170,10 @@ internal fun PixelTransportControls(
         val boundsSpec = sharedElementBoundsSpec()
 
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-        val sharedNextModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        val sharedNextModifier = if (artworkTransitionsEnabled() && sharedTransitionScope != null && animatedVisibilityScope != null) {
             with(sharedTransitionScope) {
                 Modifier.sharedElement(
-                    rememberSharedContentState(key = "audio_player_skip_next"),
+                    rememberSharedContentState(key = AudioPlayerSharedElementKeys.SKIP_NEXT),
                     animatedVisibilityScope = animatedVisibilityScope,
                     boundsTransform = { _, _ -> boundsSpec },
                 )
@@ -462,10 +464,10 @@ internal fun PixelPlayPauseButton(
     val boundsSpec = sharedElementBoundsSpec()
 
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+    val sharedModifier = if (artworkTransitionsEnabled() && sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
-                rememberSharedContentState(key = "audio_player_play_pause"),
+                rememberSharedContentState(key = AudioPlayerSharedElementKeys.PLAY_PAUSE),
                 animatedVisibilityScope = animatedVisibilityScope,
                 boundsTransform = { _, _ -> boundsSpec },
             )

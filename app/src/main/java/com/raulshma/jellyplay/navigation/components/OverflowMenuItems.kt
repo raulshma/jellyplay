@@ -1,18 +1,7 @@
 package com.raulshma.jellyplay.navigation.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
-
-import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockSlideEnterEasing
-
-import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockScaleEnterEasing
-
-import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockExitEasing
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,8 +9,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.ui.graphics.TransformOrigin
-import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,18 +29,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource as stringAndroidResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockExitEasing
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockScaleEnterEasing
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockSlideEnterEasing
+import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut
 import com.raulshma.jellyplay.core.ui.navigation.resolvedShortcutLabel
+import kotlin.math.roundToInt
 
 /**
  * One render-ready overflow pill: the resolved shortcut plus the shell-owned
@@ -85,8 +79,6 @@ data class OverflowMenuItem(
     val isProgressing: Boolean = false,
 )
 
-internal const val OVERFLOW_MENU_INITIAL_SCALE = 0.2f
-internal const val OVERFLOW_MENU_TARGET_EXIT_SCALE = 0.2f
 /** Item slot pitch relative to the item height — a 15% gap between pills. */
 internal const val OVERFLOW_MENU_ANCHOR_STEP_FACTOR = 1.15f
 
@@ -241,7 +233,7 @@ fun OverflowMenuItems(
                         delayMillis = enterDelay,
                         easing = MacOsDockScaleEnterEasing,
                     ),
-                    initialScale = OVERFLOW_MENU_INITIAL_SCALE,
+                    initialScale = OverflowMenuMotionTokens.INITIAL_SCALE,
                     transformOrigin = transformOrigin,
                 ),
                 exit = fadeOut(
@@ -265,7 +257,7 @@ fun OverflowMenuItems(
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
                     ),
-                    targetScale = OVERFLOW_MENU_TARGET_EXIT_SCALE,
+                    targetScale = OverflowMenuMotionTokens.EXIT_SCALE,
                     transformOrigin = transformOrigin,
                 ),
             ) {
@@ -319,8 +311,8 @@ private fun OverflowPill(
     Surface(
         shape = appearance.shape(AppearanceShape.SMALL, CircleShape),
         color = Color.Transparent,
-        tonalElevation = if (flatPanels) 0.dp else 2.dp,
-        shadowElevation = if (flatPanels) 0.dp else 6.dp,
+        tonalElevation = flatPanelElevation(2.dp),
+        shadowElevation = flatPanelElevation(6.dp),
         border = if (flatPanels) null else BorderStroke(
             width = 1.dp,
             color = if (isHighlighted) {
@@ -341,9 +333,8 @@ private fun OverflowPill(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (isGoingOnline) {
-                    CircularProgressIndicator(
+                    JellyPlayCircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
                         color = contentColor,
                     )
                 } else if (badgeCount > 0) {

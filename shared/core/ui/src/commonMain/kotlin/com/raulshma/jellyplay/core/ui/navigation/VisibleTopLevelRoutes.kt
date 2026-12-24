@@ -22,9 +22,12 @@ private val offlineHiddenNavKeys: Set<String> =
  *     today: live streams always degrade to a dead-end ErrorScreen; Library
  *     is NOT hidden here, its grid auto-switches to the offline store, and
  *     Home/Search/Shortcuts/MusicBrowse all keep offline paths);
- *  3. the user's nav customization filters (hidden items, which may include
- *     the offline hide-set) and reorders (stored nav-item order) the
- *     remainder.
+ *  3. the caller's runtime state hides dynamic destinations via
+ *     [hiddenDynamicKeys] (e.g. `Route.LocalLibrary.navKey` while 0 roots are
+ *     configured — ADR-0027 D9);
+ *  4. the user's nav customization filters (hidden items, which may include
+ *     the offline hide-set and dynamic keys) and reorders (stored nav-item
+ *     order) the remainder.
  *
  * Keys are [Route.navKey] literals (never `simpleName`, which R8 obfuscates).
  * Two shapes, mirroring [applyNavCustomization]'s dual form: the map form for
@@ -37,9 +40,10 @@ fun visibleTopLevelRoutes(
     hiddenNavItems: Set<String>,
     navItemOrder: List<String>,
     isOffline: Boolean,
+    hiddenDynamicKeys: Set<String> = emptySet(),
 ): LinkedHashMap<Route, String> {
     val offlineHidden = if (isOffline) offlineHiddenNavKeys else emptySet()
-    return applyNavCustomization(baseRoutes, hiddenNavItems + offlineHidden, navItemOrder)
+    return applyNavCustomization(baseRoutes, hiddenNavItems + offlineHidden + hiddenDynamicKeys, navItemOrder)
 }
 
 /** List form of the map-based fold — see the map form's KDoc. */
@@ -49,7 +53,8 @@ fun <T> visibleTopLevelRoutes(
     hiddenNavItems: Set<String>,
     navItemOrder: List<String>,
     isOffline: Boolean,
+    hiddenDynamicKeys: Set<String> = emptySet(),
 ): List<T> {
     val offlineHidden = if (isOffline) offlineHiddenNavKeys else emptySet()
-    return applyNavCustomization(baseRoutes, keyOf, hiddenNavItems + offlineHidden, navItemOrder)
+    return applyNavCustomization(baseRoutes, keyOf, hiddenNavItems + offlineHidden + hiddenDynamicKeys, navItemOrder)
 }

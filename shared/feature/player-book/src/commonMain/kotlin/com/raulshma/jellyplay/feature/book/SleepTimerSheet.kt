@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_dialog_cancel
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_sleep_timer
@@ -70,6 +71,7 @@ internal fun SleepTimerSheet(
         ) {
             SLEEP_TIMER_PRESET_MINUTES.forEach { minutes ->
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = state.isPresetSelected(minutes),
                     onClick = { onSelect(ReaderSleepOption.Timed(minutes)) },
                     label = { Text("${minutes}m") },
@@ -78,6 +80,7 @@ internal fun SleepTimerSheet(
             }
         }
         FilterChip(
+            colors = houseFilterChipColors(),
             selected = state.running && state.option == ReaderSleepOption.EndOfChapter,
             onClick = { onSelect(ReaderSleepOption.EndOfChapter) },
             label = { Text(stringResource(Res.string.book_reader_sleep_timer_end_of_chapter)) },

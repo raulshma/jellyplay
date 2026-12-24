@@ -1,5 +1,15 @@
 package com.raulshma.jellyplay.core.data.di
 
+import com.raulshma.jellyplay.core.data.book.BookSeriesSiblings
+import com.raulshma.jellyplay.core.data.book.JellyfinBookSeriesSiblings
+import com.raulshma.jellyplay.core.data.local.ComicInfoParser
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepositoryImpl
+import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
+import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
+import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepositoryImpl
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
+import com.raulshma.jellyplay.core.data.local.ReadingStatsRepositoryImpl
 import com.raulshma.jellyplay.core.data.random.RandomPickerController
 import com.raulshma.jellyplay.core.data.random.RandomPickerControllerImpl
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
@@ -361,6 +371,40 @@ internal val dataRepositoriesModule: Module = module {
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }
+
+    // ADR-0027 Phase 1 local library — device-global, keyed under `local:<chapterId>`.
+    // SAF/archive/cover seams bind in platform modules (`androidCoreDataModule`,
+    // `player-book`); on desktop they are absent and `getOrNull()` keeps the
+    // graph resolving while scans simply no-op until a tree seam exists.
+    single<LocalLibraryRepository> {
+        LocalLibraryRepositoryImpl(
+            database = get(),
+            timeSource = get(),
+            readerStore = getOrNull(),
+            coverCache = getOrNull(),
+        )
+    }
+    single<LocalPageMetricsRepository> {
+        LocalPageMetricsRepositoryImpl(dao = get(), timeSource = get())
+    }
+    single<ReadingStatsRepository> {
+        ReadingStatsRepositoryImpl(dao = get())
+    }
+    single<BookSeriesSiblings> {
+        JellyfinBookSeriesSiblings(libraryApiClient = get())
+    }
+    single {
+        LocalLibraryScanner(
+            repository = get(),
+            treeEnumerator = getOrNull(),
+            fileOpener = getOrNull(),
+            archiveMetadataReader = getOrNull(),
+            coverCache = getOrNull(),
+            comicInfoParser = { bytes -> ComicInfoParser.parse(bytes) },
+            timeSource = get(),
+            coverScope = get(DatastoreQualifiers.applicationScope),
+        )
+    }
 
     // ONE owner of the Playback Reporting plugin status — the admin
     // statistics half and the watch-history (insights heatmap) half used to

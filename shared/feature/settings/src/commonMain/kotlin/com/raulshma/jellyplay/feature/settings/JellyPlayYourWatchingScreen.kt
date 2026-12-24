@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,19 +36,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsDay
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsTopItem
 import com.raulshma.jellyplay.core.network.api.JellyPlayMyAnalytics
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
-import com.raulshma.jellyplay.core.ui.components.formatDurationApproxSeconds
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.components.formatDurationApproxSeconds
 import com.raulshma.jellyplay.core.ui.components.jellyPlayItemTypeIcon
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
+import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_ur_plays
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_days_30
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_days_7
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_days_90
@@ -57,13 +58,12 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jell
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_plays
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_section_chart
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_section_top_items
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_titles
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_titles
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_unavailable
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_jellyplay_yw_watch_time
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.raulshma.jellyplay.feature.settings.generated.resources.jellyplay_ur_plays
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -264,9 +264,7 @@ private fun StatCard(
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(
             modifier = Modifier
@@ -307,9 +305,7 @@ private fun SectionCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(

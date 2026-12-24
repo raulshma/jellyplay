@@ -36,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.DISABLED_CONTENT_ALPHA
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -258,6 +259,7 @@ private fun DetailPromotedAction(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     // A disabled option stays visible-but-inert (the TV sheet's
     // disabled-item treatment): no focus chrome, no click.
+    val disabledAlpha = DISABLED_CONTENT_ALPHA
     val tileModifier = modifier
         .clip(ShapeCache.smooth12)
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
@@ -272,7 +274,7 @@ private fun DetailPromotedAction(
             enabled = option.enabled,
             onClick = option.onClick,
         )
-        .graphicsLayer { alpha = if (option.enabled) 1f else 0.38f }
+        .graphicsLayer { alpha = if (option.enabled) 1f else disabledAlpha }
     if (stacked) {
         Column(
             modifier = tileModifier

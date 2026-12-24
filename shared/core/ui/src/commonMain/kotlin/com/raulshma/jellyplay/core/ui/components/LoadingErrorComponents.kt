@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
@@ -98,9 +100,10 @@ fun DelayedLoadingScreen(
             .then(if (isTv) Modifier.focusRequester(focusRequester).focusable() else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedVisibility(visible = showSpinner,
-        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+        AnimatedVisibility(
+            visible = showSpinner,
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             JellyPlayLoadingIndicator(
                 color = MaterialTheme.colorScheme.primary,
@@ -136,41 +139,41 @@ fun ErrorScreen(
             focusRequester.tryRequestFocus(if (onRetry != null) "error_retry" else "error_sink")
         }
     }
-    AnimatedEntrance(visible = true) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .then(if (isTv && onRetry == null) Modifier.focusRequester(focusRequester).focusable() else Modifier)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (icon != null) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+    val entrance = rememberDetailEntrance()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .detailEntrance(progress = { entrance.value })
+            .then(if (isTv && onRetry == null) Modifier.focusRequester(focusRequester).focusable() else Modifier)
+            .padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.error,
                 )
-                if (onRetry != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
-                    androidx.compose.material3.TextButton(
-                        onClick = onRetry,
-                        shape = ShapeCache.smooth12,
-                        modifier = (if (isTv) Modifier.focusRequester(focusRequester) else Modifier)
-                            .then(retryFocusState.focusModifier)
-                            .tvFocusIndicator(retryFocusState, ShapeCache.smooth12),
-                    ) {
-                        Text(stringResource(Res.string.core_retry))
-                    }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+            )
+            if (onRetry != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+                androidx.compose.material3.TextButton(
+                    onClick = onRetry,
+                    shape = ShapeCache.smooth12,
+                    modifier = (if (isTv) Modifier.focusRequester(focusRequester) else Modifier)
+                        .then(retryFocusState.focusModifier)
+                        .tvFocusIndicator(retryFocusState, ShapeCache.smooth12),
+                ) {
+                    Text(stringResource(Res.string.core_retry))
                 }
             }
         }

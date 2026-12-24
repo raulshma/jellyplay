@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -563,39 +562,14 @@ internal fun HomeContentList(
         // on back would move the target underneath the returning artwork.
         var feedShown by rememberSaveable { mutableStateOf(false) }
         val revealFeed = remember { !feedShown }
+        // One shared scalar drives both the feed reveal and the optional
+        // per-section stagger in the draw phase (ADR-0025 decisions 9/19) —
+        // rows own no animation state or coroutines of their own.
+        val feedProgress = rememberDetailEntrance(start = revealFeed)
         val feedEntrance = if (revealFeed) {
             LaunchedEffect(Unit) { feedShown = true }
-            val progress = rememberDetailEntrance()
-            Modifier.detailEntrance(progress = { progress.value })
+            Modifier.detailEntrance(progress = { feedProgress.value })
         } else Modifier
-
-        // ONE derivedStateOf over the layout info checks whether the visible
-        // item keys actually changed before allocating a new Set — avoiding a
-        // fresh HashSet allocation on every scroll frame while keeping O(1)
-        // per-section membership checks for entrance animations.
-        val visibleSectionKeysState = remember(listState) {
-            var lastKeys: Set<Any> = emptySet()
-            derivedStateOf {
-                val visible = listState.layoutInfo.visibleItemsInfo
-                var same = visible.size == lastKeys.size
-                if (same) {
-                    for (i in visible.indices) {
-                        if (visible[i].key !in lastKeys) {
-                            same = false
-                            break
-                        }
-                    }
-                }
-                if (same) {
-                    lastKeys
-                } else {
-                    val next = HashSet<Any>(visible.size * 2)
-                    for (i in visible.indices) next.add(visible[i].key)
-                    lastKeys = next
-                    next
-                }
-            }
-        }
 
         CompositionLocalProvider(
             com.raulshma.jellyplay.core.ui.components.LocalScrollIdle provides
@@ -786,34 +760,11 @@ internal fun HomeContentList(
             items(count = sections.size, key = { sections[it].id }, contentType = { "homeSection_${sections[it].type}" }) { index ->
                 val section = sections[index]
                 val isFirstAfterHero = index == 0 && firstSectionFollowsHero
-                val rowsAnimations = LocalHomeRowChrome.current.rowsAnimations
-
-                val entranceModifier = if (rowsAnimations) {
-                    var hasBeenVisible by rememberSaveable { mutableStateOf(false) }
-                    // The shared layout-info pass above (visibleSectionKeysState) —
-                    // this item's one-shot latch reads its membership out of it
-                    // instead of rescanning visibleItemsInfo per section. Once
-                    // hasBeenVisible latches, the block leaves composition and the
-                    // row stops tracking the visible-key set entirely.
-                    if (!hasBeenVisible) {
-                        val isCurrentlyVisible by remember(section.id) {
-                            derivedStateOf { section.id in visibleSectionKeysState.value }
-                        }
-                        LaunchedEffect(isCurrentlyVisible) {
-                            if (isCurrentlyVisible) hasBeenVisible = true
-                        }
-                    }
-
-                    val sectionAnimationState = androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (hasBeenVisible) 1f else 0f,
-                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                        label = "sectionAnimation",
+                val entranceModifier = if (revealFeed && LocalHomeRowChrome.current.rowsAnimations) {
+                    Modifier.detailEntrance(
+                        progress = { feedProgress.value },
+                        itemIndex = index,
                     )
-                    Modifier.graphicsLayer {
-                        val anim = sectionAnimationState.value
-                        alpha = anim
-                        translationY = (1f - anim) * 16.dp.toPx()
-                    }
                 } else {
                     Modifier
                 }

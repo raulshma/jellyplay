@@ -268,4 +268,39 @@ class JellyPlayReaderSyncAdapterTest {
             mirrorStore.data.first()[stringPreferencesKey(JpsyncReservation.mirrorKey("reader", key))],
         )
     }
+
+
+    @Test
+    fun `local namespaced book keys are excluded from snapshot mirror dirty deletes and remote adoption`() = runTest {
+        val localRow = seed(itemId = "local:ch-1", note = "keep me")
+        seed(itemId = "book-1")
+
+        val snapshot = adapter.snapshot()
+        assertEquals(setOf("ann/book-1"), snapshot.keys)
+
+        adapter.markSynced(snapshot + mapOf("ann/local:ch-1" to valueOf(localRow)))
+        assertTrue(adapter.dirtyValues(mapOf("ann/local:ch-1" to valueOf(localRow))).isEmpty())
+        assertEquals(setOf("ann/book-1"), adapter.deletedKeys(emptyMap()))
+        assertTrue(adapter.dirtyValues(snapshot).isEmpty())
+
+        val remoteLocal = localRow.copy(cfi = "epubcfi(/remote)", note = "overwritten")
+        adapter.applyRemote(
+            mapOf(
+                "ann/local:ch-1" to valueOf(remoteLocal),
+                "ann/local:ch-2" to valueOf(localRow.copy(itemId = "local:ch-2")),
+            ),
+        )
+        adapter.applyRemote(mapOf("ann/local:ch-1" to JsonNull))
+
+        val surviving = rows("local:ch-1")
+        assertEquals(1, surviving.size)
+        assertEquals("keep me", surviving.single().note)
+        assertEquals("epubcfi(/6/4!/4/10,/1:0,/1:100)", surviving.single().cfi)
+        assertTrue(rows("local:ch-2").isEmpty())
+
+        // Control: Jellyfin annotation tombstone still applies.
+        adapter.applyRemote(mapOf("ann/book-1" to JsonNull))
+        assertTrue(rows("book-1").isEmpty())
+    }
+
 }

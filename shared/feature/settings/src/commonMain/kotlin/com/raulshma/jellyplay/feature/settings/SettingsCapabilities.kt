@@ -127,15 +127,6 @@ internal data class SettingsCapabilities(
      * auto-entry. Hidden on Android where system PiP (`supportsPip`) owns PiP.
      */
     val supportsDesktopMiniPip: Boolean,
-    /**
-     * The Android beta lane exists — Android-backed: betas are APKs of the
-     * store flavors that install over the stable app, delivered by the
-     * in-app updater's beta channel. Desktop ships no betas (its
-     * pre-releases are the alpha lane, installed outside the app), so a
-     * "Beta updates" toggle there would switch nothing. Hides the toggle on
-     * desktop; pinned in `DesktopPlatformActualsTest`.
-     */
-    val supportsBetaUpdates: Boolean,
 )
 
 /**

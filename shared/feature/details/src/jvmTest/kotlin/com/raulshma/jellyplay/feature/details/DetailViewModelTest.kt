@@ -499,7 +499,7 @@ class DetailViewModelTest {
         advanceUntilIdle()
 
         assertNotNull(viewModel.uiState.value.detail)
-        assertNull(viewModel.uiState.value.smartPlayTarget)
+        assertNull(viewModel.uiState.value.late.smartPlayTarget)
     }
 
     // ---- Navigation reset (DetailUiState.clearedForReload) -----------------
@@ -681,7 +681,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget
+        val target = viewModel.uiState.value.late.smartPlayTarget
         assertNotNull(target)
         assertEquals("Play S1:E1", target!!.label)
         assertEquals("e1", target.episode.id)
@@ -699,7 +699,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget!!
+        val target = viewModel.uiState.value.late.smartPlayTarget!!
         assertEquals("Resume S1:E2", target.label)
         assertEquals("e2", target.episode.id)
         assertEquals(50_000_000L, target.startPositionTicks)
@@ -716,7 +716,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget!!
+        val target = viewModel.uiState.value.late.smartPlayTarget!!
         assertEquals("NextUp S1:E2", target.label)
     }
 
@@ -731,7 +731,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget!!
+        val target = viewModel.uiState.value.late.smartPlayTarget!!
         assertEquals("Replay S1:E1", target.label)
         assertEquals("e1", target.episode.id)
     }
@@ -747,7 +747,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget!!
+        val target = viewModel.uiState.value.late.smartPlayTarget!!
         assertEquals("Resume S1:E1", target.label)
     }
 
@@ -762,7 +762,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget!!
+        val target = viewModel.uiState.value.late.smartPlayTarget!!
         assertEquals("e1", target.episode.id)
     }
 
@@ -790,7 +790,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget
+        val target = viewModel.uiState.value.late.smartPlayTarget
         assertNotNull(target, "SmartPlayTarget must not be null even if some season is pending/empty")
         assertEquals("Play S1:E1", target!!.label)
         assertEquals("e1", target.episode.id)
@@ -873,7 +873,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("season2"))
         advanceUntilIdle()
 
-        val target = viewModel.uiState.value.smartPlayTarget
+        val target = viewModel.uiState.value.late.smartPlayTarget
         assertNotNull(target)
         assertEquals("s2e2", target!!.episode.id)
         assertEquals("Resume S2:E2", target.label)
@@ -899,7 +899,7 @@ class DetailViewModelTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("season2"))
         advanceUntilIdle()
 
-        assertNull(viewModel.uiState.value.smartPlayTarget)
+        assertNull(viewModel.uiState.value.late.smartPlayTarget)
     }
 
     @Test
@@ -1165,7 +1165,7 @@ class DetailViewModelTest {
             viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
             advanceUntilIdle()
             // Sanity: before the action, smart-play points at the first unplayed ep.
-            assertEquals("e1", viewModel.uiState.value.smartPlayTarget!!.episode.id)
+            assertEquals("e1", viewModel.uiState.value.late.smartPlayTarget!!.episode.id)
 
             viewModel.onEvent(DetailUiEvent.MarkSeasonPlayed("season1"))
             advanceUntilIdle()
@@ -1252,8 +1252,8 @@ class DetailViewModelTest {
             viewModel.onEvent(DetailUiEvent.LoadItem("m1"))
             advanceUntilIdle()
 
-            assertEquals(listOf(recItem), viewModel.uiState.value.seerrRecommendations)
-            assertEquals(listOf(recItem), viewModel.uiState.value.seerrSimilar)
+            assertEquals(listOf(recItem), viewModel.uiState.value.late.seerrRecommendations)
+            assertEquals(listOf(recItem), viewModel.uiState.value.late.seerrSimilar)
         }
 
     // Reviews come straight from TMDB, so the fetch must run even while Seerr
@@ -1287,7 +1287,7 @@ class DetailViewModelTest {
             viewModel.onEvent(DetailUiEvent.LoadItem("m1"))
             advanceUntilIdle()
 
-            assertEquals(listOf(review), viewModel.uiState.value.tmdbReviews)
+            assertEquals(listOf(review), viewModel.uiState.value.late.tmdbReviews)
         }
 
     // ── Staleness guard (DetailLoadGuard) ─────────────────────────────────
@@ -1341,7 +1341,7 @@ class DetailViewModelTest {
             gate.complete(Unit)
             advanceUntilIdle()
 
-            assertTrue(viewModel.uiState.value.relatedVideos.isEmpty())
+            assertTrue(viewModel.uiState.value.late.relatedVideos.isEmpty())
         }
 
     // ── Live refresh on server UserDataChanged pushes ─────────────────────
@@ -1556,8 +1556,8 @@ class DetailViewModelTest {
             // The pre-warm fetch fired (and warmed the player's segment cache).
             coVerify(exactly = 1) { playbackRepository.getMediaSegments("m1") }
             // The intro segment landed on uiState for the detail chip.
-            assertTrue(viewModel.uiState.value.hasIntroSegment)
-            assertFalse(viewModel.uiState.value.hasCreditSegment)
+            assertTrue(viewModel.uiState.value.late.hasIntroSegment)
+            assertFalse(viewModel.uiState.value.late.hasCreditSegment)
         }
 
     @Test
@@ -1583,8 +1583,8 @@ class DetailViewModelTest {
             // A LOCAL origin short-circuits remote side effects — no segment
             // pre-warm fetch, and the chip booleans stay false.
             coVerify(exactly = 0) { playbackRepository.getMediaSegments(any()) }
-            assertFalse(viewModel.uiState.value.hasIntroSegment)
-            assertFalse(viewModel.uiState.value.hasCreditSegment)
+            assertFalse(viewModel.uiState.value.late.hasIntroSegment)
+            assertFalse(viewModel.uiState.value.late.hasCreditSegment)
         }
 
     // ── LOCAL-origin "More like this" mined from the on-device library ──────
@@ -1635,7 +1635,7 @@ class DetailViewModelTest {
             // …and the surfaced row excludes the item itself.
             assertEquals(
                 listOf("m2"),
-                viewModel.uiState.value.localRelatedItems.map { it.id },
+                viewModel.uiState.value.late.localRelatedItems.map { it.id },
             )
         }
 
@@ -1654,7 +1654,7 @@ class DetailViewModelTest {
             advanceUntilIdle()
 
             coVerify(exactly = 0) { offlineRepository.getLocalRelated(any(), any(), any(), any()) }
-            assertTrue(viewModel.uiState.value.localRelatedItems.isEmpty())
+            assertTrue(viewModel.uiState.value.late.localRelatedItems.isEmpty())
         }
 
     @Test
@@ -1676,7 +1676,7 @@ class DetailViewModelTest {
             coEvery { playbackRepository.getMediaSegments("m1") } returns Result.success(listOf(introSegment))
             viewModel.onEvent(DetailUiEvent.LoadItem("m1"))
             advanceUntilIdle()
-            assertTrue(viewModel.uiState.value.hasIntroSegment)
+            assertTrue(viewModel.uiState.value.late.hasIntroSegment)
 
             // Then: navigate to a LOCAL item. The atomic reset in loadItem must
             // clear the prior item's segment availability so the chip can't
@@ -1696,8 +1696,8 @@ class DetailViewModelTest {
             viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
             advanceUntilIdle()
 
-            assertFalse(viewModel.uiState.value.hasIntroSegment)
-            assertFalse(viewModel.uiState.value.hasCreditSegment)
+            assertFalse(viewModel.uiState.value.late.hasIntroSegment)
+            assertFalse(viewModel.uiState.value.late.hasCreditSegment)
         }
 
     // ── Special features / extras ───────────────────────────────────────────
@@ -1725,7 +1725,7 @@ class DetailViewModelTest {
             // The fetch fired exactly once for the resolved item.
             coVerify(exactly = 1) { libraryApiClient.getSpecialFeatures("m1") }
             // The extras landed on uiState for the detail row.
-            assertEquals(extras, viewModel.uiState.value.specialFeatures)
+            assertEquals(extras, viewModel.uiState.value.late.specialFeatures)
         }
 
     @Test
@@ -1741,7 +1741,7 @@ class DetailViewModelTest {
             coEvery { libraryApiClient.getSpecialFeatures("m1") } returns Result.success(extras)
             viewModel.onEvent(DetailUiEvent.LoadItem("m1"))
             advanceUntilIdle()
-            assertEquals(extras, viewModel.uiState.value.specialFeatures)
+            assertEquals(extras, viewModel.uiState.value.late.specialFeatures)
 
             // Then: navigate to a LOCAL item. The atomic reset in loadItem must
             // clear the prior item's extras so the row can't render a stale
@@ -1761,7 +1761,7 @@ class DetailViewModelTest {
             viewModel.onEvent(DetailUiEvent.LoadItem("s1"))
             advanceUntilIdle()
 
-            assertTrue(viewModel.uiState.value.specialFeatures.isEmpty())
+            assertTrue(viewModel.uiState.value.late.specialFeatures.isEmpty())
             // A LOCAL origin short-circuits remote discovery — no extras fetch.
             coVerify(exactly = 0) { libraryApiClient.getSpecialFeatures("s1") }
         }
@@ -2000,7 +2000,7 @@ class DetailViewModelTest {
     ): DetailUiState.SmartPlayTarget {
         val deadline = System.currentTimeMillis() + 2_000
         while (System.currentTimeMillis() < deadline) {
-            val target = viewModel.uiState.value.smartPlayTarget
+            val target = viewModel.uiState.value.late.smartPlayTarget
             if (target != null && predicate(target)) return target
             // Let the Dispatchers.Default recompute make progress before re-checking.
             delay(10)
@@ -2008,7 +2008,7 @@ class DetailViewModelTest {
         }
         error(
             "smartPlayTarget never matched within timeout. " +
-                "Last value: ${viewModel.uiState.value.smartPlayTarget}",
+                "Last value: ${viewModel.uiState.value.late.smartPlayTarget}",
         )
     }
 }

@@ -159,6 +159,18 @@ class ReaderStore constructor(
         decode = ::decodeLastCfis,
         encode = { PreferenceCodec.json.encodeToString(EncodedLastCfis.serializer(), EncodedLastCfis(it)) },
     )
+    private val seriesProfilesPref = EncodedMapPreference(
+        dataStore = dataStore,
+        key = Keys.READER_SERIES_PROFILES,
+        decode = ::decodeSeriesProfiles,
+        encode = { PreferenceCodec.json.encodeToString(EncodedSeriesProfiles.serializer(), EncodedSeriesProfiles(it)) },
+    )
+    private val chapterOverridesPref = EncodedMapPreference(
+        dataStore = dataStore,
+        key = Keys.READER_CHAPTER_OVERRIDES,
+        decode = ::decodeChapterOverrides,
+        encode = { PreferenceCodec.json.encodeToString(EncodedChapterOverrides.serializer(), EncodedChapterOverrides(it)) },
+    )
 
     /**
      * The store's DataStore keys, each derived from its
@@ -181,6 +193,9 @@ class ReaderStore constructor(
         val READER_MARGIN_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_MARGIN_PCT.keyName)
         val READER_JUSTIFY = booleanPreferencesKey(ReaderPreferenceSpecs.READER_JUSTIFY.keyName)
         val READER_SCROLL_MODE = booleanPreferencesKey(ReaderPreferenceSpecs.READER_SCROLL_MODE.keyName)
+        val READER_PDF_SCROLL_MODE = booleanPreferencesKey(ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.keyName)
+        val READER_CUSTOM_EPUB_FONTS = stringPreferencesKey(ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.keyName)
+        val READER_SELECTED_CUSTOM_FONT_ID = stringPreferencesKey(ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.keyName)
         val READER_BRIGHTNESS_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.keyName)
         val READER_VOLUME_KEY_PAGING = booleanPreferencesKey(ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.keyName)
         val READER_ANIMATED_PAGE_TURNS = booleanPreferencesKey(ReaderPreferenceSpecs.READER_ANIMATED_PAGE_TURNS.keyName)
@@ -189,8 +204,32 @@ class ReaderStore constructor(
         val READER_SPEECH_PITCH = intPreferencesKey(ReaderPreferenceSpecs.READER_SPEECH_PITCH.keyName)
         val READER_READING_SPEED_WPM = intPreferencesKey(ReaderPreferenceSpecs.READER_READING_SPEED_WPM.keyName)
         val READER_AUTO_SCROLL_SPEED_PX = intPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.keyName)
+        val READER_COMIC_MODE = stringPreferencesKey(ReaderPreferenceSpecs.READER_COMIC_MODE.keyName)
+        val READER_AUTO_SPREAD = stringPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_SPREAD.keyName)
+        val READER_COVER_OFFSET = booleanPreferencesKey(ReaderPreferenceSpecs.READER_COVER_OFFSET.keyName)
+        val READER_GUTTER_SHADOW = booleanPreferencesKey(ReaderPreferenceSpecs.READER_GUTTER_SHADOW.keyName)
+        val READER_SPLIT_WIDE_PAGES = booleanPreferencesKey(ReaderPreferenceSpecs.READER_SPLIT_WIDE_PAGES.keyName)
+        val READER_AUTO_CROP_BORDERS = booleanPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_CROP_BORDERS.keyName)
+        val READER_BACKGROUND = stringPreferencesKey(ReaderPreferenceSpecs.READER_BACKGROUND.keyName)
+        val READER_COLOR_FILTER = stringPreferencesKey(ReaderPreferenceSpecs.READER_COLOR_FILTER.keyName)
+        val READER_COLOR_WARMTH = intPreferencesKey(ReaderPreferenceSpecs.READER_COLOR_WARMTH.keyName)
+        val READER_COLOR_CONTRAST = intPreferencesKey(ReaderPreferenceSpecs.READER_COLOR_CONTRAST.keyName)
+        val READER_TAP_ZONE_PRESET = stringPreferencesKey(ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.keyName)
+        val READER_INVERT_TAP_ZONES = booleanPreferencesKey(ReaderPreferenceSpecs.READER_INVERT_TAP_ZONES.keyName)
+        val READER_PAN_TO_TURN_PAGE = booleanPreferencesKey(ReaderPreferenceSpecs.READER_PAN_TO_TURN_PAGE.keyName)
+        val READER_WEBTOON_SIDE_PADDING_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_WEBTOON_SIDE_PADDING_PCT.keyName)
+        val READER_WEBTOON_GAP_DP = intPreferencesKey(ReaderPreferenceSpecs.READER_WEBTOON_GAP_DP.keyName)
+        val READER_WEBTOON_DISABLE_ZOOM_OUT = booleanPreferencesKey(ReaderPreferenceSpecs.READER_WEBTOON_DISABLE_ZOOM_OUT.keyName)
+        val READER_ORIENTATION_LOCK = stringPreferencesKey(ReaderPreferenceSpecs.READER_ORIENTATION_LOCK.keyName)
+        val READER_KEEP_SCREEN_ON = booleanPreferencesKey(ReaderPreferenceSpecs.READER_KEEP_SCREEN_ON.keyName)
+        val READER_AUTO_MARK_READ = booleanPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_MARK_READ.keyName)
+        val READER_AUTO_MARK_READ_THRESHOLD_PCT = intPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_MARK_READ_THRESHOLD_PCT.keyName)
+        val READER_SHOW_CHAPTER_TRANSITION = booleanPreferencesKey(ReaderPreferenceSpecs.READER_SHOW_CHAPTER_TRANSITION.keyName)
+        val READER_PRELOAD_NEXT_CHAPTER = booleanPreferencesKey(ReaderPreferenceSpecs.READER_PRELOAD_NEXT_CHAPTER.keyName)
         val READER_PER_BOOK_APPEARANCE = stringPreferencesKey(ReaderPreferenceSpecs.READER_PER_BOOK_APPEARANCE.keyName)
         val READER_LAST_CFIS = stringPreferencesKey(ReaderPreferenceSpecs.READER_LAST_CFIS.keyName)
+        val READER_SERIES_PROFILES = stringPreferencesKey(ReaderPreferenceSpecs.READER_SERIES_PROFILES.keyName)
+        val READER_CHAPTER_OVERRIDES = stringPreferencesKey(ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.keyName)
     }
 
     companion object {
@@ -218,6 +257,21 @@ class ReaderStore constructor(
         const val DEFAULT_AUTO_SCROLL_SPEED_PX_PER_SEC = 40
         const val MIN_AUTO_SCROLL_SPEED_PX_PER_SEC = 20
         const val MAX_AUTO_SCROLL_SPEED_PX_PER_SEC = 120
+        const val DEFAULT_COLOR_WARMTH = 0
+        const val MIN_COLOR_WARMTH = 0
+        const val MAX_COLOR_WARMTH = 100
+        const val DEFAULT_COLOR_CONTRAST = 100
+        const val MIN_COLOR_CONTRAST = 50
+        const val MAX_COLOR_CONTRAST = 150
+        const val DEFAULT_WEBTOON_SIDE_PADDING_PCT = 0
+        const val MIN_WEBTOON_SIDE_PADDING_PCT = 0
+        const val MAX_WEBTOON_SIDE_PADDING_PCT = 35
+        const val DEFAULT_WEBTOON_GAP_DP = 8
+        const val MIN_WEBTOON_GAP_DP = 0
+        const val MAX_WEBTOON_GAP_DP = 24
+        const val DEFAULT_AUTO_MARK_READ_THRESHOLD_PCT = 95
+        const val MIN_AUTO_MARK_READ_THRESHOLD_PCT = 50
+        const val MAX_AUTO_MARK_READ_THRESHOLD_PCT = 100
     }
 
     /**
@@ -248,6 +302,9 @@ class ReaderStore constructor(
             .coerceIn(MIN_MARGIN_PCT, MAX_MARGIN_PCT),
         justify = ReaderPreferenceSpecs.READER_JUSTIFY.readStored(prefs),
         scrollMode = ReaderPreferenceSpecs.READER_SCROLL_MODE.readStored(prefs),
+        pdfScrollMode = ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.readStored(prefs),
+        customEpubFonts = ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.readFrom(prefs),
+        selectedCustomFontId = ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.readFrom(prefs),
         brightnessPct = ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.readFrom(prefs)
             .coerceIn(MIN_BRIGHTNESS_PCT, MAX_BRIGHTNESS_PCT),
         volumeKeyPaging = ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.readStored(prefs),
@@ -261,8 +318,39 @@ class ReaderStore constructor(
             .coerceIn(MIN_READING_SPEED_WPM, MAX_READING_SPEED_WPM),
         autoScrollSpeedPxPerSec = ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.readFrom(prefs)
             .coerceIn(MIN_AUTO_SCROLL_SPEED_PX_PER_SEC, MAX_AUTO_SCROLL_SPEED_PX_PER_SEC),
+        comicMode = ReaderPreferenceSpecs.READER_COMIC_MODE.readFrom(prefs),
+        autoSpread = ReaderPreferenceSpecs.READER_AUTO_SPREAD.readFrom(prefs),
+        coverOffset = ReaderPreferenceSpecs.READER_COVER_OFFSET.readStored(prefs),
+        gutterShadow = ReaderPreferenceSpecs.READER_GUTTER_SHADOW.readStored(prefs),
+        splitWidePages = ReaderPreferenceSpecs.READER_SPLIT_WIDE_PAGES.readStored(prefs),
+        autoCropBorders = ReaderPreferenceSpecs.READER_AUTO_CROP_BORDERS.readStored(prefs),
+        readerBackground = ReaderPreferenceSpecs.READER_BACKGROUND.readFrom(prefs),
+        colorFilterPreset = ReaderPreferenceSpecs.READER_COLOR_FILTER.readFrom(prefs),
+        colorFilterWarmth = ReaderPreferenceSpecs.READER_COLOR_WARMTH.readFrom(prefs)
+            .coerceIn(MIN_COLOR_WARMTH, MAX_COLOR_WARMTH),
+        colorFilterContrast = ReaderPreferenceSpecs.READER_COLOR_CONTRAST.readFrom(prefs)
+            .coerceIn(MIN_COLOR_CONTRAST, MAX_COLOR_CONTRAST),
+        tapZonePreset = ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.readFrom(prefs),
+        invertTapZones = ReaderPreferenceSpecs.READER_INVERT_TAP_ZONES.readStored(prefs),
+        panToTurnPage = ReaderPreferenceSpecs.READER_PAN_TO_TURN_PAGE.readStored(prefs),
+        webtoonSidePaddingPct = ReaderPreferenceSpecs.READER_WEBTOON_SIDE_PADDING_PCT.readFrom(prefs)
+            .coerceIn(MIN_WEBTOON_SIDE_PADDING_PCT, MAX_WEBTOON_SIDE_PADDING_PCT),
+        webtoonGapDp = ReaderPreferenceSpecs.READER_WEBTOON_GAP_DP.readFrom(prefs)
+            .coerceIn(MIN_WEBTOON_GAP_DP, MAX_WEBTOON_GAP_DP),
+        webtoonDisableZoomOut = ReaderPreferenceSpecs.READER_WEBTOON_DISABLE_ZOOM_OUT.readStored(prefs),
+        orientationLock = ReaderPreferenceSpecs.READER_ORIENTATION_LOCK.readFrom(prefs),
+        keepScreenOn = ReaderPreferenceSpecs.READER_KEEP_SCREEN_ON.readStored(prefs),
+        autoMarkRead = ReaderPreferenceSpecs.READER_AUTO_MARK_READ.readStored(prefs),
+        autoMarkReadThresholdPct = ReaderPreferenceSpecs.READER_AUTO_MARK_READ_THRESHOLD_PCT.readFrom(prefs)
+            .coerceIn(MIN_AUTO_MARK_READ_THRESHOLD_PCT, MAX_AUTO_MARK_READ_THRESHOLD_PCT),
+        showChapterTransition = ReaderPreferenceSpecs.READER_SHOW_CHAPTER_TRANSITION.readStored(prefs),
+        preloadNextChapter = ReaderPreferenceSpecs.READER_PRELOAD_NEXT_CHAPTER.readStored(prefs),
         perBookAppearance = ReaderPreferenceSpecs.READER_PER_BOOK_APPEARANCE.readFrom(prefs),
         lastCfis = ReaderPreferenceSpecs.READER_LAST_CFIS.readFrom(prefs),
+        seriesProfiles = ReaderPreferenceSpecs.READER_SERIES_PROFILES.readFrom(prefs)
+            .mapValues { (_, profile) -> profile.clampedToBands() },
+        chapterOverrides = ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.readFrom(prefs)
+            .mapValues { (_, profile) -> profile.clampedToBands() },
     )
 
     /**
@@ -340,6 +428,18 @@ class ReaderStore constructor(
         dataStore.edit { prefs ->
             prefs[Keys.READER_SCROLL_MODE] = scrollMode
         }
+    }
+
+    suspend fun setPdfScrollMode(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_PDF_SCROLL_MODE] = enabled }
+    }
+
+    suspend fun setCustomEpubFonts(fonts: List<CustomEpubFont>) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.writeTo(prefs, fonts) }
+    }
+
+    suspend fun setSelectedCustomFontId(id: String) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.writeTo(prefs, id) }
     }
 
     /** Stored clamped into [MIN_BRIGHTNESS_PCT]..[MAX_BRIGHTNESS_PCT] (100 = system brightness). */
@@ -453,6 +553,139 @@ class ReaderStore constructor(
         lastCfisPref.edit { it - itemId }
     }
 
+    /** Drops [itemId]'s per-book map entries (and chapter override) — used by local-library root removal option B. */
+    suspend fun clearBookPreferences(itemId: String) {
+        directionsPref.edit { it - itemId }
+        layoutsPref.edit { it - itemId }
+        perBookAppearancePref.edit { it - itemId }
+        lastCfisPref.edit { it - itemId }
+        chapterOverridesPref.edit { it - itemId }
+    }
+
+    // -----------------------------------------------------------------
+    // Comic / manga / webtoon knobs (ADR-0027 D11–D14)
+    // -----------------------------------------------------------------
+
+    suspend fun setComicMode(mode: ComicReadingMode) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_COMIC_MODE.writeTo(prefs, mode) }
+    }
+
+    suspend fun setAutoSpread(mode: AutoSpreadMode) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_AUTO_SPREAD.writeTo(prefs, mode) }
+    }
+
+    suspend fun setCoverOffset(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_COVER_OFFSET] = enabled }
+    }
+
+    suspend fun setGutterShadow(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_GUTTER_SHADOW] = enabled }
+    }
+
+    suspend fun setSplitWidePages(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_SPLIT_WIDE_PAGES] = enabled }
+    }
+
+    suspend fun setAutoCropBorders(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_AUTO_CROP_BORDERS] = enabled }
+    }
+
+    suspend fun setReaderBackground(background: ReaderBackground) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_BACKGROUND.writeTo(prefs, background) }
+    }
+
+    suspend fun setColorFilterPreset(preset: ColorFilterPreset) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_COLOR_FILTER.writeTo(prefs, preset) }
+    }
+
+    suspend fun setColorFilterWarmth(warmth: Int) {
+        val clamped = warmth.coerceIn(MIN_COLOR_WARMTH, MAX_COLOR_WARMTH)
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_COLOR_WARMTH.writeTo(prefs, clamped) }
+    }
+
+    suspend fun setColorFilterContrast(contrast: Int) {
+        val clamped = contrast.coerceIn(MIN_COLOR_CONTRAST, MAX_COLOR_CONTRAST)
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_COLOR_CONTRAST.writeTo(prefs, clamped) }
+    }
+
+    suspend fun setTapZonePreset(preset: TapZonePreset) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.writeTo(prefs, preset) }
+    }
+
+    suspend fun setInvertTapZones(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_INVERT_TAP_ZONES] = enabled }
+    }
+
+    suspend fun setPanToTurnPage(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_PAN_TO_TURN_PAGE] = enabled }
+    }
+
+    suspend fun setWebtoonSidePaddingPct(pct: Int) {
+        val clamped = pct.coerceIn(MIN_WEBTOON_SIDE_PADDING_PCT, MAX_WEBTOON_SIDE_PADDING_PCT)
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_WEBTOON_SIDE_PADDING_PCT.writeTo(prefs, clamped) }
+    }
+
+    suspend fun setWebtoonGapDp(gapDp: Int) {
+        val clamped = gapDp.coerceIn(MIN_WEBTOON_GAP_DP, MAX_WEBTOON_GAP_DP)
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_WEBTOON_GAP_DP.writeTo(prefs, clamped) }
+    }
+
+    suspend fun setWebtoonDisableZoomOut(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_WEBTOON_DISABLE_ZOOM_OUT] = enabled }
+    }
+
+    suspend fun setOrientationLock(lock: OrientationLock) {
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_ORIENTATION_LOCK.writeTo(prefs, lock) }
+    }
+
+    suspend fun setKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_KEEP_SCREEN_ON] = enabled }
+    }
+
+    suspend fun setAutoMarkRead(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_AUTO_MARK_READ] = enabled }
+    }
+
+    suspend fun setAutoMarkReadThresholdPct(pct: Int) {
+        val clamped = pct.coerceIn(MIN_AUTO_MARK_READ_THRESHOLD_PCT, MAX_AUTO_MARK_READ_THRESHOLD_PCT)
+        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_AUTO_MARK_READ_THRESHOLD_PCT.writeTo(prefs, clamped) }
+    }
+
+    suspend fun setShowChapterTransition(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_SHOW_CHAPTER_TRANSITION] = enabled }
+    }
+
+    suspend fun setPreloadNextChapter(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.READER_PRELOAD_NEXT_CHAPTER] = enabled }
+    }
+
+    fun seriesReaderProfile(seriesKey: String): SeriesReaderProfile? =
+        reader.value.seriesProfiles[seriesKey]
+
+    /** Sets (or clears, when [profile] is null) the series profile at [seriesKey]. */
+    suspend fun setSeriesReaderProfile(seriesKey: String, profile: SeriesReaderProfile?) {
+        seriesProfilesPref.edit { current ->
+            if (profile == null) current - seriesKey
+            else current + (seriesKey to profile.clampedToBands())
+        }
+    }
+
+    fun chapterReaderOverride(bookKey: String): SeriesReaderProfile? =
+        reader.value.chapterOverrides[bookKey]
+
+    /** Sets (or clears, when [profile] is null) the chapter override at [bookKey]. */
+    suspend fun setChapterReaderOverride(bookKey: String, profile: SeriesReaderProfile?) {
+        chapterOverridesPref.edit { current ->
+            if (profile == null) current - bookKey
+            else current + (bookKey to profile.clampedToBands())
+        }
+    }
+
+    /** Drops one series profile without touching other series or chapter overrides. */
+    suspend fun clearSeriesProfile(seriesKey: String) {
+        seriesProfilesPref.edit { it - seriesKey }
+    }
+
     /**
      * Clears every reader preference owned by this store by removing exactly
      * the [resetKeys] list — the store's single declaration of the keys it
@@ -508,6 +741,9 @@ data class ReaderSlice(
     val marginPct: Int = ReaderPreferenceSpecs.READER_MARGIN_PCT.default,
     val justify: Boolean = ReaderPreferenceSpecs.READER_JUSTIFY.default,
     val scrollMode: Boolean = ReaderPreferenceSpecs.READER_SCROLL_MODE.default,
+    val pdfScrollMode: Boolean = ReaderPreferenceSpecs.READER_PDF_SCROLL_MODE.default,
+    val customEpubFonts: List<CustomEpubFont> = ReaderPreferenceSpecs.READER_CUSTOM_EPUB_FONTS.default,
+    val selectedCustomFontId: String = ReaderPreferenceSpecs.READER_SELECTED_CUSTOM_FONT_ID.default,
     val brightnessPct: Int = ReaderPreferenceSpecs.READER_BRIGHTNESS_PCT.default,
     val volumeKeyPaging: Boolean = ReaderPreferenceSpecs.READER_VOLUME_KEY_PAGING.default,
     val animatedPageTurns: Boolean = ReaderPreferenceSpecs.READER_ANIMATED_PAGE_TURNS.default,
@@ -516,8 +752,42 @@ data class ReaderSlice(
     val speechPitch: Int = ReaderPreferenceSpecs.READER_SPEECH_PITCH.default,
     val readingSpeedWpm: Int = ReaderPreferenceSpecs.READER_READING_SPEED_WPM.default,
     val autoScrollSpeedPxPerSec: Int = ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.default,
+    val comicMode: ComicReadingMode = ReaderPreferenceSpecs.READER_COMIC_MODE.default,
+    val autoSpread: AutoSpreadMode = ReaderPreferenceSpecs.READER_AUTO_SPREAD.default,
+    val coverOffset: Boolean = ReaderPreferenceSpecs.READER_COVER_OFFSET.default,
+    val gutterShadow: Boolean = ReaderPreferenceSpecs.READER_GUTTER_SHADOW.default,
+    val splitWidePages: Boolean = ReaderPreferenceSpecs.READER_SPLIT_WIDE_PAGES.default,
+    val autoCropBorders: Boolean = ReaderPreferenceSpecs.READER_AUTO_CROP_BORDERS.default,
+    val readerBackground: ReaderBackground = ReaderPreferenceSpecs.READER_BACKGROUND.default,
+    val colorFilterPreset: ColorFilterPreset = ReaderPreferenceSpecs.READER_COLOR_FILTER.default,
+    val colorFilterWarmth: Int = ReaderPreferenceSpecs.READER_COLOR_WARMTH.default,
+    val colorFilterContrast: Int = ReaderPreferenceSpecs.READER_COLOR_CONTRAST.default,
+    val tapZonePreset: TapZonePreset = ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.default,
+    val invertTapZones: Boolean = ReaderPreferenceSpecs.READER_INVERT_TAP_ZONES.default,
+    val panToTurnPage: Boolean = ReaderPreferenceSpecs.READER_PAN_TO_TURN_PAGE.default,
+    val webtoonSidePaddingPct: Int = ReaderPreferenceSpecs.READER_WEBTOON_SIDE_PADDING_PCT.default,
+    val webtoonGapDp: Int = ReaderPreferenceSpecs.READER_WEBTOON_GAP_DP.default,
+    val webtoonDisableZoomOut: Boolean = ReaderPreferenceSpecs.READER_WEBTOON_DISABLE_ZOOM_OUT.default,
+    val orientationLock: OrientationLock = ReaderPreferenceSpecs.READER_ORIENTATION_LOCK.default,
+    val keepScreenOn: Boolean = ReaderPreferenceSpecs.READER_KEEP_SCREEN_ON.default,
+    val autoMarkRead: Boolean = ReaderPreferenceSpecs.READER_AUTO_MARK_READ.default,
+    val autoMarkReadThresholdPct: Int = ReaderPreferenceSpecs.READER_AUTO_MARK_READ_THRESHOLD_PCT.default,
+    val showChapterTransition: Boolean = ReaderPreferenceSpecs.READER_SHOW_CHAPTER_TRANSITION.default,
+    val preloadNextChapter: Boolean = ReaderPreferenceSpecs.READER_PRELOAD_NEXT_CHAPTER.default,
     val perBookAppearance: Map<String, PerBookAppearance> = ReaderPreferenceSpecs.READER_PER_BOOK_APPEARANCE.default,
     val lastCfis: Map<String, String> = ReaderPreferenceSpecs.READER_LAST_CFIS.default,
+    val seriesProfiles: Map<String, SeriesReaderProfile> = ReaderPreferenceSpecs.READER_SERIES_PROFILES.default,
+    val chapterOverrides: Map<String, SeriesReaderProfile> = ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.default,
+)
+
+internal fun SeriesReaderProfile.clampedToBands(): SeriesReaderProfile = copy(
+    colorFilterWarmth = colorFilterWarmth?.coerceIn(ReaderStore.MIN_COLOR_WARMTH, ReaderStore.MAX_COLOR_WARMTH),
+    colorFilterContrast = colorFilterContrast?.coerceIn(ReaderStore.MIN_COLOR_CONTRAST, ReaderStore.MAX_COLOR_CONTRAST),
+    webtoonSidePaddingPct = webtoonSidePaddingPct?.coerceIn(
+        ReaderStore.MIN_WEBTOON_SIDE_PADDING_PCT,
+        ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT,
+    ),
+    webtoonGapDp = webtoonGapDp?.coerceIn(ReaderStore.MIN_WEBTOON_GAP_DP, ReaderStore.MAX_WEBTOON_GAP_DP),
 )
 
 /**

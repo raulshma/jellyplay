@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -26,7 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Wand
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipBorder
+import com.raulshma.jellyplay.core.designsystem.theme.legacyAccentFilterChipColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.MpvDebandMode
 import com.raulshma.jellyplay.core.model.MpvRenderQuality
 import com.raulshma.jellyplay.core.model.MpvShaderPack
@@ -203,6 +204,7 @@ fun RenderSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Switch(
+                    colors = settingsSwitchColors(),
                     checked = motionInterpolation,
                     onCheckedChange = onMotionInterpolationChange,
                 )
@@ -221,6 +223,7 @@ fun RenderSheet(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Switch(
+                        colors = settingsSwitchColors(),
                         checked = saveForSeries,
                         onCheckedChange = onSaveForSeriesChange,
                     )
@@ -289,15 +292,7 @@ private fun RenderChip(
             )
         },
         shape = ShapeCache.smoothPill,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            borderColor = Color.Transparent,
-            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-            enabled = true,
-            selected = selected,
-        ),
+        colors = legacyAccentFilterChipColors(),
+        border = legacyAccentFilterChipBorder(selected = selected),
     )
 }

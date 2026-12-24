@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 
 /** Horizontal breathing room between a step's card and the screen edges. */
 val OnboardingPageHorizontalPadding = 20.dp
@@ -50,12 +50,11 @@ fun OnboardingStepScaffold(
     icon: ImageVector? = null,
     content: @Composable () -> Unit,
 ) {
-    val reducedMotion = LocalReducedMotion.current
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
-    val effectsSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.defaultEffectsSpec()
-    val spatialSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     val headerAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -81,8 +80,8 @@ fun OnboardingStepScaffold(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeCache.rounded24,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        color = settingsGroupContainerColor(),
+        tonalElevation = flatPanelElevation(1.dp),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),

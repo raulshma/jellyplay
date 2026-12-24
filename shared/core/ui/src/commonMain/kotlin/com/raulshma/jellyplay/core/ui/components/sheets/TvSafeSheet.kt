@@ -22,18 +22,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.BorderStroke
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
@@ -117,7 +115,7 @@ private fun TvSheetDialog(
                 color = MaterialTheme.colorScheme.surface,
                 shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth20),
                 border = appearance.panelHairline(),
-                tonalElevation = if (appearance.flatPanels) 0.dp else 6.dp,
+                tonalElevation = flatPanelElevation(6.dp),
             ) {
                 Column(
                     modifier = Modifier
@@ -207,7 +205,6 @@ private fun MobileBottomSheet(
         // MediaDetail, instead of the slightly-lifted surfaceContainer #111.
         containerColor = colorScheme.surface,
         contentColor = colorScheme.onSurface,
-        tonalElevation = 0.dp,
         dragHandle = if (showDragHandle) ({ SheetDragHandle() }) else null,
     ) {
         MaterialTheme(

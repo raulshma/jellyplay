@@ -62,6 +62,30 @@ class ReaderSheetStackTest {
     }
 
     @Test
+    fun `lightbox and footnote sheet hold the screen until cleared`() {
+        val lightboxStack = ReaderSheetStack().apply {
+            lightboxImage = com.raulshma.jellyplay.feature.book.epub.EpubEvent.ImageTap(
+                dataUrl = "data:image/png;base64,AAAA",
+                alt = "plate",
+            )
+        }
+        assertTrue(lightboxStack.open)
+        lightboxStack.lightboxImage = null
+        assertFalse(lightboxStack.open)
+
+        val footnoteStack = ReaderSheetStack().apply {
+            footnote = com.raulshma.jellyplay.feature.book.epub.EpubEvent.FootnoteTap(
+                title = "Notes",
+                text = "A note",
+                href = "notes.xhtml#fn1",
+            )
+        }
+        assertTrue(footnoteStack.open)
+        footnoteStack.footnote = null
+        assertFalse(footnoteStack.open)
+    }
+
+    @Test
     fun `closing the last sheet releases the screen`() {
         val stack = ReaderSheetStack().apply {
             showToc = true

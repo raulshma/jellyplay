@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -267,7 +268,7 @@ private fun PersonFilmography(
                     // Decision 6: portrait movie/series posters morph into
                     // the detail poster; 16:9 episode stills keep the
                     // fallback (their destination has no matching element).
-                    sharedElementKey = if (item.mediaType == MediaType.EPISODE) null else "poster_${item.id}",
+                    sharedElementKey = if (item.mediaType == MediaType.EPISODE) null else posterSharedElementKey(item.id),
                 )
                 val roleLabel = creditRoleLabel(credits[item.id])
                 if (roleLabel != null) {

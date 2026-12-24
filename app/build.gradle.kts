@@ -28,16 +28,20 @@ plugins {
 //   stable X.Y.Z            base
 //   beta  X.Y.Z-beta.N      base - 98 + N   (N = 1..97)
 //   F-Droid arm64 / x86_64  base + 1 / + 2  (-PabiFilter)
-// The betas take the last two digits F-Droid leaves unused: a beta of the next
-// version always installs over the previous release of any channel, and its
-// own stable always installs over the beta.
+// The betas take the last two digits F-Droid leaves unused: a stable installs
+// over every earlier build — its own betas included, which is what still
+// carries a device on an install-over beta of 0.12.x forward — and a beta
+// installs over every earlier build of the Beta app (ADR-0026: since then a
+// beta is its own app, see "App identity" below).
 //
 // The version NAME is the single input and the code follows it:
 //   no -PversionName            → name + code from the file (+ abiIndex under
 //                                 -PabiFilter) — F-Droid and local builds;
 //   -PversionName=X.Y.Z         → code = base (+ abiIndex under -PabiFilter);
-//   -PversionName=X.Y.Z-beta.N  → code = base - 98 + N (never with -PabiFilter:
-//                                 those codes would collide with F-Droid's).
+//   -PversionName=X.Y.Z-beta.N  → the Beta app on the release build type,
+//                                 code = base - 98 + N (never with -PabiFilter:
+//                                 those codes would collide with F-Droid's, and
+//                                 no F-Droid Beta app exists).
 // -PversionCode is still an override, but with an explicit name the two must
 // agree — an off-scheme code out in the wild is exactly what this scheme
 // exists to prevent. Any other name shape (-rc.1, -alpha.3) fails
@@ -65,6 +69,13 @@ object AndroidVersionCode {
     val releaseNamePattern = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?\$")
 
     val VERSION_CODE_STRIDE = 100
+
+    // A beta name (`X.Y.Z-beta.N`) — the shape that, on the release build
+    // type only, makes the Beta app (isBetaName gates the release identity
+    // below). Shape only: the ordinal's bounds stay `code`'s to enforce, and
+    // an explicit name is checked there first.
+    fun isBeta(versionName: String): Boolean =
+        releaseNamePattern.matchEntire(versionName)?.groupValues?.get(4)?.isNotEmpty() == true
 
     fun code(versionName: String, abiFilter: String? = null): Int? =
         releaseNamePattern.matchEntire(versionName)?.destructured?.let { (major, minor, patch, betaOrdinal) ->
@@ -140,6 +151,22 @@ val resolvedVersionCode = explicitVersionCode
     }
     ?: 1
 
+// ---------------------------------------------------------------------------
+// App identity. A beta version name on the RELEASE build type IS the Beta app
+// (ADR-0026): its own applicationId (`com.raulshma.jellyplay.beta`,
+// `…jellyplay.tv.beta`), its own name and icon, and its own data — it installs
+// BESIDE the stable app, never over it. There is no separate flag: the name is
+// the single input here too, so a beta can never be built with the stable
+// package, nor a stable with the beta one. Debug builds stay the Dev app
+// whatever the name. The identity's resources ride src/beta/res, attached to
+// the release variants in androidComponents below.
+// ---------------------------------------------------------------------------
+// Name shape only — true for a beta-named debug build too, where the app is
+// Dev. Identity uses gate on the release build type (suffix/name, beta line,
+// beta resources); the one name-only use is the fdroid-variant disable,
+// which must hold for every build type (no F-Droid Beta app by hand either).
+val isBetaName = AndroidVersionCode.isBeta(resolvedVersionName)
+
 // Exercise the same resolver as the APK build, including the published migration boundary.
 tasks.register("verifyAndroidVersionCodes") {
     group = "verification"
@@ -168,6 +195,17 @@ tasks.register("verifyAndroidVersionCodes") {
         reject("0.12.0-beta.98")
         reject("0.12.1-beta.0")
         reject("0.12.1-beta.1", "arm64-v8a")
+
+        // The Beta app follows the same name: every beta-shaped name is the
+        // Beta app, nothing else is. (Out-of-range ordinals — `beta.0`,
+        // `beta.98` — are beta by shape too; `code` rejects them above.)
+        for (n in 1..97) check(AndroidVersionCode.isBeta("0.12.1-beta.$n")) { "0.12.1-beta.$n must be a beta name" }
+        for (stable in listOf("0.0.1", "0.11.18", "0.12.1", "1.0.0")) {
+            check(!AndroidVersionCode.isBeta(stable)) { "$stable must not be a beta name" }
+        }
+        for (other in listOf("0.12.1-rc.1", "0.12.1-alpha.3")) {
+            check(!AndroidVersionCode.isBeta(other)) { "$other must not be a beta name" }
+        }
     }
 }
 
@@ -212,6 +250,16 @@ android {
 
         manifestPlaceholders["versionName"] = resolvedVersionName
 
+        // What this build is, handed to runtime code the same way as app_name
+        // (a resValue — BuildConfig is off) and read back by the store line's
+        // DistributionPlatform.kt: the release line the self-updater follows.
+        // The platform flavor declares its own twin (app_platform) beside its
+        // applicationIdSuffix. The Beta app's "beta" rides the release build
+        // type below, beside its package and name — the identity is
+        // name + release, so a beta-named debug build (the Dev app) always
+        // resolves "stable" here.
+        resValue("string", "app_release_line", "stable")
+
         // NOTE: -PabiFilter intentionally does NOT mirror into ndk.abiFilters:
         // AGP rejects a build where an ndk abiFilter names an ABI that is
         // also in splits.abi.include ("Conflicting configuration"), and the
@@ -252,10 +300,12 @@ android {
     productFlavors {
         create("phone") {
             dimension = "platform"
+            resValue("string", "app_platform", "phone")
         }
         create("tv") {
             dimension = "platform"
             applicationIdSuffix = ".tv"
+            resValue("string", "app_platform", "tv")
         }
         create("store") {
             dimension = "distribution"
@@ -272,7 +322,13 @@ android {
     androidComponents {
         beforeVariants { builder ->
             val flavors = builder.productFlavors
-            if (("platform" to "tv") in flavors && ("distribution" to "fdroid") in flavors) {
+            // No F-Droid Beta app either: F-Droid ships stable releases only,
+            // and the Beta app is the store lane's — disabled under a beta
+            // name for every build type, so no F-Droid beta builds by hand.
+            // The same "task not found" guard.
+            if (("distribution" to "fdroid") in flavors &&
+                (("platform" to "tv") in flavors || isBetaName)
+            ) {
                 builder.enable = false
             }
             // androidx.baselineprofile 1.5.0 disables unit tests on release
@@ -289,6 +345,14 @@ android {
             (builder as? HasUnitTestBuilder)
                 ?.takeIf { it.enableUnitTest == false }
                 ?.let { it.enableUnitTest = true }
+        }
+
+        // The Beta app's identity resources (icon, brand colour) — release
+        // variants only, the build type the identity belongs to.
+        if (isBetaName) {
+            onVariants(selector().withBuildType("release")) { variant ->
+                variant.sources.res?.addStaticSourceDirectory("src/beta/res")
+            }
         }
     }
 
@@ -357,6 +421,15 @@ android {
             resValue("string", "app_name", "JellyPlay Dev")
         }
         release {
+            if (isBetaName) {
+                // The Beta app (ADR-0026 — "App identity" at the top of this
+                // file): its own package, so it installs beside the stable app,
+                // on the beta update line. All three ride the build type, so
+                // a beta-named debug build stays the Dev app on "stable".
+                applicationIdSuffix = ".beta"
+                resValue("string", "app_name", "JellyPlay Beta")
+                resValue("string", "app_release_line", "beta")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

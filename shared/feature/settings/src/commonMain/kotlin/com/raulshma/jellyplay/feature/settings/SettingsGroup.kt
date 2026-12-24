@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,25 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
-import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
 import com.raulshma.jellyplay.core.designsystem.theme.accentWashContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.lightModePanelShadow
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -125,7 +118,6 @@ internal fun SettingsGroup(
     val headerTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val headerInteractionSource = remember { MutableInteractionSource() }
 
-    val isLight = LocalIsLightTheme.current
     // Android 13 can reject touches inside tall generic-path clips after
     // scrolling, which only bites expanded groups (the tall ones). Expanded
     // groups switch to a rounded outline — fully interactive including the
@@ -139,7 +131,7 @@ internal fun SettingsGroup(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, groupShape) else Modifier)
+            .lightModePanelShadow(groupShape)
             .clip(groupShape)
             .background(settingsGroupContainerColor())
             .then(

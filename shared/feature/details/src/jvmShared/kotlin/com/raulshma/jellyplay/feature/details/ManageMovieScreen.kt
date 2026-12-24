@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -29,8 +28,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
 import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -177,9 +181,7 @@ private fun ManageMovieContent(
         item {
             Card(
                 shape = ShapeCache.smooth12,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                colors = settingsGroupCardColors(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -217,8 +219,9 @@ private fun ManageMovieContent(
                         )
                         Text(
                             text = path,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            style = LocalThemeAppearance.current.monoStyleOr(
+                                MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            ),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -237,7 +240,7 @@ private fun ManageMovieContent(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = movie.monitored, onCheckedChange = onToggleMonitored)
+                Switch(colors = settingsSwitchColors(), checked = movie.monitored, onCheckedChange = onToggleMonitored)
             }
         }
 
@@ -251,6 +254,7 @@ private fun ManageMovieContent(
                     ) {
                         state.qualityProfiles.forEach { profile ->
                             FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = movie.qualityProfileId == profile.id,
                                 onClick = { onSetQualityProfile(profile.id) },
                                 label = { Text(profile.name) },
@@ -270,6 +274,7 @@ private fun ManageMovieContent(
                 ) {
                     ArrMinimumAvailability.entries.forEach { availability ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = movie.minimumAvailability == availability,
                             onClick = { onSetMinimumAvailability(availability) },
                             label = { Text(stringResource(minimumAvailabilityLabel(availability))) },

@@ -225,10 +225,10 @@ class AppUpdateRepositoryImplTest {
         assertFalse(File(updatesDir, "jellyplay-update.apk").exists())
     }
 
-    // The beta lane's exit: a downloaded beta APK is still "newer than
-    // installed" after the device leaves the beta channel, so the startup
-    // sweep would keep it forever — the shell discards it instead, and must
-    // be able to.
+    // A pending file belongs to its line only (ADR-0026): a beta APK is still
+    // "newer than installed" on a stable build — the pre-ADR-0026 opt-in
+    // updater left one behind — so the startup sweep would keep it forever;
+    // the shell discards it instead, and must be able to.
 
     @Test
     fun `discard deletes a genuinely pending apk that cleanup keeps`() = runBlocking {

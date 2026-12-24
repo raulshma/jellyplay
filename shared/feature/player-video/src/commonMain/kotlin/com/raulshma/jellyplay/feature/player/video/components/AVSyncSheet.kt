@@ -30,10 +30,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Adjustments
+import com.composables.icons.tabler.outline.Minus
+import com.composables.icons.tabler.outline.Plus
+import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.disabledContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
+import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.components.SheetSection
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.components.TvOrTouchSlider
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_audio_delay
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync
@@ -41,26 +56,8 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync_decrease
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync_increase
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_reset_audio
-
-
-
-
-
-
-import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
-import com.raulshma.jellyplay.core.ui.components.SheetHeader
-import com.raulshma.jellyplay.core.ui.components.SheetSection
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Adjustments
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.components.TvOrTouchSlider
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.composables.icons.tabler.outline.Minus
-import com.composables.icons.tabler.outline.Plus
-import com.composables.icons.tabler.outline.Refresh
 import kotlin.math.roundToLong
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The A/V Sync sheet. Audio-delay-only since the subtitle offset moved to a
@@ -152,7 +149,7 @@ fun AVSyncSheet(
                                 Tabler.Outline.Refresh,
                                 contentDescription = null,
                                 tint = if (anyOffset) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                else disabledContentColor(),
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.size(8.dp))
@@ -160,7 +157,7 @@ fun AVSyncSheet(
                                 stringResource(Res.string.player_video_reset_audio),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (anyOffset) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                else disabledContentColor(),
                             )
                         }
                     }
@@ -212,9 +209,11 @@ private fun DelayRow(
         val valueLabel = formatDelayLabel(delayMs)
         Text(
             valueLabel,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
+            style = LocalThemeAppearance.current.monoStyleOr(
+                MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                ),
             ),
             color = MaterialTheme.colorScheme.primary,
         )

@@ -144,12 +144,12 @@ private fun ClearAllFiltersChip(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "clearAllPressedScale",
     )
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "clearAllShapeMorph",
@@ -157,14 +157,15 @@ private fun ClearAllFiltersChip(
     // Derived boolean so the shape swap invalidates the composition only when
     // the morph crosses 0.5f, not on every animation frame (the pattern the
     // shared GlassDismissTag uses).
-    val morphed by remember { derivedStateOf { shapeMorphProgress > 0.5f } }
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     val shape = if (morphed) ShapeCache.smooth12 else ShapeCache.smooth8
 
     Box(
         modifier = modifier
             .graphicsLayer {
-                scaleX = scale * focusState.scale
-                scaleY = scale * focusState.scale
+                val combined = scale.value * focusState.scale
+                scaleX = combined
+                scaleY = combined
             }
             .clip(shape)
             .then(focusState.focusModifier)

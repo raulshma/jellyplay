@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
@@ -66,6 +68,18 @@ import com.raulshma.jellyplay.core.ui.util.safeItemKey
  */
 
 /**
+ * The paged variants' entrance data-arrival gate ([pagedEntranceReady]):
+ * refresh settled, with the first real item present in the snapshot —
+ * placeholder slots counted by an in-flight first load never open it.
+ */
+private fun <T : Any> LazyPagingItems<T>.entranceReady(): Boolean =
+    pagedEntranceReady(
+        refresh = loadState.refresh.toPagedRefreshPhase(),
+        itemCount = itemCount,
+        hasFirstRealItem = itemSnapshotList.getOrNull(0) != null,
+    )
+
+/**
  * The paged-collection ladder, grid variant — refresh loading/error/empty
  * decisions ([pagedCollectionRung]), pull-to-refresh, the append footer
  * ([pagedAppendRung]) and the TV-focusable adaptive grid, composed once.
@@ -106,6 +120,12 @@ fun <T : Any> PagedCollectionGrid(
     extraContent: LazyGridScope.() -> Unit = {},
     itemContent: @Composable (T, Modifier) -> Unit,
 ) {
+    // ONE first-load entrance scalar for the whole grid (ADR-0025
+    // decision 9): gated on data arrival ([entranceReady] — settled
+    // refresh + first real item, never placeholder counts), then read
+    // per item in the draw phase — capped EXPRESSIVE stagger,
+    // synchronous on other levels/TV. Never per-item animation state.
+    val entrance = rememberDetailEntrance(start = items.entranceReady())
     PagedLadder(
         items = items,
         modifier = modifier,
@@ -134,7 +154,12 @@ fun <T : Any> PagedCollectionGrid(
         ) { index, itemModifier ->
             val item = items.safeItem(index)
             if (item != null) {
-                itemContent(item, itemModifier)
+                itemContent(
+                    item,
+                    itemModifier.detailEntrance(
+                        progress = { entrance.value }, itemIndex = index,
+                    ),
+                )
             }
         }
     }
@@ -161,6 +186,8 @@ fun <T : Any> PagedCollectionList(
     tvInitialFocusTag: String? = null,
     itemContent: @Composable (T) -> Unit,
 ) {
+    // ONE first-load entrance scalar (see PagedCollectionGrid).
+    val entrance = rememberDetailEntrance(start = items.entranceReady())
     val listFocusRequester = remember { FocusRequester() }
     if (tvInitialFocusTag != null) {
         TvGrabInitialFocus(
@@ -202,7 +229,13 @@ fun <T : Any> PagedCollectionList(
                 contentType = { "mediaItem" },
             ) { index ->
                 val item = items.safeItem(index) ?: return@items
-                itemContent(item)
+                Box(
+                    modifier = Modifier.detailEntrance(
+                        progress = { entrance.value }, itemIndex = index,
+                    ),
+                ) {
+                    itemContent(item)
+                }
             }
         }
     }
@@ -233,6 +266,8 @@ fun <T : Any> SimpleCollectionGrid(
     errorFallbackMessage: String,
     itemContent: @Composable (Int, T, Modifier) -> Unit,
 ) {
+    // ONE first-load entrance scalar (see PagedCollectionGrid).
+    val entrance = rememberDetailEntrance(start = items.isNotEmpty())
     Box(modifier.fillMaxSize()) {
         val body: @Composable () -> Unit = {
             FadeThroughAnimatedContent(
@@ -258,7 +293,13 @@ fun <T : Any> SimpleCollectionGrid(
                     modifier = Modifier.fillMaxSize(),
                     contentType = { "collectionItem" },
                 ) { index, item, itemModifier ->
-                    itemContent(index, item, itemModifier)
+                    itemContent(
+                        index,
+                        item,
+                        itemModifier.detailEntrance(
+                            progress = { entrance.value }, itemIndex = index,
+                        ),
+                    )
                 }
             }
             }

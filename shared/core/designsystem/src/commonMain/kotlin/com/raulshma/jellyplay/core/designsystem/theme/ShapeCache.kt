@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.designsystem.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
@@ -40,8 +41,20 @@ private val zeroCornerShape = RoundedCornerShape(0.dp)
  * instance identity (which is what forces already-composed surfaces to redraw).
  */
 object ShapeCache {
+    /** 2dp smooth corners — micro badges, thin progress tips */
+    val smooth2: Shape get() = cornerStyleAware(smooth2Shape)
+
+    /** 3dp smooth corners — micro badges, thin progress tips */
+    val smooth3: Shape get() = cornerStyleAware(smooth3Shape)
+
     /** 4dp smooth corners — tiny badges, micro surfaces */
     val smooth4: Shape get() = cornerStyleAware(smooth4Shape)
+
+    /** 5dp smooth corners — micro badges, filmstrip tips */
+    val smooth5: Shape get() = cornerStyleAware(smooth5Shape)
+
+    /** 6dp smooth corners — micro badges, small thumbs (StatusPill's legacy radius) */
+    val smooth6: Shape get() = cornerStyleAware(smooth6Shape)
 
     /** 8dp smooth corners — compact chips, small surfaces */
     val smooth8: Shape get() = cornerStyleAware(smooth8Shape)
@@ -78,6 +91,15 @@ object ShapeCache {
     /** 28dp top-only smooth corners — bottom sheets that sit flush on the screen base */
     val smoothTop28: Shape get() = cornerStyleAware(smoothTop28Shape)
 
+    /** 12dp top-only smooth corners — small sheets/bars flush on the screen base */
+    val smoothTop12: Shape get() = cornerStyleAware(smoothTop12Shape)
+
+    /** 16dp top-only smooth corners — card-header thumbs flush with the card top */
+    val smoothTop16: Shape get() = cornerStyleAware(smoothTop16Shape)
+
+    /** 24dp top-only smooth corners — onboarding/action bars flush on the screen base */
+    val smoothTop24: Shape get() = cornerStyleAware(smoothTop24Shape)
+
     /** 32dp smooth corners — full-width cards, hero surfaces */
     val smooth32: Shape get() = cornerStyleAware(smooth32Shape)
 
@@ -93,7 +115,11 @@ object ShapeCache {
  * on purpose: consumers go through [ShapeCache] so the corner-style resolution
  * can't be bypassed.
  */
+private val smooth2Shape = AbsoluteSmoothCornerShape(cornerRadius = 2.dp, smoothnessAsPercent = 60)
+private val smooth3Shape = AbsoluteSmoothCornerShape(cornerRadius = 3.dp, smoothnessAsPercent = 60)
 private val smooth4Shape = AbsoluteSmoothCornerShape(cornerRadius = 4.dp, smoothnessAsPercent = 60)
+private val smooth5Shape = AbsoluteSmoothCornerShape(cornerRadius = 5.dp, smoothnessAsPercent = 60)
+private val smooth6Shape = AbsoluteSmoothCornerShape(cornerRadius = 6.dp, smoothnessAsPercent = 60)
 private val smooth8Shape = AbsoluteSmoothCornerShape(cornerRadius = 8.dp, smoothnessAsPercent = 60)
 private val smooth10Shape = AbsoluteSmoothCornerShape(cornerRadius = 10.dp, smoothnessAsPercent = 60)
 private val smooth12Shape = AbsoluteSmoothCornerShape(cornerRadius = 12.dp, smoothnessAsPercent = 60)
@@ -102,9 +128,10 @@ private val smooth16Shape = AbsoluteSmoothCornerShape(cornerRadius = 16.dp, smoo
 private val smooth20Shape = AbsoluteSmoothCornerShape(cornerRadius = 20.dp, smoothnessAsPercent = 60)
 private val smooth24Shape = AbsoluteSmoothCornerShape(cornerRadius = 24.dp, smoothnessAsPercent = 60)
 private val smooth28Shape = AbsoluteSmoothCornerShape(cornerRadius = 28.dp, smoothnessAsPercent = 60)
-private val smoothTop28Shape = AbsoluteSmoothCornerShape(
-    cornerRadiusTL = 28.dp,
-    cornerRadiusTR = 28.dp,
+private val smoothTop28Shape = smoothTopShape(28.dp)
+private fun smoothTopShape(radius: Dp) = AbsoluteSmoothCornerShape(
+    cornerRadiusTL = radius,
+    cornerRadiusTR = radius,
     cornerRadiusBL = 0.dp,
     cornerRadiusBR = 0.dp,
     smoothnessAsPercentTL = 60,
@@ -112,6 +139,9 @@ private val smoothTop28Shape = AbsoluteSmoothCornerShape(
     smoothnessAsPercentBL = 60,
     smoothnessAsPercentBR = 60,
 )
+private val smoothTop12Shape = smoothTopShape(12.dp)
+private val smoothTop16Shape = smoothTopShape(16.dp)
+private val smoothTop24Shape = smoothTopShape(24.dp)
 private val smooth32Shape = AbsoluteSmoothCornerShape(cornerRadius = 32.dp, smoothnessAsPercent = 60)
 private val smooth36Shape = AbsoluteSmoothCornerShape(cornerRadius = 36.dp, smoothnessAsPercent = 60)
 private val smoothPillShape = AbsoluteSmoothCornerShape(cornerRadius = 50.dp, smoothnessAsPercent = 60)

@@ -72,6 +72,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentCol
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.ui.animation.isInteractionScaleSuppressed
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -189,6 +190,13 @@ fun AccentColorPicker(
 }
 
 @Composable
+private fun swatchTargetScale(isPressed: Boolean, isSelected: Boolean): Float = when {
+    isPressed && !isInteractionScaleSuppressed() -> AnimationTokens.IconPressScale
+    !isMotionSuppressed() && isSelected -> AnimationTokens.TvFocusScaleHero
+    else -> 1f
+}
+
+@Composable
 fun SwatchCircle(
     swatch: AccentColorSwatch,
     isSelected: Boolean,
@@ -203,8 +211,8 @@ fun SwatchCircle(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
-        targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
+    val scale = animateFloatAsState(
+        targetValue = swatchTargetScale(isPressed, isSelected),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "swatchScale"
     )
@@ -236,8 +244,8 @@ fun SwatchCircle(
                 selected = isSelected
             }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale.value
+                scaleY = scale.value
             }
             .then(borderStroke)
             .padding(4.dp)
@@ -277,8 +285,8 @@ fun DynamicSwatchCircle(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
-        targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
+    val scale = animateFloatAsState(
+        targetValue = swatchTargetScale(isPressed, isSelected),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "dynamicSwatchScale"
     )
@@ -310,8 +318,8 @@ fun DynamicSwatchCircle(
                 selected = isSelected
             }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale.value
+                scaleY = scale.value
             }
             .then(borderStroke)
             .padding(4.dp)
@@ -408,7 +416,7 @@ fun ColorStylePicker(
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
-                val scale by animateFloatAsState(
+                val scale = animateFloatAsState(
                     targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
                     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                     label = "styleChipScale"
@@ -434,8 +442,8 @@ fun ColorStylePicker(
                 Box(
                     modifier = Modifier
                         .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+                            scaleX = scale.value
+                            scaleY = scale.value
                         }
                         .clip(chipShape)
                         .background(containerColor)
@@ -533,8 +541,8 @@ fun VariantAccentPicker(
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
-                val scale by animateFloatAsState(
-                    targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
+                val scale = animateFloatAsState(
+                    targetValue = swatchTargetScale(isPressed, isSelected),
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "variantSwatchScale"
                 )
@@ -560,8 +568,8 @@ fun VariantAccentPicker(
                             selected = isSelected
                         }
                         .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+                            scaleX = scale.value
+                            scaleY = scale.value
                         }
                         .then(borderStroke)
                         .padding(4.dp)

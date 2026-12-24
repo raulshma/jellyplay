@@ -71,18 +71,26 @@ fun compareVersions(v1: String, v2: String): Int {
 fun isPreReleaseVersion(version: String): Boolean = version.indexOf('-') >= 0
 
 /**
- * True for the two Android release name shapes — `X.Y.Z` (a stable) and
- * `X.Y.Z-beta.N` (a beta of it) — and nothing else: the desktop lane's
- * `-alpha.N` tags are not Android releases, and neither is a bare `1.2`. The
- * updater's beta channel admits a release-list entry only when its tag (minus
- * the leading `v`) matches. Keep in step with the name pattern in
- * app/build.gradle.kts, which decides which of these names may be built.
+ * True for the Android beta release name, `X.Y.Z-beta.N` with N in `1..97`
+ * (GLOSSARY "Beta tag"; the bound matches `app/build.gradle.kts`). Keep in
+ * step with the name pattern in `app/build.gradle.kts`, which decides which
+ * of these names may be built. The desktop lane's `-alpha.N`, a bare
+ * `-beta`, and out-of-range ordinals (`-beta.0`, `-beta.98`) are not beta
+ * releases — the updater never offers them.
  */
-fun isAndroidReleaseVersion(version: String): Boolean =
-    ANDROID_RELEASE_NAME.matches(version)
+fun isAndroidBetaVersion(version: String): Boolean {
+    val ordinal = ANDROID_BETA_NAME.matchEntire(version)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+    return ordinal in 1..MAX_ANDROID_BETA_ORDINAL
+}
 
-// `[0-9]` / `[.]` instead of `\d` / `\.` so the pattern needs no escaping.
-private val ANDROID_RELEASE_NAME = Regex("^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$")
+/** True for an Android stable release name: `X.Y.Z` and nothing else. */
+fun isAndroidStableVersion(version: String): Boolean =
+    ANDROID_STABLE_NAME.matches(version)
+
+// `[0-9]` / `[.]` instead of `\d` / `\.` so the patterns need no escaping.
+private const val MAX_ANDROID_BETA_ORDINAL = 97
+private val ANDROID_STABLE_NAME = Regex("^[0-9]+[.][0-9]+[.][0-9]+$")
+private val ANDROID_BETA_NAME = Regex("^[0-9]+[.][0-9]+[.][0-9]+-beta[.]([0-9]+)$")
 
 /** Splits `"1.2.3-alpha.1"` into `["1","2","3"]` to `"alpha.1"` (null suffix when none). */
 private fun String.splitPreRelease(): Pair<List<String>, String?> {

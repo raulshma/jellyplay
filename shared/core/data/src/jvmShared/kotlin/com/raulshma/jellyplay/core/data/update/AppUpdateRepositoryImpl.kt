@@ -26,10 +26,12 @@ import java.io.File
  * supplied by the platform Koin modules (androidDataModule /
  * desktopDataModule): the updates directory, the installed-version probe
  * (kept a `() -> String` so the PackageManager read stays lazy per call, as
- * in the legacy impl), the product flavor (a String — packageName, its source,
- * is immutable in-process), and the device ABIs. The Android-only install
- * intent moved to the androidMain `ApkInstallBuilder` seam. The download /
- * `.part` / sidecar-JSON logic below is byte-identical to the legacy impl.
+ * in the legacy impl), the product flavor (a String — read from the
+ * `app_platform` resValue; `packageName` probes read every debug build as
+ * phone and `Build.FLAVOR` is empty outside `:app`), and the device ABIs. The
+ * Android-only install intent moved to the androidMain `ApkInstallBuilder`
+ * seam. The download / `.part` / sidecar-JSON logic below is byte-identical
+ * to the legacy impl.
  */
 class AppUpdateRepositoryImpl(
     private val gitHubReleasesApi: GitHubReleasesApi,

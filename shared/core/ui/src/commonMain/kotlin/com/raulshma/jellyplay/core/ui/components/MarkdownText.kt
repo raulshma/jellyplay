@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 
 /**
  * Renders GitHub-flavoured Markdown (release notes, plugin changelogs) via
@@ -40,8 +42,8 @@ fun MarkdownText(
         ordered = MaterialTheme.typography.bodySmall,
         bullet = MaterialTheme.typography.bodySmall,
         list = MaterialTheme.typography.bodySmall,
-        code = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        inlineCode = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+        code = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)),
+        inlineCode = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)),
     )
 
     Markdown(

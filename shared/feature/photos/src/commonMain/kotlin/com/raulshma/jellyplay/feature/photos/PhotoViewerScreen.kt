@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.photos
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -209,7 +210,7 @@ fun photoViewerBackAction(
  * A key mismatch fails silently (unpaired shared elements just render), so
  * the literal is pinned by PhotoSharedElementKeyTest.
  */
-internal fun photoSharedElementKey(itemId: String): String = "poster_$itemId"
+internal fun photoSharedElementKey(itemId: String): String = posterSharedElementKey(itemId)
 
 /**
  * Whether the tapped tile's handoff bitmap may paint as the placeholder for

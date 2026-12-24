@@ -28,9 +28,14 @@ class MotionTokenRatchetTest {
     private val tokenHome =
         "shared/core/designsystem/src/commonMain/kotlin/com/raulshma/jellyplay/core/designsystem/theme/Motion.kt"
 
-    // Generic spellings (`tween<Float>(`, `spring<IntSize>(`) must match
-    // too — they were the hole the first census passed through.
-    private val specConstructors = Regex("""\b(tween|spring)\s*(<[^>]*>)?\s*\(""")
+    // Generic spellings (`tween<Float>(`, `spring<IntSize>(`,
+    // `keyframes(`, and the trailing-lambda `keyframes {`) must match
+    // too — they were the holes the first census passed through. This
+    // test is the ONLY motion-spec guard (the theme-token ratchet
+    // deliberately does not duplicate it). `snap()` stays legal: it is
+    // the instant constructor core-ui's own motion folds branch on
+    // (`else snap()` in PlayerMotion), not a duration literal.
+    private val specConstructors = Regex("""\b(tween|spring|keyframes)\s*(<[^>]*>)?\s*(\(|\{)""")
     // Literal AND conditional durations (`= if (reduced) 0 else …`): a
     // hand-rolled suppression ternary at a call site is a spec literal
     // wearing a guard. Token values and vars pass.

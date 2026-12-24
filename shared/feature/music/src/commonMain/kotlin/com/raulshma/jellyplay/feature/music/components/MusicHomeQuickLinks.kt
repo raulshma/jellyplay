@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.feature.music.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -31,7 +30,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
@@ -43,13 +41,13 @@ import com.composables.icons.tabler.outline.Playlist
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.Vinyl
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
@@ -188,7 +186,6 @@ private fun MusicHomeActionCard(
     )
 
     val appearance = LocalThemeAppearance.current
-    val flatPanels = appearance.flatPanels
     val panelStroke = appearance.panelHairline()
     val cardShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20)
     Row(
@@ -202,7 +199,7 @@ private fun MusicHomeActionCard(
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, cardShape)
             .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .appearanceBorder(panelStroke, cardShape)
             .clickable(
                 interactionSource = interactionSource,

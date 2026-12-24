@@ -19,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,9 @@ import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.formatVideoBookmarkTimestamp
@@ -63,9 +67,6 @@ import com.raulshma.jellyplay.core.ui.tv.CenteredBringIntoView
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_apply_offset
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_cancel
@@ -85,12 +86,13 @@ import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmark
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_relink_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_save
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_search_hint
-import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_select_cd
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_tab_movies
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_tab_others
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_tab_series
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_title
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_unknown_title
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Cross-item video-bookmarks library: Movies / Series / Others
@@ -151,11 +153,13 @@ fun VideoBookmarksScreen(
                             placeholder = { Text(stringResource(Res.string.video_bookmarks_search_hint)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
+                            colors = houseTextFieldColors(),
                         )
                         Row(modifier = Modifier.padding(top = 8.dp)) {
                             VideoBookmarkTab.entries.forEach { tab ->
                                 val count = state.rowsByTab[tab].orEmpty().size
                                 FilterChip(
+                                    colors = houseFilterChipColors(),
                                     selected = state.selectedTab == tab,
                                     onClick = { viewModel.selectTab(tab) },
                                     label = {
@@ -366,6 +370,7 @@ private fun VideoBookmarkEditDialog(
                 label = { Text(stringResource(Res.string.video_bookmarks_edit_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = houseTextFieldColors(),
             )
             OutlinedTextField(
                 value = timeText,
@@ -374,12 +379,14 @@ private fun VideoBookmarkEditDialog(
                 singleLine = true,
                 isError = invalid,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = houseTextFieldColors(),
             )
             Row(modifier = Modifier.padding(top = 16.dp)) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(Res.string.video_bookmarks_cancel))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         val parsed = parseVideoBookmarkTimestamp(timeText)
                         if (parsed == null) {
@@ -426,12 +433,14 @@ private fun VideoBookmarkOffsetDialog(
                 singleLine = true,
                 isError = invalid,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = houseTextFieldColors(),
             )
             Row(modifier = Modifier.padding(top = 16.dp)) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(Res.string.video_bookmarks_cancel))
                 }
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = {
                         val seconds = secondsText.trim().toLongOrNull()
                         if (seconds == null) {
@@ -474,6 +483,7 @@ private fun VideoBookmarkRelinkDialog(
                 placeholder = { Text(stringResource(Res.string.video_bookmarks_search_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = houseTextFieldColors(),
             )
             LazyColumn(modifier = Modifier.padding(top = 8.dp)) {
                 items(results, key = { item -> item.id }) { item ->

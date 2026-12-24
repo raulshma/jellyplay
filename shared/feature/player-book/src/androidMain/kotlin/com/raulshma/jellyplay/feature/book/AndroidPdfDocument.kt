@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.Closeable
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
  */
 class AndroidPdfDocument private constructor(
     private val renderer: PdfRenderer,
+    private val closeable: Closeable? = null,
 ) : BookDocument {
 
     override val pageCount: Int = renderer.pageCount
@@ -89,13 +91,29 @@ class AndroidPdfDocument private constructor(
 
     override fun close() {
         runCatching { renderer.close() }
+        runCatching { closeable?.close() }
     }
 
     companion object {
         fun open(file: File): AndroidPdfDocument? = runCatching {
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {
-                AndroidPdfDocument(PdfRenderer(pfd))
+                AndroidPdfDocument(PdfRenderer(pfd), closeable = pfd)
+            } catch (t: Throwable) {
+                runCatching { pfd.close() }
+                throw t
+            }
+        }.getOrNull()
+
+        /**
+         * Opens a caller-supplied descriptor (e.g. SAF `content://` FD). This
+         * document takes ownership of [pfd]: [close] closes both the
+         * [PdfRenderer] and the descriptor, as does a failed [PdfRenderer]
+         * construction before `open` returns null.
+         */
+        fun open(pfd: ParcelFileDescriptor): AndroidPdfDocument? = runCatching {
+            try {
+                AndroidPdfDocument(PdfRenderer(pfd), closeable = pfd)
             } catch (t: Throwable) {
                 runCatching { pfd.close() }
                 throw t

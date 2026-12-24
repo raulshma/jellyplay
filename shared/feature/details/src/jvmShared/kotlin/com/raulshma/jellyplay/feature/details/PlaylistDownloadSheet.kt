@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,11 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,21 +47,25 @@ import coil3.size.Size
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Download
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
-import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_deselect_all
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_downloaded_status
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_select_all
+import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available_storage
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cancel
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_quality
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_estimated_size
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_not_enough_storage
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_all_downloaded
@@ -78,10 +80,6 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_size_un
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
-import com.raulshma.jellyplay.core.ui.generated.resources.detail_deselect_all
-import com.raulshma.jellyplay.core.ui.generated.resources.detail_downloaded_status
-import com.raulshma.jellyplay.core.ui.generated.resources.detail_select_all
 
 /**
  * The playlist download sheet: every swept entry as a checklist row
@@ -304,7 +302,7 @@ internal fun PlaylistDownloadSheet(
                     Text(stringResource(Res.string.detail_cancel))
                 }
                 Spacer(Modifier.size(8.dp))
-                Button(onClick = onConfirm, enabled = confirmEnabled) {
+                Button(colors = primaryButtonColors(), onClick = onConfirm, enabled = confirmEnabled) {
                     Text(confirmLabel)
                 }
             }

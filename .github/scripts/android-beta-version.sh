@@ -37,10 +37,11 @@ fi
 expected_code=$(( patch_index * stride - max_ordinal - 1 + ordinal ))
 echo "expected_code=$expected_code" >> "$GITHUB_OUTPUT"
 
-# A beta of a version that already shipped could never install over
-# that stable (its versionCode is the lower one).
+# A beta is a release candidate, so one of a version that already shipped is
+# none. It would also code below that stable — and below anything the Beta
+# app may have moved on to — so no Beta app could update to it.
 if [ -n "$(git tag -l "$BASE")" ]; then
-  echo "::error::Stable tag $BASE already exists — a beta of a shipped version cannot install over it. Bump the version."
+  echo "::error::Stable tag $BASE already exists — a beta of a shipped version is no release candidate, and no Beta app could update to it. Bump the version."
   exit 1
 fi
 

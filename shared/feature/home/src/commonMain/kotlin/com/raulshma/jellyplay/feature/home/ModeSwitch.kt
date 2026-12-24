@@ -1,14 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.feature.home.generated.resources.Res
-import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_music
-import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_video
-import com.raulshma.jellyplay.feature.home.generated.resources.home_search
-
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +33,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -50,16 +41,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
-import com.raulshma.jellyplay.core.model.HomeMode
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.home.generated.resources.Res
+import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_music
+import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_video
+import com.raulshma.jellyplay.feature.home.generated.resources.home_search
+import org.jetbrains.compose.resources.stringResource
 
 private fun lerp(start: Float, stop: Float, fraction: Float): Float {
     return start + fraction * (stop - start)
@@ -201,7 +198,6 @@ fun ModeSwitch(
     )
 
     val isLightTheme = com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme.current
-
     val primaryColor = MaterialTheme.colorScheme.primary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val trackBgColor = if (isLightTheme) {
@@ -231,7 +227,7 @@ fun ModeSwitch(
             .tvFocusIndicator(tvFocusState, CircleShape)
             .clip(CircleShape)
             .background(trackBgColor)
-            .shadow(elevation = 1.dp, shape = CircleShape)
+            .shadow(elevation = flatPanelElevation(1.dp), shape = CircleShape)
             .then(tvFocusState.focusModifier)
             // a11y: a bare .clickable with no role/state announces this
             // Video/Music switch as an unlabeled button. toggleable with
@@ -293,7 +289,7 @@ fun ModeSwitch(
                 }
                 .size(thumbSize)
                 .shadow(
-                    elevation = 6.dp,
+                    elevation = flatPanelElevation(6.dp),
                     shape = CircleShape,
                     ambientColor = glowColor.copy(alpha = 0.4f),
                     spotColor = glowColor.copy(alpha = 0.4f)
@@ -350,8 +346,6 @@ fun ExpressiveModeSwitcherPill(
         shape = CircleShape,
         color = scheme.surfaceContainer.copy(alpha = 0.8f),
         border = LocalThemeAppearance.current.chromeBorder(scheme.outlineVariant.copy(alpha = 0.4f)),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
         modifier = modifier,
     ) {
         Row(

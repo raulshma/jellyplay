@@ -1,16 +1,10 @@
 package com.raulshma.jellyplay.feature.livetv.channeldetail
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -48,30 +40,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Video
 import com.composables.icons.tabler.outline.VideoPlus
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 import com.raulshma.jellyplay.core.model.LiveTvProgram
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.livetv.formatLiveTvTime
-import com.raulshma.jellyplay.feature.livetv.liveProgressFraction
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_cancel_recording
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_channel_live
@@ -79,7 +72,9 @@ import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_channel_
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_channel_on_today
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_channel_watch_live
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_record_once
+import com.raulshma.jellyplay.feature.livetv.liveProgressFraction
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The channel detail content: header + Watch Live, now-playing hero (with live
@@ -179,7 +174,7 @@ private fun ChannelHeader(state: ChannelDetailUiState, onWatchLive: () -> Unit) 
                     .clip(ShapeCache.smooth8)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     // Destination half of the channel-card morph (decision 6).
-                    .then(rememberSharedElementModifier("poster_${state.channelId}")),
+                    .then(rememberSharedElementModifier(posterSharedElementKey(state.channelId))),
                 contentAlignment = Alignment.Center,
             ) {
                 MediaImage(
@@ -339,9 +334,9 @@ private fun RecordSplitButton(
 @Composable
 private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
     val progress = rememberLiveProgress(program, now)
-    val reducedMotion = LocalReducedMotion.current
-    val dotAlpha = if (reducedMotion) {
-        1f
+    val motionSuppressed = isMotionSuppressed()
+    val dotAlphaState = if (motionSuppressed) {
+        null
     } else {
         val infinite = rememberInfiniteTransition(label = "liveDot")
         infinite.animateFloat(
@@ -349,7 +344,7 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
             targetValue = 1f,
             animationSpec = infiniteRepeatable(animation = loopTweenSpec(LoopMotionTokens.LIVE_DOT_PULSE_MILLIS, FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
             label = "dotAlpha",
-        ).value
+        )
     }
     Column(
         modifier = Modifier
@@ -363,15 +358,15 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
+                    .graphicsLayer { alpha = dotAlphaState?.value ?: 1f }
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = dotAlpha)),
+                    .background(MaterialTheme.colorScheme.error),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(Res.string.livetv_channel_live),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.error,
-                fontSize = 12.sp,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -398,7 +393,7 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .clip(RoundedCornerShape(2.dp)),
+                .clip(ShapeCache.smooth2),
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
         )
@@ -469,7 +464,7 @@ private fun ProgramTimelineRow(
                     modifier = Modifier
                         .width(120.dp)
                         .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                        .clip(ShapeCache.smooth2),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
                 )

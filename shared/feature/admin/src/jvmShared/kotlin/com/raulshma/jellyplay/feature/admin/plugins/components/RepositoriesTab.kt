@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +42,9 @@ import com.composables.icons.tabler.outline.Link
 import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.PluginRepository
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
@@ -62,6 +62,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_no_reposit
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_package_repositories
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_remove_cd
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_url
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RepositoriesTab(
@@ -169,9 +170,7 @@ private fun RepositoryListItem(
             .fillMaxWidth()
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, ShapeCache.smooth16)),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         shape = ShapeCache.smooth16,
     ) {
         Row(
@@ -213,6 +212,7 @@ private fun RepositoryListItem(
             }
             Spacer(Modifier.width(8.dp))
             Switch(
+                colors = settingsSwitchColors(),
                 checked = repository.isEnabled,
                 onCheckedChange = onToggle,
             )
@@ -254,6 +254,7 @@ private fun AddRepositoryDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = ShapeCache.smooth16,
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = url,
@@ -263,6 +264,7 @@ private fun AddRepositoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = ShapeCache.smooth16,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    colors = houseTextFieldColors(),
                 )
             }
         },

@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.downloads
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -17,10 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -44,32 +42,36 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ArrowsSort
+import com.composables.icons.tabler.outline.ChevronDown
+import com.composables.icons.tabler.outline.ChevronRight
+import com.composables.icons.tabler.outline.ChevronsDown
+import com.composables.icons.tabler.outline.ChevronsUp
+import com.composables.icons.tabler.outline.Photo
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.ArrowsSort
-import com.composables.icons.tabler.outline.ChevronsDown
-import com.composables.icons.tabler.outline.ChevronsUp
-import com.composables.icons.tabler.outline.ChevronDown
-import com.composables.icons.tabler.outline.ChevronRight
-import com.composables.icons.tabler.outline.Photo
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_collapse_all_cd
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_episode_count
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_expand_all_cd
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_group_progress
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_sort_cd
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * UI pieces of the grouped downloads list (gh-175): the All/Movies/Series +
  * status filter + sort control row and the one [DownloadGroupHeader] card every
- * series/season group renders (visually matching the list's ElevatedCard rows,
+ * series/season group renders (visually matching the list's Card rows,
  * chevron + expand/collapse mirroring ManageSeriesScreen's season groups).
  */
 
@@ -124,6 +126,7 @@ internal fun DownloadsFilterBar(
             var statusMenuOpen by remember { mutableStateOf(false) }
             val statusFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             FilterChip(
+                colors = houseFilterChipColors(),
                 selected = true,
                 onClick = { statusMenuOpen = true },
                 label = {
@@ -213,7 +216,7 @@ internal fun DownloadsFilterBar(
 /**
  * One expandable group header — series or season; the caller resolves the
  * title (seasons fall back to "Season N"). [title] null renders the count
- * line alone. Visually matches [DownloadItemRow]'s ElevatedCard rows; the
+ * line alone. Visually matches [DownloadItemRow]'s Card rows; the
  * chevron + expand/collapse interaction mirrors ManageSeriesScreen's season
  * groups. When [imageUrl] is present the header carries the series artwork
  * (or episode-still fallback) between the chevron and the text, matching the
@@ -303,7 +306,7 @@ internal fun DownloadGroupHeader(
         .filter(String::isNotEmpty)
         .joinToString(" · ")
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
-    ElevatedCard(
+    Card(
         modifier = modifier
             .fillMaxWidth()
             .then(focusState.focusModifier)
@@ -316,12 +319,15 @@ internal fun DownloadGroupHeader(
                 },
                 onLongClick = onToggleGroupSelection,
             ),
-        colors = CardDefaults.elevatedCardColors(
+        colors = CardDefaults.cardColors(
             containerColor = if (selectionMode && selection == ToggleableState.On) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                settingsGroupContainerColor()
             },
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = flatPanelElevation(1.dp),
         ),
     ) {
         Row(

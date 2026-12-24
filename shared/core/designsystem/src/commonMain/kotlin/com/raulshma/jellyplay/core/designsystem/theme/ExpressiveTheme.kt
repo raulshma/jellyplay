@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
  */
 object ExpressiveColors {
     val accent: Color = Color(0xFF8EC4EC)
+    val onAccent: Color = Color(0xFF0E5274)
     val ctaNeutral: Color = Color(0xFFD5D7D8)
     val onCtaNeutral: Color = Color(0xFF141516)
     val statusOnline: Color = Color(0xFF4CAF50)

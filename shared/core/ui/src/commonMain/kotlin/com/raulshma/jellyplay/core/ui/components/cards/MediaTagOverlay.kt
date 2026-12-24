@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
@@ -45,12 +47,11 @@ import com.raulshma.jellyplay.core.model.localMediaTagEntry
 import com.raulshma.jellyplay.core.model.mediaTagChips
 import com.raulshma.jellyplay.core.model.mediaTagKey
 import com.raulshma.jellyplay.core.model.wallNowMillis
-import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.ui.components.GlassBadge
 import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
-import com.raulshma.jellyplay.core.ui.components.rememberDominantColor
 import com.raulshma.jellyplay.core.ui.components.MediaTagHostState
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPalette
+import com.raulshma.jellyplay.core.ui.components.rememberDominantColor
 
 /**
  * The extended-media-tags overlay: renders [mediaTagChips] for
@@ -270,11 +271,11 @@ private fun chipBackground(chip: MediaTagChip): Color {
     val primary = MaterialTheme.colorScheme.primary
     return when (chip.tone) {
         MediaTagTone.LEAVING -> Color(0xFFE65100).copy(alpha = 0.90f)
-        MediaTagTone.GOOD -> Color(0xFF2E7D32).copy(alpha = 0.88f)
+        MediaTagTone.GOOD -> StatusColors.successDeep.copy(alpha = 0.88f)
         MediaTagTone.BAD -> Color(0xFF8E0000).copy(alpha = 0.88f)
         MediaTagTone.WARN -> Color(0xFF8D6E00).copy(alpha = 0.88f)
         MediaTagTone.PRIMARY -> primary.copy(alpha = 0.88f)
-        MediaTagTone.SCORE_GOOD -> Color(0xFF2E7D32).copy(alpha = 0.88f)
+        MediaTagTone.SCORE_GOOD -> StatusColors.successDeep.copy(alpha = 0.88f)
         MediaTagTone.SCORE_MID -> Color(0xFF8D6E00).copy(alpha = 0.88f)
         MediaTagTone.SCORE_BAD -> Color(0xFF8E0000).copy(alpha = 0.88f)
         MediaTagTone.NEUTRAL -> if (chip.group == MediaTagGroup.AGE_RATING) {

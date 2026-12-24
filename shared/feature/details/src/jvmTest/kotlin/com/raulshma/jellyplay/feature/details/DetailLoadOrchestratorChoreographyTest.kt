@@ -173,9 +173,14 @@ class DetailLoadOrchestratorChoreographyTest {
             gate.complete(Unit)
             advanceUntilIdle()
 
+            val landedLate = g.orchestrator.state.value.late
             assertTrue(
-                g.orchestrator.state.value.relatedVideos.isEmpty(),
-                "the superseded flight's late landing must write nothing",
+                landedLate.relatedVideos.isEmpty(),
+                "the superseded flight's raw videos landing must write nothing",
+            )
+            assertTrue(
+                landedLate.trailers.isEmpty(),
+                "the superseded flight's merged trailers landing must write nothing",
             )
         }
 
@@ -307,7 +312,7 @@ class DetailLoadOrchestratorChoreographyTest {
             advanceUntilIdle()
 
             assertNull(
-                g.orchestrator.state.value.book,
+                g.orchestrator.state.value.late.book,
                 "a cancelled getToc must not publish an empty book state",
             )
             coVerify(exactly = 1) { tocCache.getToc("b1") }

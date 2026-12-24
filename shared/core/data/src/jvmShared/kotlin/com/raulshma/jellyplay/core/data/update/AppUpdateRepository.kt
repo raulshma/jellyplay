@@ -30,8 +30,10 @@ interface AppUpdateRepository {
      * asset for this device's flavor + ABI (both ctor-supplied by the
      * platform DI). Returns failure on network/parse errors.
      *
-     * @param channel Which release line to follow: the stable line, unless
-     *   the device opted into betas. Desktop callers never pass one.
+     * @param channel Which release line the build follows (the
+     *   `app_release_line` resValue): [UpdateChannel.STABLE] for the stable
+     *   app, [UpdateChannel.BETA] for the Beta app. Desktop callers never pass
+     *   one.
      */
     suspend fun checkForUpdate(channel: UpdateChannel = UpdateChannel.STABLE): Result<AppUpdateInfo>
 
@@ -86,10 +88,11 @@ interface AppUpdateRepository {
     /**
      * Deletes the pending update outright — APK, sidecar and any abandoned
      * partial — where [cleanupDownloadedUpdate] would KEEP a genuinely
-     * pending APK. For a pending install the device may no longer offer: a
-     * beta APK found on a device that left the beta channel must not sit one
-     * tap from Install, nor resurface on a later manual check. A no-op when
-     * nothing is on disk.
+     * pending APK. For a pending install the build may no longer offer: a
+     * pending file from the other release line (a beta APK the pre-ADR-0026
+     * opt-in updater left in the stable app) must not sit one tap from
+     * Install, nor resurface on a later manual check. A no-op when nothing is
+     * on disk.
      */
     fun discardPendingUpdate()
 }

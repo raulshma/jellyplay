@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -175,6 +176,22 @@ fun ThemeAppearance.panelHairline(): BorderStroke? {
     }
 }
 
+/**
+ * The one elevation fold for flat-panel rows: 0.dp where the appearance
+ * declares flat panels (Minimal), else the site's [legacy] elevation.
+ * Spelling `if (flatPanels) 0.dp else N.dp` at each elevation repeats the
+ * decision per site; sites whose flat condition combines with other state
+ * (a selection OR) keep their explicit form.
+ */
+@Composable
+@ReadOnlyComposable
+fun flatPanelElevation(legacy: Dp): Dp =
+    LocalThemeAppearance.current.flatPanelElevationFor(legacy)
+
+/** Pure twin of [flatPanelElevation] for tests. */
+fun ThemeAppearance.flatPanelElevationFor(legacy: Dp): Dp =
+    if (flatPanels) 0.dp else legacy
+
 /** The row's pre-login (auth) card border; null = borderless auth cards. Pure twin of the remembered fold below. */
 fun ThemeAppearance.authCardBorder(primary: Color, secondary: Color, outline: Color): BorderStroke? =
     borders.authCard?.let { borderStrokeFor(it, primary, secondary, outline) }
@@ -261,25 +278,76 @@ internal fun lerpColor(a: Color, b: Color, fraction: Float): Color =
  */
 @Composable
 @ReadOnlyComposable
-fun ThemeAppearance.chipContainerColor(selected: Boolean, legacyUnselected: Color): Color {
+fun ThemeAppearance.chipContainerColor(
+    selected: Boolean,
+    legacyUnselected: Color,
+    legacySelected: Color = MaterialTheme.colorScheme.primary,
+): Color {
     val scheme = MaterialTheme.colorScheme
-    return when (chips.selectionFill) {
-        SelectionFillKind.SURFACE_STEP ->
-            if (selected) scheme.surfaceContainerHighest else scheme.surfaceContainer
-        SelectionFillKind.ACCENT ->
-            if (selected) scheme.primary else legacyUnselected
-    }
+    return chipContainerColorFor(
+        selected = selected,
+        legacyUnselected = legacyUnselected,
+        legacySelected = legacySelected,
+        surfaceContainer = scheme.surfaceContainer,
+        surfaceContainerHighest = scheme.surfaceContainerHighest,
+    )
 }
 
-/** Filter-chip content colour: onSurface on the surface step; onPrimary when accent-selected. */
+/** Pure twin of [chipContainerColor] for tests. */
+fun ThemeAppearance.chipContainerColorFor(
+    selected: Boolean,
+    legacyUnselected: Color,
+    legacySelected: Color,
+    surfaceContainer: Color,
+    surfaceContainerHighest: Color,
+): Color = when (chips.selectionFill) {
+    SelectionFillKind.SURFACE_STEP ->
+        if (selected) surfaceContainerHighest else surfaceContainer
+    SelectionFillKind.ACCENT ->
+        if (selected) legacySelected else legacyUnselected
+}
+
+/**
+ * Filter-chip content colour: onSurface on the surface step; the legacy
+ * selected ink when accent-selected; the site's [legacyUnselectedContent]
+ * (default onSurface — sites whose resting label ink was onSurfaceVariant
+ * pass it, or the ACCENT arm silently restyles them).
+ */
 @Composable
 @ReadOnlyComposable
-fun ThemeAppearance.chipContentColor(selected: Boolean): Color {
+fun ThemeAppearance.chipContentColor(
+    selected: Boolean,
+    legacyUnselectedContent: Color = MaterialTheme.colorScheme.onSurface,
+    legacySelectedContent: Color = MaterialTheme.colorScheme.onPrimary,
+): Color {
     val scheme = MaterialTheme.colorScheme
-    return when (chips.selectionFill) {
-        SelectionFillKind.SURFACE_STEP -> scheme.onSurface
-        SelectionFillKind.ACCENT -> if (selected) scheme.onPrimary else scheme.onSurface
-    }
+    return chipContentColorFor(
+        selected = selected,
+        legacyUnselectedContent = legacyUnselectedContent,
+        legacySelectedContent = legacySelectedContent,
+        onSurface = scheme.onSurface,
+    )
+}
+
+/** Pure twin of [chipContentColor] for tests. */
+fun ThemeAppearance.chipContentColorFor(
+    selected: Boolean,
+    legacyUnselectedContent: Color,
+    legacySelectedContent: Color,
+    onSurface: Color,
+): Color = when (chips.selectionFill) {
+    SelectionFillKind.SURFACE_STEP -> onSurface
+    SelectionFillKind.ACCENT ->
+        if (selected) legacySelectedContent else legacyUnselectedContent
+}
+
+/**
+ * Selected filter-chip border: none on the surface step (the fill step alone
+ * signals selection), the site's legacy accent border on ACCENT rows.
+ */
+fun ThemeAppearance.chipSelectedBorderColor(legacy: Color): Color = when (chips.selectionFill) {
+    SelectionFillKind.SURFACE_STEP -> Color.Transparent
+    SelectionFillKind.ACCENT -> legacy
 }
 
 /** Count-badge ink: onSurface on the surface step; onPrimary when accent-active; else the legacy accent ink. */
@@ -291,6 +359,39 @@ fun ThemeAppearance.chipBadgeColor(selected: Boolean, legacyInactive: Color): Co
         SelectionFillKind.SURFACE_STEP -> scheme.onSurface
         SelectionFillKind.ACCENT -> if (selected) scheme.onPrimary else legacyInactive
     }
+}
+
+/**
+ * Selected-row wash for picker-style rows (not FilterChips): on SURFACE_STEP
+ * rows the selected row takes the highest surface step while the resting row
+ * keeps the site's [legacyUnselected] tint; on ACCENT rows the site's
+ * [legacySelected] wash applies. Chips use [chipContainerColor] instead —
+ * a chip's resting step is a fill, a row's is a tint.
+ */
+@Composable
+@ReadOnlyComposable
+fun ThemeAppearance.selectionWashColor(
+    selected: Boolean,
+    legacyUnselected: Color,
+    legacySelected: Color,
+): Color = selectionWashColorFor(
+    selected = selected,
+    legacyUnselected = legacyUnselected,
+    legacySelected = legacySelected,
+    surfaceContainerHighest = MaterialTheme.colorScheme.surfaceContainerHighest,
+)
+
+/** Pure twin of [selectionWashColor] for tests. */
+fun ThemeAppearance.selectionWashColorFor(
+    selected: Boolean,
+    legacyUnselected: Color,
+    legacySelected: Color,
+    surfaceContainerHighest: Color,
+): Color = when (chips.selectionFill) {
+    SelectionFillKind.SURFACE_STEP ->
+        if (selected) surfaceContainerHighest else legacyUnselected
+    SelectionFillKind.ACCENT ->
+        if (selected) legacySelected else legacyUnselected
 }
 
 /**
@@ -386,10 +487,18 @@ fun ThemeAppearance.fieldFocusedBorderColor(): Color {
     }
 }
 
-/** Unfocused text-field border: the solid hairline colour, transparent (customization NONE), or the site's [legacy] wash. */
+/**
+ * Unfocused text-field border: the solid hairline colour, transparent
+ * (customization NONE), or the [legacy] wash. The default legacy is the
+ * one historical wash — `outlineVariant` at 50% — folded here so call
+ * sites never repeat the pair; wrapper sites with their own legacy value
+ * still pass it explicitly.
+ */
 @Composable
 @ReadOnlyComposable
-fun ThemeAppearance.fieldUnfocusedBorderColor(legacy: Color): Color =
+fun ThemeAppearance.fieldUnfocusedBorderColor(
+    legacy: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+): Color =
     when (borders.fieldUnfocusedKind) {
         FieldUnfocusedKind.LEGACY -> legacy
         FieldUnfocusedKind.HAIRLINE_SOLID -> borderScheme().outline
@@ -397,11 +506,36 @@ fun ThemeAppearance.fieldUnfocusedBorderColor(legacy: Color): Color =
     }
 
 /**
+ * The panel shadow paired with `settingsGroupContainerColor()` groups: a
+ * 2dp drop shadow only in light mode on non-flat rows — light panels need
+ * the lift dark panels get from their translucent fills, and flat-panel
+ * rows (Minimal) draw hairlines instead of shadows. The one fold behind
+ * the settings group/banner/card sites; a second hand-fold of
+ * `if (isLight && !flatPanels) Modifier.shadow(2.dp, shape)` is the defect.
+ */
+@Composable
+@ReadOnlyComposable
+fun Modifier.lightModePanelShadow(shape: Shape): Modifier =
+    if (panelShadowVisibleFor(LocalIsLightTheme.current, LocalThemeAppearance.current.flatPanels)) {
+        shadow(2.dp, shape)
+    } else {
+        this
+    }
+
+/** Pure twin of the [lightModePanelShadow] gate for tests. */
+internal fun panelShadowVisibleFor(isLightTheme: Boolean, flatPanels: Boolean): Boolean =
+    isLightTheme && !flatPanels
+
+/**
  * Primary Play-style action fill. VARIANT_PINNED rows (Minimal) pin to the
  * variant's own scheme primary for the current appearance — the ambient/
  * artwork-derived scheme in home/detail/audio/music subtrees must not
  * recolour the accent (ADR-0023). NEUTRAL_CTA rows (Expressive) use the
- * design's constant neutral. SCHEME rows read the ambient primary.
+ * design's constant neutral in light; in dark the neutral pill read as a
+ * second secondary action beside the dark Details pill on device (POCO F1
+ * pass, 2026-12-20), so the dark arm fills with the sky accent — the same
+ * primaryContainer fill the player's transport already uses. SCHEME rows
+ * read the ambient primary.
  */
 @Composable
 @ReadOnlyComposable
@@ -409,7 +543,8 @@ fun ThemeAppearance.primaryActionColor(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (primaryAction.kind) {
         PrimaryActionKind.SCHEME -> scheme.primary
-        PrimaryActionKind.NEUTRAL_CTA -> ExpressiveColors.ctaNeutral
+        PrimaryActionKind.NEUTRAL_CTA ->
+            if (LocalIsLightTheme.current) ExpressiveColors.ctaNeutral else ExpressiveColors.accent
         PrimaryActionKind.VARIANT_PINNED ->
             pinnedScheme?.invoke(!LocalIsLightTheme.current)?.primary ?: scheme.primary
         PrimaryActionKind.SURFACE_STEP -> scheme.surfaceContainerHigh
@@ -423,7 +558,8 @@ fun ThemeAppearance.primaryActionContentColor(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (primaryAction.kind) {
         PrimaryActionKind.SCHEME -> scheme.onPrimary
-        PrimaryActionKind.NEUTRAL_CTA -> ExpressiveColors.onCtaNeutral
+        PrimaryActionKind.NEUTRAL_CTA ->
+            if (LocalIsLightTheme.current) ExpressiveColors.onCtaNeutral else ExpressiveColors.onAccent
         PrimaryActionKind.VARIANT_PINNED ->
             pinnedScheme?.invoke(!LocalIsLightTheme.current)?.onPrimary ?: scheme.onPrimary
         PrimaryActionKind.SURFACE_STEP -> scheme.onSurface
@@ -487,6 +623,44 @@ fun ThemeAppearance.seekActiveColor(): Color {
         SeekActiveKind.PRIMARY -> scheme.primary
         SeekActiveKind.PRIMARY_CONTAINER -> scheme.primaryContainer
     }
+}
+
+/** Video transport fill: primaryContainer on the morph rows, scheme primary elsewhere. */
+@Composable
+@ReadOnlyComposable
+fun ThemeAppearance.transportFillColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return transportFillColorFor(
+        primaryContainer = scheme.primaryContainer,
+        primary = scheme.primary,
+    )
+}
+
+/** Pure twin of [transportFillColor] for tests. */
+fun ThemeAppearance.transportFillColorFor(primaryContainer: Color, primary: Color): Color =
+    when (player.transportKind) {
+        TransportKind.PRIMARY_CONTAINER_MORPH -> primaryContainer
+        TransportKind.LEGACY_CIRCLE, TransportKind.ACCENT_ROUNDED -> primary
+    }
+
+/** Content ink paired with [transportFillColor]. */
+@Composable
+@ReadOnlyComposable
+fun ThemeAppearance.transportContentColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return transportContentColorFor(
+        onPrimaryContainer = scheme.onPrimaryContainer,
+        onPrimary = scheme.onPrimary,
+    )
+}
+
+/** Pure twin of [transportContentColor] for tests. */
+fun ThemeAppearance.transportContentColorFor(
+    onPrimaryContainer: Color,
+    onPrimary: Color,
+): Color = when (player.transportKind) {
+    TransportKind.PRIMARY_CONTAINER_MORPH -> onPrimaryContainer
+    TransportKind.LEGACY_CIRCLE, TransportKind.ACCENT_ROUNDED -> onPrimary
 }
 
 /**
@@ -564,8 +738,9 @@ fun ThemeAppearance.sectionHeaderStyle(isTv: Boolean, standalone: Boolean): Text
 }
 
 /**
- * Primary fill for sites whose legacy code pinned ONLY Minimal (music
- * spotlight/split/clover, audio Play): VARIANT_PINNED rows use the variant
+ * Primary fill for own-paint sites whose legacy code pinned ONLY Minimal
+ * (the clover play badge, the audio play/pause box — sites that build
+ * their own paint instead of carrying a `Button`'s): VARIANT_PINNED rows use the variant
  * scheme; every other row — including NEUTRAL_CTA rows, whose legacy sites
  * read the scheme primary — uses the ambient scheme primary.
  */

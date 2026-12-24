@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -352,7 +353,7 @@ internal fun BoxScope.PlayerCenterOverlayTier(
     AnimatedVisibility(
         visible = bufferingVisible,
         enter = fadeIn(animationSpec = bufferingFade) +
-            scaleIn(initialScale = 0.8f, animationSpec = bufferingScaleSpec),
+            scaleIn(initialScale = PlayerOverlayTokens.BUFFERING_SCALE, animationSpec = bufferingScaleSpec),
         exit = fadeOut(animationSpec = bufferingFade),
         modifier = Modifier.align(Alignment.Center),
         label = "bufferingIndicator",

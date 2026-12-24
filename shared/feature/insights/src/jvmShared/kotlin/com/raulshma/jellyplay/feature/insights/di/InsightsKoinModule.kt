@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.insights.di
 
 import com.raulshma.jellyplay.feature.insights.heatmap.WatchProgressHeatmapViewModel
+import com.raulshma.jellyplay.feature.insights.reading.ReadingStatsViewModel
 import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -22,5 +23,8 @@ val insightsModule: Module = module {
             detailFeed = get(),
             artworkUrls = get(),
         )
+    }
+    viewModel {
+        ReadingStatsViewModel(repository = get())
     }
 }

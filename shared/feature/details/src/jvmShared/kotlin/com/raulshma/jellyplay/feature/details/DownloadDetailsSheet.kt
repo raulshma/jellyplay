@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,11 +49,13 @@ import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Music
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Subtitles
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.DownloadAttachment
 import com.raulshma.jellyplay.core.model.DownloadFileEntry
 import com.raulshma.jellyplay.core.model.DownloadFileInventory
@@ -65,6 +66,7 @@ import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.SheetSection
 import com.raulshma.jellyplay.core.ui.components.SheetTabRow
@@ -74,9 +76,6 @@ import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
-import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_container
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_details_title
@@ -101,6 +100,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_file_ca
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_file_category_trickplay
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_file_present
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_file_size
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_files_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_media_info_no_info_description
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_media_source
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_media_title
@@ -110,9 +110,11 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_progres
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_runtime
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_status
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_year
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_files_count
-import org.jetbrains.compose.resources.stringResource
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Full download-details bottom sheet for the media-detail screen. Opens when the
@@ -338,7 +340,7 @@ private fun HeroMediaCard(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(ShapeCache.smooth20)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(settingsGroupContainerColor()),
     ) {
         if (resolvedBackdropUrl.isNotBlank()) {
             MediaImage(
@@ -490,7 +492,7 @@ private fun HeroMediaSummaryBar(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -804,9 +806,8 @@ private fun DownloadedFilesSection(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator(
+                    JellyPlayCircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
@@ -894,7 +895,7 @@ private fun CategoryGroup(
     if (location.isNotBlank()) {
         Text(
             text = location,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            style = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -915,7 +916,7 @@ private fun FileEntryRow(entry: DownloadFileEntry) {
         ) {
             Text(
                 text = entry.displayName,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                style = LocalThemeAppearance.current.monoStyleOr(MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
@@ -960,9 +961,11 @@ private fun WrappedInfoLine(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium,
+            style = LocalThemeAppearance.current.monoStyleOr(
+                MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                ),
             ),
             color = MaterialTheme.colorScheme.onSurface,
         )

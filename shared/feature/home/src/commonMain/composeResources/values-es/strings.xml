@@ -171,6 +171,7 @@
     <string name="hidden_content_undo">Deshacer</string>
     <string name="hidden_content_unknown">Título desconocido</string>
     <string name="activity_title">Actividad</string>
+    <string name="activity_loading">Cargando actividad…</string>
     <string name="activity_empty">Aún no hay actividad en el hogar. Los títulos vistos, marcados como favoritos y reseñados aparecerán aquí.</string>
     <string name="activity_day_today">Hoy</string>
     <string name="activity_day_yesterday">Ayer</string>
@@ -203,4 +204,4 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Cerrar</string>
     <string name="activity_empty_title">Aún no hay actividad</string>
-    </resources>
+</resources>

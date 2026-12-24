@@ -103,10 +103,12 @@ class DetailHeaderMetricsTest {
         val collectionDetail = MediaDetail(item = MediaItem(id = "col1", name = "Box", mediaType = MediaType.COLLECTION))
         val colState = DetailUiState(
             detail = collectionDetail,
-            collectionItems = listOf(
-                episode("m1", isPlayed = true, runTimeTicks = runtime),
-                episode("m2", isPlayed = true, runTimeTicks = runtime),
-                episode("m3", isPlayed = false, runTimeTicks = runtime),
+            late = DetailLateEnrichments(
+                collectionItems = listOf(
+                    episode("m1", isPlayed = true, runTimeTicks = runtime),
+                    episode("m2", isPlayed = true, runTimeTicks = runtime),
+                    episode("m3", isPlayed = false, runTimeTicks = runtime),
+                ),
             ),
         )
         val colProgress = resolveDetailWatchProgress(colState, collectionDetail)

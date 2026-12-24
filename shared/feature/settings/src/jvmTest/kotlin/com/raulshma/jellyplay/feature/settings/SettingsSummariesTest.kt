@@ -495,6 +495,22 @@ class SettingsSummariesTest {
         )
     }
 
+    @Test
+    fun `local library root - no-folders face at zero, plural count otherwise`() {
+        assertEquals(
+            "settings_local_library_no_folders",
+            render(localLibrarySummaryParts(0)),
+        )
+        assertEquals(
+            "settings_local_library_folder_count:1",
+            render(localLibrarySummaryParts(1)),
+        )
+        assertEquals(
+            "settings_local_library_folder_count:3",
+            render(localLibrarySummaryParts(3)),
+        )
+    }
+
     // ---------------------------------------------------------- notifications
 
     @Test

@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components.filter
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -34,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,8 +48,9 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
 import com.raulshma.jellyplay.core.model.Genre
 import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.MediaType
@@ -62,16 +60,16 @@ import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import com.raulshma.jellyplay.core.model.withFilterSlotToggled
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
-import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.components.GlassFilterChip
-import com.raulshma.jellyplay.core.ui.components.jellyPlayToggleButtonColors
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.YearPresetSelection
+import com.raulshma.jellyplay.core.ui.components.jellyPlayToggleButtonColors
 import com.raulshma.jellyplay.core.ui.components.toggleYearPreset
 import com.raulshma.jellyplay.core.ui.components.yearPresetSelection
 import com.raulshma.jellyplay.core.ui.components.yearRangePresets
+import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
 /**
  * The filter-sheet sections a caller wants rendered, in canonical render
@@ -315,8 +313,6 @@ fun MediaFilterSheet(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val isLight = LocalIsLightTheme.current
-
     // TvSafeSheet owns both variants: the TV dialog grabs initial focus on a focusGroup content
     // node (the hand-rolled Dialog split opened with orphaned focus, so the first D-pad presses
     // did nothing or escaped the dialog), and the mobile bottom sheet keeps the drag handle +
@@ -328,7 +324,7 @@ fun MediaFilterSheet(
     ) {
         val contentColor = MaterialTheme.colorScheme.onSurface
         val contentColorMedium = MaterialTheme.colorScheme.onSurfaceVariant
-        val glassBg = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f)
+        val glassBg = glassChipWashColor()
         val yearPresets = remember { yearRangePresets() }
 
         Column(

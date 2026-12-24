@@ -1,10 +1,6 @@
 package com.raulshma.jellyplay.feature.book
 
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,13 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +44,13 @@ import com.composables.icons.tabler.outline.Underline
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotation
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationColor
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationStyle
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_annotations
@@ -138,7 +139,7 @@ internal fun SelectionActionBar(
 ) {
     Surface(
         color = Color.Black.copy(alpha = 0.75f),
-        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        shape = LocalThemeAppearance.current.topSheetShape(ShapeCache.smoothTop12),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -202,6 +203,7 @@ internal fun NoteDialog(
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(Res.string.book_reader_note_hint)) },
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
         },
         confirmButton = {
@@ -351,7 +353,7 @@ private fun AnnotationStyleChip(annotation: ReaderAnnotation) {
                 .size(width = 18.dp, height = 24.dp)
                 .background(
                     annotation.color.swatch().copy(alpha = 0.4f),
-                    RoundedCornerShape(3.dp),
+                    ShapeCache.smooth3,
                 ),
         )
         ReaderAnnotationStyle.UNDERLINE -> Box(

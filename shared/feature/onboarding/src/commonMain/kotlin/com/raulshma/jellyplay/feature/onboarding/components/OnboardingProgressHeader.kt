@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_back
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -68,7 +66,6 @@ fun OnboardingProgressHeader(
     modifier: Modifier = Modifier,
 ) {
     val canGoBack = currentPage > 0
-    val reducedMotion = LocalReducedMotion.current
     val chapter = OnboardingStep.chapterAt(currentPage)
     val backFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     val skipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
@@ -84,8 +81,8 @@ fun OnboardingProgressHeader(
         ) {
             AnimatedVisibility(
                 visible = canGoBack,
-                enter = fadeIn(animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = fadeOut(animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastEffectsSpec()),
+                enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 IconButton(
                     onClick = onBack,
@@ -126,8 +123,8 @@ fun OnboardingProgressHeader(
             // here would be a second exit control doing the same thing.
             AnimatedVisibility(
                 visible = currentPage < pageCount - 1,
-                enter = fadeIn(animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = fadeOut(animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastEffectsSpec()),
+                enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 TextButton(
                     onClick = onSkip,
@@ -156,7 +153,7 @@ fun OnboardingProgressHeader(
                 val segmentColor by animateColorAsState(
                     targetValue = if (reached) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     label = "wizardSegment$page",
                 )
                 Box(

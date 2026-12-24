@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.network.github
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.compareVersions
-import com.raulshma.jellyplay.core.model.isAndroidReleaseVersion
+import com.raulshma.jellyplay.core.model.isAndroidBetaVersion
 import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.network.NetworkLog
 import com.raulshma.jellyplay.core.network.api.ApiException
@@ -122,17 +122,17 @@ class GitHubReleasesApiImpl(
     /**
      * The beta channel's source: the recent-releases LIST, the one endpoint
      * that carries pre-releases (`/releases/latest` hides them — that is
-     * what keeps a beta away from a device on the stable channel). It is
-     * already the What's New feed's source, so the beta channel trusts no
-     * host or path the app did not trust before. Thirty entries hold many
-     * release cycles of both lanes.
+     * what keeps a beta away from the stable app). It is already the What's
+     * New feed's source, so the beta channel trusts no host or path the app
+     * did not trust before. Thirty entries hold many release cycles of both
+     * lanes.
      */
     private fun fetchBetaChannelRelease(): GitHubRelease {
         val releases = fetchPinnedJson<List<GitHubRelease>>(releasesListUrl)
         return selectBetaChannelRelease(releases)
             ?: throw ApiException(
                 isRetryable = true,
-                message = "No Android release found on the beta channel",
+                message = "No beta release found on the beta channel",
             )
     }
 
@@ -339,14 +339,14 @@ class GitHubReleasesApiImpl(
         }
 
         /**
-         * The beta channel's pick from a `/releases` page: the NEWEST Android
-         * release on it by [compareVersions], stable or beta. Stables
-         * compete on purpose — `1.2.3` sorts above `1.2.3-beta.7` — so a
-         * tester rolls forward to the stable the moment it publishes. Only
-         * the two Android release name shapes qualify
-         * ([isAndroidReleaseVersion]): the desktop lane's `-alpha.N` tags
-         * are passed over, as is anything without a usable tag. Null when
-         * the page holds no Android release; the caller fails the check
+         * The beta channel's pick from a `/releases` page: the NEWEST beta
+         * tag on it by [compareVersions]. Betas only. A stable is not the
+         * Beta app's update — it is another package's — and the stable app
+         * never reads this list (it follows `/releases/latest`, which hides
+         * pre-releases). Only the Android beta name shape with an ordinal in
+         * 1..97 qualifies ([isAndroidBetaVersion]): the desktop lane's
+         * `-alpha.N` tags are passed over, as is anything without a usable
+         * tag. Null when the page holds no beta; the caller fails the check
          * rather than guessing.
          *
          * Assets play no part in the pick. Every Android release carries
@@ -356,7 +356,11 @@ class GitHubReleasesApiImpl(
          */
         fun selectBetaChannelRelease(releases: List<GitHubRelease>): GitHubRelease? =
             releases.asSequence()
-                .filter { isAndroidReleaseVersion(versionOf(it.tagName)) }
-                .maxWithOrNull { a, b -> compareVersions(versionOf(a.tagName), versionOf(b.tagName)) }
+                .mapNotNull { release ->
+                    val version = versionOf(release.tagName)
+                    if (isAndroidBetaVersion(version)) release to version else null
+                }
+                .maxWithOrNull { a, b -> compareVersions(a.second, b.second) }
+                ?.first
     }
 }

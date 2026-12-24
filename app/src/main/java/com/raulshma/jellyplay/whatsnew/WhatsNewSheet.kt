@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -23,11 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.R
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.WhatsNewRelease
 import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.feature.settings.WhatsNewEntryCard
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.feature.settings.WhatsNewEntryCard
 
 /**
  * The post-update What's New sheet (mobile bottom sheet / TV dialog, via
@@ -121,6 +121,7 @@ fun WhatsNewSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
+                    colors = primaryButtonColors(),
                     onClick = onDismiss,
                     modifier = Modifier.focusIndicator(),
                 ) { Text(stringResource(R.string.whatsnew_got_it)) }

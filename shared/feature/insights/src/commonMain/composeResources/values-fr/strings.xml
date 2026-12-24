@@ -38,4 +38,18 @@
         <item quantity="one">%1$d session &#183; %2$s regardé</item>
         <item quantity="other">%1$d sessions &#183; %2$s regardé</item>
     </plurals>
+    <string name="insights_reading_stats_title">Statistiques de lecture</string>
+    <string name="insights_reading_stats_today">Aujourd'hui</string>
+    <string name="insights_reading_stats_week">Cette semaine</string>
+    <string name="insights_reading_stats_month">Ce mois-ci</string>
+    <string name="insights_reading_stats_all_time">Depuis le début</string>
+    <string name="insights_reading_pages_turned">Pages tournées</string>
+    <string name="insights_reading_chapters_completed">Chapitres terminés</string>
+    <string name="insights_reading_format_breakdown">Répartition par format</string>
+    <string name="insights_reading_top_series">Séries et livres principaux</string>
+    <string name="insights_reading_stats_empty_title">Aucune activité de lecture pour le moment</string>
+    <string name="insights_reading_stats_empty">Commencez à lire un livre ou une bande dessinée pour suivre votre temps et votre série.</string>
+    <string name="insights_reading_source_local">Local</string>
+    <string name="insights_cd_open_reading_stats">Statistiques de lecture</string>
+    <string name="insights_reading_chapters_short">Chapitres : %1$d</string>
 </resources>

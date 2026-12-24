@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.book
 
 import android.content.Context
+import android.net.Uri
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -34,13 +35,23 @@ actual class PdfOutlineParser(private val applicationContext: Context) {
 
     actual fun parse(path: Path): List<PdfOutlineNode> = runCatching {
         resourceLoaderReady
-        PDDocument.load(path.toFile()).use { document ->
-            val outline = document.documentCatalog.documentOutline
-                ?: return emptyList()
-            val pageIndices = buildPageIndexMap(document)
-            outline.walk(document, pageIndices)
+        val contentUri = pdfContentUriOrNull(path.toString())
+        if (contentUri != null) {
+            val uri = Uri.parse(contentUri)
+            val stream = applicationContext.contentResolver.openInputStream(uri) ?: return emptyList()
+            stream.use { input ->
+                PDDocument.load(input).use { document -> document.extractOutline() }
+            }
+        } else {
+            PDDocument.load(path.toFile()).use { document -> document.extractOutline() }
         }
     }.getOrDefault(emptyList())
+
+    private fun PDDocument.extractOutline(): List<PdfOutlineNode> {
+        val outline = documentCatalog.documentOutline ?: return emptyList()
+        val pageIndices = buildPageIndexMap(this)
+        return outline.walk(this, pageIndices)
+    }
 
     private fun buildPageIndexMap(document: PDDocument): Map<COSDictionary, Int> {
         val pages = document.pages

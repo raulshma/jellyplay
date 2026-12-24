@@ -97,10 +97,12 @@ Gating rule: feature code checks `statusStore.hasFeature(JellyPlayPluginFeatures
   the incoming kind.
 - Never synced: secure stores, identity, byte arrays, `dream`/`screensaver`
   namespaces (per-device by definition), the `jpsync.*` reserved prefix, and
-  the device-local choice rows (`PlaybackPreferenceSpecs.perDeviceRowNames`,
-  `ExperimentalPreferenceSpecs.perDeviceRowNames` — among them the
-  self-update release channel `self_update_channel`: which build line THIS
-  device is on, not a preference to enrol every device on, ADR 0021).
+  the device-local choice rows (`PlaybackPreferenceSpecs.perDeviceRowNames`).
+  Retired keys stay on that list for good
+  (`PreferenceSyncPolicy.RETIRED_KEYS` — today `self_update_channel`, the
+  opt-in release line ADR-0021 added and ADR-0026 retired): the adapter
+  mirrors every key it is not told to skip, declared or not, so dropping the
+  exclusion would start a stale value roaming the day its key is retired.
   The exclusions live at the adapter's registration (core/data DI): the
   owning stores export `SyncExcludedKeys` sets (`SecurityStore`,
   `PinRateLimiter`, `ServerIdentityStore`) so renames stay in lockstep, and

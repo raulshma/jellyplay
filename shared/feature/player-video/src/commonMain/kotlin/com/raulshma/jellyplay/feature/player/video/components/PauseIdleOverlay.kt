@@ -1,14 +1,9 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,10 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.PauseScreensaverMode
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.raulshma.jellyplay.feature.player.video.PauseIdleController
 import kotlinx.coroutines.delay
@@ -110,10 +109,11 @@ internal fun PauseIdleOverlay(
             ) {
                 Text(
                     text = rememberWallClockTimeString(),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = LocalThemeAppearance.current.monoStyleOr(
+                        MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace),
+                    ),
                     color = playerOnScrim().copy(alpha = 0.85f),
                     fontWeight = FontWeight.Light,
-                    fontFamily = FontFamily.Monospace,
                 )
             }
         }
@@ -138,10 +138,11 @@ internal fun PauseIdleOverlay(
 /** The LOGO mode's mark: the player glyph in a circular chrome, opacity pulsing. */
 @Composable
 private fun BoxScope.PulsingPlayerMark() {
-    val reducedMotion = LocalReducedMotion.current
+    val motionSuppressed = isMotionSuppressed()
     // Decorative loop token (ADR-0025 decision 13): under suppression the
-    // transition is not even composed — the mark holds at full presence.
-    val alpha = if (!reducedMotion) {
+    // transition is not even composed — the mark holds at full presence. Read
+    // the State in graphicsLayer so ticks invalidate draw, not composition.
+    val alphaState = if (!motionSuppressed) {
         rememberInfiniteTransition(label = "pauseIdleLogoPulse").animateFloat(
             initialValue = 0.35f,
             targetValue = 0.9f,
@@ -150,9 +151,9 @@ private fun BoxScope.PulsingPlayerMark() {
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pauseIdleLogoAlpha",
-        ).value
+        )
     } else {
-        0.9f
+        null
     }
     Surface(
         shape = CircleShape,
@@ -161,7 +162,7 @@ private fun BoxScope.PulsingPlayerMark() {
             .align(Alignment.Center)
             .size(128.dp)
             .graphicsLayer {
-                this.alpha = alpha
+                this.alpha = alphaState?.value ?: 0.9f
             },
     ) {
         Column(

@@ -73,34 +73,12 @@ private fun parseJellyPlayOrMirrorUri(rawUrl: String): DeepLinkTarget? {
         return null
     }
     val scheme = uri.scheme?.lowercase() ?: return null
-    val pathSegments = (uri.path ?: "").removePrefix("/").split('/').filter { it.isNotEmpty() }.map(::percentDecode)
-    val queryParams = parseQuery(uri.rawQuery)
     return when {
         scheme == DeepLinkGrammar.SCHEME_CUSTOM ->
-            DeepLinkGrammar.parseCustom(uri.host?.lowercase(), pathSegments, queryParams)
+            DeepLinkGrammar.parseEncodedCustom(uri.host?.lowercase(), uri.rawPath, uri.rawQuery)
         scheme == DeepLinkGrammar.SCHEME_HTTPS && uri.host?.lowercase() == DeepLinkGrammar.HOST_WEB ->
-            DeepLinkGrammar.parseWeb(pathSegments, queryParams)
+            DeepLinkGrammar.parseEncodedWeb(uri.rawPath, uri.rawQuery)
         else -> null
-    }
-}
-
-private fun parseQuery(rawQuery: String?): Map<String, String> {
-    if (rawQuery.isNullOrEmpty()) return emptyMap()
-    return buildMap {
-        for (pair in rawQuery.split('&')) {
-            val name = pair.substringBefore('=', missingDelimiterValue = "").takeIf { it.isNotEmpty() } ?: continue
-            val value = pair.substringAfter('=', missingDelimiterValue = "")
-            put(percentDecode(name), percentDecode(value))
-        }
-    }
-}
-
-private fun percentDecode(raw: String): String {
-    if ('%' !in raw) return raw
-    return try {
-        java.net.URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8)
-    } catch (_: IllegalArgumentException) {
-        raw
     }
 }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The stable launcher foreground with the Beta badge over it. A layer list
+     keeps the mark itself single-sourced in @drawable/ic_launcher_foreground;
+     this drawable is never the Quick Settings tile icon, which keeps the
+     unbadged mark. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_foreground" />
+    <item android:drawable="@drawable/ic_launcher_beta_badge" />
+</layer-list>

@@ -308,6 +308,17 @@ internal fun SettingsBrowsePane(
                     )
                 }
 
+                settingsSection(LocalLibraryEntrance.section.key, isTv) {
+                    val localRootCount by viewModel.localLibraryRootCount.collectAsStateWithLifecycle()
+                    SettingListItem(
+                        icon = LocalLibraryEntrance.icon,
+                        title = stringResource(LocalLibraryEntrance.titleRes),
+                        subtitle = joinSummaryTokens(localLibrarySummaryParts(localRootCount).map { it.resolveAtComposition() }),
+                        index = 0, count = 1,
+                        onClick = { openSetting(LocalLibraryEntrance.rowId) { Route.LocalLibrarySettings } },
+                    )
+                }
+
                 // No desktop notification backend exists (the
                 // NotificationSync seam no-ops there) — entry + screen
                 // stay Android-only.

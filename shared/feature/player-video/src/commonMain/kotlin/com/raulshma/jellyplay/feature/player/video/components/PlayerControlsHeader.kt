@@ -15,25 +15,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Star
+import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.SyncStatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.rememberIs24HourFormat
-import kotlin.math.roundToInt
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ends_at
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -168,8 +169,7 @@ private fun computeEndsAtMinute(
     return (System.currentTimeMillis() + realRemainingMs) / 60_000L
 }
 
-private val OsdStarColor = Color(0xFFFFCA28)
-private val OsdCriticColor = Color(0xFFEF5350)
+private val OsdCriticColor = StatusColors.error
 
 /**
  * Compact header OSD rating cluster: board-aware parental rating pill,
@@ -203,7 +203,7 @@ internal fun OsdRatingsRow(
                 Icon(
                     imageVector = Tabler.Outline.Star,
                     contentDescription = null,
-                    tint = OsdStarColor,
+                    tint = RatingColors.starOnMedia,
                     modifier = Modifier.size(13.dp),
                 )
                 Text(

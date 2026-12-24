@@ -89,6 +89,9 @@ class SettingsViewModel(
      * Same nullable-with-default discipline as the seams above.
      */
     private val serverIdentityStore: com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore? = null,
+    /** Device-global local-library root stream backing the Local library entrance
+     *  summary. Nullable-with-default keeps direct-construction tests compiling. */
+    private val localLibraryRepository: com.raulshma.jellyplay.core.data.local.LocalLibraryRepository? = null,
 ) : SettingsEditorViewModel(editor) {
 
     private val preferencesFlow: kotlinx.coroutines.flow.StateFlow<SettingsScreenPreferences> =
@@ -122,6 +125,13 @@ class SettingsViewModel(
     /** Storage/network slice backing the root Storage row's live entrance summary. */
     val storagePreferences: kotlinx.coroutines.flow.StateFlow<StoragePreferences> =
         projections.storagePreferences
+
+    /** Configured (non-detached) local folder count backing the Local library row's summary. */
+    val localLibraryRootCount: kotlinx.coroutines.flow.StateFlow<Int> =
+        (localLibraryRepository?.observeRoots()
+            ?: kotlinx.coroutines.flow.flowOf(emptyList<com.raulshma.jellyplay.core.model.LocalLibraryRoot>()))
+            .map { roots -> roots.size }
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /**
      * The Reduce Motion flag behind the root Performance row's summary marker

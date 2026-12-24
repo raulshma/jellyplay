@@ -1,16 +1,12 @@
 package com.raulshma.jellyplay.feature.home
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,16 +15,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,96 +30,90 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
-import com.raulshma.jellyplay.core.designsystem.theme.SectionHeaderKind
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.sectionHeaderStyle
-import com.raulshma.jellyplay.core.model.HomeSection
-import com.raulshma.jellyplay.core.model.HomeSectionType
-import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.model.OfflineMediaItem
-import com.raulshma.jellyplay.core.model.hasPlaybackPosition
-import com.raulshma.jellyplay.core.model.isNewForHome
-import com.raulshma.jellyplay.core.model.toMediaItem
-import com.raulshma.jellyplay.core.model.hasWatchProgress
-import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.model.MediaType
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.components.LocalCardDisplayPreferences
-import com.raulshma.jellyplay.core.ui.components.mouseScroll
-import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
-import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
-import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
-import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
-import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
-import com.raulshma.jellyplay.core.ui.components.HorizontalEdgePullRefreshBox
-import com.raulshma.jellyplay.core.ui.components.OfflineMediaCard
-import com.raulshma.jellyplay.core.ui.components.PlayButtonWithProgress
-import com.raulshma.jellyplay.core.ui.components.PosterCard
-import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
-import com.raulshma.jellyplay.core.ui.components.WideMediaCard
-import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
-import com.raulshma.jellyplay.core.model.progressFraction
-import com.raulshma.jellyplay.core.ui.components.rememberEpisodeCardImage
-import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
-import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_MIN_WIDTH
-import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_WIDTH_SCALE
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.CalendarTime
 import com.composables.icons.tabler.outline.ChevronRight
 import com.composables.icons.tabler.outline.Dice
 import com.composables.icons.tabler.outline.Folders
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.LocalDate
+import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.SectionHeaderKind
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.glassChipWashColor
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+import com.raulshma.jellyplay.core.designsystem.theme.sectionHeaderStyle
+import com.raulshma.jellyplay.core.model.HomeSection
+import com.raulshma.jellyplay.core.model.HomeSectionType
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.OfflineMediaItem
+import com.raulshma.jellyplay.core.model.hasPlaybackPosition
+import com.raulshma.jellyplay.core.model.isNewForHome
+import com.raulshma.jellyplay.core.model.progressFraction
+import com.raulshma.jellyplay.core.model.toMediaItem
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
+import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
+import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
+import com.raulshma.jellyplay.core.ui.components.HorizontalEdgePullRefreshBox
+import com.raulshma.jellyplay.core.ui.components.LocalCardDisplayPreferences
+import com.raulshma.jellyplay.core.ui.components.OfflineMediaCard
+import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.WideMediaCard
+import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
+import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
+import com.raulshma.jellyplay.core.ui.components.mouseScroll
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
+import com.raulshma.jellyplay.core.ui.components.rememberEpisodeCardImage
+import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
+import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_MIN_WIDTH
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_WIDTH_SCALE
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
+import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.home_airs_date_format
 import com.raulshma.jellyplay.feature.home.generated.resources.home_row_unwatched_count
 import com.raulshma.jellyplay.feature.home.generated.resources.home_see_all
-import com.raulshma.jellyplay.feature.home.generated.resources.Res
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 // Photos and channels have their own destinations and key conventions.
 internal fun homePosterKey(sectionId: String, itemId: String, type: MediaType): String =
     when (type) {
-        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> "poster_$itemId"
+        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> posterSharedElementKey(itemId)
         else -> homeArtworkKey(sectionId, itemId)
     }
 
@@ -1096,7 +1084,7 @@ internal fun HomeRowTitle(
             // The dice tumbles while the re-fetch runs — the only affordance
             // feedback a roll gets (no spinner, content stays). Reduced-motion
             // users keep the static icon; the tap guard below still applies.
-            val diceRotation = if (rollInProgress && !isReducedMotion()) {
+            val diceRotationState = if (rollInProgress && !isMotionSuppressed()) {
                 val transition = rememberInfiniteTransition(label = "diceRoll")
                 transition.animateFloat(
                     initialValue = 0f,
@@ -1105,9 +1093,9 @@ internal fun HomeRowTitle(
                         animation = loopTweenSpec(LoopMotionTokens.DICE_TUMBLE_MILLIS, LinearEasing),
                     ),
                     label = "diceTumble",
-                ).value
+                )
             } else {
-                0f
+                null
             }
             IconButton(
                 onClick = onRollClick,
@@ -1118,7 +1106,7 @@ internal fun HomeRowTitle(
                     contentDescription = accessibilityLabel,
                     modifier = Modifier
                         .size(20.dp)
-                        .rotate(diceRotation),
+                        .graphicsLayer { rotationZ = diceRotationState?.value ?: 0f },
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -1144,8 +1132,7 @@ private fun SeeAllPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isLight = LocalIsLightTheme.current
-    val bgColor = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f)
+    val bgColor = glassChipWashColor()
     val contentColor = MaterialTheme.colorScheme.onSurface
     ExpressiveChipContainer(
         onClick = onClick,

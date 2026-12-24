@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.admin.logs
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,27 +39,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Activity
 import com.composables.icons.tabler.outline.ArrowLeft
@@ -70,24 +65,29 @@ import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
 import com.raulshma.jellyplay.core.model.ActivityLogSeverity
 import com.raulshma.jellyplay.core.model.LogFile
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
-import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.SearchField
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
@@ -110,9 +110,15 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_start_live
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stop_live_cd
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_activity_log
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_log_files
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Duration for which newly appended log lines stay highlighted. */
 private const val LOG_HIGHLIGHT_DURATION_MS = 4_000L
+
+/** Highlight ticker cadence (~30 Hz) while any line's decay is animating. */
+private const val LOG_HIGHLIGHT_TICK_MS = 33L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -262,6 +268,12 @@ private fun LogFilesTab(
     bottomPadding: androidx.compose.ui.unit.Dp,
     listFocusRequester: FocusRequester,
 ) {
+    // Suppression reads the ONE fold once for the whole tab: under
+    // reduced motion the highlight is static (full alpha while fresh,
+    // gone at expiry) — no animated decay and no ticker redraws (the
+    // ticker sleeps to the soonest expiry instead).
+    val motionSuppressed = isMotionSuppressed()
+
     // The panel phase is the ONE decision: every non-idle arm names its file
     // (the old `selectedLogFileName ?: loading` fallback was the torn
     // triple's tell), only Loading draws the progress bar, and only Loaded
@@ -374,20 +386,35 @@ private fun LogFilesTab(
                     }
                 }
 
+                // ONE ticker scalar for the whole list (ADR-0025 decisions
+                // 9/19): while any line is highlighted it advances nowMs
+                // at LOG_HIGHLIGHT_TICK_MS; each line reads it inside
+                // drawBehind (draw phase, no recomposition, no per-line
+                // animator) and shapes the decay with the designsystem
+                // AlphaEasing token. Under suppression the highlight is
+                // static, so the ticker sleeps straight to the soonest
+                // expiry (one redraw per expiry, no 30 Hz repaint). The
+                // former per-line animateFloatAsState × N lines — and the
+                // per-line animateItem placement on every poll append
+                // (a recorded decision-9 exception: placement animation
+                // fought tail-follow scrolling on thousand-line logs;
+                // ADR-0025 implementation record) — are gone.
                 var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-                LaunchedEffect(lines) {
-                    val expiries = lines
-                        .asSequence()
-                        .filter { it.isNew }
-                        .map { it.addedTime + LOG_HIGHLIGHT_DURATION_MS }
-                        .distinct()
-                        .sorted()
-                        .toList()
-                    if (expiries.isEmpty()) return@LaunchedEffect
+                LaunchedEffect(lines, motionSuppressed) {
+                    if (lines.none { it.isNew }) return@LaunchedEffect
                     nowMs = System.currentTimeMillis()
-                    for (expiry in expiries) {
-                        val waitMs = expiry - System.currentTimeMillis()
-                        if (waitMs > 0L) delay(waitMs)
+                    while (lines.any { it.isNew && nowMs < it.addedTime + LOG_HIGHLIGHT_DURATION_MS }) {
+                        if (motionSuppressed) {
+                            val soonestExpiryMs = lines
+                                .filter { it.isNew }
+                                .minOf { it.addedTime + LOG_HIGHLIGHT_DURATION_MS }
+                            delay(
+                                (soonestExpiryMs - System.currentTimeMillis())
+                                    .coerceAtLeast(LOG_HIGHLIGHT_TICK_MS),
+                            )
+                        } else {
+                            delay(LOG_HIGHLIGHT_TICK_MS)
+                        }
                         nowMs = System.currentTimeMillis()
                     }
                 }
@@ -406,29 +433,35 @@ private fun LogFilesTab(
                         contentType = { "logLine" },
                     ) { line ->
                         val annotatedLine = remember(line.text) { annotatedLogLine(parseLogLineSpans(line.text)) }
-                        val isHighlighted = line.isNew && nowMs < line.addedTime + LOG_HIGHLIGHT_DURATION_MS
-                        val highlightAlpha by animateFloatAsState(
-                            targetValue = if (isHighlighted) 0.15f else 0.0f,
-                            animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
-                            label = "lineHighlightAlpha"
-                        )
+                        val highlightColor = MaterialTheme.colorScheme.primary
 
                         Text(
                             text = annotatedLine,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = LocalThemeAppearance.current.monoStyleOr(
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                ),
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
-                                .animateItem(placementSpec = lazyItemPlacementSpec())
                                 .fillMaxWidth()
-                                .background(
-                                    color = if (highlightAlpha > 0f) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = highlightAlpha)
-                                    } else {
-                                        Color.Transparent
+                                .drawBehind {
+                                    if (line.isNew) {
+                                        val remainingMs =
+                                            line.addedTime + LOG_HIGHLIGHT_DURATION_MS - nowMs
+                                        if (remainingMs > 0) {
+                                            val fade = if (motionSuppressed) {
+                                                1f
+                                            } else {
+                                                AlphaEasing.transform(
+                                                    (remainingMs.toFloat() / LOG_HIGHLIGHT_DURATION_MS)
+                                                        .coerceIn(0f, 1f),
+                                                )
+                                            }
+                                            drawRect(highlightColor.copy(alpha = 0.15f * fade))
+                                        }
                                     }
-                                )
+                                }
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
@@ -482,7 +515,7 @@ private fun LogFileItem(file: LogFile, onClick: () -> Unit) {
             .focusIndicator(ShapeCache.smooth16)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         shape = ShapeCache.smooth16,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = settingsGroupCardColors(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -633,7 +666,7 @@ private fun ActivityEntryItem(entry: ActivityLogEntry, isNew: Boolean = false) {
         shape = ShapeCache.smooth12,
         colors = CardDefaults.cardColors(
             containerColor = if (isNew) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-            else MaterialTheme.colorScheme.surfaceContainerLow,
+            else settingsGroupContainerColor(),
         ),
         border = if (isNew) LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) else null,
     ) {

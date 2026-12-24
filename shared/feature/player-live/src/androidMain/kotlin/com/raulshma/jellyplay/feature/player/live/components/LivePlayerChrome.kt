@@ -17,29 +17,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
 import com.composables.icons.tabler.outline.DotsVertical
+import com.composables.icons.tabler.outline.Menu2
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerSkipBack
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.PlayerTrackPrev
+import com.composables.icons.tabler.outline.Video
 import com.composables.icons.tabler.outline.Volume
 import com.composables.icons.tabler.outline.VolumeOff
-import com.composables.icons.tabler.outline.Video
-import com.composables.icons.tabler.outline.Menu2
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.LiveTvChannel
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
-import com.raulshma.jellyplay.feature.player.live.engine.LivePlayMethod
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.player.PlayerIconButton
 import com.raulshma.jellyplay.core.ui.player.playerBottomScrim
 import com.raulshma.jellyplay.core.ui.player.playerTopScrim
+import com.raulshma.jellyplay.feature.player.live.engine.LivePlayMethod
 import com.raulshma.jellyplay.feature.player.live.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_back
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_channel_down
@@ -57,6 +57,7 @@ import com.raulshma.jellyplay.feature.player.live.generated.resources.live_seek_
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_seek_forward
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_stream_options
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_unmute
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top bar of the live player chrome: back, channel logo, "Ch. <n> — <name>",
@@ -192,7 +193,7 @@ fun LivePlayerBottomBar(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    androidx.compose.material3.Button(onClick = onSeekToLiveEdge) {
+                    androidx.compose.material3.Button(colors = primaryButtonColors(), onClick = onSeekToLiveEdge) {
                         Text(stringResource(Res.string.live_go_to_live))
                     }
                 }

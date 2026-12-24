@@ -2,21 +2,22 @@ package com.raulshma.jellyplay.feature.player.live.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.feature.player.live.engine.LivePlayMethod
 import com.raulshma.jellyplay.feature.player.live.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_badge
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_direct
 import com.raulshma.jellyplay.feature.player.live.generated.resources.live_transcode
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Red "LIVE" pill badge shown in the live player's top bar to indicate the
@@ -30,8 +31,8 @@ fun LiveBadge(modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         style = MaterialTheme.typography.labelSmall,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.Red)
+            .clip(ShapeCache.smoothPill)
+            .background(StatusColors.liveRed)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
@@ -51,8 +52,8 @@ fun LivePlayMethodBadge(
     if (method == null) return
     val (label, color) = when (method) {
         LivePlayMethod.DIRECT_PLAY, LivePlayMethod.DIRECT_STREAM ->
-            stringResource(Res.string.live_direct) to Color(0xFF2E7D32)
-        LivePlayMethod.TRANSCODE -> stringResource(Res.string.live_transcode) to Color(0xFFEF6C00)
+            stringResource(Res.string.live_direct) to StatusColors.successDeep
+        LivePlayMethod.TRANSCODE -> stringResource(Res.string.live_transcode) to StatusColors.warningDeep
     }
     Text(
         text = label,
@@ -60,7 +61,7 @@ fun LivePlayMethodBadge(
         fontWeight = FontWeight.SemiBold,
         style = MaterialTheme.typography.labelSmall,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(ShapeCache.smoothPill)
             .background(color)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,9 @@ import coil3.compose.AsyncImage
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
+import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
@@ -68,8 +70,7 @@ private val PauseDetailsScrimBrush = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.86f),
 )
 
-private val StarAccentColor = Color(0xFFFFCA28)
-private val CriticAccentColor = Color(0xFFEF5350)
+private val CriticAccentColor = StatusColors.error
 
 /**
  * The pause-details overlay (#13 parity): a quiet bottom-start
@@ -236,7 +237,7 @@ internal fun PauseDetailsOverlay(
                             Icon(
                                 imageVector = Tabler.Outline.Star,
                                 contentDescription = null,
-                                tint = StarAccentColor,
+                                tint = RatingColors.starOnMedia,
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
@@ -360,7 +361,7 @@ private fun PauseDetailsProgressFooter(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(3.dp)
-                .clip(RoundedCornerShape(2.dp)),
+                .clip(ShapeCache.smooth2),
             color = playerOnScrim().copy(alpha = 0.72f),
             trackColor = playerOnScrim().copy(alpha = 0.16f),
             strokeCap = StrokeCap.Round,

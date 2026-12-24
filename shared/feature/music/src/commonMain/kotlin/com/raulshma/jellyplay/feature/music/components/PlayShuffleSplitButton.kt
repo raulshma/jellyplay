@@ -23,8 +23,7 @@ import com.composables.icons.tabler.outline.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
-import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
-import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
@@ -67,8 +66,6 @@ fun PlayShuffleSplitButton(
         topEnd = splitOuter,
         bottomEnd = splitOuter,
     )
-    val splitContainer = appearance.pinnedOrSchemePrimary()
-    val splitContent = appearance.pinnedOrSchemeOnPrimary()
     val leadingShapes =
         androidx.compose.material3.SplitButtonShapes(leadingShape, leadingShape, leadingShape)
     val trailingShapes =
@@ -92,10 +89,7 @@ fun PlayShuffleSplitButton(
                     .tvFocusIndicator(playFocusState, leadingShape),
                 shapes = if (flatPanels) leadingShapes else SplitButtonDefaults.leadingButtonShapesFor(40.dp),
                 contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(40.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = splitContainer,
-                    contentColor = splitContent,
-                ),
+                colors = primaryButtonColors(),
             ) {
                 Icon(
                     imageVector = Tabler.Outline.PlayerPlay,
@@ -126,10 +120,7 @@ fun PlayShuffleSplitButton(
                     .tvFocusIndicator(shuffleFocusState, trailingShape),
                 shapes = if (flatPanels) trailingShapes else SplitButtonDefaults.trailingButtonShapesFor(40.dp),
                 contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(40.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = splitContainer,
-                    contentColor = splitContent,
-                ),
+                colors = primaryButtonColors(),
             ) {
                 Icon(
                     imageVector = Tabler.Outline.ArrowsShuffle,

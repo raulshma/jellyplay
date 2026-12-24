@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.PlayerOverlayTokens
 import androidx.compose.animation.AnimatedVisibility
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.ifElse
@@ -123,8 +124,8 @@ private fun SkipButtonOverlay(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(initialScale = 0.85f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + slideInHorizontally(animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(), initialOffsetX = { it / 3 }),
-        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(targetScale = 0.85f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + slideOutHorizontally(animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(), targetOffsetX = { it / 3 }),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(initialScale = PlayerOverlayTokens.SEGMENT_SKIP_SCALE, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + slideInHorizontally(animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(), initialOffsetX = { it / 3 }),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(targetScale = PlayerOverlayTokens.SEGMENT_SKIP_SCALE, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) + slideOutHorizontally(animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(), targetOffsetX = { it / 3 }),
         modifier = modifier,
     ) {
         Column(modifier = Modifier.width(IntrinsicSize.Max)) {

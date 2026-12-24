@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +33,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.IdentifyQuery
 import com.raulshma.jellyplay.core.model.IdentifyResult
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cancel
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_identify_apply
@@ -92,6 +96,7 @@ internal fun IdentifySheet(
                 label = { Text(stringResource(Res.string.detail_identify_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,6 +109,7 @@ internal fun IdentifySheet(
                     label = { Text(stringResource(Res.string.detail_identify_year)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = providerEntry?.value.orEmpty(),
@@ -113,10 +119,12 @@ internal fun IdentifySheet(
                     label = { Text(providerEntry?.key?.uppercase() ?: stringResource(Res.string.detail_identify_provider_id)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
+                    colors = houseTextFieldColors(),
                 )
             }
             Spacer(Modifier.height(8.dp))
             Button(
+                colors = primaryButtonColors(),
                 onClick = onSearch,
                 enabled = query.name.isNotBlank() && !state.isSearching && !state.isApplying,
                 modifier = Modifier.align(Alignment.End),
@@ -128,7 +136,7 @@ internal fun IdentifySheet(
             // ── Results ──
             if (state.isSearching) {
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    JellyPlayCircularProgressIndicator()
                 }
             } else if (state.hasSearched && state.results.isEmpty()) {
                 Text(
@@ -165,7 +173,7 @@ internal fun IdentifySheet(
             }
 
             if (selected != null) {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(color = fadedOutlineVariantColor(), modifier = Modifier.padding(vertical = 8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -175,7 +183,7 @@ internal fun IdentifySheet(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = replaceAllImages, onCheckedChange = { replaceAllImages = it })
+                    Switch(colors = settingsSwitchColors(), checked = replaceAllImages, onCheckedChange = { replaceAllImages = it })
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -186,6 +194,7 @@ internal fun IdentifySheet(
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
+                        colors = primaryButtonColors(),
                         onClick = { selected?.let { onApply(it, replaceAllImages) } },
                         enabled = !state.isApplying,
                     ) {

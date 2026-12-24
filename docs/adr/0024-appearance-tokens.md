@@ -124,3 +124,80 @@ Settings → Appearance → Theme & display → Advanced customization
   primary fill kind) stays code-level tokens, per the original decision.
 - Pinned by `AppearanceCustomizationApplyTest` (bundle folds + identity),
   the store write-through test, and the spec/catalog/membership guards.
+
+## Amendment: bare-default folds and the retired primary split
+
+Status: Accepted (implemented with the theme-token ratchet pass,
+`ThemeTokenRatchetTest` in designsystem `jvmTest`). Records two
+deliberate departures from decisions 3 and 4 above:
+
+- **Decision 3 carve-out.** A bare component with no
+  `colors=`/`containerColor=` argument no longer takes the M3 default
+  on STANDARD. Bare primary `Button`s, `Card`s, `FilterChip`s,
+  top-app-bar containers, date-picker containers and sheet paints
+  resolve through the house folds (`primaryButtonColors()`,
+  `settingsGroupCardColors()`, `houseFilterChipColors()`, …), so
+  STANDARD itself restyles from stock M3 paints to house paints at
+  those sites. Sites with an explicit legacy value keep it through
+  resolver legacy parameters (including
+  `chipContentColor`'s `legacyUnselectedContent`) — only
+  previously-bare, default-inheriting sites move. One further restyle
+  rides the direct-sheet arm definition: canonical sheet hosts (and
+  the sanctioned direct `ModalBottomSheet` implementations censused
+  beside them, the Seerr request sheet included) paint at `surface`
+  with the variant top shape, so an explicit `surfaceContainer`
+  restatement of the M3 sheet default canonicalises to `surface`
+  there — matching the TV-safe sibling branch of the same dialog; the
+  heatmap's direct sheet also takes the house `SheetDragHandle()` its
+  canonical siblings carry (was M3's default handle). One explicit-paint
+  site canonicalises with the bare folds: PlaybackRecoveryBanner's
+  pill, which spelled the raw scheme primary pair in its own Surface
+  paint, now reads `primaryActionColor()` /
+  `primaryActionContentColor()` (the raw-primary arm censuses
+  `containerColor=` sites only, so this one rides this bullet).
+- **Decision 4 split retired.** Button-paint Play sites (the music
+  home spotlight, both PlayShuffleSplitButton halves, and the live
+  seek-to-edge buttons) now read `primaryButtonColors()` like every
+  other primary `Button`; on Expressive they take NEUTRAL_CTA instead
+  of the scheme primary decision 4 documented.
+  `pinnedOrSchemePrimary`/`pinnedOrSchemeOnPrimary` remain for the two
+  own-paint sites that build a paint instead of carrying a `Button`'s
+  (the clover play badge, the audio play/pause box).
+- **Elevation gating.** Elevations resolve through
+  `flatPanelElevation()` (and `lightModePanelShadow()` for panel
+  shadows): 0.dp on flat-panel rows, the site's legacy elevation
+  elsewhere. Sites whose elevation was previously unconditional now
+  also flatten on Minimal — and on any customized row whose border
+  bundle sets a panel hairline, since `flatPanels` derives from
+  `panelHairlineWidth != null`. The one site whose flat condition
+  combines with other state spells the combined condition explicitly
+  as a censused residue (EpisodePickerSheet's selection-OR elevation,
+  created by this pass — the legacy spelling gated on selection
+  alone). Panel `Modifier.shadow` literals at card/preview sites
+  (the trickplay seek-preview, the audio up-next card) gate through
+  `flatPanelElevation()` likewise; decorative glow shadows are not
+  panel elevations and stay.
+- **Partial-paint switches.** Switches that specified only
+  `checkedTrackColor` canonicalise to the house unchecked palette
+  (`settingsSwitchColors()`: onSurfaceVariant thumb, outlineVariant
+  border) instead of M3's unchecked defaults; the switch arm admits
+  no screen-level `SwitchDefaults.colors(` to preserve them with.
+  `settingsSwitchColors()` also gained disabled unchecked thumb/track
+  parameters so the onboarding display-only switch routes its
+  deliberate disabled palette through the fold instead of restating
+  `SwitchDefaults` at the screen (values preserved exactly).
+- **On-artwork ink.** `backdropInkColor()` (ExtendedColors) is the one
+  fold for ink drawn directly on artwork/backdrop gradients
+  (CompanionDashboard, PlayOnCompanionScreen) — a legibility fix for
+  light-theme fallback gradients, documented in the ratchet header
+  rather than censused.
+- **Motion ratchet hardening (test-only).** `MotionTokenRatchetTest`'s
+  spec-constructor regex also matches `keyframes` spellings (call and
+  trailing-lambda forms) — it is the only motion-spec guard, so this
+  pass's census sweep folds the strengthening in here rather than
+  leaving the hole ADR-0025's arm already documented. No runtime
+  change.
+- **Pending.** The ADR-0025 player-amendment device pass for the
+  player rows (transport folds) has not landed with this pass; the
+  ratchet censuses and the pure-fold pins in `ThemeAppearanceTest`
+  cover the folds until the device leg runs.

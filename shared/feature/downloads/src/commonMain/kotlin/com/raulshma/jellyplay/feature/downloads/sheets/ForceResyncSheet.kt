@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.downloads.sheets
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.model.ResyncCategory
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -299,6 +299,7 @@ internal fun ForceResyncSheet(
                     Text(stringResource(Res.string.downloads_close))
                 }
                 androidx.compose.material3.Button(
+                    colors = primaryButtonColors(),
                     onClick = { onSync(selectedIds.toList(), selectedOptions) },
                     modifier = Modifier.weight(1f),
                     enabled = canSync,

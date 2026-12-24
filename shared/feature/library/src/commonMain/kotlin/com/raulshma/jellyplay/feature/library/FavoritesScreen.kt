@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.library
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -223,7 +224,7 @@ internal fun FavoritesScreen(
                 }
                 PosterCard(
                     item = item,
-                    sharedElementKey = "poster_${item.id}",
+                    sharedElementKey = posterSharedElementKey(item.id),
                     imageUrl = remember(item, viewModel.artworkUrls) { viewModel.artworkUrls.poster(item) },
                     blurHash = item.blurHashes.primary,
                     onClick = { onItemClick(item.id, item.mediaType, item.parentId, item.name) },
@@ -284,7 +285,7 @@ private fun MediaTypeFilterRow(
 
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
-            val scale by animateFloatAsState(
+            val scale = animateFloatAsState(
                 targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "filterChipScale_$label",
@@ -293,7 +294,7 @@ private fun MediaTypeFilterRow(
             Box(
                 modifier = Modifier
                     .clip(ShapeCache.smooth14)
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
                     .background(containerColor)
                     .focusIndicator(ShapeCache.smooth16)
                     .clickable(

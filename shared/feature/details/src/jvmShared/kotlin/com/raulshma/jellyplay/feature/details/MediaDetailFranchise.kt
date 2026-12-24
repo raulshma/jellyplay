@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.ui.components.detailScopedSharedElementKey
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.foundation.clickable
@@ -194,7 +195,7 @@ internal fun FranchiseCollectionRow(
                 val memberImageUrl = remember(member) { urls.poster(member) }
                 PosterCard(
                     item = member,
-                    sharedElementKey = "detail_${parentId}_franchise_${collection.id}_${member.id}",
+                    sharedElementKey = detailScopedSharedElementKey(parentId, "franchise", "${collection.id}_${member.id}"),
                     imageUrl = memberImageUrl,
                     onClick = memberClick,
                     modifier = focusModifier.width(franchiseCardWidth),

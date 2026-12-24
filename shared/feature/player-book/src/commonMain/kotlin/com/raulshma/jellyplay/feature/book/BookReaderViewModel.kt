@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.repository.BookmarksSyncRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.NoopBookmarksSyncRepository
@@ -23,7 +24,9 @@ import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
 import com.raulshma.jellyplay.core.data.repository.NoopBookTocCacheRepository
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
+import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.BookTocEntry
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.feature.book.epub.EpubEvent
 import com.raulshma.jellyplay.feature.book.epub.EpubRelocation
@@ -35,7 +38,10 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +52,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.math.roundToInt
 
 /**
@@ -90,6 +97,8 @@ import kotlin.math.roundToInt
  * auto-scroll stop are plain calls on the port — the one-shot
  * `hostCommands` channel and its screen collector are gone.
  */
+private const val PDF_ASPECT_BATCH = 32
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookReaderViewModel(
     /** The detail-read family seam. */
@@ -146,12 +155,22 @@ class BookReaderViewModel(
      */
     private val speechSplitDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /**
+     * Hop targets for the session loader's blocking PDF work (outline parse,
+     * file-metadata fingerprint stat). Defaulted to the production
+     * dispatchers; tests inject the scheduler so [load] stays virtual-time
+     * deterministic instead of racing real IO threads.
+     */
+    private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
      * Process-wide scope for the exit flush: [reportNow] with `final = true`
      * runs from `onDispose`, and viewModelScope is already cancelled by the
      * time `onCleared()` tears the screen down — a plain launch there would
      * silently drop the final position report.
      */
     private val flushScope: CoroutineScope,
+    /** Local-library chapter progress writer (ADR-0027 D15: never into Jellyfin's outbox). */
+    private val localLibraryRepository: LocalLibraryRepository? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = MutableStateFlow<BookReaderUiState>(BookReaderUiState.Idle)
@@ -365,7 +384,18 @@ class BookReaderViewModel(
             }
         },
         reportProgress = { item, ticks, final ->
-            playbackRepository.reportBookProgress(item, ticks, final = final)
+            val chapterId = LocalBookKeys.chapterIdOrNull(item)
+            if (chapterId != null) {
+                localLibraryRepository?.let { repo ->
+                    val pageCount =
+                        ((_uiState.value as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged)?.pageCount ?: 0
+                    runCatchingRethrowingCancellation {
+                        repo.updateChapterProgress(chapterId, ticks, pageCount)
+                    }
+                }
+            } else {
+                playbackRepository.reportBookProgress(item, ticks, final = final)
+            }
         },
         setLastCfi = { item, cfi -> preferences.setLastCfi(item, cfi) },
     )
@@ -405,16 +435,26 @@ class BookReaderViewModel(
             }
         },
         onFormatResolved = { format -> loadedBookFormat = format },
+        parseDispatcher = parseDispatcher,
+        ioDispatcher = ioDispatcher,
+        localLibraryRepository = localLibraryRepository,
     )
 
     /** Screen entry point (audio-player convention: the screen triggers the load, the VM holds no itemId ctor dep). */
-    fun load(itemId: String, jumpHref: String? = null, jumpPage: Int? = null) {
-        if (loadedItemId == itemId && _uiState.value !is BookReaderUiState.Idle) return
-        loadedItemId = itemId
-        marksItemId.value = itemId
+    fun load(
+        itemId: String,
+        jumpHref: String? = null,
+        jumpPage: Int? = null,
+        localChapterId: String? = null,
+    ) {
+        val source = BookSource.fromRoute(itemId, localChapterId)
+        val bookKey = source.bookKey
+        if (loadedItemId == bookKey && _uiState.value !is BookReaderUiState.Idle) return
+        loadedItemId = bookKey
+        marksItemId.value = bookKey
         // Pref routing (per-book override/direction) re-points at the new item;
         // any optimistic per-book state from the previous book dies here.
-        preferences.attach(itemId)
+        preferences.attach(bookKey)
         // One-shot deep-link destination (detail "Contents" tap). Consumed
         // (and cleared) by [openBook] — a later plain re-load must resume.
         pendingJumpHref = jumpHref
@@ -424,7 +464,10 @@ class BookReaderViewModel(
         // into the local store and surface through the observe flows below as
         // ordinary marks. Fire-and-forget — the sync repo swallows its own
         // failures, so the open sequence neither waits on it nor fails with it.
-        scope.launch { bookmarksSyncRepository.pullBookmarks(itemId) }
+        // Local chapters never pull from or push to the companion plugin (D15).
+        if (source is BookSource.Jellyfin) {
+            scope.launch { bookmarksSyncRepository.pullBookmarks(source.itemId) }
+        }
         // One collector per item — a re-load must not stack a second one.
         // The persisted direction (with its pin flag) rides the pref snapshot.
         directionJob?.cancel()
@@ -442,7 +485,7 @@ class BookReaderViewModel(
         // Single-flight: a re-load cancels the in-flight fetch/open (which also
         // aborts the streaming download) before starting the next one.
         loadJob?.cancel()
-        loadJob = scope.launch { openBook(itemId) }
+        loadJob = scope.launch { openBook(source) }
     }
 
     /**
@@ -453,7 +496,7 @@ class BookReaderViewModel(
      * fetch. (Per-book pref state dies in [preferences.attach].)
      */
     private fun resetForNewSession() {
-        document?.close()
+        document?.let(::closeDocumentAsync)
         document = null
         pageCache.clear()
         inFlightRenders.clear()
@@ -475,12 +518,12 @@ class BookReaderViewModel(
      * mutation (document, page cache, resume anchors, TOC cache) happens
      * here, in the order the old inlined body used.
      */
-    private suspend fun openBook(itemId: String) {
+    private suspend fun openBook(source: BookSource) {
         _uiState.value = BookReaderUiState.Loading()
         val jump = PendingJump(pendingJumpHref, pendingJumpPage)
         pendingJumpHref = null
         pendingJumpPage = null
-        when (val session = sessionLoader.open(itemId, jump)) {
+        when (val session = sessionLoader.open(source, jump)) {
             is BookSessionOutcome.Reflowable -> {
                 currentPercent = session.resumePercent
                 // The boot carrier: the location flow leaves the gate already
@@ -508,20 +551,31 @@ class BookReaderViewModel(
                 document = session.document
                 currentPage = session.resumePage
                 pageCache.onPageChanged(session.resumePage)
+                // Emit Ready immediately (pageSize suspends to IO per page on
+                // both PDF back-ends — N serial probes must not gate first
+                // paint on a 1000-page PDF). Aspect placeholders fill in
+                // asynchronously in bounded batches below; fingerprints were
+                // computed off Main by [BookSessionLoader].
                 _uiState.value = BookReaderUiState.Ready(
                     title = session.title,
                     content = ReadyContent.Paged(
                         pageCount = session.document.pageCount,
                         currentPage = session.resumePage,
                         format = session.format,
+                        pageAspects = emptyMap(),
+                        sourceFingerprint = session.sourceFingerprint,
+                        bookKey = source.bookKey,
                     ),
                 )
+                if (session.format == BookFormat.PDF) {
+                    loadPdfPageAspects(session.document, source.bookKey)
+                }
                 // TOC cache write-through AFTER the Ready write (the old
                 // ordering): the page count is known the moment the document
                 // opens — for a comic that is the whole story (no TOC), for a
                 // PDF the outline rides the parse callback.
                 sessionLoader.startOpenTocCache(
-                    itemId = itemId,
+                    itemId = source.bookKey,
                     format = session.format,
                     file = session.file,
                     pageCount = session.document.pageCount,
@@ -551,9 +605,42 @@ class BookReaderViewModel(
         sessionLoader.cacheToc(itemId, format, pageCount = 0, entries = entries)
     }
 
-    /** Render (or cache-hit) one page for the pager; null keeps the placeholder tile. */
-    suspend fun requestPage(pageIndex: Int, widthPx: Int): ImageBitmap? {
+    private fun loadPdfPageAspects(doc: BookDocument, bookKey: String) {
+        scope.launch {
+            val aspects = mutableMapOf<Int, Float>()
+            for (index in 0 until doc.pageCount) {
+                currentCoroutineContext().ensureActive()
+                if (document !== doc) return@launch
+                val size = runCatchingRethrowingCancellation { doc.pageSize(index) }.getOrNull()
+                if (size != null && size.width > 0f && size.height > 0f) {
+                    aspects[index] = size.width / size.height
+                }
+                if ((index + 1) % PDF_ASPECT_BATCH == 0) {
+                    publishPdfPageAspects(bookKey, doc, aspects)
+                    yield()
+                }
+            }
+            publishPdfPageAspects(bookKey, doc, aspects)
+        }
+    }
+
+    private fun publishPdfPageAspects(bookKey: String, doc: BookDocument, aspects: Map<Int, Float>) {
+        if (document !== doc || aspects.isEmpty()) return
+        val ready = _uiState.value as? BookReaderUiState.Ready ?: return
+        val paged = ready.content as? ReadyContent.Paged ?: return
+        if (paged.bookKey != bookKey || paged.format != BookFormat.PDF) return
+        _uiState.value = ready.copy(content = paged.copy(pageAspects = aspects.toMap()))
+    }
+
+    /**
+     * Render (or cache-hit) one page for the pager; null keeps the placeholder
+     * tile. [useCache] `false` (offscreen border-crop probes) bypasses
+     * [pageCache] and the in-flight cache-fill deferred entirely so a small
+     * probe raster never replaces an evictable display-width entry.
+     */
+    suspend fun requestPage(pageIndex: Int, widthPx: Int, useCache: Boolean = true): ImageBitmap? {
         val doc = document ?: return null
+        if (!useCache) return doc.renderPage(pageIndex, widthPx)
         val key = PageCacheKey(pageIndex, widthPx)
         pageCache[key]?.let { return it }
         // Coalesce with an identical in-flight render; all access stays on
@@ -585,6 +672,7 @@ class BookReaderViewModel(
         heightPx: Int,
         fitMode: ReaderFitMode,
         zoom: Float = 1f,
+        useCache: Boolean = true,
     ): ImageBitmap? {
         val size = document?.pageSize(pageIndex)
         val base = computeRenderWidth(
@@ -595,7 +683,7 @@ class BookReaderViewModel(
             pageH = size?.height ?: 0f,
         )
         val renderWidth = (base * zoom.coerceIn(1f, MAX_PAGE_RASTER_SCALE)).roundToInt().coerceAtLeast(1)
-        return requestPage(pageIndex, renderWidth)
+        return requestPage(pageIndex, renderWidth, useCache)
     }
 
     /** Pager page settled — mirrors state, re-anchors both caches, schedules the debounced report. */
@@ -603,9 +691,10 @@ class BookReaderViewModel(
         val ready = _uiState.value as? BookReaderUiState.Ready ?: return
         val paged = ready.content as? ReadyContent.Paged ?: return
         val page = BookProgressPolicy.clampPage(pageIndex, paged.pageCount)
+        // Re-anchor window eviction even on a no-op page re-selection.
+        pageCache.onPageChanged(page)
         if (page == currentPage) return
         currentPage = page
-        pageCache.onPageChanged(page)
         document?.onPageChanged(page)
         _uiState.value = ready.copy(content = paged.copy(currentPage = page))
         progressReporter.schedule()
@@ -659,6 +748,8 @@ class BookReaderViewModel(
             is EpubEvent.SpeechContext -> onSpeechContext(event.paragraphs)
             EpubEvent.AutoScrollStopped -> Unit // screen-local auto-scroll controller
             is EpubEvent.DisplayError -> Unit // reader.js keeps the current page — no VM fallback
+            is EpubEvent.ImageTap -> Unit // screen-local lightbox
+            is EpubEvent.FootnoteTap -> Unit // screen-local footnote sheet
         }
     }
 
@@ -885,8 +976,11 @@ class BookReaderViewModel(
                 if (existing != null) {
                     annotationsRepository.removeBookmark(existing.id)
                     // Mirror the delete to the companion plugin (silent skip
-                    // when gated/offline) — fire-and-forget semantics.
-                    bookmarksSyncRepository.pushBookmarkDeleted(itemId, existing.positionTicks)
+                    // when gated/offline) — fire-and-forget semantics. Local
+                    // chapters never enter plugin sync (ADR-0027 D15).
+                    if (!LocalBookKeys.isLocal(itemId)) {
+                        bookmarksSyncRepository.pushBookmarkDeleted(itemId, existing.positionTicks)
+                    }
                 } else {
                     val draft = ReaderBookmarkCodec.encode(currentBookmarkLocation(ready))
                     annotationsRepository.addBookmark(
@@ -895,7 +989,9 @@ class BookReaderViewModel(
                         cfi = draft.cfi,
                         chapterLabel = draft.chapterLabel,
                     )
-                    bookmarksSyncRepository.pushBookmark(itemId, draft.positionTicks, draft.chapterLabel)
+                    if (!LocalBookKeys.isLocal(itemId)) {
+                        bookmarksSyncRepository.pushBookmark(itemId, draft.positionTicks, draft.chapterLabel)
+                    }
                 }
             }
         }
@@ -907,7 +1003,7 @@ class BookReaderViewModel(
         val mark = bookmarks.value.firstOrNull { it.id == id }
         scope.launch {
             runCatchingRethrowingCancellation { annotationsRepository.removeBookmark(id) }
-            if (mark != null) {
+            if (mark != null && !LocalBookKeys.isLocal(mark.itemId)) {
                 runCatchingRethrowingCancellation {
                     bookmarksSyncRepository.pushBookmarkDeleted(mark.itemId, mark.positionTicks)
                 }
@@ -1032,7 +1128,18 @@ class BookReaderViewModel(
         stopReadAloud()
         sleepTimer.cancel()
         speechEngine.shutdown()
-        document?.close()
+        document?.let(::closeDocumentAsync)
         document = null
+    }
+
+    /**
+     * Closes an outgoing document without blocking the caller: reload and
+     * teardown run on the main thread, while archive/PDF close can do disk
+     * work (e.g. release an extraction pin and prune the cache).
+     */
+    private fun closeDocumentAsync(oldDocument: BookDocument) {
+        CoroutineScope(ioDispatcher + NonCancellable).launch {
+            runCatchingRethrowingCancellation { oldDocument.close() }.getOrNull()
+        }
     }
 }

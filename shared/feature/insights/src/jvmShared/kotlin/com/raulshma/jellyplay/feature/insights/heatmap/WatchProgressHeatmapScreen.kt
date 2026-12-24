@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,8 +42,8 @@ import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
 import com.raulshma.jellyplay.core.ui.harness.harnessClickTarget
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.SheetDragHandle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,7 +65,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -83,6 +83,7 @@ import com.raulshma.jellyplay.feature.insights.generated.resources.Res
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_activity_grid
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_configure_heatmap
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_next_year
+import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_open_reading_stats
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_previous_year
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_cd_share
 import com.raulshma.jellyplay.feature.insights.generated.resources.insights_day_sat
@@ -116,6 +117,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.composables.icons.tabler.outline.AlertTriangle
+import com.composables.icons.tabler.outline.Books
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ChevronLeft
 import com.composables.icons.tabler.outline.ChevronRight
@@ -126,7 +128,11 @@ import com.composables.icons.tabler.outline.Share
 import com.raulshma.jellyplay.core.data.repository.DailyWatchActivity
 import com.raulshma.jellyplay.core.data.repository.HeatmapFilter
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -143,16 +149,14 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.core.ui.tv.TvFocusDefaults
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WatchProgressHeatmapScreen(
     onBack: () -> Unit,
     onItemClick: (String) -> Unit = {},
+    onOpenReadingStats: () -> Unit = {},
     viewModel: WatchProgressHeatmapViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -199,6 +203,18 @@ fun WatchProgressHeatmapScreen(
         title = stringResource(Res.string.insights_title_watch_progress),
         onBack = onBack,
         actions = {
+            val readingStatsFocusState = rememberTvFocusState()
+            IconButton(
+                onClick = onOpenReadingStats,
+                modifier = Modifier
+                    .then(readingStatsFocusState.focusModifier)
+                    .tvFocusIndicator(readingStatsFocusState, CircleShape),
+            ) {
+                Icon(
+                    Tabler.Outline.Books,
+                    contentDescription = stringResource(Res.string.insights_cd_open_reading_stats),
+                )
+            }
             if (share != null) {
                 val shareFocusState = rememberTvFocusState()
                 IconButton(
@@ -248,7 +264,7 @@ fun WatchProgressHeatmapScreen(
                             }
                         )
                     }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(color = fadedOutlineVariantColor(), modifier = Modifier.padding(vertical = 4.dp))
                     Text(
                         text = stringResource(Res.string.insights_select_year),
                         style = MaterialTheme.typography.labelSmall,
@@ -567,18 +583,14 @@ private fun StreakStats(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatItem(stringResource(Res.string.insights_stat_current_streak), stringResource(Res.string.insights_days_format, streakInfo.currentStreak))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            VerticalDivider(
+                modifier = Modifier.height(24.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
             StatItem(stringResource(Res.string.insights_stat_longest_streak), stringResource(Res.string.insights_days_format, streakInfo.longestStreak))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            VerticalDivider(
+                modifier = Modifier.height(24.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
             StatItem(stringResource(Res.string.insights_stat_active_days), streakInfo.totalActiveDays.toString())
         }
@@ -618,8 +630,15 @@ private fun FilterChips(
                 label = { Text(filter.label) },
                 modifier = Modifier.padding(horizontal = 4.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedContainerColor = LocalThemeAppearance.current.chipContainerColor(
+                        selected = currentFilter == filter,
+                        legacyUnselected = MaterialTheme.colorScheme.surfaceContainerLow,
+                        legacySelected = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                    selectedLabelColor = LocalThemeAppearance.current.chipContentColor(
+                        selected = currentFilter == filter,
+                        legacySelectedContent = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ),
             )
         }
@@ -769,8 +788,7 @@ private fun HeatmapGrid(
                     Text(
                         text = monthLabel,
                         modifier = Modifier.offset(x = xOffset),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -930,8 +948,7 @@ private fun DayLabels(
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 8.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1093,6 +1110,9 @@ private fun DayDetailSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
+            shape = LocalThemeAppearance.current.topSheetShape(ShapeCache.smoothTop28),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { SheetDragHandle() },
         ) {
             Column(
                 modifier = Modifier

@@ -12,7 +12,8 @@ class NavTransitionPolicyTest {
         initial: NavRouteClass,
         direction: NavDirection = NavDirection.FORWARD,
         reduced: Boolean = false,
-    ) = NavTransitionContext(target, initial, direction, reduced)
+        supportsPredictivePop: Boolean = true,
+    ) = NavTransitionContext(target, initial, direction, reduced, supportsPredictivePop)
 
     // ---- Reduce-motion contract: everything flattens to INSTANT ----
 
@@ -211,6 +212,39 @@ class NavTransitionPolicyTest {
                     NavRouteClass.TOP_LEVEL_TAB,
                     NavRouteClass.TOP_LEVEL_TAB,
                     NavDirection.POP,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun predictivePop_withoutPredictiveSupport_usesCommittedPop_fromDetail() {
+        // ADR-0025 decisions 15–16: TV and desktop have no predictive pop
+        // (remote back / Esc / Alt+Left commit), so a predictive request
+        // resolves as the ordinary pop transform.
+        assertEquals(
+            NavTransitionKind.SHARED_AXIS_POP,
+            policy.kind(
+                ctx(
+                    NavRouteClass.DEFAULT,
+                    NavRouteClass.DETAIL,
+                    NavDirection.PREDICTIVE_POP,
+                    supportsPredictivePop = false,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun predictivePop_withoutPredictiveSupport_tabToTab_usesCommittedPop() {
+        assertEquals(
+            NavTransitionKind.FADE_THROUGH,
+            policy.kind(
+                ctx(
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavDirection.PREDICTIVE_POP,
+                    supportsPredictivePop = false,
                 ),
             ),
         )

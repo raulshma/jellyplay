@@ -523,6 +523,7 @@ class LibraryApiClientImpl(
             items = rawItems.toFilteredMediaItems(engine.currentMaxParentalRating),
             totalRecordCount = totalCount,
             startIndex = startIndex,
+            serverPageCount = rawItems.size,
         )
     }
 

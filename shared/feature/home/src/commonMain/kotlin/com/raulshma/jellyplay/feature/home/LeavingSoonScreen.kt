@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.ui.components.posterSharedElementKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,7 +163,7 @@ fun LeavingSoonScreen(
                                 if (item != null) {
                                     PosterCard(
                                         item = item,
-                                        sharedElementKey = "poster_${item.id}",
+                                        sharedElementKey = posterSharedElementKey(item.id),
                                         imageUrl = artwork.poster(item),
                                         onClick = { onOpenItem(item.id) },
                                         modifier = Modifier.width(92.dp),

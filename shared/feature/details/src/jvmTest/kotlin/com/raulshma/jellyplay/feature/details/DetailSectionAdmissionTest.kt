@@ -127,48 +127,50 @@ class DetailSectionAdmissionTest {
                 detail = detail,
                 origin = if (isLocalOrigin) DetailOrigin.LOCAL_OFFLINE_MODE else DetailOrigin.REMOTE,
                 capabilities = capabilities,
-                book = if (hasBookState) {
-                    DetailUiState.BookDetailState(
-                        format = com.raulshma.jellyplay.core.model.BookFormat.EPUB,
-                        toc = if (hasBookToc) {
-                            listOf(
-                                com.raulshma.jellyplay.core.model.BookTocEntry(
-                                    label = "Chapter 1",
-                                    href = "ch1.xhtml",
-                                    page = null,
-                                ),
-                            )
-                        } else {
-                            emptyList()
-                        },
-                    )
-                } else {
-                    null
-                },
                 albumTracks = if (hasAlbumTracks) listOf(item) else emptyList(),
-                smartPlayTarget = if (hasSmartPlayTarget) {
-                    DetailUiState.SmartPlayTarget(episode = item, label = "Play", startPositionTicks = 0L)
-                } else {
-                    null
-                },
                 isSeerrConnected = seerrDataAvailable,
                 isSeerrRecommendationsEnabled = seerrDataAvailable,
-                seerrRecommendations = if (hasSeerrRecommendations) {
-                    listOf(SeerrSearchItem(id = 1, mediaType = "movie"))
-                } else {
-                    emptyList()
-                },
-                seerrSimilar = if (hasSeerrSimilar) {
-                    listOf(SeerrSearchItem(id = 2, mediaType = "movie"))
-                } else {
-                    emptyList()
-                },
-                pluginSimilarItems = if (hasPluginSimilar) {
-                    listOf(MediaItem(id = "ps1", name = "Plugin similar", mediaType = MediaType.MOVIE))
-                } else {
-                    emptyList()
-                },
-                pluginSimilarSuppressesStock = suppressStockSimilar,
+                late = DetailLateEnrichments(
+                    book = if (hasBookState) {
+                        DetailUiState.BookDetailState(
+                            format = com.raulshma.jellyplay.core.model.BookFormat.EPUB,
+                            toc = if (hasBookToc) {
+                                listOf(
+                                    com.raulshma.jellyplay.core.model.BookTocEntry(
+                                        label = "Chapter 1",
+                                        href = "ch1.xhtml",
+                                        page = null,
+                                    ),
+                                )
+                            } else {
+                                emptyList()
+                            },
+                        )
+                    } else {
+                        null
+                    },
+                    smartPlayTarget = if (hasSmartPlayTarget) {
+                        DetailUiState.SmartPlayTarget(episode = item, label = "Play", startPositionTicks = 0L)
+                    } else {
+                        null
+                    },
+                    seerrRecommendations = if (hasSeerrRecommendations) {
+                        listOf(SeerrSearchItem(id = 1, mediaType = "movie"))
+                    } else {
+                        emptyList()
+                    },
+                    seerrSimilar = if (hasSeerrSimilar) {
+                        listOf(SeerrSearchItem(id = 2, mediaType = "movie"))
+                    } else {
+                        emptyList()
+                    },
+                    pluginSimilarItems = if (hasPluginSimilar) {
+                        listOf(MediaItem(id = "ps1", name = "Plugin similar", mediaType = MediaType.MOVIE))
+                    } else {
+                        emptyList()
+                    },
+                    pluginSimilarSuppressesStock = suppressStockSimilar,
+                ),
                 detailContext = if (hasAttachedDownload) {
                     DetailContext(
                         origin = if (isLocalOrigin) DetailOrigin.LOCAL_OFFLINE_MODE else DetailOrigin.REMOTE,

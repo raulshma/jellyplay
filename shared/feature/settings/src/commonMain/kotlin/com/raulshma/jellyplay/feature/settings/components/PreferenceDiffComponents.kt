@@ -48,7 +48,10 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Rocket
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_expand
 import com.raulshma.jellyplay.feature.settings.PreferenceCategoryView
 import com.raulshma.jellyplay.feature.settings.PreferenceField
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
@@ -56,8 +59,6 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_fact
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_changed_count
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_integrations_note
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_up_to_date
-import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
-import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_expand
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,7 +94,7 @@ fun PreferenceDiffSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeCache.smooth24)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +185,7 @@ fun PreferenceDiffCategoryItem(
     var expanded by rememberSaveable(totalInCategory == 0) { mutableStateOf(false) }
 
     val headerColor by animateColorAsState(
-        targetValue = if (changedCount > 0) MaterialTheme.colorScheme.surfaceContainerLow
+        targetValue = if (changedCount > 0) settingsGroupContainerColor()
         else MaterialTheme.colorScheme.surfaceContainerLowest,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "catHeaderColor",

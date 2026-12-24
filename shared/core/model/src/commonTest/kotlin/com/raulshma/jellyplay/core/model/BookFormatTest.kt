@@ -70,7 +70,42 @@ class BookFormatTest {
         assertFalse(BookFormat.CBZ.isReflowable)
         assertFalse(BookFormat.PDF.isReflowable)
         assertFalse(BookFormat.CBR.isReflowable)
+        assertFalse(BookFormat.CB7.isReflowable)
+        assertFalse(BookFormat.CBT.isReflowable)
+        assertFalse(BookFormat.DIRECTORY.isReflowable)
         assertTrue(BookFormat.EPUB.isReflowable)
+    }
+
+    @Test
+    fun `cb7 cbt paths and mime types resolve while DIRECTORY never resolves from path or mime`() {
+        assertEquals(BookFormat.CB7, BookFormat.fromPath("/books/vol7.CB7"))
+        assertEquals(BookFormat.CBT, BookFormat.fromPath("/books/vol8.cbt?download=true"))
+        assertNull(BookFormat.fromPath("/books/trailing."))
+        assertNull(BookFormat.fromPath("/books/foo.directory"))
+        assertNull(BookFormat.fromPath("/books/dir/"))
+        assertEquals(BookFormat.DIRECTORY.extension, "")
+        assertNull(BookFormat.fromDownloadMetadata("", ""))
+
+        assertEquals(BookFormat.CB7, BookFormat.fromDownloadMetadata("application/x-cb7", null))
+        assertEquals(BookFormat.CB7, BookFormat.fromDownloadMetadata("application/vnd.comicbook-7z", null))
+        assertEquals(BookFormat.CB7, BookFormat.fromDownloadMetadata("application/x-7z-compressed", null))
+        assertEquals(BookFormat.CBT, BookFormat.fromDownloadMetadata("application/x-cbt", null))
+        assertEquals(BookFormat.CBT, BookFormat.fromDownloadMetadata("application/vnd.comicbook-tar", null))
+        assertEquals(BookFormat.CBT, BookFormat.fromDownloadMetadata("application/x-tar", null))
+    }
+
+    @Test
+    fun `isComic covers comic containers and raw folders only`() {
+        val comics = setOf(
+            BookFormat.CBZ,
+            BookFormat.CBR,
+            BookFormat.CB7,
+            BookFormat.CBT,
+            BookFormat.DIRECTORY,
+        )
+        for (format in BookFormat.entries) {
+            assertEquals(format in comics, format.isComic, "isComic mismatch for $format")
+        }
     }
 
     @Test

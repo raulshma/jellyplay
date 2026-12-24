@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.feature.player.video.components.PauseDetailsOverlay
 import com.raulshma.jellyplay.feature.player.video.components.PlaybackAdvisoryCard
 import kotlinx.coroutines.delay
@@ -37,7 +36,7 @@ internal const val PLAYBACK_ADVISORY_DISPLAY_MS = 5_000L
 /**
  * Screen-side host tier for the Pause Details overlay (with configurable
  * 0–60 s delay yielding to [PauseIdleController]) and the 5-second
- * playback-start content advisory card (respecting [LocalReducedMotion]).
+ * playback-start content advisory card (respecting reduced motion).
  *
  * Extracted from `VideoPlayerScreen.kt` to keep the root below its line
  * ceiling while keeping high-frequency position collection leaf-scoped inside

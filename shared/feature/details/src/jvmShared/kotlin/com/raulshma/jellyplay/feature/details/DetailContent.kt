@@ -598,7 +598,7 @@ private fun DetailScrollContent(
     // view) while the content root above does not — the root collects the base
     // projection, which collapses those emissions before they reach it.
     val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(LocalInitialDetailEnrichments.current)
-    val mergedCore = remember(state.core, late) { state.core.mergedWith(late) }
+    val mergedCore = remember(state.core, late) { state.core.copy(late = late) }
     val bodyState = remember(state, mergedCore) { state.copy(core = mergedCore) }
     val detail = bodyState.core.detail.takeIf { contentVisible }
 

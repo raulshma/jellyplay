@@ -55,6 +55,12 @@ sealed interface ReadyContent {
         val currentPage: Int,
         /** The resolved format — drives the TOC story (PDF outline vs none). */
         val format: BookFormat,
+        /** Page `width / height` aspect ratios known at open (PDF scroll placeholders). */
+        val pageAspects: Map<Int, Float> = emptyMap(),
+        /** File size + mtime fingerprint scoping cached `local_page_metrics_cache` rows. */
+        val sourceFingerprint: String = "",
+        /** Reader book key (Jellyfin itemId or `local:…`) scoping cached page metrics. */
+        val bookKey: String = "",
     ) : ReadyContent
 
     /**

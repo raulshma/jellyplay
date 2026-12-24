@@ -67,7 +67,7 @@ object SharedArtworkHandoff {
  * load. On pop, only the tapped tile needs a synchronous cache lookup. Validate
  * the URL against the current candidates so a refreshed row can't show old art.
  */
-internal class CardArtwork(
+class CardArtwork(
     private val itemId: String,
     private val key: String?,
     private val initialUrl: String,
@@ -88,11 +88,25 @@ internal class CardArtwork(
 
     val onDisplayedUrlChanged: (String?) -> Unit = { displayedUrl = it }
 
-    fun handOff(
+    val isShared: Boolean get() = key != null
+
+    /** Records or clears this card's handoff, then forwards the tap exactly once. */
+    fun onClick(
         size: CoilSize,
         item: MediaItem? = null,
         target: SharedArtworkHandoff.Target = SharedArtworkHandoff.Target.POSTER,
         matchesBackdrop: Boolean = false,
+        click: () -> Unit,
+    ) {
+        handOff(size, item, target, matchesBackdrop)
+        click()
+    }
+
+    private fun handOff(
+        size: CoilSize,
+        item: MediaItem?,
+        target: SharedArtworkHandoff.Target,
+        matchesBackdrop: Boolean,
     ) {
         val url = displayedUrl
         if (key == null || url.isNullOrBlank()) {
@@ -115,16 +129,24 @@ internal class CardArtwork(
     }
 }
 
+/**
+ * Public facade for feature modules with their own card layouts (music album
+ * and artist cards) so they share the ONE tap handoff/return-placeholder
+ * implementation with [PosterCard] and [SeerrMediaCard].
+ */
 @Composable
-internal fun rememberCardArtwork(
+fun rememberCardArtwork(
     itemId: String,
     key: String?,
     url: String,
     fallbackUrls: List<String> = emptyList(),
-): CardArtwork = remember(itemId, key, url, fallbackUrls) {
-    val previous = if (key == null) null else SharedArtworkHandoff.peek(itemId)
-    val returningUrl = previous?.takeIf {
-        it.sharedElementKey == key && (it.url == url || it.url in fallbackUrls)
-    }?.url
-    CardArtwork(itemId, key, url, returningUrl)
+): CardArtwork {
+    val eligibleKey = key?.takeIf { artworkTransitionsEnabled() }
+    return remember(itemId, eligibleKey, url, fallbackUrls) {
+        val previous = if (eligibleKey == null) null else SharedArtworkHandoff.peek(itemId)
+        val returningUrl = previous?.takeIf {
+            it.sharedElementKey == eligibleKey && (it.url == url || it.url in fallbackUrls)
+        }?.url
+        CardArtwork(itemId, eligibleKey, url, returningUrl)
+    }
 }

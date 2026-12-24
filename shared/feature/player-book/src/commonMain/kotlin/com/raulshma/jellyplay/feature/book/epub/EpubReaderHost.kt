@@ -189,6 +189,13 @@ internal interface EpubReaderHandle {
 
     /** rAF auto-scroll for scrolled flow; stops post `autoScrollStopped`. */
     fun setAutoScroll(enabled: Boolean, pxPerSec: Int)
+
+    /**
+     * Applies (or clears, on blank [familyName]) an imported custom font inside
+     * the EPUB rendition iframes without touching [EpubAppearance]'s font stack.
+     * Default no-op keeps non-evaluating fakes source-compatible.
+     */
+    fun setCustomFont(familyName: String, url: String, format: String) {}
 }
 
 /**
@@ -310,6 +317,10 @@ internal fun buildSetFontSizeScript(fontSizePx: Int): String =
 
 internal fun buildSetFontFamilyScript(cssStack: String): String =
     "window.jellyPlayReader.setFontFamily(${cssStack.toJsonStringLiteral()})"
+
+internal fun buildSetCustomFontScript(familyName: String, url: String, format: String): String =
+    "window.jellyPlayReader.setCustomFont(" +
+        "${familyName.toJsonStringLiteral()}, ${url.toJsonStringLiteral()}, ${format.toJsonStringLiteral()})"
 
 internal fun buildSetLineHeightScript(lineHeight: Double): String =
     "window.jellyPlayReader.setLineHeight($lineHeight)"

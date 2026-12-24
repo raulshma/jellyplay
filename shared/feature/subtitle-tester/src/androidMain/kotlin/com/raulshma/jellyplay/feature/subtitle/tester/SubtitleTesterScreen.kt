@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.subtitle.tester
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,10 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -21,8 +24,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
@@ -57,8 +60,8 @@ import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtit
 import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_mode_hdr
 import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_mode_sdr
 import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_preset
-import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_reset
 import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_reloading
+import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_reset
 import com.raulshma.jellyplay.feature.subtitle.tester.generated.resources.subtitle_tester_title
 import com.raulshma.jellyplay.feature.subtitle.tester.preview.PreviewEngineHost
 import org.jetbrains.compose.resources.stringResource
@@ -123,7 +126,11 @@ fun SubtitleTesterScreen(
                     TextButton(onClick = { viewModel.applyAndExit(onBack) }, enabled = state.isDirty) {
                         Text(stringResource(Res.string.subtitle_tester_apply))
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                ),
             )
         }
     ) { padding ->
@@ -225,6 +232,7 @@ private fun EnginePicker(selected: PlayerType, onSelect: (PlayerType) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            colors = houseTextFieldColors(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             engines.forEach { type ->
@@ -259,6 +267,7 @@ private fun PresetPicker(selected: String, onSelect: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            colors = houseTextFieldColors(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             presets.forEach { preset ->

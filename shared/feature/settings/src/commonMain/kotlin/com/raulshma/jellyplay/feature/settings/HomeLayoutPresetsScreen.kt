@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.settings
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,32 +36,30 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.model.HomeLayoutConfig
+import com.raulshma.jellyplay.core.model.DateFormatPreference
 import com.raulshma.jellyplay.core.model.HomeLayoutPreset
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.formatDate
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
+import com.raulshma.jellyplay.core.ui.generated.resources.core_reset
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.components.formatDate
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.core.model.DateFormatPreference
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
-import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
-import com.raulshma.jellyplay.core.ui.generated.resources.core_reset
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_apply
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
@@ -77,7 +74,6 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_impo
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_import_preset
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_import_preset_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_layout_presets
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_saved_presets_count
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_no_saved_presets
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_preset_actions_cd
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_preset_applied
@@ -94,11 +90,15 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_save
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_save_current_layout
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_save_current_layout_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_saved_presets
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_saved_presets_count
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_saved_presets_summary
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_share_current_layout
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_share_current_layout_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_share_home_layout
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_share_preset
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 /**
@@ -487,6 +487,7 @@ private fun SavePresetSheet(
                 } else null,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
             Spacer(Modifier.height(20.dp))
             Row(
@@ -496,6 +497,7 @@ private fun SavePresetSheet(
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.settings_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.Button(
+                    colors = primaryButtonColors(),
                     onClick = { onSave(name) },
                     enabled = canSave,
                     shape = ShapeCache.smoothPill,
@@ -539,6 +541,7 @@ private fun ImportPresetSheet(
                     { Text(error, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 } else null,
                 modifier = Modifier.fillMaxWidth(),
+                colors = houseTextFieldColors(),
             )
             Spacer(Modifier.height(20.dp))
             Row(
@@ -548,6 +551,7 @@ private fun ImportPresetSheet(
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.settings_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.Button(
+                    colors = primaryButtonColors(),
                     onClick = { onImport(raw) },
                     enabled = raw.isNotBlank(),
                     shape = ShapeCache.smoothPill,

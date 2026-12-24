@@ -1,8 +1,6 @@
 package com.raulshma.jellyplay.feature.music.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
@@ -13,10 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.ui.animation.pressScaleProgressValue
+import com.raulshma.jellyplay.core.ui.animation.rememberPressProgress
 
 @Composable
 fun GenreChip(
@@ -25,20 +24,9 @@ fun GenreChip(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    // Expressive spring-based scale animation
-    val scale by animateFloatAsState(
-        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
+    val pressProgress = rememberPressProgress(
+        interactionSource = interactionSource,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "chipScale",
-    )
-
-    // Shape morphing animation
-    val morphScale by animateFloatAsState(
-        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "chipMorph"
     )
 
     SuggestionChip(
@@ -52,10 +40,12 @@ fun GenreChip(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = scale * morphScale
-                scaleY = scale * morphScale
-                // Subtle rotation on press for expressive feel
-                rotationZ = if (isPressed) -1f else 0f
+                val progress = pressProgress.value
+                val scale = pressScaleProgressValue(progress, AnimationTokens.CardPressScale) *
+                    pressScaleProgressValue(progress, AnimationTokens.CompactRowPressScale)
+                scaleX = scale
+                scaleY = scale
+                rotationZ = -1f * progress
             },
         interactionSource = interactionSource,
         colors = SuggestionChipDefaults.suggestionChipColors(
@@ -65,7 +55,7 @@ fun GenreChip(
         shape = ShapeCache.smooth12,
         border = SuggestionChipDefaults.suggestionChipBorder(
             enabled = true,
-            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+            borderColor = fadedOutlineVariantColor(),
         ),
     )
 }

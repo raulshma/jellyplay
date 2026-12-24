@@ -130,7 +130,7 @@ class ElsewhereEnrichmentTest {
         assertTrue(arm.gate(inp))
         arm.run(inp)
 
-        val resolved = host.state.elsewhere
+        val resolved = host.state.late.elsewhere
         assertNotNull(resolved)
         assertEquals("GB", resolved.activeRegion)
         assertEquals(2, resolved.seasonGroups.size)
@@ -170,7 +170,7 @@ class ElsewhereEnrichmentTest {
         assertTrue(arm.gate(inp))
         arm.run(inp)
 
-        assertEquals(pluginAvailability, host.state.elsewhere)
+        assertEquals(pluginAvailability, host.state.late.elsewhere)
     }
 
     @Test
@@ -182,20 +182,20 @@ class ElsewhereEnrichmentTest {
         )
         assertFalse(
             ElsewhereSectionModule.isAdmitted(
-                DetailContentState(core = DetailUiState(detail = detail, elsewhere = null), itemId = "m1"),
+                DetailContentState(core = DetailUiState(detail = detail, late = DetailLateEnrichments(elsewhere = null)), itemId = "m1"),
                 detail,
             ),
         )
         assertTrue(
             ElsewhereSectionModule.isAdmitted(
-                DetailContentState(core = DetailUiState(detail = detail, elsewhere = populated), itemId = "m1"),
+                DetailContentState(core = DetailUiState(detail = detail, late = DetailLateEnrichments(elsewhere = populated)), itemId = "m1"),
                 detail,
             ),
         )
         assertFalse(
             ElsewhereSectionModule.isAdmitted(
                 DetailContentState(
-                    core = DetailUiState(detail = detail, elsewhere = populated),
+                    core = DetailUiState(detail = detail, late = DetailLateEnrichments(elsewhere = populated)),
                     itemId = "m1",
                     preferences = DetailPreferences(elsewhereConfig = ElsewhereConfig(enabled = false)),
                 ),
@@ -217,7 +217,7 @@ class ElsewhereEnrichmentTest {
             MediaDetail(item = MediaItem(id = "ser", name = "Series", mediaType = MediaType.SERIES), providerIds = mapOf("tmdb" to "10")),
         )
         assertFalse(arm.gate(seriesInp))
-        assertNull(host.state.releaseDates)
+        assertNull(host.state.late.releaseDates)
 
         val movieInp = inputs(
             MediaDetail(item = MediaItem(id = "mov", name = "Movie", mediaType = MediaType.MOVIE), providerIds = mapOf("tmdb" to "10")),
@@ -226,7 +226,7 @@ class ElsewhereEnrichmentTest {
         arm.run(movieInp)
         assertEquals(
             TmdbReleaseDates(cinemaDate = "2026-03-01", digitalDate = "2026-04-15", physicalDate = "2026-05-20"),
-            host.state.releaseDates,
+            host.state.late.releaseDates,
         )
     }
 }

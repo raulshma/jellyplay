@@ -65,20 +65,22 @@ class PreferenceSyncPolicyTest {
         // Byte pin for the install-global bookkeeping face: the specs'
         // global-marker rows (the ones legacyRows excludes), the playback
         // store's per-device rows (PlaybackPreferenceSpecs.perDeviceRowNames),
-        // and the experimental store's device-local update channel
-        // (ExperimentalPreferenceSpecs.perDeviceRowNames), derived into the
-        // policy so a new row joins automatically — this pin catches a
-        // derivation regression in EITHER direction (a row forgotten outside
-        // its store's face would sync raw; a synced marker claims, or skips,
-        // another device's one-time fold, a synced UX latch would silence
-        // another device's prompt, and a synced BETA channel would offer
-        // pre-releases to a device that never opted in).
+        // and the reader store's per-device profile maps
+        // (ReaderPreferenceSpecs.perDeviceRowNames, ADR-0027 D15),
+        // derived into the policy so a new row joins automatically — this
+        // pin catches a derivation regression in EITHER direction (a row
+        // forgotten outside its store's face would sync raw; a synced marker
+        // claims, or skips, another device's one-time fold, and a synced UX
+        // latch would silence another device's prompt).
         assertEquals(
             setOf(
                 "home_ns_migrated",
                 "home_v3_upgrade_baseline_done",
                 "session_restore_dismissed",
-                "self_update_channel",
+                "reader_series_profiles",
+                "reader_chapter_overrides",
+                "reader_custom_epub_fonts",
+                "reader_selected_custom_font_id",
             ),
             PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS,
         )
@@ -89,11 +91,41 @@ class PreferenceSyncPolicyTest {
             PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS.intersect(PreferenceSyncPolicy.EXCLUDED_KEYS).isEmpty(),
         )
         // The summed face the sync adapter's registration consumes stays
-        // exactly denylist + bookkeeping — a hand-rolled replacement set
-        // would drift from the faces it must track.
+        // exactly denylist + bookkeeping + retired — a hand-rolled
+        // replacement set would drift from the faces it must track.
         assertEquals(
-            PreferenceSyncPolicy.EXCLUDED_KEYS + PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS,
+            PreferenceSyncPolicy.EXCLUDED_KEYS +
+                PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS +
+                PreferenceSyncPolicy.RETIRED_KEYS,
             PreferenceSyncPolicy.SYNC_EXCLUDED_KEYS,
+        )
+    }
+
+    @Test
+    fun retiredKeys_stayExcludedFromSyncForGood() {
+        // The opt-in beta line's device-local channel (ADR-0021) is retired
+        // (ADR-0026). The sync adapter mirrors every key it is not told to
+        // skip, declared or not, and a device that ran the older code still
+        // holds the row: dropping the exclusion would start the stale value
+        // roaming the very day it is retired.
+        assertEquals(setOf("self_update_channel"), PreferenceSyncPolicy.RETIRED_KEYS)
+        assertTrue(PreferenceSyncPolicy.SYNC_EXCLUDED_KEYS.containsAll(PreferenceSyncPolicy.RETIRED_KEYS))
+
+        // The three faces stay disjoint, so the sum is the union.
+        assertEquals(
+            PreferenceSyncPolicy.EXCLUDED_KEYS.size +
+                PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS.size +
+                PreferenceSyncPolicy.RETIRED_KEYS.size,
+            PreferenceSyncPolicy.SYNC_EXCLUDED_KEYS.size,
+        )
+        assertTrue(PreferenceSyncPolicy.RETIRED_KEYS.intersect(PreferenceSyncPolicy.EXCLUDED_KEYS).isEmpty())
+        assertTrue(
+            PreferenceSyncPolicy.RETIRED_KEYS.intersect(PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS).isEmpty(),
+        )
+        // And the catalog walk never emits one: it skips the bookkeeping
+        // face only, because a retired key is no spec row any more.
+        assertTrue(
+            SettingsCatalogGenerator.entries(emptyMap()).none { it.key in PreferenceSyncPolicy.RETIRED_KEYS },
         )
     }
 }

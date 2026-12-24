@@ -27,6 +27,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
@@ -319,6 +321,15 @@ internal fun PreferenceScreenScaffold(
     val activePicker = pickerHostState ?: remember { mutableStateOf<PickerState<*>?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
 
+    // The ONE entrance scalar for every preference screen (ADR-0025
+    // decision 9): a single Animatable drives the reveal in the draw
+    // phase — per group on the declaration path (capped EXPRESSIVE
+    // stagger by group index), screen-level on the inline path (bespoke
+    // bodies own their item grain). Living here in the chassis means all
+    // ~35 leaf screens inherit the reveal; the rows inside groups stay
+    // hand-written and unanimated per-row.
+    val entrance = rememberDetailEntrance()
+
     JellyPlayScreenScaffold(
         title = title,
         onBack = onBack,
@@ -353,14 +364,28 @@ internal fun PreferenceScreenScaffold(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
+            // Screen-level reveal only on the inline path (bespoke bodies
+            // declare their own items, so the scaffold owns no per-item
+            // grain — the Motion.kt screen-level pattern). The declaration
+            // path staggers per group below; the two never compound.
+            val listEntrance = if (groups == null) {
+                Modifier.detailEntrance(progress = { entrance.value })
+            } else {
+                Modifier
+            }
             LazyColumn(
                 state = scrollState,
+                // The conditional entrance appends AFTER the pinned focus
+                // chain (fillMaxSize → padding → tvFocusRestorer →
+                // focusRequester): it is a draw-phase graphicsLayer only,
+                // so the TV focus contract above is unchanged.
                 modifier = Modifier
                     .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                     .fillMaxSize()
                     .padding(innerPadding)
                     .tvFocusGroupRestorer()
-                    .focusRequester(focusRequester),
+                    .focusRequester(focusRequester)
+                    .then(listEntrance),
                 contentPadding = PaddingValues(
                     start = adaptiveInfo.contentPadding(isTv),
                     end = adaptiveInfo.contentPadding(isTv),
@@ -376,7 +401,15 @@ internal fun PreferenceScreenScaffold(
                             item(
                                 key = group.idSet.firstOrNull() ?: "prefGroup_$index",
                                 contentType = "prefGroup",
-                            ) { group.content(activePicker) }
+                            ) {
+                                Box(
+                                    modifier = Modifier.detailEntrance(
+                                        progress = { entrance.value }, itemIndex = index,
+                                    ),
+                                ) {
+                                    group.content(activePicker)
+                                }
+                            }
                         }
                     }
                     if (hiddenHint != null && !showAdvanced) {
@@ -384,10 +417,16 @@ internal fun PreferenceScreenScaffold(
                             val hiddenCount = remember(groups, hiddenHint.rowFlags) {
                                 hiddenRowsFor(groups, hiddenHint.rowFlags)
                             }
-                            HiddenSettingsHint(
-                                hiddenCount = hiddenCount,
-                                onShowAdvanced = hiddenHint.onShowAdvanced,
-                            )
+                            Box(
+                                modifier = Modifier.detailEntrance(
+                                    progress = { entrance.value }, itemIndex = groups.size,
+                                ),
+                            ) {
+                                HiddenSettingsHint(
+                                    hiddenCount = hiddenCount,
+                                    onShowAdvanced = hiddenHint.onShowAdvanced,
+                                )
+                            }
                         }
                     }
                 } else {

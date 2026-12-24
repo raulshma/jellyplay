@@ -15,22 +15,37 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.List
 import com.composables.icons.tabler.outline.Minus
 import com.composables.icons.tabler.outline.Plus
+import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.datastore.reader.ReaderFontFamily
 import com.raulshma.jellyplay.core.datastore.reader.ReaderTheme
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.feature.book.epub.EpubCustomFontStore
+import com.raulshma.jellyplay.feature.book.epub.rememberEpubFontPicker
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_speed
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_behavior
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_custom_font_default
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_custom_font_desktop_unsupported
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_custom_font_invalid
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_custom_fonts
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_delete_custom_font
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_font_mono
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_font_sans
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_font_serif
@@ -56,8 +71,11 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc_rail
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_typography
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_volume_keys
-import kotlin.math.roundToInt
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_import_custom_font
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.mp.KoinPlatform
+import kotlin.math.roundToInt
 
 /**
  * The settings sheet for REFLOWABLE books: theme, font size, the per-book
@@ -85,6 +103,8 @@ internal fun ReflowableSettingsSheet(
     onSetAutoScrollSpeed: (Int) -> Unit,
     onOpenToc: () -> Unit,
     onDismissRequest: () -> Unit,
+    customFontStore: EpubCustomFontStore? = null,
+    fontPreferences: ReaderPreferences? = null,
 ) {
     // Selection states read the snapshot's own folds: theme/font size the
     // EFFECTIVE values (what the reader renders with), typography/behavior
@@ -97,6 +117,8 @@ internal fun ReflowableSettingsSheet(
     val speechRate = prefs.global.speechRate
     val speechPitch = prefs.global.speechPitch
     val autoScrollSpeedPx = prefs.global.autoScrollSpeedPxPerSec
+    val customFonts = prefs.global.customEpubFonts
+    val customSelectedId = prefs.global.selectedCustomFontId
     TvSafeSheet(onDismissRequest = onDismissRequest) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -108,16 +130,19 @@ internal fun ReflowableSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.DARK,
                     onClick = { onSetTheme(ReaderTheme.DARK) },
                     label = { Text(stringResource(Res.string.book_reader_theme_dark)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.SEPIA,
                     onClick = { onSetTheme(ReaderTheme.SEPIA) },
                     label = { Text(stringResource(Res.string.book_reader_theme_sepia)) },
                 )
                 FilterChip(
+                    colors = houseFilterChipColors(),
                     selected = theme == ReaderTheme.LIGHT,
                     onClick = { onSetTheme(ReaderTheme.LIGHT) },
                     label = { Text(stringResource(Res.string.book_reader_theme_light)) },
@@ -152,25 +177,135 @@ internal fun ReflowableSettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
-                    selected = typography.fontFamily == ReaderFontFamily.SYSTEM,
-                    onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SYSTEM)) },
+                    colors = houseFilterChipColors(),
+                    selected = typography.fontFamily == ReaderFontFamily.SYSTEM && customSelectedId.isBlank(),
+                    onClick = {
+                        fontPreferences?.setSelectedCustomFontId("")
+                        onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SYSTEM))
+                    },
                     label = { Text(stringResource(Res.string.book_reader_font_system)) },
                 )
                 FilterChip(
-                    selected = typography.fontFamily == ReaderFontFamily.SERIF,
-                    onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SERIF)) },
+                    colors = houseFilterChipColors(),
+                    selected = typography.fontFamily == ReaderFontFamily.SERIF && customSelectedId.isBlank(),
+                    onClick = {
+                        fontPreferences?.setSelectedCustomFontId("")
+                        onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SERIF))
+                    },
                     label = { Text(stringResource(Res.string.book_reader_font_serif)) },
                 )
                 FilterChip(
-                    selected = typography.fontFamily == ReaderFontFamily.SANS,
-                    onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SANS)) },
+                    colors = houseFilterChipColors(),
+                    selected = typography.fontFamily == ReaderFontFamily.SANS && customSelectedId.isBlank(),
+                    onClick = {
+                        fontPreferences?.setSelectedCustomFontId("")
+                        onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.SANS))
+                    },
                     label = { Text(stringResource(Res.string.book_reader_font_sans)) },
                 )
                 FilterChip(
-                    selected = typography.fontFamily == ReaderFontFamily.MONO,
-                    onClick = { onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.MONO)) },
+                    colors = houseFilterChipColors(),
+                    selected = typography.fontFamily == ReaderFontFamily.MONO && customSelectedId.isBlank(),
+                    onClick = {
+                        fontPreferences?.setSelectedCustomFontId("")
+                        onTypographyChange(typography.copy(fontFamily = ReaderFontFamily.MONO))
+                    },
                     label = { Text(stringResource(Res.string.book_reader_font_mono)) },
                 )
+            }
+            SectionLabel(text = stringResource(Res.string.book_reader_custom_fonts), topPadding = 8.dp)
+            val store = customFontStore ?: rememberCustomFontStore()
+            val scope = rememberCoroutineScope()
+            var fontImportInvalid by remember { mutableStateOf(false) }
+            val fontPicker = rememberEpubFontPicker { displayName, bytes ->
+                val ext = displayName.substringAfterLast('.', "").lowercase()
+                val hint = if (ext == "ttf" || ext == "otf") ext else ""
+                if (store != null) {
+                    scope.launch {
+                        val imported = store.importFont(displayName.substringBeforeLast('.'), hint, bytes)
+                        if (imported != null && fontPreferences != null) {
+                            fontImportInvalid = false
+                            fontPreferences.setCustomEpubFonts(store.listFonts())
+                            fontPreferences.setSelectedCustomFontId(imported.id)
+                        } else {
+                            fontImportInvalid = true
+                        }
+                    }
+                } else {
+                    fontImportInvalid = true
+                }
+            }
+            TextButton(
+                onClick = { fontPicker.launch() },
+                enabled = store != null && fontPicker.isSupported,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Icon(imageVector = Tabler.Outline.Plus, contentDescription = null)
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(stringResource(Res.string.book_reader_import_custom_font))
+            }
+            if (!fontPicker.isSupported) {
+                SheetEmptyText(text = stringResource(Res.string.book_reader_custom_font_desktop_unsupported))
+            }
+            if (fontImportInvalid) {
+                Text(
+                    text = stringResource(Res.string.book_reader_custom_font_invalid),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                )
+            }
+            if (customFonts.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                ) {
+                    FilterChip(
+                        colors = houseFilterChipColors(),
+                        selected = customSelectedId.isBlank(),
+                        onClick = { fontPreferences?.setSelectedCustomFontId("") },
+                        label = { Text(stringResource(Res.string.book_reader_custom_font_default)) },
+                    )
+                }
+                customFonts.forEach { font ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
+                    ) {
+                        FilterChip(
+                            colors = houseFilterChipColors(),
+                            selected = customSelectedId == font.id,
+                            onClick = { fontPreferences?.setSelectedCustomFontId(font.id) },
+                            label = {
+                                Text(
+                                    text = font.displayName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = {
+                                if (store != null) {
+                                    scope.launch {
+                                        store.deleteFont(font.id)
+                                        if (fontPreferences != null) {
+                                            fontPreferences.setCustomEpubFonts(store.listFonts())
+                                            if (customSelectedId == font.id) {
+                                                fontPreferences.setSelectedCustomFontId("")
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Tabler.Outline.Trash,
+                                contentDescription = stringResource(Res.string.book_reader_delete_custom_font),
+                            )
+                        }
+                    }
+                }
             }
             LineHeightSlider(lineHeightPct = typography.lineHeightPct) {
                 onTypographyChange(typography.copy(lineHeightPct = it))
@@ -336,4 +471,11 @@ private fun AutoScrollSpeedSlider(speedPxPerSec: Int, onCommit: (Int) -> Unit) {
         valueCaption = { "$it px/s" },
         onCommit = onCommit,
     )
+}
+
+
+@Composable
+private fun rememberCustomFontStore(): EpubCustomFontStore? {
+    val koin = remember { runCatching { KoinPlatform.getKoin() }.getOrNull() }
+    return remember(koin) { koin?.getOrNull<EpubCustomFontStore>() }
 }

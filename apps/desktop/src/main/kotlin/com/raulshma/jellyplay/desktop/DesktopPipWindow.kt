@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.desktop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -16,10 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,6 +58,9 @@ import com.composables.icons.tabler.outline.RewindBackward10
 import com.composables.icons.tabler.outline.RewindForward10
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.data.playback.PipAction
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.feature.player.video.DesktopPipController
 import com.raulshma.jellyplay.feature.player.video.DesktopPipVideoPane
 import com.raulshma.jellyplay.feature.player.video.rememberDesktopPipStrings
@@ -161,12 +163,12 @@ internal fun ApplicationScope.DesktopPipWindow(
         }
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = ShapeCache.smooth12,
             color = Color.Black,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+            border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))),
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(ShapeCache.smooth12)
                 .onPointerEvent(PointerEventType.Enter) { isHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { isHovered = false },
         ) {

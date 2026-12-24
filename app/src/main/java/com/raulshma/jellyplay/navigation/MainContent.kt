@@ -28,6 +28,7 @@ import com.raulshma.jellyplay.core.ui.navigation.ALL_TOP_LEVEL_ROUTE_KEYS
 import com.raulshma.jellyplay.core.ui.navigation.MUSIC_TOP_LEVEL_ROUTES
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.VIDEO_TOP_LEVEL_ROUTES
+import com.raulshma.jellyplay.core.ui.navigation.navKey
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
 import com.raulshma.jellyplay.feature.library.random.RandomPickerSheetHost
@@ -79,8 +80,6 @@ internal fun MainContent(
     audioPlaybackManager: ShellAudioSurface,
 ) {
     val homeMode = navPrefs.homeMode
-    val isSoothing = com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme.current
-    val isMonochrome = com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme.current
 
     // `true` once per fresh ViewModel (state-loss restore): process death,
     // "Don't keep activities", or low-memory eviction — every case where the
@@ -165,6 +164,10 @@ internal fun MainContent(
     val downloadCount by model.activeDownloadCount.collectAsStateWithLifecycle()
     val isOffline = offlineMode != com.raulshma.jellyplay.core.model.OfflineMode.ONLINE
 
+    val localLibraryRepository = remember(infra) { infra.localLibraryRepositoryLazy.value }
+    val hasLocalRootsFlow = remember(localLibraryRepository) { localLibraryRepository.observeHasConfiguredRoots() }
+    val hasLocalRoots by hasLocalRootsFlow.collectAsStateWithLifecycle(initialValue = false)
+
     // Memoize the route filter+reorder so it only re-runs when homeMode /
     // hiddenNavItems / navItemOrder / offline actually change. MainContent
     // recomposes frequently (it reads audioTitle/artist/... for the mini
@@ -178,6 +181,7 @@ internal fun MainContent(
         navPrefs.hiddenNavItems,
         navPrefs.navItemOrder,
         isOffline,
+        hasLocalRoots,
     ) {
         // Pure fold (core/ui VisibleTopLevelRoutes): the homeMode base
         // set + the offline hide-set (LiveTv) + nav customization
@@ -190,6 +194,7 @@ internal fun MainContent(
             hiddenNavItems = navPrefs.hiddenNavItems,
             navItemOrder = navPrefs.navItemOrder,
             isOffline = isOffline,
+            hiddenDynamicKeys = if (hasLocalRoots) emptySet() else setOf(Route.LocalLibrary.navKey),
         )
     }
 
@@ -311,7 +316,7 @@ internal fun MainContent(
             // shared-elements OFF kills the transitions at any level. TV never
             // morphs (ADR-0025 decisions 6+15): focus paths cannot hold a
             // shared element, so the scope is null there by construction.
-            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements && !environment.isTv
+            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements && !environment.isTv && !com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
             CompositionLocalProvider(
                 com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope provides if (sharedElementsEnabled) this else null,
                 com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor provides environment.navBarColorState,

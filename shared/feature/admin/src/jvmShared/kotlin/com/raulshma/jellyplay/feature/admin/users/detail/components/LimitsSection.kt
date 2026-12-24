@@ -7,9 +7,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
 import com.raulshma.jellyplay.core.model.ManagedUserPolicy
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_blank_no_lockout
@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_max_active
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_security_limits
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_security_limits_desc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_zero_blank_unlimited
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Security limits: active-session cap and login lockout. The max parental
@@ -43,6 +44,7 @@ fun LimitsSection(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
+            colors = houseTextFieldColors(),
         )
         OutlinedTextField(
             value = if (policy.loginAttemptsBeforeLockout < 0) "" else policy.loginAttemptsBeforeLockout.toString(),
@@ -52,6 +54,7 @@ fun LimitsSection(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            colors = houseTextFieldColors(),
         )
     }
 }

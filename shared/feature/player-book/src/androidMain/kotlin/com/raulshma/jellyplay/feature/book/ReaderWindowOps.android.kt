@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.book
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -10,6 +11,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
 import com.raulshma.jellyplay.core.ui.player.findActivity
 
 @Composable
@@ -19,10 +21,12 @@ internal actual fun rememberReaderWindowOps(): ReaderWindowOps {
     return remember(activity, view) { AndroidReaderWindowOps(activity, view) }
 }
 
-private class AndroidReaderWindowOps(
+internal class AndroidReaderWindowOps(
     private val activity: Activity?,
     private val view: View,
 ) : ReaderWindowOps {
+
+    private var originalOrientation: Int? = null
 
     override fun enter() {
         val window = activity?.window ?: return
@@ -37,9 +41,31 @@ private class AndroidReaderWindowOps(
         }
     }
 
+    override fun applyPreferences(orientationLock: OrientationLock, keepScreenOn: Boolean) {
+        val currentActivity = activity ?: return
+        if (originalOrientation == null) {
+            originalOrientation = currentActivity.requestedOrientation
+        }
+        currentActivity.requestedOrientation = when (orientationLock) {
+            OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            OrientationLock.FREE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        val window = currentActivity.window
+        if (keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     override fun exit() {
         val window = activity?.window ?: return
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        originalOrientation?.let { saved ->
+            activity.requestedOrientation = saved
+            originalOrientation = null
+        }
         WindowCompat.getInsetsController(window, view)
             .show(WindowInsetsCompat.Type.systemBars())
     }

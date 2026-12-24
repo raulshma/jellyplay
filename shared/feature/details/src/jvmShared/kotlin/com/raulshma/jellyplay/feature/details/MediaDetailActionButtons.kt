@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.InScreenTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedContent
@@ -206,7 +207,7 @@ internal fun DetailActionButtons(
     // required play) apply to a SEASON entry as well — its snapshot IS a
     // series catalogue.
     val isSeriesLike = isSeries || item.mediaType == MediaType.SEASON
-    val target = if (showsSeasonTree(item.mediaType)) state.core.smartPlayTarget else null
+    val target = if (showsSeasonTree(item.mediaType)) state.core.late.smartPlayTarget else null
     val itemProgressFraction = item.progressFraction()
     val hasProgress = itemProgressFraction != null && itemProgressFraction > 0f
     val allSeasonsFetched = state.core.seasons.isEmpty() || state.core.seasons.all { it.id in state.core.fetchedSeasonIds }
@@ -912,13 +913,13 @@ private fun FavoriteButton(
                 (
                     fadeIn(animationSpec = heartFadeSpec) +
                         scaleIn(
-                            initialScale = 0.7f,
+                            initialScale = InScreenTransitionTokens.HEART_SWAP_SCALE,
                             animationSpec = heartScaleSpec,
                         )
                     ).togetherWith(
                     fadeOut(animationSpec = heartFadeSpec) +
                         scaleOut(
-                            targetScale = 0.7f,
+                            targetScale = InScreenTransitionTokens.HEART_SWAP_SCALE,
                             animationSpec = heartScaleSpec,
                         ),
                 )

@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.book
 
 import com.raulshma.jellyplay.core.model.BookTocEntry
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 import org.w3c.dom.Element
 
 /**
@@ -21,10 +22,16 @@ import org.w3c.dom.Element
  * empty list — never a throw: a book without a readable TOC simply has no
  * Contents, matching the PDF outline parser's fail-empty stance.
  *
- * XML parsing hardens the factory against DTDs and external entities: EPUBs
- * arrive from user servers, and the parser only ever reads labels/hrefs.
+ * XML parsing never honors a DTD: the public/system DOCTYPE that XHTML nav
+ * documents and NCX files legitimately open with is dropped before the parse
+ * (external DTD not fetched, its entities unavailable), and a DOCTYPE with an
+ * internal subset — where entity declarations live — is refused: EPUBs arrive
+ * from user servers, and the parser only ever reads labels/hrefs.
  */
-internal object EpubTocParser {
+internal class EpubTocParser(
+    /** Injectable so the JVM lane can stand in for Android's platform factory. */
+    private val newFactory: () -> DocumentBuilderFactory = DocumentBuilderFactory::newInstance,
+) {
 
     /** Precompiled once — splits an item's whitespace-separated manifest `properties`. */
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -206,15 +213,113 @@ internal object EpubTocParser {
         else -> "$baseDir/$href"
     }
 
-    private fun parseXml(text: String): org.w3c.dom.Document? = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            isXIncludeAware = false
-            isExpandEntityReferences = false
+    private fun parseXml(text: String): org.w3c.dom.Document? {
+        val withoutDoctype = withoutDoctype(text) ?: return null
+        return runCatching {
+            newFactory().apply {
+                isNamespaceAware = true
+                isExpandEntityReferences = false
+                harden { isXIncludeAware = false }
+                harden { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+                harden { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+                harden { setFeature("http://xml.org/sax/features/nonvalidating/load-external-dtd", false) }
+                // Literal property names: Android's stub javax.xml.XMLConstants omits these fields.
+                harden { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
+                harden { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
+            }.newDocumentBuilder().parse(withoutDoctype.byteInputStream())
+        }.getOrNull()
+    }
+
+    /**
+     * Prolog walk (the ComicInfo gate's twin in core:data, with one license):
+     * whitespace, closed comments and closed processing instructions are
+     * stepped over; a start tag opens the root and ends the walk. A DOCTYPE is
+     * legal on these documents — XHTML nav and NCX files open with a
+     * public/system id — but it is dropped, never honored: the DTD is not
+     * fetched and its entities stay unavailable to the parser. A DOCTYPE with
+     * an internal subset (where entity declarations live), an unterminated
+     * comment, PI or declaration, stray markup, or no root at all → `null`.
+     */
+    private fun withoutDoctype(text: String): String? {
+        var i = 0
+        var doctypeStart = -1
+        var doctypeEnd = -1
+        while (true) {
+            while (i < text.length && text[i].isXmlWhitespace()) i++
+            if (!text.has("<", i)) return null
+            val start = i
+            i++
+            when {
+                text.has("!--", i) -> {
+                    val end = text.indexOf("-->", i + 3)
+                    if (end < 0) return null
+                    i = end + 3
+                }
+                text.has("?", i) -> {
+                    val end = text.indexOf("?>", i + 1)
+                    if (end < 0) return null
+                    i = end + 2
+                }
+                text.has("!DOCTYPE", i) -> {
+                    val end = doctypeEnd(text, i + 8) ?: return null
+                    doctypeStart = start
+                    doctypeEnd = end
+                    i = end
+                }
+                else -> {
+                    if (!text.hasNameStartCharAt(i)) return null
+                    return if (doctypeStart < 0) text else text.removeRange(doctypeStart, doctypeEnd)
+                }
+            }
         }
-        factory.newDocumentBuilder().parse(text.byteInputStream())
-    }.getOrNull()
+    }
+
+    /**
+     * Index just past the DOCTYPE declaration's closing `>`, honouring its
+     * quoted `PUBLIC`/`SYSTEM` literals (they may hold `[` or `>`). `null` for
+     * an internal subset (`[` outside quotes) or a declaration that never
+     * closes.
+     */
+    private fun doctypeEnd(text: String, from: Int): Int? {
+        var quote: Char? = null
+        for (i in from until text.length) {
+            val c = text[i]
+            if (quote != null) {
+                if (c == quote) quote = null
+            } else {
+                when (c) {
+                    '"', '\'' -> quote = c
+                    '[' -> return null
+                    '>' -> return i + 1
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * One defence-in-depth switch. Its rejection means the platform parser
+     * doesn't offer the knob (Android offers none of them) — the prolog walk
+     * already refused every payload that needed it.
+     */
+    private inline fun harden(apply: () -> Unit) {
+        try {
+            apply()
+        } catch (_: UnsupportedOperationException) {
+            // XInclude on Android.
+        } catch (_: ParserConfigurationException) {
+            // SAX/Xerces features on Android.
+        } catch (_: IllegalArgumentException) {
+            // JAXP attributes on Android.
+        }
+    }
+
+    private fun String.has(text: String, at: Int): Boolean = regionMatches(at, text, 0, text.length, ignoreCase = false)
+
+    private fun String.hasNameStartCharAt(index: Int): Boolean {
+        val c = getOrNull(index) ?: return false
+        return c in 'a'..'z' || c in 'A'..'Z' || c == '_' || c == ':'
+    }
+
+    private fun Char.isXmlWhitespace(): Boolean = this == ' ' || this == '\t' || this == '\n' || this == '\r'
 }

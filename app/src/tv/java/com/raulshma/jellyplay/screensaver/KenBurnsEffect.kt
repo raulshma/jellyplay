@@ -2,17 +2,14 @@ package com.raulshma.jellyplay.screensaver
 
 import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 
-import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -80,10 +77,10 @@ fun KenBurnsImage(
     // it composes OUTSIDE JellyPlayPreferenceTheme, so without that provision
     // the locals would silently read their defaults). The reduced-motion leg
     // stays as the accessibility arm.
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
+    val reducedMotion = com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed()
     if (enabled && screensaverMotion && !reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "kenBurns")
-        val progress by infiniteTransition.animateFloat(
+        val progress = infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -96,15 +93,15 @@ fun KenBurnsImage(
             label = "kenBurnsProgress",
         )
 
-        val scale = transform.scaleFrom + (transform.scaleTo - transform.scaleFrom) * progress
-        val panX = transform.panFromX + (transform.panToX - transform.panFromX) * progress
-        val panY = transform.panFromY + (transform.panToY - transform.panFromY) * progress
-
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .clipToBounds()
                 .graphicsLayer {
+                    val value = progress.value
+                    val scale = transform.scaleFrom + (transform.scaleTo - transform.scaleFrom) * value
+                    val panX = transform.panFromX + (transform.panToX - transform.panFromX) * value
+                    val panY = transform.panFromY + (transform.panToY - transform.panFromY) * value
                     scaleX = scale
                     scaleY = scale
                     translationX = size.width * panX

@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,11 +48,14 @@ import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Star
 import com.composables.icons.tabler.outline.Users
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.seerr.SeerrEpisode
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
@@ -137,8 +139,11 @@ internal fun SeasonsSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(2f / 3f),
+                        colors = settingsGroupCardColors(),
                         shape = ShapeCache.smooth8,
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        elevation = CardDefaults.cardElevation(
+                            defaultElevation = flatPanelElevation(4.dp),
+                        )
                     ) {
                         Box {
                             MediaImage(
@@ -247,21 +252,18 @@ private fun EpisodeRow(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeCache.smooth8,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (stillUrl != null) {
-                val surfaceContainerLow = MaterialTheme.colorScheme.surfaceContainerLow
-                val scrimBrush = remember(surfaceContainerLow) {
+                val panelStep = settingsGroupContainerColor()
+                val scrimBrush = remember(panelStep) {
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
                             Color.Transparent,
-                            surfaceContainerLow.copy(alpha = 0.9f),
-                            surfaceContainerLow,
+                            panelStep.copy(alpha = 0.9f),
+                            panelStep,
                         ),
                     )
                 }

@@ -171,6 +171,7 @@
     <string name="hidden_content_undo">撤消</string>
     <string name="hidden_content_unknown">未知标题</string>
     <string name="activity_title">活动</string>
+    <string name="activity_loading">正在加载活动…</string>
     <string name="activity_empty">暂无家庭活动。已观看、已收藏和已评价的标题会显示在这里。</string>
     <string name="activity_day_today">今天</string>
     <string name="activity_day_yesterday">昨天</string>
@@ -203,4 +204,4 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">关闭</string>
     <string name="activity_empty_title">暂无动态</string>
-    </resources>
+</resources>

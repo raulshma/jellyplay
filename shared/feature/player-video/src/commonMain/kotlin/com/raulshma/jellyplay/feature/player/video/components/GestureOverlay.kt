@@ -1,38 +1,13 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
-
-import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
-
-import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
-import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_decrease
-import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_increase
-import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_gesture_controls
-import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_volume_decrease
-import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_volume_increase
-
-
-
-
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
-import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -40,15 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,16 +33,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -79,20 +50,34 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.raulshma.jellyplay.core.model.PlayerSwipeSensitivity
-import com.raulshma.jellyplay.core.model.monotonicNowMillis
-import com.raulshma.jellyplay.core.ui.tv.components.DpadSeekState
-import kotlinx.coroutines.flow.StateFlow
-import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.pow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.model.GestureIndicatorSide
 import com.raulshma.jellyplay.core.model.PlayerAction
+import com.raulshma.jellyplay.core.model.PlayerSwipeSensitivity
 import com.raulshma.jellyplay.core.model.SwipeEdge
 import com.raulshma.jellyplay.core.model.SwipeSide
+import com.raulshma.jellyplay.core.model.monotonicNowMillis
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
+import com.raulshma.jellyplay.core.ui.tv.components.DpadSeekState
+import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
+import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_decrease
+import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_increase
+import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_gesture_controls
+import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_volume_decrease
+import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_volume_increase
 import com.raulshma.jellyplay.feature.player.video.playerSystemGestureTopInsetPx
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.compose.resources.stringResource
 
 private fun brightnessIcon(value: Float) = when {
     value <= 0f -> Tabler.Outline.BrightnessDown
@@ -479,7 +464,7 @@ private fun SeekCircleOverlay(
     modifier: Modifier = Modifier,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = isMotionSuppressed()
 
     // Seek-scrub ripple. Only visible mid-gesture, but still spins a redraw
     // coroutine. Freeze at a single ring in performance/reduced-motion mode.
@@ -547,15 +532,19 @@ private fun SeekCircleOverlay(
                         Text(
                             text = "-${seekOffsetMs / 1000}s",
                             color = playerOnScrim(),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            ),
                         )
                     } else {
                         Text(
                             text = "+${seekOffsetMs / 1000}s",
                             color = playerOnScrim(),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            ),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
@@ -674,9 +663,11 @@ private fun EdgeBarOverlay(
             Text(
                 label,
                 color = if (isAtBound) primaryColor else playerOnScrim(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (isAtBound) FontWeight.Bold else FontWeight.Medium,
-                    fontFamily = FontFamily.Monospace,
+                style = LocalThemeAppearance.current.monoStyleOr(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isAtBound) FontWeight.Bold else FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                    ),
                 ),
             )
         }

@@ -1,11 +1,18 @@
 package com.raulshma.jellyplay.feature.book.di
 
+import com.raulshma.jellyplay.core.data.book.BookSeriesSiblings
+import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.repository.BookmarksSyncRepository
+import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationsRepository
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.reader.ReaderStore
 import com.raulshma.jellyplay.feature.book.BookContentResolver
+import com.raulshma.jellyplay.feature.book.ChapterSequenceProvider
+import com.raulshma.jellyplay.feature.book.DefaultChapterSequenceProvider
+import com.raulshma.jellyplay.feature.book.JellyfinChapterSequenceProvider
+import com.raulshma.jellyplay.feature.book.LocalChapterSequenceProvider
 import com.raulshma.jellyplay.feature.book.BookDocumentOpener
 import com.raulshma.jellyplay.feature.book.BookReaderViewModel
 import com.raulshma.jellyplay.feature.book.ReaderPreferences
@@ -30,6 +37,19 @@ import org.koin.dsl.module
  * the neutral [NoopBookFormatProbe] / [NoopBookSpeechEngine].
  */
 val playerBookModule: Module = module {
+    single<ChapterSequenceProvider> {
+        val localRepo = getOrNull<LocalLibraryRepository>()
+        val detailFeed = getOrNull<DetailFeed>()
+        val siblings = getOrNull<BookSeriesSiblings>()
+        DefaultChapterSequenceProvider(
+            localProvider = localRepo?.let { LocalChapterSequenceProvider(it) },
+            jellyfinProvider = if (detailFeed != null && siblings != null) {
+                JellyfinChapterSequenceProvider(detailFeed, siblings)
+            } else {
+                null
+            },
+        )
+    }
     viewModel {
         BookReaderViewModel(
             detailFeed = get(),
@@ -46,6 +66,7 @@ val playerBookModule: Module = module {
             playbackFocus = getOrNull() ?: NoopPlaybackFocus,
             tocCacheRepository = get(),
             flushScope = get(DatastoreQualifiers.applicationScope),
+            localLibraryRepository = getOrNull(),
         )
     }
 }

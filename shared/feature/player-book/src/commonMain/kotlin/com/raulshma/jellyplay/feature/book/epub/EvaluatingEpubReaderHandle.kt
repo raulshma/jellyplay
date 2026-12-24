@@ -46,4 +46,7 @@ internal class EvaluatingEpubReaderHandle(
 
     override fun setAutoScroll(enabled: Boolean, pxPerSec: Int) =
         eval(buildSetAutoScrollScript(enabled, pxPerSec))
+
+    override fun setCustomFont(familyName: String, url: String, format: String) =
+        eval(buildSetCustomFontScript(familyName, url, format))
 }

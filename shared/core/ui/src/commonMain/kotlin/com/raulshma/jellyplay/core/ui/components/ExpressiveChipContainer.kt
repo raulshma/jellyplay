@@ -56,20 +56,19 @@ fun ExpressiveChipContainer(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val baseScale by animateFloatAsState(
+    val baseScale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "expressiveChipPressedScale",
     )
-    val scale = baseScale * focusState.scale
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed || forceActive || focusState.isFocused) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "expressiveChipShapeMorph",
     )
     // Derived boolean so the shape swap invalidates the composition only when
     // the morph crosses 0.5f, not on every animation frame.
-    val morphed by remember { derivedStateOf { shapeMorphProgress > 0.5f } }
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     // Shape-scale rows (Minimal) pin every chip to the plain 6dp corner with
     // a solid hairline — no morph, no pill. The caller still owns the
     // container color (its selected/resting pair already reads from the scheme).
@@ -85,6 +84,7 @@ fun ExpressiveChipContainer(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .graphicsLayer {
+                val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
             }

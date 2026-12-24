@@ -36,12 +36,14 @@ import com.composables.icons.tabler.outline.DeviceSpeaker
 import com.composables.icons.tabler.outline.Eye
 import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Video
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_unwatched_count
 import org.jetbrains.compose.resources.stringResource
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.model.ItemQualityBadge
 
@@ -172,9 +174,9 @@ fun EpisodeWatchedTag(
         color = containerColor,
         contentColor = contentColor,
         shape = ShapeCache.smooth12,
-        shadowElevation = 2.dp,
-        tonalElevation = 1.dp,
-        border = BorderStroke(0.8.dp, contentColor.copy(alpha = 0.25f)),
+        shadowElevation = flatPanelElevation(2.dp),
+        tonalElevation = flatPanelElevation(1.dp),
+        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(0.8.dp, contentColor.copy(alpha = 0.25f))),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

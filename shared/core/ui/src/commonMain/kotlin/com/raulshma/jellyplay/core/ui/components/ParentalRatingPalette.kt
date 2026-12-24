@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 
 /**
  * Tier classification for global parental / content ratings (US MPAA/TV, UK BBFC,
@@ -203,7 +205,7 @@ fun ParentalRatingPill(
         modifier = modifier,
         shape = ShapeCache.smooth8,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, borderColor)),
     ) {
         Text(
             text = trimmed,

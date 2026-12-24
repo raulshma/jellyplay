@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +31,7 @@ import coil3.size.Size as CoilSize
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.data.playback.VideoQueueItem
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -145,7 +145,7 @@ private fun VideoQueueRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(ShapeCache.smooth8)
                 .clickable(onClick = onSelect)
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -210,7 +210,7 @@ private fun QueueThumbnail(url: String?, title: String) {
     Box(
         modifier = Modifier
             .size(width = 72.dp, height = 42.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(ShapeCache.smooth6)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {

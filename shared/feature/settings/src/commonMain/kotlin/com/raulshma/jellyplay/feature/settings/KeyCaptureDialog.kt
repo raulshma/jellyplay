@@ -43,6 +43,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanelElevation
 import com.raulshma.jellyplay.core.model.InputPattern
 import com.raulshma.jellyplay.core.model.isSeekFamilyKey
 import com.raulshma.jellyplay.feature.player.video.playerInputKeyOf
@@ -157,7 +158,7 @@ internal fun KeyCaptureDialog(
         ) {
             Surface(
                 shape = ShapeCache.smooth24,
-                tonalElevation = 6.dp,
+                tonalElevation = flatPanelElevation(6.dp),
                 modifier = Modifier
                     .onPreviewKeyEvent(handleKey)
                     .focusRequester(focusRequester)

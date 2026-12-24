@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
@@ -38,17 +36,20 @@ import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.Settings
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.HomeSectionType
+import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.rememberHomeSectionIcon
-import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.feature.home.generated.resources.home_move_up
-import com.raulshma.jellyplay.feature.home.generated.resources.home_move_down
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
+import com.raulshma.jellyplay.feature.home.generated.resources.home_move_down
+import com.raulshma.jellyplay.feature.home.generated.resources.home_move_up
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The inline sheet's whole derived-input surface, computed by
@@ -172,7 +173,7 @@ internal fun HomeSectionConfigSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(ShapeCache.smooth20)
-                    .background(colorScheme.surfaceContainerLow)
+                    .background(settingsGroupContainerColor())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -283,6 +284,7 @@ private fun VisibilityToggleRow(
             )
         }
         Switch(
+            colors = settingsSwitchColors(),
             checked = enabled,
             onCheckedChange = onCheckedChange,
         )

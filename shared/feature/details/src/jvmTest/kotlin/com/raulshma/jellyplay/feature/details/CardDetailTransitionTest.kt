@@ -66,6 +66,7 @@ import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.WideMediaCard
 import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import io.mockk.mockk
 import java.awt.image.BufferedImage
@@ -75,6 +76,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -249,6 +251,50 @@ class CardDetailTransitionTest {
             assertEquals(null, SharedArtworkHandoff.peek(item.id), "dataSaver=$dataSaver")
         }
         assertEquals(2, clicks)
+    }
+
+    @Test
+    fun tvPosterClearsPreviousHandoffAndStillNavigates() = runComposeUiTest {
+        val item = MediaItem(id = "movie-id", name = "Poster", mediaType = MediaType.MOVIE)
+        val key = homeArtworkKey("row", item.id)
+        var clicks = 0
+        var captured: SharedArtworkHandoff.Entry? = null
+        setContent {
+            SharedTransitionLayout {
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this,
+                    LocalTvMode provides true,
+                ) {
+                    AnimatedContent(Unit) {
+                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                            PosterCard(
+                                item = item,
+                                imageUrl = art.path,
+                                onClick = {
+                                    captured = SharedArtworkHandoff.peek(item.id)
+                                    clicks++
+                                },
+                                sharedElementKey = key,
+                                modifier = Modifier.width(160.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5000) { artworkTop() != null }
+        waitForIdle()
+        SharedArtworkHandoff.put(
+            item.id,
+            SharedArtworkHandoff.Entry(art.path, coil3.size.Size(360, 540), key),
+        )
+
+        onNode(hasClickAction()).performClick()
+        waitForIdle()
+
+        assertEquals(1, clicks)
+        assertNull(captured)
+        assertNull(SharedArtworkHandoff.peek(item.id))
     }
 
     @Test
@@ -451,6 +497,12 @@ class CardDetailTransitionTest {
         waitUntil(timeoutMillis = 5000) { artworkTop() != null }
         waitForIdle()
         val start = requireNotNull(artworkTop())
+        if (reduced) {
+            SharedArtworkHandoff.put(
+                item.id,
+                SharedArtworkHandoff.Entry(art.path, coil3.size.Size(360, 540), key),
+            )
+        }
         mainClock.autoAdvance = false
         onAllNodes(hasClickAction())[if (wide) 0 else 1].performTouchInput { click() }
         mainClock.advanceTimeBy(64)

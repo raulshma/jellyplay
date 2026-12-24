@@ -173,6 +173,7 @@
     <string name="detail_playlist_offline">Connect to server to view playlist items</string>
     <string name="detail_playlist_load_failed">Failed to load playlist items</string>
     <string name="detail_playlist_move_up">Move up</string>
+    <string name="detail_playlist_entry_not_editable">This entry can’t be reordered or removed</string>
     <string name="detail_playlist_move_down">Move down</string>
     <string name="detail_playlist_remove">Remove from playlist</string>
     <string name="detail_playlist_removed">Removed "%1$s" from playlist</string>

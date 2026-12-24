@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,12 +39,15 @@ import com.composables.icons.tabler.outline.PlayerStop
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.Sun
 import com.composables.icons.tabler.outline.Volume2
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
+import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.adaptive.rememberAdaptiveInfo
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_start
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_auto_scroll_stop
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_brightness
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_chapter_pages_left
-import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_minutes_left
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_minutes_left_chapter
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_page_indicator
@@ -57,6 +61,7 @@ import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speec
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speech_start
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_speech_stop
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_title_fallback
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_toc
 import com.raulshma.jellyplay.feature.player.video.chrome.controlsAutoHideTimeoutMs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -111,7 +116,7 @@ internal fun ReaderTopBar(
         exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = modifier,
     ) {
-        Surface(color = Color.Black.copy(alpha = 0.6f)) {
+        ReaderChromeBarSurface {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -230,6 +235,12 @@ private fun BrightnessSliderRow(
  * the format has an outline), a page slider with a live "Page N of M" +
  * "N pages left" label. [onSeekPage] receives the 0-based target once the
  * drag settles — dragging must not page per frame.
+ *
+ * [currentPage] is a SOURCE page — the currency everything downstream keeps
+ * (ticks, bookmarks, jumps): a spread slot reports its lead page and a split
+ * wide page repeats its own number on both halves, so the label may step by
+ * two or hold still while the reader advances one slot. The slider seeks on
+ * the same index.
  */
 @Composable
 internal fun PagedBottomBar(
@@ -242,7 +253,7 @@ internal fun PagedBottomBar(
     onOpenToc: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = Color.Black.copy(alpha = 0.6f), modifier = modifier) {
+    ReaderChromeBarSurface(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             BrightnessSliderRow(
                 brightnessPct = brightnessPct,
@@ -276,6 +287,71 @@ internal fun PagedBottomBar(
                 color = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             )
+        }
+    }
+}
+
+/**
+ * Webtoon bottom chrome: brightness row, vertical-strip position slider and
+ * "Page N of M" indicator (no TOC — comic archives carry no outline here).
+ */
+@Composable
+internal fun WebtoonBottomBar(
+    currentPage: Int,
+    pageCount: Int,
+    brightnessPct: Int,
+    onBrightnessChange: (Int) -> Unit,
+    onSeekPage: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ReaderChromeBarSurface(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            BrightnessSliderRow(brightnessPct = brightnessPct, onBrightnessChange = onBrightnessChange)
+            CommitSlider(
+                value = (currentPage + 1).toFloat(),
+                valueRange = 1f..pageCount.coerceAtLeast(1).toFloat(),
+                onCommit = { raw -> onSeekPage(pagedSliderSeekTarget(raw, pageCount)) },
+            )
+            Text(
+                text = stringResource(
+                    Res.string.book_reader_page_indicator,
+                    currentPage + 1,
+                    pageCount,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Edge-to-edge translucent surface on Compact/Medium; centered, width-bounded
+ * (`640.dp`) rounded pill with outer margin on `WindowSizeClass.Expanded`
+ * tablets and desktop windows.
+ */
+@Composable
+private fun ReaderChromeBarSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (rememberAdaptiveInfo().windowSizeClass == WindowSizeClass.Expanded) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.6f),
+                shape = ShapeCache.smoothPill,
+                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+            ) {
+                content()
+            }
+        }
+    } else {
+        Surface(color = Color.Black.copy(alpha = 0.6f), modifier = modifier) {
+            content()
         }
     }
 }
@@ -545,7 +621,7 @@ internal fun SettingsSwitchRow(label: String, checked: Boolean, onChange: (Boole
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(colors = settingsSwitchColors(), checked = checked, onCheckedChange = onChange)
     }
 }
 

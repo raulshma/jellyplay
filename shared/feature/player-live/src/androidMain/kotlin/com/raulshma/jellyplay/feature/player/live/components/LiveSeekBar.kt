@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,10 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.ui.player.playerSeekbarDpSpec
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.input.handleDPadKeyEvents
@@ -37,6 +37,7 @@ import com.raulshma.jellyplay.feature.player.live.generated.resources.live_go_to
 import com.raulshma.jellyplay.feature.player.video.chrome.LIVE_SEEK_STEP_MS
 import com.raulshma.jellyplay.feature.player.video.chrome.seekBackTargetMs
 import com.raulshma.jellyplay.feature.player.video.chrome.seekForwardTargetMs
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Live-aware seek bar for DVR-window timeshift.
@@ -173,13 +174,13 @@ fun LiveSeekBar(
             )
         }
         if (!isAtLiveEdge) {
-            androidx.compose.material3.Button(onClick = onSeekToLiveEdge) {
+            androidx.compose.material3.Button(colors = primaryButtonColors(), onClick = onSeekToLiveEdge) {
                 Text(stringResource(Res.string.live_go_to_live))
             }
         } else {
             Text(
                 stringResource(Res.string.live_badge),
-                color = Color.Red,
+                color = StatusColors.liveRed,
                 style = MaterialTheme.typography.labelSmall,
             )
         }

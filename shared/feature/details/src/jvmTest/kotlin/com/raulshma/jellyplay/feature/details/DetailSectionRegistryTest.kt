@@ -90,27 +90,29 @@ class DetailSectionRegistryTest {
             seasons = emptyList(),
             episodes = emptyMap(),
             fetchedSeasonIds = emptySet(),
-            smartPlayTarget = null,
             selectedSubtitleIndex = null,
             selectedAudioIndex = null,
             loadState = DetailUiLoadState.Loaded,
             albumTracks = emptyList(),
-            collectionItems = emptyList(),
-            relatedItems = emptyList(),
-            relatedVideos = emptyList(),
-            seerrRecommendations = if (seerrDataAvailable) listOf(seerrItem(1)) else emptyList(),
-            seerrSimilar = if (seerrDataAvailable) listOf(seerrItem(2)) else emptyList(),
             isSeerrConnected = seerrDataAvailable,
             isSeerrRecommendationsEnabled = seerrDataAvailable,
             origin = DetailOrigin.REMOTE,
             capabilities = allCapabilities(),
-            tmdbReviews = tmdbReviews,
-            pluginRatings = pluginRatings,
-            specialFeatures = if (seerrDataAvailable) {
-                listOf(MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE))
-            } else {
-                emptyList()
-            },
+            late = DetailLateEnrichments(
+                smartPlayTarget = null,
+                collectionItems = emptyList(),
+                relatedItems = emptyList(),
+                relatedVideos = emptyList(),
+                seerrRecommendations = if (seerrDataAvailable) listOf(seerrItem(1)) else emptyList(),
+                seerrSimilar = if (seerrDataAvailable) listOf(seerrItem(2)) else emptyList(),
+                tmdbReviews = tmdbReviews,
+                pluginRatings = pluginRatings,
+                specialFeatures = if (seerrDataAvailable) {
+                    listOf(MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE))
+                } else {
+                    emptyList()
+                },
+            ),
         ),
         itemId = "m1",
         preferences = DetailPreferences(showReviews = showReviews),
@@ -340,7 +342,7 @@ class DetailSectionRegistryTest {
         // Scoreless entries would render an empty chip — dropped at the write.
         assertEquals(
             listOf(JellyPlayPluginRating(source = "RT", score = 96.0)),
-            host.written?.pluginRatings,
+            host.written?.late?.pluginRatings,
         )
     }
 
@@ -458,48 +460,50 @@ class DetailSectionRegistryTest {
                             detail = detail,
                             origin = if (isLocal) DetailOrigin.LOCAL_OFFLINE_MODE else DetailOrigin.REMOTE,
                             capabilities = capabilities,
-                            book = DetailUiState.BookDetailState(format = BookFormat.EPUB),
                             albumTracks = listOf(detail.item),
-                            smartPlayTarget = DetailUiState.SmartPlayTarget(
-                                episode = detail.item,
-                                label = "Play",
-                                startPositionTicks = 0L,
-                            ),
                             isSeerrConnected = true,
                             isSeerrRecommendationsEnabled = true,
-                            seerrRecommendations = listOf(
-                                SeerrSearchItem(id = 1, mediaType = "movie"),
-                            ),
-                            seerrSimilar = listOf(
-                                SeerrSearchItem(id = 2, mediaType = "movie"),
-                            ),
-                            seerrSectionError = "HTTP 500: boom",
-                            specialFeatures = listOf(
-                                MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE),
-                            ),
-                            pluginSimilarItems = listOf(
-                                MediaItem(id = "ps1", name = "P", mediaType = MediaType.MOVIE),
-                            ),
-                            franchiseCollections = listOf(
-                                DetailUiState.FranchiseCollection(
-                                    id = "box1",
-                                    name = "Franchise",
-                                    members = listOf(detail.item),
+                            late = DetailLateEnrichments(
+                                book = DetailUiState.BookDetailState(format = BookFormat.EPUB),
+                                smartPlayTarget = DetailUiState.SmartPlayTarget(
+                                    episode = detail.item,
+                                    label = "Play",
+                                    startPositionTicks = 0L,
                                 ),
-                            ),
-                            upcomingEpisodes = listOf(
-                                MediaItem(id = "up1", name = "Next", mediaType = MediaType.EPISODE),
-                            ),
-                            collectionItems = listOf(
-                                MediaItem(id = "ci1", name = "Member", mediaType = MediaType.MOVIE),
-                            ),
-                            pluginRatings = listOf(
-                                JellyPlayPluginRating(source = "RT", score = 96.0),
-                            ),
-                            tmdbReviews = listOf(TmdbReview(id = "r1", content = "...")),
-                            elsewhere = com.raulshma.jellyplay.core.model.ElsewhereAvailability(
-                                activeRegion = "US",
-                                providers = listOf(com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider(id = 8, name = "Netflix")),
+                                seerrRecommendations = listOf(
+                                    SeerrSearchItem(id = 1, mediaType = "movie"),
+                                ),
+                                seerrSimilar = listOf(
+                                    SeerrSearchItem(id = 2, mediaType = "movie"),
+                                ),
+                                seerrSectionError = "HTTP 500: boom",
+                                specialFeatures = listOf(
+                                    MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE),
+                                ),
+                                pluginSimilarItems = listOf(
+                                    MediaItem(id = "ps1", name = "P", mediaType = MediaType.MOVIE),
+                                ),
+                                franchiseCollections = listOf(
+                                    DetailUiState.FranchiseCollection(
+                                        id = "box1",
+                                        name = "Franchise",
+                                        members = listOf(detail.item),
+                                    ),
+                                ),
+                                upcomingEpisodes = listOf(
+                                    MediaItem(id = "up1", name = "Next", mediaType = MediaType.EPISODE),
+                                ),
+                                collectionItems = listOf(
+                                    MediaItem(id = "ci1", name = "Member", mediaType = MediaType.MOVIE),
+                                ),
+                                pluginRatings = listOf(
+                                    JellyPlayPluginRating(source = "RT", score = 96.0),
+                                ),
+                                tmdbReviews = listOf(TmdbReview(id = "r1", content = "...")),
+                                elsewhere = com.raulshma.jellyplay.core.model.ElsewhereAvailability(
+                                    activeRegion = "US",
+                                    providers = listOf(com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider(id = 8, name = "Netflix")),
+                                ),
                             ),
                         ),
                         itemId = "k1",

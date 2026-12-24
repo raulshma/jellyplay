@@ -1,15 +1,10 @@
 package com.raulshma.jellyplay.feature.details
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,18 +29,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -75,21 +69,34 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ArrowRight
+import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Eye
+import com.composables.icons.tabler.outline.EyeOff
+import com.composables.icons.tabler.outline.Hourglass
+import com.composables.icons.tabler.outline.Plus
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.ExternalUrl
 import com.raulshma.jellyplay.core.model.SeerrDetailPreferences
+import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
 import com.raulshma.jellyplay.core.model.seerr.SeerrEpisode
-import com.raulshma.jellyplay.core.model.seerr.SeerrMovieDetails
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestButtonState
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
-import com.raulshma.jellyplay.core.model.seerr.SeerrTvDetails
 import com.raulshma.jellyplay.core.model.seerr.seerrRequestButtonState
 import com.raulshma.jellyplay.core.model.seerr.toSeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -97,48 +104,39 @@ import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
-import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
-import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
-import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
-import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
-import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
 import com.raulshma.jellyplay.core.ui.components.rememberVideoClickHandler
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
 import com.raulshma.jellyplay.core.ui.components.seerr.seerrCardClickHandler
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.FocusRestoringItemRow
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKeyEvent
+import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.ArrowRight
-import com.composables.icons.tabler.outline.Check
-import com.composables.icons.tabler.outline.Eye
-import com.composables.icons.tabler.outline.EyeOff
-import com.composables.icons.tabler.outline.Clock
-import com.composables.icons.tabler.outline.Hourglass
-import com.composables.icons.tabler.outline.Plus
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_spoiler_guard_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tvdb
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_spoiler_guard_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_request
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_recommendations
@@ -419,6 +417,7 @@ private fun SeerrDetailContent(
         val shape = if (sharedEnabled) cardPosterShape else fallbackShape
         Card(
             modifier = cardModifier,
+            colors = settingsGroupCardColors(),
             shape = shape,
             border = cardBorder,
             elevation = CardDefaults.cardElevation(defaultElevation = elevation),
@@ -987,10 +986,7 @@ private fun SeerrActionButtons(
                         .then(buttonFocusState.focusModifier)
                         .then(Modifier.tvFocusIndicator(buttonFocusState, ShapeCache.smooth12)),
                     shape = ShapeCache.smooth12,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
+                    colors = primaryButtonColors(),
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     Icon(Tabler.Outline.Plus, contentDescription = null)

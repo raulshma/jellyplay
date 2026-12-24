@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,11 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.ChevronRight
@@ -51,6 +48,8 @@ import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.PluginInfo
 import com.raulshma.jellyplay.core.model.PluginStatus
 import com.raulshma.jellyplay.core.model.PluginVersionInfo
@@ -58,18 +57,19 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorBanner
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
-import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_bundled
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_cancel
@@ -96,6 +96,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_version
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_version_history
 import com.raulshma.jellyplay.feature.admin.plugins.components.PluginStatusBadge
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun PluginDetailScreen(
@@ -187,9 +189,7 @@ if (extracted == "loading") {
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                ),
+                                colors = settingsGroupCardColors(),
                                 shape = ShapeCache.smooth16,
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
@@ -259,9 +259,8 @@ if (extracted == "loading") {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    CircularProgressIndicator(
+                                    JellyPlayCircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
                                     )
                                     Text(
                                         stringResource(Res.string.admin_loading_version_history),
@@ -325,9 +324,7 @@ private fun PluginHeaderCard(
     val uninstallFocusState = rememberTvFocusState()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         shape = ShapeCache.smooth16,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -370,7 +367,7 @@ private fun PluginHeaderCard(
                 PluginStatusBadge(status = plugin.status)
                 Spacer(Modifier.weight(1f))
                 if (isToggling) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    JellyPlayCircularProgressIndicator(modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                 }
                 val statusEnabled = plugin.status == PluginStatus.ACTIVE || plugin.status == PluginStatus.RESTART
@@ -430,9 +427,7 @@ private fun ConfigActionCard(
                 interactionSource = interactionSource,
                 indication = null,
             ) { onConfig(pluginId, pluginName) },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         shape = ShapeCache.smooth16,
     ) {
         Row(
@@ -497,7 +492,7 @@ private fun VersionHistoryItem(
             containerColor = if (isCurrentVersion) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                settingsGroupContainerColor()
             },
         ),
         shape = ShapeCache.smooth16,
@@ -562,9 +557,8 @@ private fun VersionHistoryItem(
                     modifier = Modifier.then(installFocusState.focusModifier).tvFocusIndicator(installFocusState, ShapeCache.smooth12),
                 ) {
                     if (isInstalling) {
-                        CircularProgressIndicator(
+                        JellyPlayCircularProgressIndicator(
                             modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
@@ -594,9 +588,7 @@ private fun PluginDetailsMetadataCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
         shape = ShapeCache.smooth16,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

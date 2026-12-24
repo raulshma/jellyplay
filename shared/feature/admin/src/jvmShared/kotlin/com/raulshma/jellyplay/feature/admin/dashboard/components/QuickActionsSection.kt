@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,49 +26,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Archive
-import com.composables.icons.tabler.outline.ChartBar
 import com.composables.icons.tabler.outline.Broadcast
+import com.composables.icons.tabler.outline.ChartBar
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceDesktop
+import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.Graph
-import com.composables.icons.tabler.outline.Sparkles
-import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Puzzle
-import com.composables.icons.tabler.outline.Transform
-import com.composables.icons.tabler.outline.Users
-import com.composables.icons.tabler.outline.Trash
-import com.composables.icons.tabler.outline.EyeOff
+import com.composables.icons.tabler.outline.Sparkles
 import com.composables.icons.tabler.outline.Tool
+import com.composables.icons.tabler.outline.Transform
+import com.composables.icons.tabler.outline.Trash
+import com.composables.icons.tabler.outline.Users
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_backups_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_devices_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_logs_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_usage_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_whatsnew_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugins_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_qa_statistics
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_qa_tasks
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_qa_watched
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_quick_access
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stale_media_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_usage_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_whatsnew_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun QuickActionsSection(
@@ -354,7 +353,7 @@ private fun QuickActionButton(
             // clipped to the tile and painted over the fill as an inset rect.
             .focusIndicator(ShapeCache.smooth16)
             .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(settingsGroupContainerColor())
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(vertical = 20.dp),

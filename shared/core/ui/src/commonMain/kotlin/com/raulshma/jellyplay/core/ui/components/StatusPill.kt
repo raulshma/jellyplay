@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,6 +13,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 
 /**
  * The dumb status-pill shell shared by every status / service / badge chip:
@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
  * shell only draws — the label+color DECISION tables (which color means what)
  * stay feature-local (ArrQueuePresentation, the admin plugin badgeTint).
  *
- * Defaults are the arr-queue chip pair (`RoundedCornerShape(6.dp)`,
+ * Defaults are the arr-queue chip pair ([ShapeCache.smooth6],
  * `labelSmall`, h6-v2 padding); admin's plugin badge passes its own knobs
  * (smooth8, `labelMedium`, h8-v3) through the parameters instead of forking
  * the shell. The label is single-line and ellipsized — admin's long-label
@@ -37,7 +37,7 @@ fun StatusPill(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(6.dp),
+    shape: Shape = ShapeCache.smooth6,
     contentPadding: PaddingValues = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
     style: TextStyle = MaterialTheme.typography.labelSmall,
     fontWeight: FontWeight? = null,

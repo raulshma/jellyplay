@@ -26,27 +26,20 @@ import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceMobile
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.ExternalLink
-import com.composables.icons.tabler.outline.Flask
 import com.composables.icons.tabler.outline.Help
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.License
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Server
-import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
-import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
-import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
-import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
-import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -60,12 +53,6 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_abou
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_acknowledgements
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_info
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_built_with_jellyfin
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_join_confirm
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_join_message
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_join_title
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_on_build_note
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_updates
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_beta_updates_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_changelog
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_check_for_updates
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_check_updates_automatically
@@ -122,7 +109,6 @@ fun AboutScreen(
 
     val focusRequester = remember { FocusRequester() }
     var activePicker by remember { mutableStateOf<PickerState<*>?>(null) }
-    var joinBetaConfirm by remember { mutableStateOf(false) }
     TvGrabInitialFocus(
         focusRequester = focusRequester,
         itemCount = 1,
@@ -283,13 +269,12 @@ fun AboutScreen(
                 initiallyExpanded = true,
             ) {
                 // Total = the rows emitted below: the optional log-share row,
-                // the two self-update toggles, the optional beta-channel row,
-                // and the two check/dismiss rows behind the enabled toggle.
+                // the two self-update toggles, and the two check/dismiss rows
+                // behind the enabled toggle.
                 SettingsItemList(
                     total = (if (settingsCapabilities.supportsLogSharing) 1 else 0) +
                         if (selfUpdateSupported) {
-                            2 + (if (settingsCapabilities.supportsBetaUpdates) 1 else 0) +
-                                if (viewModel.selfUpdateCheckEnabled) 2 else 0
+                            2 + if (viewModel.selfUpdateCheckEnabled) 2 else 0
                         } else {
                             0
                         },
@@ -332,31 +317,6 @@ fun AboutScreen(
                         enabled = viewModel.selfUpdateCheckEnabled,
                         onCheckedChange = { viewModel.updateSelfUpdateDownloadPref(it) },
                     )
-                    // Android only: the betas are APKs the in-app updater
-                    // delivers. Leaving the channel is immediate; joining is
-                    // the one confirmation a tester ever sees.
-                    if (settingsCapabilities.supportsBetaUpdates) {
-                        SettingToggleItem(
-                            icon = Tabler.Outline.Flask,
-                            title = stringResource(Res.string.settings_beta_updates),
-                            // A beta build says so whatever the toggle reads:
-                            // it only ever moves forward — to the next beta,
-                            // or to the stable once it ships.
-                            subtitle = stringResource(
-                                if (isPreReleaseVersion(viewModel.appVersion)) Res.string.settings_beta_on_build_note
-                                else Res.string.settings_beta_updates_subtitle,
-                            ),
-                            checked = viewModel.selfUpdateChannel == UpdateChannel.BETA,
-                            enabled = viewModel.selfUpdateCheckEnabled,
-                            onCheckedChange = { joinBeta ->
-                                if (joinBeta) {
-                                    joinBetaConfirm = true
-                                } else {
-                                    viewModel.updateSelfUpdateChannel(UpdateChannel.STABLE)
-                                }
-                            },
-                        )
-                    }
                     if (viewModel.selfUpdateCheckEnabled) {
                         SettingListItem(
                             icon = Tabler.Outline.Refresh,
@@ -416,21 +376,6 @@ fun AboutScreen(
                 )
             }
         }
-    }
-
-    if (joinBetaConfirm) {
-        ConfirmDialog(
-            title = stringResource(Res.string.settings_beta_join_title),
-            message = stringResource(Res.string.settings_beta_join_message),
-            confirmText = stringResource(Res.string.settings_beta_join_confirm),
-            onConfirm = {
-                viewModel.updateSelfUpdateChannel(UpdateChannel.BETA)
-                joinBetaConfirm = false
-            },
-            onDismiss = { joinBetaConfirm = false },
-            dismissText = stringResource(CoreUiRes.string.core_cancel),
-            tone = ConfirmTone.NEUTRAL,
-        )
     }
 
     SettingsPickerDialog(

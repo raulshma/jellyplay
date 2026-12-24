@@ -51,7 +51,6 @@ import com.raulshma.jellyplay.core.model.seerr.isAvailable
 import com.raulshma.jellyplay.core.model.seerr.isPending
 import com.raulshma.jellyplay.core.model.seerr.isProcessing
 
-import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
@@ -112,20 +111,18 @@ fun SeerrMediaCard(
         }
     } else null
 
-    val key = sharedElementKey?.takeIf { artworkTransitionsEnabled() }
     val itemKey = seerrPosterSharedElementKey(item.id, item.mediaType)
-    val artwork = rememberCardArtwork(itemKey, key, imageUrl.orEmpty())
+    val artwork = rememberCardArtwork(itemKey, sharedElementKey, imageUrl.orEmpty())
     MediaCardScaffold(
         onClick = {
-            artwork.handOff(SeerrPosterDecodeSize)
-            onClick()
+            artwork.onClick(SeerrPosterDecodeSize) { onClick() }
         },
         image = { imageModifier ->
             if (imageUrl != null) {
                 MediaImage(
                     url = imageUrl,
                     placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                    onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
+                    onDisplayedUrlChanged = if (artwork.isShared) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.displayName,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
@@ -155,7 +152,7 @@ fun SeerrMediaCard(
         aspectRatio = 2f / 3f,
         enabled = !isLoading,
         clipToShape = clipToShape,
-        sharedElementKey = key,
+        sharedElementKey = artwork.activeKey(),
         titleColor = if (isLoading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         previewFactory = previewFactory,
         overlays = {

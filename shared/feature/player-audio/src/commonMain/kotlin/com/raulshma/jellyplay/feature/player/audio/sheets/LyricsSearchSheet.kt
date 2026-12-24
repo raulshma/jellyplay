@@ -29,18 +29,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.model.LrcLibTrack
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
-import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
+import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_cancel
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyrics_clear
@@ -49,6 +50,7 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyr
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyrics_search_placeholder
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_lyrics_synced
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_search
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +92,7 @@ internal fun LyricsSearchSheet(
                         }
                     }
                 },
+                colors = houseTextFieldColors(),
             )
             Spacer(Modifier.height(8.dp))
             Row(
@@ -118,8 +121,9 @@ internal fun LyricsSearchSheet(
                     items(searchResults.size, key = { it }, contentType = { "searchResult" }) { index ->
                         val track = searchResults[index]
                         Card(
-                            onClick = { onApplyTrack(track) },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            colors = settingsGroupCardColors(),
+                            onClick = { onApplyTrack(track) },
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

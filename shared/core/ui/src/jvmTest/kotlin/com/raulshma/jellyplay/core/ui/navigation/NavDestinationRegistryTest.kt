@@ -104,6 +104,7 @@ class NavDestinationRegistryTest {
             Route.Search to mapOf(TopLevelGroup.Video to 2, TopLevelGroup.Music to 2),
             Route.LiveTv to mapOf(TopLevelGroup.Video to 3),
             Route.MusicBrowse to mapOf(TopLevelGroup.Music to 1),
+            Route.LocalLibrary to mapOf(TopLevelGroup.Video to 4, TopLevelGroup.Music to 3),
         )
         NAV_DESTINATIONS.forEach { row ->
             assertEquals(
@@ -142,6 +143,7 @@ class NavDestinationRegistryTest {
             Route.Search to everywhere,
             Route.LiveTv to everywhere,
             Route.MusicBrowse to everywhere,
+            Route.LocalLibrary to everywhere,
             Route.Shortcuts to setOf(NavPrimarySurface.TvDrawer, NavPrimarySurface.DesktopRail),
             Route.Downloads to railOnly,
             Route.Newsletter to railOnly,

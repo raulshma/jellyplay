@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.navigation
 
+import com.raulshma.jellyplay.core.ui.components.AudioPlayerSharedElementKeys
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
@@ -59,6 +60,7 @@ import coil3.size.Size as CoilSize
 import androidx.compose.ui.graphics.Brush
 import com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsAllowed
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -83,8 +85,11 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val sharedTransitionScope = LocalSharedTransitionScope.current
+    val sharedElementsAllowed = artworkTransitionsAllowed()
+    val sharedScope = sharedTransitionScope.takeIf { sharedElementsAllowed }
+    val sharedElementsEnabled = sharedScope != null
 
-    val enterTransition = if (sharedTransitionScope != null) {
+    val enterTransition = if (sharedElementsEnabled) {
         fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
     } else {
         slideInVertically(
@@ -93,7 +98,7 @@ fun MiniPlayer(
         ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
     }
 
-    val exitTransition = if (sharedTransitionScope != null) {
+    val exitTransition = if (sharedElementsEnabled) {
         fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
     } else {
         slideOutVertically(
@@ -155,10 +160,10 @@ fun MiniPlayer(
 
         val boundsSpec = sharedElementBoundsSpec()
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-        val sharedContainerModifier = if (sharedTransitionScope != null) {
-            with(sharedTransitionScope) {
+        val sharedContainerModifier = if (sharedScope != null) {
+            with(sharedScope) {
                 Modifier.sharedBounds(
-                    rememberSharedContentState(key = "audio_player_container"),
+                    rememberSharedContentState(key = AudioPlayerSharedElementKeys.CONTAINER),
                     animatedVisibilityScope = animatedVisibilityScope,
                     boundsTransform = androidx.compose.animation.BoundsTransform { _, _ ->
                         boundsSpec
@@ -200,10 +205,10 @@ fun MiniPlayer(
                 // Circular artwork thumbnail
                 if (artworkUri.isNotBlank()) {
                     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-                    val sharedArtModifier = if (sharedTransitionScope != null) {
-                        with(sharedTransitionScope) {
+                    val sharedArtModifier = if (sharedScope != null) {
+                        with(sharedScope) {
                             Modifier.sharedElement(
-                                rememberSharedContentState(key = "audio_player_album_art"),
+                                rememberSharedContentState(key = AudioPlayerSharedElementKeys.ALBUM_ART),
                                 animatedVisibilityScope = animatedVisibilityScope,
                                 boundsTransform = { _, _ -> boundsSpec },
                             )
@@ -272,10 +277,10 @@ fun MiniPlayer(
                 }
 
                 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-                val sharedPlayPauseModifier = if (sharedTransitionScope != null) {
-                    with(sharedTransitionScope) {
+                val sharedPlayPauseModifier = if (sharedScope != null) {
+                    with(sharedScope) {
                         Modifier.sharedElement(
-                            rememberSharedContentState(key = "audio_player_play_pause"),
+                            rememberSharedContentState(key = AudioPlayerSharedElementKeys.PLAY_PAUSE),
                             animatedVisibilityScope = animatedVisibilityScope,
                             boundsTransform = { _, _ -> boundsSpec },
                         )
@@ -283,10 +288,10 @@ fun MiniPlayer(
                 } else Modifier
 
                 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-                val sharedSkipNextModifier = if (sharedTransitionScope != null) {
-                    with(sharedTransitionScope) {
+                val sharedSkipNextModifier = if (sharedScope != null) {
+                    with(sharedScope) {
                         Modifier.sharedElement(
-                            rememberSharedContentState(key = "audio_player_skip_next"),
+                            rememberSharedContentState(key = AudioPlayerSharedElementKeys.SKIP_NEXT),
                             animatedVisibilityScope = animatedVisibilityScope,
                             boundsTransform = { _, _ -> boundsSpec },
                         )

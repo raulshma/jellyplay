@@ -17,17 +17,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.MoonStars
-import com.raulshma.jellyplay.core.data.playback.SleepTimerSheetPolicy
 import com.raulshma.jellyplay.core.data.playback.SLEEP_TIMER_PRESET_MS
+import com.raulshma.jellyplay.core.data.playback.SleepTimerSheetPolicy
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmState
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
-import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.SheetSection
@@ -45,6 +45,7 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_sle
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_sleep_timer_keep
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_sleep_timer_stops_at
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_sleep_timer_title
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,6 +149,7 @@ internal fun AudioSleepTimerSheet(
                             val minutes = durationMs / (60 * 1000)
                             val label = if (minutes % 60L == 0L) "${minutes / 60}h" else "${minutes}m"
                             androidx.compose.material3.FilterChip(
+                                colors = houseFilterChipColors(),
                                 selected = isSelected || isLastUsed,
                                 onClick = { onSelectDuration(durationMs); onDismiss() },
                                 label = { Text(label) },
@@ -160,6 +162,7 @@ internal fun AudioSleepTimerSheet(
 
                     val isEndSelected = isActive && isEndOfEpisodeMode
                     androidx.compose.material3.FilterChip(
+                        colors = houseFilterChipColors(),
                         selected = isEndSelected,
                         onClick = { onSelectEndOfEpisode(); onDismiss() },
                         label = { Text(stringResource(Res.string.audio_sleep_timer_end_of_episode)) },

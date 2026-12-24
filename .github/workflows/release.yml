@@ -8,21 +8,23 @@ name: Release
 #    mid-cycle alpha cuts without an Android release.
 #
 # Android betas are a third lane (beta-release.yml, release-beta/v<x.y.z>
-# branches → v<x.y.z>-beta.N pre-releases). They never enter this file's
-# math: the stable patch count below ignores dashed tags, so a stable cut
-# may follow its betas freely.
+# branches → v<x.y.z>-beta.N pre-releases): the Beta app, a separate package
+# from the stable APK this file publishes (ADR-0026). They never enter this
+# file's math: the stable patch count below ignores dashed tags, so a stable
+# cut may follow its betas freely.
 #
 # The APKs carry version.properties' identity — name AND versionCode. The
 # code follows the name (app/build.gradle.kts: one code space for GitHub
 # stables, GitHub betas and F-Droid); no run-number override any more, so a
-# beta can sit between two stables and every channel only moves forward.
+# beta can sit between two stables and every app only moves forward.
 
 on:
   push:
     branches:
       - 'v[0-9]+*'
-      # Pre-release channels live in kmp-release.yml under release-alpha/* —
-      # a namespace these globs can never match. The exclusions below guard
+      # Pre-release channels live in kmp-release.yml under release-alpha/* and
+      # in beta-release.yml under release-beta/* — namespaces these globs can
+      # never match. The exclusions below guard
       # dashed channel names (v0.11.0-alpha, release/v1.0.0-rc typos) from
       # slipping through the positive globs and publishing Android APKs as
       # the latest STABLE release.
@@ -76,9 +78,9 @@ jobs:
           BASE_PREFIX="v${major}.${minor}"
 
           # Stable bump reads STABLE tags only. Prerelease tags
-          # (v0.11.0-alpha.1 — published by this lane's KMP job and by
-          # kmp-release.yml) also match the v0.11.* glob, and their trailing
-          # alpha ordinal would corrupt the patch math: with only
+          # (v0.11.0-alpha.1 from the KMP lanes, v0.11.0-beta.1 from the
+          # beta lane) also match the v0.11.* glob, and their trailing
+          # ordinal would corrupt the patch math: with only
           # v0.11.0-alpha.1 existing, the next stable cut would land on
           # v0.11.2 instead of v0.11.0.
           # grep -v exits 1 when it selects zero lines — a fresh minor with

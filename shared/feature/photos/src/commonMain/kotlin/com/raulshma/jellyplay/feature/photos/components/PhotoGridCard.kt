@@ -63,15 +63,10 @@ fun PhotoGridCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val baseScale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "photoGridScale",
-    )
-    val scale by animateFloatAsState(
-        targetValue = baseScale * tvFocusState.scale,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "photoGridCombinedScale",
     )
 
     // Shared-element modifier for the tile image (null scope/posture → plain
@@ -99,8 +94,9 @@ fun PhotoGridCard(
             .aspectRatio(1f)
             .then(tvFocusState.focusModifier)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val combined = scale.value * tvFocusState.scale
+                scaleX = combined
+                scaleY = combined
             }
             .tvFocusIndicator(tvFocusState, ShapeCache.smooth8)
             .clip(ShapeCache.smooth8)

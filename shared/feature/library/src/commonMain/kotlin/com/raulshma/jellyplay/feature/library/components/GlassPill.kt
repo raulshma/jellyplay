@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.feature.library.components
 
-import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -12,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,15 +19,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.ChipTextKind
-import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.animation.animateContentSizeNoClip
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
@@ -45,42 +45,41 @@ internal fun GlassPill(
     val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val baseScale by animateFloatAsState(
+    val baseScale = animateFloatAsState(
         targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "pillPressedScale"
     )
-    val scale = baseScale * focusState.scale
 
-    val shapeMorphProgress by animateFloatAsState(
+    val shapeMorphProgress = animateFloatAsState(
         targetValue = if (isPressed || selected) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "pillShapeMorph"
     )
+    val morphed by remember { derivedStateOf { shapeMorphProgress.value > 0.5f } }
     val appearance = LocalThemeAppearance.current
     val shape = appearance.shape(
         AppearanceShape.SMALL,
-        fallback = remember(shapeMorphProgress) {
-            if (shapeMorphProgress > 0.5f) ShapeCache.smooth20 else ShapeCache.smooth16
-        },
+        fallback = if (morphed) ShapeCache.smooth20 else ShapeCache.smooth16,
     )
 
-    val isLight = LocalIsLightTheme.current
     // Folder pills share the chip selection token (see GlassFilterChip) and
     // carry the flat-panel hairline on hairline rows.
     val surfaceColor = appearance.chipContainerColor(
         selected = selected,
-        legacyUnselected = if (isLight) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-        } else {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-        },
+        legacyUnselected =
+            if (LocalIsLightTheme.current) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            },
     )
     val contentColor = appearance.chipContentColor(selected)
 
     Surface(
         modifier = modifier
             .graphicsLayer {
+                val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
             }

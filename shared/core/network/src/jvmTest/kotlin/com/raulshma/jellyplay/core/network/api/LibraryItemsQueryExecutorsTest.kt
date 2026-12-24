@@ -190,6 +190,7 @@ class LibraryItemsQueryExecutorsTest {
         assertEquals(listOf("Safe One"), page.items.map { it.name }, "the NC-17 row is filtered at the user's ceiling")
         assertEquals(57, page.totalRecordCount, "the server's totalRecordCount rides through untouched")
         assertEquals(40, page.startIndex, "the page echoes the spec's startIndex")
+        assertEquals(2, page.serverPageCount, "serverPageCount is the raw server page size before the parental filter")
     }
 
     @Test

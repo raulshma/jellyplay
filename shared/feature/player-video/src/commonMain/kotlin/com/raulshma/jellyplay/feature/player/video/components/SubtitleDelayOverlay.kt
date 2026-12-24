@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +45,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -62,7 +59,11 @@ import com.composables.icons.tabler.outline.Minus
 import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
+import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -76,17 +77,11 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_reset
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_text_seen
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_voice_heard
-
-
-
-
-
-
-
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Compact, transparent subtitle-delay setter overlaying the video so the user
@@ -298,7 +293,7 @@ fun SubtitleDelayOverlay(
         Column(
             modifier = Modifier
                 .width(IntrinsicSize.Max)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(ShapeCache.smooth16)
                 .background(playerScrimColor().copy(alpha = 0.85f))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
@@ -347,9 +342,11 @@ fun SubtitleDelayOverlay(
 
                 Text(
                     formatDelayLabelMs(pendingMs),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
+                    style = LocalThemeAppearance.current.monoStyleOr(
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                        ),
                     ),
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -400,8 +397,8 @@ fun SubtitleDelayOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvFocusIndicator(cueSearchFocus, RoundedCornerShape(10.dp))
-                        .clip(RoundedCornerShape(10.dp))
+                        .tvFocusIndicator(cueSearchFocus, ShapeCache.smooth10)
+                        .clip(ShapeCache.smooth10)
                         .background(Color.White.copy(alpha = 0.14f))
                         .then(cueSearchFocus.focusModifier)
                         .focusable()
@@ -562,8 +559,8 @@ private fun SyncButton(
     val highlight = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
-            .tvFocusIndicator(focus, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp))
+            .tvFocusIndicator(focus, ShapeCache.smooth10)
+            .clip(ShapeCache.smooth10)
             .background(if (captured) highlight.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.10f))
             .then(focus.focusModifier)
             .clickable(onClick = onClick)

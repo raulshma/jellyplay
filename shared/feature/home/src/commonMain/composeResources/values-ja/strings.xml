@@ -171,6 +171,7 @@
     <string name="hidden_content_undo">元に戻す</string>
     <string name="hidden_content_unknown">不明なタイトル</string>
     <string name="activity_title">アクティビティ</string>
+    <string name="activity_loading">アクティビティを読み込み中…</string>
     <string name="activity_empty">世帯のアクティビティはまだありません。視聴・お気に入り・レビューしたタイトルがここに表示されます。</string>
     <string name="activity_day_today">今日</string>
     <string name="activity_day_yesterday">昨日</string>
@@ -203,4 +204,4 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">閉じる</string>
     <string name="activity_empty_title">アクティビティはまだありません</string>
-    </resources>
+</resources>

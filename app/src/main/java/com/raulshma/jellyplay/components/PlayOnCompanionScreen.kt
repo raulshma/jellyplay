@@ -70,6 +70,7 @@ import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.PlayOnViewModel
 import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.designsystem.theme.CastColors
+import com.raulshma.jellyplay.core.designsystem.theme.backdropInkColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import com.raulshma.jellyplay.core.designsystem.theme.rememberArtworkColors
@@ -139,6 +140,12 @@ fun PlayOnCompanionScreen(
         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "companionBgEnd",
     )
+    // Ink derives from the backdrop tone, never the scheme ink: this screen
+    // mirrors CompanionDashboard's artwork gradient, where scheme onSurface
+    // (dark in light themes) vanishes on a dark darkMuted stop and vice
+    // versa. Every ink directly on the gradient reads this pair.
+    val ink = backdropInkColor(animatedBgEnd)
+    val inkSecondary = ink.copy(alpha = 0.7f)
 
     Box(
         modifier = modifier
@@ -183,6 +190,7 @@ fun PlayOnCompanionScreen(
             CompanionHeader(
                 targetName = uiState.targetDeviceName,
                 onBack = onBack,
+                ink = ink,
             )
 
             // Artwork — remote session poster. Box backdrop gives a tonal
@@ -220,7 +228,7 @@ fun PlayOnCompanionScreen(
                 text = uiState.title.ifBlank { stringResource(R.string.cast_title) },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = ink,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -230,7 +238,7 @@ fun PlayOnCompanionScreen(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = inkSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -242,6 +250,8 @@ fun PlayOnCompanionScreen(
                 positionMsFlow = playOn.positionMsFlow,
                 durationMsFlow = playOn.durationMsFlow,
                 onSeek = playOn::castSeekTo,
+                ink = ink,
+                inkSecondary = inkSecondary,
             )
 
             CompanionTransportRow(
@@ -265,11 +275,14 @@ fun PlayOnCompanionScreen(
                 },
                 onPrevious = playOn::castPreviousTrack,
                 onNext = playOn::castNextTrack,
+                ink = ink,
             )
 
             CompanionVolumeRow(
                 volumeFlow = playOn.volumeFlow,
                 onVolume = playOn::setCastVolume,
+                ink = ink,
+                inkSecondary = inkSecondary,
             )
 
             CompanionFooter(
@@ -284,6 +297,7 @@ fun PlayOnCompanionScreen(
 private fun CompanionHeader(
     targetName: String?,
     onBack: () -> Unit,
+    ink: Color,
 ) {
     Row(
         modifier = Modifier
@@ -300,7 +314,7 @@ private fun CompanionHeader(
             Icon(
                 imageVector = Tabler.Outline.ArrowLeft,
                 contentDescription = stringResource(R.string.media_close),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,7 +329,7 @@ private fun CompanionHeader(
                 text = targetName?.let { stringResource(R.string.cast_title_to, it) } ?: stringResource(R.string.cast_title),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = ink,
             )
         }
         // Balance the leading icon so the title stays centred.
@@ -328,6 +342,8 @@ private fun CompanionSeekRow(
     positionMsFlow: StateFlow<Long>,
     durationMsFlow: StateFlow<Long>,
     onSeek: (Long) -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     // The ~1 Hz cast position tick is collected at this row — inside
     // [PlayOnCastSeekSlider] for the thumb and here for the time labels —
@@ -349,7 +365,7 @@ private fun CompanionSeekRow(
             positionMsFlow = positionMsFlow,
             durationMsFlow = durationMsFlow,
             onSeek = onSeek,
-            colors = companionSliderColors(),
+            colors = companionSliderColors(ink),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -358,12 +374,12 @@ private fun CompanionSeekRow(
             Text(
                 text = formatDurationMs(positionMs),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = inkSecondary,
             )
             Text(
                 text = formatDurationMs(durationMs),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = inkSecondary,
             )
         }
     }
@@ -378,6 +394,7 @@ private fun CompanionTransportRow(
     onSeekForward: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    ink: Color,
 ) {
     Row(
         modifier = Modifier
@@ -394,7 +411,7 @@ private fun CompanionTransportRow(
             Icon(
                 imageVector = Tabler.Outline.PlayerTrackPrev,
                 contentDescription = stringResource(R.string.media_previous),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
                 modifier = Modifier.size(28.dp),
             )
         }
@@ -405,7 +422,7 @@ private fun CompanionTransportRow(
             Icon(
                 imageVector = Tabler.Outline.PlayerSkipBack,
                 contentDescription = stringResource(R.string.cast_back_seconds),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -432,7 +449,7 @@ private fun CompanionTransportRow(
             Icon(
                 imageVector = Tabler.Outline.PlayerSkipForward,
                 contentDescription = stringResource(R.string.cast_forward_seconds),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -443,7 +460,7 @@ private fun CompanionTransportRow(
             Icon(
                 imageVector = Tabler.Outline.PlayerTrackNext,
                 contentDescription = stringResource(R.string.media_next),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
                 modifier = Modifier.size(28.dp),
             )
         }
@@ -454,6 +471,8 @@ private fun CompanionTransportRow(
 private fun CompanionVolumeRow(
     volumeFlow: StateFlow<Float>,
     onVolume: (Float) -> Unit,
+    ink: Color,
+    inkSecondary: Color,
 ) {
     // Volume rides the same play-state push as the position tick; the flow
     // is collected inside the shared leaf slider below, so volume updates
@@ -468,14 +487,14 @@ private fun CompanionVolumeRow(
         Icon(
             imageVector = Tabler.Outline.Volume,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = inkSecondary,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
         PlayOnCastVolumeSlider(
             volumeFlow = volumeFlow,
             onVolume = onVolume,
-            colors = companionSliderColors(),
+            colors = companionSliderColors(ink),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -538,10 +557,8 @@ private fun CompanionFooter(
 }
 
 @Composable
-private fun companionSliderColors() = SliderDefaults.colors(
-    thumbColor = MaterialTheme.colorScheme.primary,
-    activeTrackColor = MaterialTheme.colorScheme.primary,
-    inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+private fun companionSliderColors(ink: Color) = SliderDefaults.colors(
+    inactiveTrackColor = ink.copy(alpha = 0.3f),
 )
 
 private const val SEEK_BACK_MS = 10_000L

@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.feature.home.di.homeModule
 import com.raulshma.jellyplay.feature.insights.di.insightsModule
 import com.raulshma.jellyplay.feature.library.di.libraryModule
 import com.raulshma.jellyplay.feature.livetv.di.liveTvModule
+import com.raulshma.jellyplay.feature.locallibrary.di.localLibraryModule
 import com.raulshma.jellyplay.feature.music.di.musicModule
 import com.raulshma.jellyplay.feature.newsletter.di.newsletterModule
 import com.raulshma.jellyplay.feature.onboarding.di.onboardingModule
@@ -83,6 +84,7 @@ val sharedFeatureModules: List<Module> = listOf(
     // DesktopDownloadManager and the 6 h auto-download loop start at desktop
     // boot (DesktopStartup), and the rail renders downloadsSection.
     downloadsModule,
+    localLibraryModule,
     // …syncplay: the mediaRepository edge resolves from dataJvmModule, and
     // the rail renders syncPlaySection.
     syncPlayModule,

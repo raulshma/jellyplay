@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Beta app's corner badge (ADR-0026): a cyan pill carrying the word BETA
+     in the brand surface colour. Composed over the shared foreground by
+     ic_launcher_foreground_beta, so the mark itself stays single-sourced. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:pathData="M272,290 h76 a24,24 0 0 1 24,24 a24,24 0 0 1 -24,24 h-76 a24,24 0 0 1 -24,-24 a24,24 0 0 1 24,-24 Z"
+        android:fillColor="#02E1FD"
+        android:strokeColor="@color/brand_surface"
+        android:strokeWidth="10" />
+    <path
+        android:fillColor="@color/brand_surface"
+        android:pathData="M260.25 327 L270.77 327 C276.73 327 279.65 323.97 279.65 319.92 C279.65 315.98 276.85 313.67 274.09 313.53 L274.09 313.28 C276.62 312.68 278.63 310.9 278.63 307.74 C278.63 303.87 275.84 301 270.2 301 L260.25 301 Z M264.96 323.06 L264.96 315.45 L270.15 315.45 C273.06 315.45 274.86 317.22 274.86 319.55 C274.86 321.62 273.44 323.06 270.02 323.06 Z M264.96 312.06 L264.96 304.88 L269.72 304.88 C272.49 304.88 273.92 306.34 273.92 308.35 C273.92 310.64 272.07 312.06 269.62 312.06 Z M286.5 327 L303.51 327 L303.51 323.05 L291.21 323.05 L291.21 315.96 L302.53 315.96 L302.53 312.01 L291.21 312.01 L291.21 304.95 L303.41 304.95 L303.41 301 L286.5 301 Z M309.83 304.95 L317.86 304.95 L317.86 327 L322.53 327 L322.53 304.95 L330.57 304.95 L330.57 301 L309.83 301 Z M340.65 327 L342.79 320.59 L352.57 320.59 L354.72 327 L359.75 327 L350.59 301 L344.77 301 L335.62 327 Z M344.06 316.81 L347.58 306.33 L347.78 306.33 L351.3 316.81 Z" />
+</vector>

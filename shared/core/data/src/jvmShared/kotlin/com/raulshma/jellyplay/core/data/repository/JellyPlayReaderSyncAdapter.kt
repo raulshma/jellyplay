@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.database.dao.BookAnnotationDao
 import com.raulshma.jellyplay.core.database.entity.BookAnnotationEntity
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -58,7 +59,12 @@ class JellyPlayReaderSyncAdapter(
     /** The mirror's persistence home — the SAME user-prefs store the other adapters mirror, under a reserved prefix. */
     mirrorStore: DataStore<Preferences>,
     namespace: String = NAMESPACE,
-) : MirrorProfileSyncAdapter(namespace, mirrorStore, tombstonesRoam = true) {
+) : MirrorProfileSyncAdapter(
+    namespace,
+    mirrorStore,
+    shouldMirror = { key -> !isLocalAnnotationKey(key) },
+    tombstonesRoam = true,
+) {
 
     // ------------------------------------------------------------------
     // key <-> itemId: `"ann/{itemId}"`. Item ids are Jellyfin guids (no
@@ -75,6 +81,7 @@ class JellyPlayReaderSyncAdapter(
 
     override suspend fun snapshot(): Map<String, JsonElement> =
         annotationDao.getAll()
+            .filterNot { LocalBookKeys.isLocal(it.itemId) }
             .groupBy { it.itemId }
             .mapKeys { (itemId, _) -> keyOf(itemId) }
             .mapValues { (_, rows) -> rows.toJsonArray() }
@@ -84,6 +91,7 @@ class JellyPlayReaderSyncAdapter(
         val upserts = mutableListOf<BookAnnotationEntity>()
         for ((key, value) in entries) {
             val itemId = parseKey(key) ?: continue
+            if (LocalBookKeys.isLocal(itemId)) continue
             val rows = value.toRowsOrNull(itemId) ?: continue
             // The pulled list replaces the book's whole local set.
             deletes += itemId
@@ -97,7 +105,7 @@ class JellyPlayReaderSyncAdapter(
     }
 
     override suspend fun deleteLocally(keys: Set<String>) {
-        val itemIds = keys.mapNotNull(::parseKey)
+        val itemIds = keys.mapNotNull(::parseKey).filterNot { LocalBookKeys.isLocal(it) }
         if (itemIds.isNotEmpty()) annotationDao.deleteByItemIds(itemIds)
     }
 
@@ -146,5 +154,8 @@ class JellyPlayReaderSyncAdapter(
     private companion object {
         const val NAMESPACE = "reader"
         const val KEY_PREFIX = "ann/"
+
+        fun isLocalAnnotationKey(key: String): Boolean =
+            key.startsWith(KEY_PREFIX) && LocalBookKeys.isLocal(key.substring(KEY_PREFIX.length))
     }
 }

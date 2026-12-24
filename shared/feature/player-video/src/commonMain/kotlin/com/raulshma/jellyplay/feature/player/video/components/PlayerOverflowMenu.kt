@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,9 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -35,32 +32,45 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.disabledContentColor
+import com.raulshma.jellyplay.core.model.AudioNormalizationMode
+import com.raulshma.jellyplay.core.model.ChannelMixMode
+import com.raulshma.jellyplay.core.model.EffectStrength
+import com.raulshma.jellyplay.core.model.PlaybackMode
+import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
+import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
+import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
+import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
+import com.raulshma.jellyplay.feature.player.video.AbRepeatState
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
 import com.raulshma.jellyplay.feature.player.video.engine.SpatialAudioState
+import com.raulshma.jellyplay.feature.player.video.formatDuration
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_audio_only
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_audio_only_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ab_repeat
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ab_repeat_on
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_add_bookmark
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_audio_normalization
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_add_bookmark
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_capture_frame
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_channel_mix_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_channel_mixing
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_gestures
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_gestures_on
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_queue_open
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_clear_ab_repeat
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_deinterlace
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_decoder
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_rendering
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_deinterlace
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_dialogue_boost
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_dialogue_boost_on
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_gestures
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_gestures_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_mark_unwatched_and_exit
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_mark_watched_and_exit
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_mark_watched_and_skip
@@ -71,6 +81,8 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_playback_mode
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_playback_mode_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_previous_episode
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_queue_open
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_rendering
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_set_a_point
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_set_a_point_at
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_set_b_point
@@ -86,21 +98,9 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_version
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_video_filters
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_video_filters_on
-
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
-import com.raulshma.jellyplay.core.model.AudioNormalizationMode
-import com.raulshma.jellyplay.core.model.ChannelMixMode
-import com.raulshma.jellyplay.core.model.EffectStrength
-import com.raulshma.jellyplay.core.model.PlaybackMode
-import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
-import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
-import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
-import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
-import com.raulshma.jellyplay.feature.player.video.AbRepeatState
-import com.raulshma.jellyplay.feature.player.video.formatDuration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.compose.resources.stringResource
 
 /** Stand-in for callers with no sleep timer; hoisted so the default doesn't allocate per invocation. */
 private val NoSleepTimerRemainingFlow: StateFlow<Long> = MutableStateFlow(0L)
@@ -881,7 +881,7 @@ private fun OverflowMenuItem(
         text = {
             Text(
                 label,
-                color = if (enabled) effectiveTint else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) effectiveTint else disabledContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
@@ -891,7 +891,7 @@ private fun OverflowMenuItem(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (enabled) effectiveTint else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                tint = if (enabled) effectiveTint else disabledContentColor(),
                 modifier = Modifier.size(20.dp),
             )
         },

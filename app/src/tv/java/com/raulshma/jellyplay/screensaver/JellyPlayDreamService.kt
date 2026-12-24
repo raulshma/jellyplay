@@ -18,6 +18,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
+import com.raulshma.jellyplay.core.designsystem.theme.appearance
+import com.raulshma.jellyplay.core.designsystem.theme.applyCustomization
 import com.raulshma.jellyplay.core.datastore.screensaver.ScreensaverSlice
 import com.raulshma.jellyplay.core.datastore.screensaver.ScreensaverStore
 import com.raulshma.jellyplay.core.model.DreamImage
@@ -133,11 +135,43 @@ class JellyPlayDreamService : DreamService() {
                         overrides = appearance.performanceOverrides(),
                     )
                 }
+                val themeAppearance = androidx.compose.runtime.remember(
+                    appearance.themeVariant,
+                    appearance.appearanceCornerRadius,
+                    appearance.appearanceBorderStyle,
+                    appearance.appearancePanelStyle,
+                    appearance.appearanceSpacingScale,
+                    appearance.appearanceElevation,
+                    appearance.appearanceChipSelection,
+                    appearance.appearanceMotionStyle,
+                    appearance.appearanceMonoValues,
+                    appearance.appearanceTitleWeight,
+                    appearance.appearancePrimaryFill,
+                ) {
+                    com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+                        .fromId(appearance.themeVariant)
+                        .appearance
+                        .applyCustomization(
+                            com.raulshma.jellyplay.core.model.AppearanceCustomization(
+                                cornerRadius = appearance.appearanceCornerRadius,
+                                borderStyle = appearance.appearanceBorderStyle,
+                                panelStyle = appearance.appearancePanelStyle,
+                                spacingScale = appearance.appearanceSpacingScale,
+                                elevation = appearance.appearanceElevation,
+                                chipSelection = appearance.appearanceChipSelection,
+                                motionStyle = appearance.appearanceMotionStyle,
+                                monoValues = appearance.appearanceMonoValues,
+                                titleWeight = appearance.appearanceTitleWeight,
+                                primaryFill = appearance.appearancePrimaryFill,
+                            ),
+                        )
+                }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig provides perfConfig,
                     com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceMode provides perfConfig.suppressAnimations,
                     com.raulshma.jellyplay.core.designsystem.theme.LocalReduceMotionEnabled provides appearance.reduceMotionEnabled,
                     com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion provides perfConfig.reducedMotion,
+                    com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance provides themeAppearance,
                 ) {
                     DreamSlideshow(
                         images = images,

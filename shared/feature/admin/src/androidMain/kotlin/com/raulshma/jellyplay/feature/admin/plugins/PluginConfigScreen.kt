@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,25 +32,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.feature.admin.generated.resources.Res
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_failed_load_config
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugin_settings_title
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_refresh
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.message.UiText
+import com.raulshma.jellyplay.core.ui.message.asText
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
-import com.raulshma.jellyplay.core.ui.message.asText
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.feature.admin.generated.resources.Res
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_failed_load_config
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugin_settings_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_refresh
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun PluginConfigScreen(
@@ -133,7 +133,7 @@ when (extracted) {
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    JellyPlayCircularProgressIndicator()
                 }
             }
             "error" -> {
@@ -169,7 +169,7 @@ when (extracted) {
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator()
+                            JellyPlayCircularProgressIndicator()
                         }
                     }
                 }
@@ -280,7 +280,7 @@ private fun PicoWebView(
         )
 
         if (isLoading) {
-            CircularProgressIndicator(
+            JellyPlayCircularProgressIndicator(
                 modifier = Modifier
                     .size(32.dp)
                     .align(Alignment.Center),

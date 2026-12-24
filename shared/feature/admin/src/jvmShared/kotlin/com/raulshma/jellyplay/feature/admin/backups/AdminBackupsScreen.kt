@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -37,16 +36,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Archive
 import com.composables.icons.tabler.outline.Database
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.fadedOutlineVariantColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.BackupComponentOptions
 import com.raulshma.jellyplay.core.model.ServerBackup
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
@@ -79,7 +80,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_backups_un
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_backups_unsupported_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_cancel
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_refresh
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown_error
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,7 +268,7 @@ private fun BackupsContent(
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-                Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
+                Button(colors = primaryButtonColors(), onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.admin_backups_create))
                 }
             }
@@ -297,9 +299,7 @@ private fun BackupRow(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = settingsGroupCardColors(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -325,7 +325,7 @@ private fun BackupRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = fadedOutlineVariantColor())
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -405,7 +405,7 @@ private fun ComponentToggle(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(colors = settingsSwitchColors(), checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

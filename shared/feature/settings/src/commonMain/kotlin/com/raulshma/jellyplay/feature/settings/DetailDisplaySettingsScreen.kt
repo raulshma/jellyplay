@@ -17,9 +17,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,9 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
-import org.koin.compose.viewmodel.koinViewModel
-import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
+import com.raulshma.jellyplay.core.designsystem.theme.houseTextFieldColors
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
+import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
 import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
@@ -38,19 +42,14 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
-import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.StringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_detail_tuning
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_detail_section_airing_next
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_detail_section_cast
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_detail_section_chapters
@@ -72,9 +71,11 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_else
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_preferred_region
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_use_seerr_region
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_section_order
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_section_order_custom
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_section_order_default
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The detail section-order editor's rows: the persisted keys ARE the detail
@@ -506,6 +507,7 @@ private fun ElsewhereConfigDialog(
                     label = { Text(stringResource(Res.string.settings_elsewhere_preferred_region)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -513,6 +515,7 @@ private fun ElsewhereConfigDialog(
                 ) {
                     ElsewhereConfig.DEFAULT_COUNTRIES.forEach { code ->
                         FilterChip(
+                            colors = houseFilterChipColors(),
                             selected = preferredRegion == code,
                             onClick = { preferredRegion = code },
                             label = { Text(code) },
@@ -525,6 +528,7 @@ private fun ElsewhereConfigDialog(
                     label = { Text(stringResource(Res.string.settings_elsewhere_default_providers)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = ignoreRegex,
@@ -532,6 +536,7 @@ private fun ElsewhereConfigDialog(
                     label = { Text(stringResource(Res.string.settings_elsewhere_ignore_regex)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = customMessage,
@@ -539,6 +544,7 @@ private fun ElsewhereConfigDialog(
                     label = { Text(stringResource(Res.string.settings_elsewhere_custom_message)) },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth(),
+                    colors = houseTextFieldColors(),
                 )
             }
         },

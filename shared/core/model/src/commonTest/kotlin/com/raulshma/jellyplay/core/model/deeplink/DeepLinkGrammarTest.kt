@@ -370,68 +370,102 @@ class DeepLinkGrammarTest {
         assertNull(parseLink("otherapp://media/abc123"))
     }
 
-    // --- test-local splitter: minimal stand-in for android.net.Uri ---
+    @Test
+    fun encodedPathSegmentsSplitBeforeDecodingOnce() {
+        for (target in listOf(
+            { path: String -> DeepLinkGrammar.parseEncodedCustom("media", path, null) },
+            { path: String -> DeepLinkGrammar.parseEncodedWeb("/jellyplay/media$path", null) },
+        )) {
+            assertEquals(DeepLinkTarget.MediaDetail("a/b"), target("/a%2Fb"))
+            assertEquals(DeepLinkTarget.MediaDetail("a%2Fb"), target("/a%252Fb"))
+            assertEquals(DeepLinkTarget.MediaDetail("C++"), target("/C++"))
+            assertEquals(DeepLinkTarget.MediaDetail("a b"), target("/a%20b"))
+            assertEquals(DeepLinkTarget.MediaDetail("MixedCase"), target("/MixedCase"))
+        }
+    }
 
-    private data class Parts(
+    @Test
+    fun encodedQueryUsesFirstDecodedNameOnceAndKeepsLiteralPlus() {
+        assertEquals(Search("one"), DeepLinkGrammar.parseEncodedCustom("search", null, "q=one&q=two"))
+        assertEquals(Search("one"), DeepLinkGrammar.parseEncodedCustom("search", null, "%71=one&q=two"))
+        assertEquals(Search("dune part 2"), DeepLinkGrammar.parseEncodedCustom("search", null, "q=dune%20part%202"))
+        assertEquals(Search("C++"), DeepLinkGrammar.parseEncodedCustom("search", null, "q=C++"))
+        assertEquals(Search("a/b"), DeepLinkGrammar.parseEncodedCustom("search", null, "q=a%2Fb"))
+        assertEquals(Search("a%2Fb"), DeepLinkGrammar.parseEncodedCustom("search", null, "q=a%252Fb"))
+        assertEquals(Search(null), DeepLinkGrammar.parseEncodedCustom("search", null, "q=&q=two"))
+        assertEquals(
+            DeepLinkTarget.SeerrDiscover("tv"),
+            DeepLinkGrammar.parseEncodedCustom("seerr", "/discover", "type=tv"),
+        )
+        assertEquals(Search("one"), DeepLinkGrammar.parseEncodedWeb("/jellyplay/search", "q=one&q=two"))
+        assertEquals(Search("C++"), DeepLinkGrammar.parseEncodedWeb("/jellyplay/search", "q=C++"))
+    }
+
+    @Test
+    fun malformedOrInvalidUtf8EscapesRejectWithoutThrowing() {
+        for (link in listOf(
+            { DeepLinkGrammar.parseEncodedCustom("media", "/a%ZZ", null) },
+            { DeepLinkGrammar.parseEncodedCustom("media", "/a%2", null) },
+            { DeepLinkGrammar.parseEncodedCustom("media", "/a%", null) },
+            { DeepLinkGrammar.parseEncodedCustom("media", "/a%FF", null) },
+            { DeepLinkGrammar.parseEncodedCustom("search", null, "q=%ZZ") },
+            { DeepLinkGrammar.parseEncodedCustom("search", null, "q=ok&q=%ZZ") },
+            { DeepLinkGrammar.parseEncodedCustom("search", null, "q=%C3") },
+            { DeepLinkGrammar.parseEncodedWeb("/jellyplay/media/a%ZZ", null) },
+            { DeepLinkGrammar.parseEncodedWeb("/jellyplay/search", "q=%ZZ") },
+        )) {
+            assertNull(link())
+        }
+    }
+
+    @Test
+    fun buildersRoundTripThroughProductionDecoding() {
+        val query = "C++ / Dune: Part 2"
+        assertEquals(Search(query), parseLink(DeepLinkGrammar.searchLink(query)))
+        assertEquals(Search(query), parseLink(DeepLinkGrammar.webSearchLink(query)))
+        assertEquals(
+            DeepLinkTarget.MediaDetail("d27f3684-c285-863a-c935-d847f16548d1"),
+            parseLink(DeepLinkGrammar.mediaLink("D27F3684-C285-863A-C935-D847F16548D1")),
+        )
+    }
+
+    // --- test-local raw splitter: no decoding, production grammar owns that ---
+
+    private data class RawParts(
         val scheme: String,
         val host: String,
-        val pathSegments: List<String>,
-        val queryParameters: Map<String, String>,
+        val encodedPath: String?,
+        val encodedQuery: String?,
     )
 
-    private fun split(link: String): Parts {
+    private fun splitRaw(link: String): RawParts {
         val schemeEnd = link.indexOf("://")
         assertTrue(schemeEnd > 0, "not an absolute hierarchical URI: $link")
         val scheme = link.take(schemeEnd)
         val afterScheme = link.substring(schemeEnd + 3)
-        val beforeQuery = afterScheme.substringBefore('?')
-        val authority = beforeQuery.substringBefore('/')
-        val path = beforeQuery.removePrefix(authority)
-        val queryPart = if ('?' in afterScheme) afterScheme.substringAfter('?') else ""
-        val query = queryPart.split('&')
-            .filter { it.isNotEmpty() }
-            .associate {
-                it.substringBefore('=') to decodePercent(it.substringAfter('=', ""))
-            }
-        val segments = if (path.isEmpty() || path == "/") {
-            emptyList()
-        } else {
-            path.removePrefix("/").split('/')
-        }
-        return Parts(scheme, authority, segments, query)
-    }
-
-    private fun decodePercent(raw: String): String {
-        if ('%' !in raw) return raw
-        val out = ArrayList<Byte>(raw.length)
-        var i = 0
-        while (i < raw.length) {
-            if (raw[i] == '%' && i + 2 < raw.length) {
-                val hi = raw[i + 1].digitToIntOrNull(16)
-                val lo = raw[i + 2].digitToIntOrNull(16)
-                if (hi != null && lo != null) {
-                    out.add(((hi shl 4) or lo).toByte())
-                    i += 3
-                    continue
-                }
-            }
-            for (b in raw[i].toString().encodeToByteArray()) out.add(b)
-            i++
-        }
-        return out.toByteArray().decodeToString()
+        val queryStart = afterScheme.indexOf('?')
+        val beforeQuery = if (queryStart >= 0) afterScheme.substring(0, queryStart) else afterScheme
+        val rawQuery = if (queryStart >= 0) afterScheme.substring(queryStart + 1) else null
+        val slash = beforeQuery.indexOf('/')
+        val host = if (slash >= 0) beforeQuery.take(slash) else beforeQuery
+        val encodedPath = if (slash >= 0) beforeQuery.substring(slash) else null
+        return RawParts(scheme, host, encodedPath, rawQuery)
     }
 
     private fun parseLink(link: String): DeepLinkTarget? {
-        val parts = split(link)
+        val parts = splitRaw(link)
         return when (parts.scheme) {
-            DeepLinkGrammar.SCHEME_CUSTOM -> DeepLinkGrammar.parseCustom(
+            DeepLinkGrammar.SCHEME_CUSTOM -> DeepLinkGrammar.parseEncodedCustom(
                 host = parts.host,
-                pathSegments = parts.pathSegments,
-                queryParameters = parts.queryParameters,
+                encodedPath = parts.encodedPath,
+                encodedQuery = parts.encodedQuery,
             )
             DeepLinkGrammar.SCHEME_HTTPS -> {
-                if (parts.host != DeepLinkGrammar.HOST_WEB) return null
-                DeepLinkGrammar.parseWeb(parts.pathSegments, parts.queryParameters)
+                if (parts.host.lowercase() != DeepLinkGrammar.HOST_WEB) return null
+                DeepLinkGrammar.parseEncodedWeb(
+                    encodedPath = parts.encodedPath,
+                    encodedQuery = parts.encodedQuery,
+                )
             }
             else -> null
         }

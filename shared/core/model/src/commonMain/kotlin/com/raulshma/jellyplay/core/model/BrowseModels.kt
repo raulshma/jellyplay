@@ -3,12 +3,20 @@ package com.raulshma.jellyplay.core.model
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+/**
+ * One page of media items plus the server's total count. [serverPageCount] is
+ * how many rows the server put on THIS page, before any client-side parental
+ * filter: the number a pager or chapter-chain sweep advances its start index
+ * by. Filtered [items] can be shorter (or empty on an all-rated-out page), so
+ * stepping by [items].size would repeat or stop early.
+ */
 @Immutable
 @Serializable
 data class SearchResult(
     val items: List<MediaItem>,
     val totalRecordCount: Int,
     val startIndex: Int,
+    val serverPageCount: Int = items.size,
 )
 
 @Immutable

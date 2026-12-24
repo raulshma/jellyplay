@@ -1,64 +1,62 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.testTag
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.X
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_close
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.extendedColors
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
-import com.raulshma.jellyplay.core.model.formatFixed
-import com.raulshma.jellyplay.core.model.ExoBufferPosture
 import com.raulshma.jellyplay.core.model.DevicePerformanceTier
+import com.raulshma.jellyplay.core.model.ExoBufferPosture
 import com.raulshma.jellyplay.core.model.PerformanceDetection
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.model.VideoPerformanceProfile
 import com.raulshma.jellyplay.core.model.VideoPerformanceTuning
+import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
-import com.raulshma.jellyplay.feature.player.video.state.PlaybackDiagnosticAdvisor
-import com.raulshma.jellyplay.feature.player.video.state.StatsAdvice
 import com.raulshma.jellyplay.feature.player.video.PlatformTranscodeReason
+import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_audio
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bitrate
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_download
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_force_direct
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_live_tv
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_channels
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_codec
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_decoder
@@ -66,33 +64,34 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_downloaded_badge
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_duration
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_frame_rate
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_performance_detected_tier
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_play_method
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_resolution
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_speed
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_health
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_auto
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_back
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_back_keyframes
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_back_retained
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_health
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_initial
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_rebuffer
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_size
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffer_target
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffered
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_buffered_ranges
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_caps_bypassed
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_clock
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_close
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_color_depth
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_color_range
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_detection_reasons
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_display_hdr
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_display_rate
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_drop_rate
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_dropped_frames
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_effective_cap
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_engine
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_est_bandwidth
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_download
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_force_direct
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_bypass_live_tv
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_performance_detected_tier
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_for_nerds
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_hdr
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_hdr_output_active
@@ -101,19 +100,13 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_level_posture_performance
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_level_posture_standard
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_network
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_no_profile_cap
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_performance
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_playback
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_player
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_playing
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_position
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_profile
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_effective_cap
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_no_profile_cap
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_caps_bypassed
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_detection_reasons
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_auto_low
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_low_switch_engine
-import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_lower_quality
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_progress
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_quality
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_sample_rate
@@ -123,13 +116,20 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_state
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_stream_bitrate
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_total_frames
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_auto_low
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_low_switch_engine
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_try_lower_quality
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_vo_delay
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_stats_vo_dropped_frames
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_video
-import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
+import com.raulshma.jellyplay.feature.player.video.state.PlaybackDiagnosticAdvisor
+import com.raulshma.jellyplay.feature.player.video.state.StatsAdvice
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun VideoStatsOverlay(
@@ -251,9 +251,11 @@ fun VideoStatsOverlay(
                     stats.hdrOutputNotice?.let { notice ->
                         Text(
                             text = notice,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
+                            style = LocalThemeAppearance.current.monoStyleOr(
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                ),
                             ),
                             color = playerOnScrim().copy(alpha = 0.8f),
                         )
@@ -506,9 +508,11 @@ private fun StatsRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
+            style = LocalThemeAppearance.current.monoStyleOr(
+                MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                ),
             ),
             color = playerOnScrim().copy(alpha = 0.85f),
             modifier = Modifier.weight(0.44f),
@@ -520,10 +524,12 @@ private fun StatsRow(
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
+                style = LocalThemeAppearance.current.monoStyleOr(
+                    MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                    ),
                 ),
                 color = playerOnScrim(),
                 textAlign = TextAlign.End,

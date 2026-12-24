@@ -21,6 +21,10 @@
     var BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, dt, td, pre';
     var SPEECH_BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, li, blockquote';
     var EXCERPT_RADIUS = 40;
+    var MAX_IMAGE_DATA_URL_CHARS = 8 * 1024 * 1024;
+    var MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+    var MAX_FOOTNOTE_CHARS = 2000;
+    var CUSTOM_FONT_STYLE_ID = 'jp-custom-font';
 
     var queue = [];
     var book = null;
@@ -63,7 +67,8 @@
         lineHeight: null,
         margins: null,
         justify: null,
-        flow: 'paginated'
+        flow: 'paginated',
+        customFont: null
     };
     var assembling = null;
 
@@ -274,6 +279,12 @@
     }
 
     function applyFontFamily() {
+        // An active imported custom font outranks the built-in stack; clearing
+        // it (setCustomFont('')) nulls pending.customFont first and lands here.
+        if (pending.customFont) {
+            applyCustomFont();
+            return;
+        }
         if (!rendition || !rendition.themes) return;
         if (pending.fontFamily) {
             // themes.font() folds into the persisted overrides map.
@@ -281,6 +292,57 @@
         } else {
             rendition.themes.removeOverride('font-family');
         }
+    }
+
+    function removeCustomFontStyle(doc) {
+        if (!doc) return;
+        try {
+            var existing = doc.getElementById(CUSTOM_FONT_STYLE_ID);
+            if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+            var again = doc.getElementById(CUSTOM_FONT_STYLE_ID);
+            if (again && again.parentNode) again.parentNode.removeChild(again);
+        } catch (ignored) {}
+    }
+
+    function injectCustomFontStyle(contents) {
+        if (!pending.customFont || !contents || !contents.document) return;
+        var doc = contents.document;
+        try {
+            removeCustomFontStyle(doc);
+            var style = doc.createElement('style');
+            style.id = CUSTOM_FONT_STYLE_ID;
+            var cssFormat = pending.customFont.format === 'otf' ? 'opentype' : 'truetype';
+            style.textContent = '@font-face { font-family: "' + pending.customFont.family +
+                '"; src: url("' + cssUrlEscape(pending.customFont.url) + '") format("' +
+                cssFormat + '"); font-weight: normal; font-style: normal; }';
+            (doc.head || doc.documentElement).appendChild(style);
+        } catch (ignored) {}
+    }
+
+    function cssUrlEscape(value) {
+        return String(value || '')
+            .replace(/\\/g, '%5C')
+            .replace(/"/g, '%22')
+            .replace(/\)/g, '%29');
+    }
+
+    function applyCustomFont() {
+        if (!rendition || !pending.customFont) return;
+        try {
+            (rendition.getContents() || []).forEach(injectCustomFontStyle);
+        } catch (ignored) {}
+        if (rendition.themes) {
+            rendition.themes.font(pending.customFont.family);
+        }
+    }
+
+    function clearCustomFontStyles() {
+        if (!rendition) return;
+        try {
+            (rendition.getContents() || []).forEach(function (contents) {
+                if (contents && contents.document) removeCustomFontStyle(contents.document);
+            });
+        } catch (ignored) {}
     }
 
     function applyLineHeight() {
@@ -324,6 +386,7 @@
         applyTheme();
         applyFontSize();
         applyFontFamily();
+        applyCustomFont();
         applyLineHeight();
         applyJustify();
         applyMargins();
@@ -364,6 +427,9 @@
     }
 
     function wireContents(contents) {
+        if (contents && contents.document && pending.customFont) {
+            injectCustomFontStyle(contents);
+        }
         if (!contents || !contents.document || contents.__jellyPlayWired) return;
         contents.__jellyPlayWired = true;
         try {
@@ -504,13 +570,326 @@
         // wire; native derives the zone.
         if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX &&
             (!start.t || !e.timeStamp || e.timeStamp - start.t < TAP_MAX_MS)) {
+            if (hasSelection || activeSelection(e)) return;
+            if (handleSpecialContentTap(e)) return;
             try {
                 var target = e.target;
                 if (target && target.closest && target.closest('a[href]')) return;
             } catch (ignored) {}
-            if (hasSelection || activeSelection(e)) return;
             reportTap(endX);
         }
+    }
+
+    /*
+     * Special content taps (footnote previews and non-link image lightbox):
+     * checked BEFORE the generic a[href] bail-out because footnotes are links.
+     * Returns true when the gesture was consumed (never falls through to a
+     * tap-zone page turn, even if decoding/previewing finds nothing to show).
+     */
+    function handleSpecialContentTap(ev) {
+        if (!ev || !ev.target) return false;
+        if (hasSelection || activeSelection(ev)) return false;
+        if (handleFootnoteTap(ev)) return true;
+        if (handleImageTap(ev)) return true;
+        return false;
+    }
+
+    function consumeSpecialTap(ev) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+    }
+
+    function safeDecodeUriComponent(value) {
+        try {
+            return decodeURIComponent(value);
+        } catch (ignored) {
+            return value;
+        }
+    }
+
+    function isFootnoteFragmentId(value) {
+        return /^(fn|note|footnote|endnote)[-_]?\d+$/i.test(String(value || ''));
+    }
+
+    function isInternalFragmentLink(href) {
+        var raw = String(href || '');
+        if (raw.indexOf('://') >= 0) return false;
+        var hashIdx = raw.indexOf('#');
+        if (hashIdx < 0 || hashIdx === raw.length - 1) return false;
+        if (hashIdx === 0) return true;
+        var pathPart = cleanHref(raw);
+        var currentPath = cleanHref(currentSpineHref());
+        if (!pathPart || !currentPath) return false;
+        if (pathPart === currentPath) return true;
+        var resolvedPath = resolveSpineHref(pathPart);
+        if (resolvedPath && resolvedPath === currentPath) return true;
+        return endsWith(currentPath, '/' + pathPart) || endsWith(pathPart, '/' + currentPath);
+    }
+
+    function findFootnoteLink(target) {
+        var node = target;
+        while (node && node.nodeType === 1) {
+            var tag = String(node.tagName || '').toLowerCase();
+            if (tag === 'a') {
+                var href = node.getAttribute('href');
+                if (href !== null && href !== undefined) {
+                    var epubType = String(
+                        node.getAttribute('epub:type') ||
+                        (node.getAttributeNS ? node.getAttributeNS('http://www.idpf.org/2007/ops', 'type') : '') ||
+                        node.getAttribute('data-epub-type') || ''
+                    ).toLowerCase();
+                    var role = String(node.getAttribute('role') || '').toLowerCase();
+                    var fragment = href.indexOf('#') >= 0 ? href.substring(href.indexOf('#') + 1) : '';
+                    // Only semantic noteref markers or an INTERNAL fragment
+                    // link with a tight note id (fn1, fn_2, footnote-3, note4,
+                    // endnote_5) qualify — never notes.xhtml, chapter-notes.xhtml
+                    // or external URLs that merely contain "-note".
+                    var isFragmentNote = fragment.length > 0 &&
+                        isFootnoteFragmentId(safeDecodeUriComponent(fragment)) &&
+                        isInternalFragmentLink(href);
+                    if (epubType.indexOf('noteref') >= 0 || role.indexOf('doc-noteref') >= 0 ||
+                        isFragmentNote) {
+                        return { link: node, href: String(href) };
+                    }
+                }
+            }
+            node = node.parentNode;
+        }
+        return null;
+    }
+
+    function findElementById(doc, id) {
+        if (!doc || !id) return null;
+        try {
+            if (doc.getElementById) {
+                var direct = doc.getElementById(id);
+                if (direct) return direct;
+            }
+        } catch (ignored) {}
+        try {
+            var all = doc.getElementsByTagName('*');
+            for (var i = 0; i < all.length; i++) {
+                if (all[i].getAttribute('id') === id || all[i].getAttribute('name') === id) return all[i];
+            }
+        } catch (ignored) {}
+        return null;
+    }
+
+    function currentSpineHref() {
+        try {
+            var loc = currentLocation();
+            if (loc && loc.start && loc.start.href) return String(loc.start.href);
+        } catch (ignored) {}
+        return '';
+    }
+
+    function currentSpineIndex() {
+        try {
+            var loc = currentLocation();
+            if (loc && loc.start && typeof loc.start.index === 'number') return loc.start.index;
+        } catch (ignored) {}
+        return -1;
+    }
+
+    function handleFootnoteTap(ev) {
+        var found = findFootnoteLink(ev.target);
+        if (!found) return false;
+        var rawHref = found.href;
+        var hashIdx = rawHref.indexOf('#');
+        var rawFragment = hashIdx >= 0 ? rawHref.substring(hashIdx + 1) : '';
+        var fragment = safeDecodeUriComponent(rawFragment);
+        var pathPart = cleanHref(rawHref);
+        // Unconsumed bail-outs follow epub.js's normal a[href] navigation
+        // instead of swallowing the tap (external URLs, fragment-less links).
+        if (!fragment || pathPart.indexOf('://') >= 0) return false;
+        var currentHref = cleanHref(currentSpineHref());
+        var targetPath = pathPart ? resolveSpineHref(pathPart) : currentHref;
+        // Spine-resolved href for goTo; a bare "#id" fragment is pinned to
+        // the current spine href so rendition.display finds the section.
+        var baseJump = targetPath || currentHref || pathPart;
+        if (!baseJump) return false;
+        var jumpHref = baseJump + '#' + rawFragment;
+        var title = chapterLabelFor(targetPath) || chapterLabelFor(currentHref) || '';
+        var targetSection = book && book.spine && targetPath ? book.spine.get(targetPath) : null;
+        var displayedIndex = currentSpineIndex();
+        if (!targetSection) {
+            targetSection = (book && book.spine && currentHref) ? book.spine.get(currentHref) : null;
+        }
+        if (!targetSection) return false;
+
+        // Follow the note's real destination (same href the sheet's Jump uses)
+        // whenever an inline preview cannot be produced.
+        var navigateToTarget = function () {
+            if (!rendition) return;
+            try {
+                var nav = rendition.display(jumpHref);
+                if (nav && nav.catch) nav.catch(function () {});
+            } catch (ignored) {}
+        };
+
+        var extractNoteText = function (root) {
+            var el = fragment ? findElementById(root, fragment) : null;
+            if (!el) return '';
+            var text = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!text && el.querySelector) {
+                var img = el.querySelector('img[alt]');
+                if (img) text = String(img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+            }
+            if (text.length > MAX_FOOTNOTE_CHARS) text = text.substring(0, MAX_FOOTNOTE_CHARS);
+            return text;
+        };
+
+        var linkDoc = found.link.ownerDocument || null;
+        if (!pathPart || targetSection.index === displayedIndex) {
+            var syncText = '';
+            try {
+                syncText = extractNoteText(linkDoc || targetSection.contents || targetSection.document);
+            } catch (ignored) {
+                syncText = '';
+            }
+            // Missing target or text: never consume — let the link jump normally.
+            if (!syncText) return false;
+            consumeSpecialTap(ev);
+            post({ type: 'footnoteTap', title: title, text: syncText, href: jumpHref });
+            return true;
+        }
+        consumeSpecialTap(ev);
+        var loadPromise;
+        try {
+            loadPromise = targetSection.load(book.load.bind(book));
+        } catch (ignored) {
+            navigateToTarget();
+            return true;
+        }
+        if (!loadPromise || !loadPromise.then) {
+            navigateToTarget();
+            return true;
+        }
+        loadPromise.then(function () {
+            var text = '';
+            try {
+                text = extractNoteText(targetSection.document || targetSection.contents);
+            } catch (ignored) {
+                text = '';
+            }
+            if (targetSection.index !== displayedIndex) {
+                try { targetSection.unload(); } catch (ignored) {}
+            }
+            if (text) {
+                post({ type: 'footnoteTap', title: title, text: text, href: jumpHref });
+            } else {
+                navigateToTarget();
+            }
+        }).catch(function () {
+            // Cross-chapter note failed to load — follow the link, never a dead tap.
+            navigateToTarget();
+        });
+        return true;
+    }
+
+    function findTappableImage(target) {
+        var node = target;
+        while (node && node.nodeType === 1) {
+            var tag = String(node.tagName || node.localName || '').toLowerCase();
+            if (tag === 'a' && node.getAttribute && node.getAttribute('href') !== null) return null;
+            if (tag === 'img' || tag === 'image' || tag === 'svg') return node;
+            node = node.parentNode;
+        }
+        return null;
+    }
+
+    function postImageTapDataUrl(dataUrl, alt) {
+        if (typeof dataUrl !== 'string' || dataUrl.indexOf('data:') !== 0) return false;
+        if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) return false;
+        post({ type: 'imageTap', dataUrl: dataUrl, alt: String(alt || '') });
+        return true;
+    }
+
+    function imageSourceOf(node, tag) {
+        if (tag === 'svg') {
+            // A bare <svg> root has no src to fetch or rasterize: serialize a
+            // namespaced clone (with viewBox dimensions when width/height are
+            // absent, else standalone images render at the 300x150 default)
+            // into the same capped data-url channel the lightbox already eats.
+            // External references inside will not load in that context — shapes
+            // and text still render, which is the lightbox's job.
+            try {
+                var stamp = node.cloneNode(true);
+                stamp.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                stamp.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+                var vb = node.viewBox && node.viewBox.baseVal;
+                if (vb && vb.width > 0 && vb.height > 0) {
+                    if (!stamp.getAttribute('width')) stamp.setAttribute('width', String(vb.width));
+                    if (!stamp.getAttribute('height')) stamp.setAttribute('height', String(vb.height));
+                }
+                var serialized = new XMLSerializer().serializeToString(stamp);
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized);
+            } catch (ignored) {
+                return '';
+            }
+        }
+        if (tag === 'image') {
+            var href = node.getAttribute('href') ||
+                (node.getAttributeNS ? node.getAttributeNS('http://www.w3.org/1999/xlink', 'href') : '') || '';
+            return String(href || (node.href && node.href.baseVal) || '');
+        }
+        return String(node.currentSrc || node.src || node.getAttribute('src') || '');
+    }
+
+    function handleImageTap(ev) {
+        var node = findTappableImage(ev.target);
+        if (!node) return false;
+        consumeSpecialTap(ev);
+        var tag = String(node.tagName || node.localName || '').toLowerCase();
+        var alt = String(node.getAttribute('alt') || node.getAttribute('aria-label') || '');
+        if (!alt && tag === 'svg') {
+            var titleEl = node.querySelector ? node.querySelector('title') : null;
+            if (titleEl && titleEl.textContent) alt = String(titleEl.textContent).trim();
+        }
+        var src = imageSourceOf(node, tag);
+        if (!src) return true;
+        if (src.indexOf('data:') === 0) {
+            postImageTapDataUrl(src, alt);
+            return true;
+        }
+        if (tag === 'img' && node.complete && node.naturalWidth > 0) {
+            try {
+                var canvas = document.createElement('canvas');
+                canvas.width = node.naturalWidth;
+                canvas.height = node.naturalHeight;
+                var ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.drawImage(node, 0, 0);
+                    var png = canvas.toDataURL('image/png');
+                    if (png && png.length <= MAX_IMAGE_DATA_URL_CHARS) {
+                        postImageTapDataUrl(png, alt);
+                        return true;
+                    }
+                    var jpg = canvas.toDataURL('image/jpeg', 0.9);
+                    if (jpg && jpg.length <= MAX_IMAGE_DATA_URL_CHARS) {
+                        postImageTapDataUrl(jpg, alt);
+                        return true;
+                    }
+                    return true;
+                }
+            } catch (ignored) {
+                // Canvas tainted or unsupported — fall back to fetching the URL.
+            }
+        }
+        if (src && typeof fetch === 'function') {
+            fetch(src).then(function (response) {
+                if (!response || !response.ok) throw new Error('fetch failed');
+                return response.blob();
+            }).then(function (blob) {
+                if (!blob || blob.size > MAX_IMAGE_BYTES || typeof FileReader !== 'function') return;
+                var reader = new FileReader();
+                reader.onload = function () {
+                    postImageTapDataUrl(String(reader.result || ''), alt);
+                };
+                try { reader.readAsDataURL(blob); } catch (ignored) {}
+            }).catch(function () {});
+        }
+        return true;
     }
 
     /*
@@ -543,10 +922,6 @@
         // by a newer gesture before the stale echo lands.
         if (e.timeStamp && e.timeStamp - lastTouchAt < TOUCH_ECHO_MS) return;
         var target = e.target;
-        try {
-            // The book's own links (footnotes, cross-refs) belong to the book.
-            if (target && target.closest && target.closest('a[href]')) return;
-        } catch (ignored) {}
         var doc = target && target.ownerDocument;
         var win = doc && doc.defaultView;
         var selection = win && win.getSelection ? win.getSelection() : null;
@@ -556,6 +931,11 @@
             var dy = e.clientY - pointerDown.y;
             if (dx * dx + dy * dy > DRAG_SLOP_PX * DRAG_SLOP_PX) return; // swipe, not tap
         }
+        if (handleSpecialContentTap(e)) return;
+        try {
+            // The book's other links (cross-refs) belong to the book.
+            if (target && target.closest && target.closest('a[href]')) return;
+        } catch (ignored) {}
         reportTap(e.clientX);
     }
 
@@ -1077,6 +1457,21 @@
             var stack = String(cssStack || '').trim();
             pending.fontFamily = stack || null;
             applyFontFamily();
+        },
+
+        setCustomFont: function (familyName, url, format) {
+            var family = String(familyName || '').trim();
+            var src = String(url || '').trim();
+            var fmt = String(format || '').trim().toLowerCase();
+            if (fmt !== 'otf') fmt = 'ttf';
+            if (!family || !src) {
+                pending.customFont = null;
+                clearCustomFontStyles();
+                applyFontFamily();
+                return;
+            }
+            pending.customFont = { family: family, url: src, format: fmt };
+            applyCustomFont();
         },
 
         setLineHeight: function (value) {
