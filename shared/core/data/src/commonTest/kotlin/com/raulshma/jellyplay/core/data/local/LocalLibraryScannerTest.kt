@@ -443,6 +443,39 @@ class LocalLibraryScannerTest {
     }
 
     @Test
+    fun `generic walk keeps raw chapters with unrelated side folders and survives rescan`() = runTest {
+        val rootUri = "tree:comics-raw-side-folders"
+        val root = addRoot(rootUri, "Comics", RootLayoutMode.GENERIC)
+        val series = dir(rootUri, "Series")
+        val ch1 = dir(series, "Chapter 1")
+        file(ch1, "001.jpg", size = 100L, mtime = 500L)
+        file(ch1, "002.jpg", size = 150L, mtime = 600L)
+        dir(ch1, "metadata")
+        val ch2 = dir(series, "Chapter 2")
+        file(ch2, "001.png", size = 120L, mtime = 700L)
+        val meta2 = dir(ch2, "meta")
+        file(meta2, "info.txt", size = 10L)
+
+        val s = scanner()
+        s.scanRoot(root.id)
+
+        val present = seriesRows.values.filter { !it.missing }.associateBy { it.relativePath }
+        assertEquals(setOf("Series"), present.keys)
+        val seriesId = present.getValue("Series").id
+        val chapters = chapterRows.values.filter { it.seriesId == seriesId && !it.missing }.sortedBy { it.sortOrder }
+        assertEquals(listOf("Chapter 1", "Chapter 2"), chapters.map { it.displayTitle })
+        assertTrue(chapters.all { it.format == LocalEntryFormat.RAW_DIR })
+        assertEquals(listOf(2, 1), chapters.map { it.pageCount })
+        val idsBefore = chapters.map { it.id }
+
+        s.scanRoot(root.id)
+
+        val rescanned = chapterRows.values.filter { it.seriesId == seriesId && !it.missing }.sortedBy { it.sortOrder }
+        assertEquals(idsBefore, rescanned.map { it.id })
+        assertTrue(rescanned.all { it.format == LocalEntryFormat.RAW_DIR })
+    }
+
+    @Test
     fun `cb7 cbt and archive formats all map to readable BookFormats`() = runTest {
         val rootUri = "tree:formats"
         val root = addRoot(rootUri, "Formats", RootLayoutMode.GENERIC)

@@ -579,6 +579,23 @@ class LocalLibraryScanner(
         return out
     }
 
+    private suspend fun containsReadableChapterContent(
+        entry: LocalTreeEntry,
+        listDir: suspend (String) -> List<LocalTreeEntry>?,
+    ): Boolean {
+        val kids = listDir(entry.documentUri) ?: return false
+        if (kids.any { child ->
+                !child.isDirectory &&
+                    (isImageFile(child.name) || LocalEntryFormat.fromFileName(child.name) != null)
+            }
+        ) {
+            return true
+        }
+        return kids.any { child ->
+            child.isDirectory && containsReadableChapterContent(child, listDir)
+        }
+    }
+
     private suspend fun buildUnits(
         children: List<LocalTreeEntry>,
         listDir: suspend (String) -> List<LocalTreeEntry>?,
@@ -611,11 +628,14 @@ class LocalLibraryScanner(
         val kids = listDir(entry.documentUri) ?: return null
         val images = kids.filter { !it.isDirectory && isImageFile(it.name) }
         val archives = kids.filter { !it.isDirectory && LocalEntryFormat.fromFileName(it.name) != null }
-        // A folder with direct images AND subfolders is a series folder whose
-        // cover (e.g. `cover.jpg`) sits beside nested chapter folders — not a
-        // RAW_DIR leaf. Returning null lets GENERIC walk recurse into it.
-        val hasSubdirectories = kids.any { it.isDirectory }
-        if (images.isEmpty() || archives.isNotEmpty() || hasSubdirectories) return null
+        // A folder with direct images is a series container only when a
+        // subfolder actually holds readable chapter content (e.g. `cover.jpg`
+        // beside nested chapter folders). Empty or metadata-only side folders
+        // must not turn a raw chapter into a series container.
+        val hasNestedChapters = kids.any { child ->
+            child.isDirectory && containsReadableChapterContent(child, listDir)
+        }
+        if (images.isEmpty() || archives.isNotEmpty() || hasNestedChapters) return null
         val sortedImages = images.sortedWith { a, b -> LocalChapterNameParser.naturalCompare(a.name, b.name) }
         return ChapterUnit(
             entry = entry,
