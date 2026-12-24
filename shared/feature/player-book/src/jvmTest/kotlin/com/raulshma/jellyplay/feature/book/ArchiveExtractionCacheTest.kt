@@ -14,11 +14,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.CoroutineContext
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ArchiveExtractionCacheTest {
 
     private val tempDirs = mutableListOf<File>()
@@ -197,7 +201,11 @@ class ArchiveExtractionCacheTest {
         slotA.setLastModified(1_000L)
         val singleSlotBytes = dirSize(slotA)
 
-        val cache = ArchiveExtractionCache(root, maxBytes = singleSlotBytes)
+        val cache = ArchiveExtractionCache(
+            root,
+            maxBytes = singleSlotBytes,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
         val hA = assertNotNull(cache.openExisting("A", "fp"))
         assertEquals(singleSlotBytes, dirSize(slotA))
 
@@ -218,8 +226,12 @@ class ArchiveExtractionCacheTest {
         assertTrue(slotB.isDirectory, "clearAll must skip open slot B")
         assertTrue(pageBytes.contentEquals(hA.pageFile(0)!!.readBytes()))
 
-        // Once B is closed and unpinned, budget pressure evicts B while A stays pinned.
+        // Once B is closed and unpinned, budget pressure evicts B while A stays
+        // pinned — scheduled on the injected I/O dispatcher, never inline in close().
         hB.close()
+        assertTrue(slotB.isDirectory, "close must not block the caller with prune disk work")
+        assertTrue(slotA.isDirectory, "still-pinned A must survive B close prune")
+        advanceUntilIdle()
         assertTrue(slotA.isDirectory, "still-pinned A must survive B close prune")
         assertFalse(slotB.isDirectory, "unpinned B must be evicted when over budget")
 
@@ -237,6 +249,113 @@ class ArchiveExtractionCacheTest {
         assertEquals(0L, cache.cacheSizeBytes())
         assertEquals(0L, cache.cacheSizeBytesBlocking())
     }
+
+    @Test
+    fun `pin release enqueues prune on injected io dispatcher without running inline`() = runTest {
+        val root = newTempDir()
+        val seed = ArchiveExtractionCache(root, maxBytes = Long.MAX_VALUE)
+        val pageBytes = ByteArray(8_000) { (it % 97).toByte() }
+        val sA = seed.beginWrite("A", "fp")
+        check(sA.addImageBytes("1.jpg", pageBytes))
+        val slotA = sA.promote().let { h -> h.close(); h.directory }
+        slotA.setLastModified(1_000L)
+        val sB = seed.beginWrite("B", "fp")
+        check(sB.addImageBytes("1.jpg", pageBytes))
+        val slotB = sB.promote().let { h -> h.close(); h.directory }
+        val slotBytes = dirSize(slotA)
+
+        val queued = mutableListOf<Runnable>()
+        val manualDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                queued += block
+            }
+        }
+        val cache = ArchiveExtractionCache(root, maxBytes = slotBytes, ioDispatcher = manualDispatcher)
+        val handleB = assertNotNull(cache.openExisting("B", "fp"))
+        handleB.close()
+
+        assertTrue(slotA.isDirectory && slotB.isDirectory, "close must not prune inline")
+        assertTrue(queued.isNotEmpty(), "releasing the last pin must schedule prune on ioDispatcher")
+        while (queued.isNotEmpty()) queued.removeAt(0).run()
+        assertFalse(slotA.exists(), "queued prune must evict the oldest unpinned slot above budget")
+        assertTrue(slotB.isDirectory, "the newest slot survives the budget eviction")
+    }
+
+    @Test
+    fun `extraction limits reject oversized entries and session totals before writing`() = runTest {
+        val root = newTempDir()
+        val cache = ArchiveExtractionCache(root, maxEntryBytes = 100L, maxSessionBytes = 150L)
+        val session = cache.beginWrite("k", "fp")
+
+        assertFalse(session.addImageBytes("too-big.jpg", ByteArray(101)), "entry above maxEntryBytes must be rejected")
+        assertTrue(session.tmpDir.listFiles().orEmpty().isEmpty(), "rejected entry must not create a part file")
+
+        assertTrue(session.addImageBytes("1.jpg", ByteArray(80)))
+        assertFalse(session.addImageBytes("2.jpg", ByteArray(80)), "session total above maxSessionBytes must be rejected")
+        assertEquals(
+            1,
+            session.tmpDir.listFiles().orEmpty().count { it.isFile },
+            "rejected session entry must not create a part file",
+        )
+        assertTrue(session.addImageBytes("2.jpg", ByteArray(70)), "exact remaining session budget must be allowed")
+        assertEquals(2, session.tmpDir.listFiles().orEmpty().count { it.isFile })
+
+        val handle = session.promote()
+        try {
+            assertEquals(2, handle.pageCount)
+            assertTrue(pageFilesBytes(handle).any { it == 80L })
+            assertTrue(pageFilesBytes(handle).any { it == 70L })
+        } finally {
+            handle.close()
+        }
+
+        // Overflow-safe session math: huge expected sizes reject without wrapping.
+        val overflow = ArchiveExtractionCache(newTempDir(), maxEntryBytes = Long.MAX_VALUE, maxSessionBytes = 150L)
+        val overflowSession = overflow.beginWrite("k", "fp")
+        assertFalse(overflowSession.addImage("huge.jpg", ByteArrayInputStream(byteArrayOf(1)), expectedSize = Long.MAX_VALUE))
+        assertTrue(overflowSession.tmpDir.listFiles().orEmpty().isEmpty())
+
+        assertEquals(64L * 1024L * 1024L, ArchiveExtractionCache.DEFAULT_MAX_ENTRY_BYTES)
+        assertEquals(1024L * 1024L * 1024L, ArchiveExtractionCache.DEFAULT_MAX_SESSION_BYTES)
+    }
+
+    private fun pageFilesBytes(handle: ArchiveExtractionCache.ExtractionHandle): List<Long> =
+        (0 until handle.pageCount).mapNotNull { handle.pageFile(it)?.length() }
+
+    @Test
+    fun `staged extensions use a fixed literal allowlist and manifest keeps original entry names`() {
+        val cache = ArchiveExtractionCache(newTempDir())
+        val names = listOf(
+            "../evil.jpg.exe",
+            "noext",
+            "photo.JPEG",
+            "x.PnG",
+            "long.extension.here",
+            "z.webp",
+        )
+        val session = cache.beginWrite("k", "fp")
+        names.forEachIndexed { index, name ->
+            assertTrue(session.addImageBytes(name, byteArrayOf(index.toByte())), "add $name")
+        }
+        val handle = session.promote()
+        try {
+            assertEquals(names.toSet(), handle.manifest.originalNames.toSet(), "manifest keeps original archive entry names")
+            assertEquals(names.size, handle.manifest.fileNames.size)
+            val nameToStaged = handle.manifest.originalNames.zip(handle.manifest.fileNames).toMap()
+            assertEquals("img", stagedExtension(nameToStaged.getValue("../evil.jpg.exe")))
+            assertEquals("img", stagedExtension(nameToStaged.getValue("noext")))
+            assertEquals("jpeg", stagedExtension(nameToStaged.getValue("photo.JPEG")))
+            assertEquals("png", stagedExtension(nameToStaged.getValue("x.PnG")))
+            assertEquals("img", stagedExtension(nameToStaged.getValue("long.extension.here")))
+            assertEquals("webp", stagedExtension(nameToStaged.getValue("z.webp")))
+            assertTrue(handle.manifest.fileNames.all { Regex("\\d+\\.(jpg|jpeg|png|gif|bmp|webp|img)").matches(it) })
+            assertTrue(handle.manifest.fileNames.none { ".." in it || "/" in it || "evil" in it })
+        } finally {
+            handle.close()
+        }
+    }
+
+    private fun stagedExtension(fileName: String): String = fileName.substringAfterLast('.')
 
     @Test
     fun `clearAll removes orphan tmp dirs`() {

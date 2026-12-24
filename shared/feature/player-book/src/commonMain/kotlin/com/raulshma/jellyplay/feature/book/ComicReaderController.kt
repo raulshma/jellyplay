@@ -587,6 +587,7 @@ internal class ComicReaderController(
                             metrics = metrics[target.pageIndex],
                             autoCropBorders = cropEnabled,
                             splitHalf = target.splitHalf,
+                            fingerprint = backend.fingerprint,
                         )
                         if (key != null) result.add(key)
                     }

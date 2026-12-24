@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.network.api
 
+import com.raulshma.jellyplay.core.model.ItemKindFilter
+import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.SystemTimeSource
 import com.raulshma.jellyplay.core.model.UserInfo
@@ -792,6 +794,36 @@ class LibraryApiClientImplTest {
         assertEquals(listOf("POST /Collections"), createApi.requests)
         assertEquals("Canon", queryParam(createApi.queries[0], "name"))
         assertEquals(FAVORITE_ITEM_ID, queryParam(createApi.queries[0], "ids"))
+    }
+
+    @Test
+    fun `getMediaItems carries the raw server page count before the parental filter`() = runTest {
+        // A rated user filters rows client-side; the chapter-chain pager still
+        // needs the raw server page size to advance its startIndex correctly.
+        engine.updateSession(testServer, testUser.copy(maxParentalAgeRating = 13))
+        val api = RecordingApiClient(
+            responseBody = """
+                {"Items":[
+                    {"Id":"4c4c4c4c-1111-4444-8444-555555555555","Name":"Safe One","Type":"Book","OfficialRating":"PG-13"},
+                    {"Id":"3b3b3b3b-1111-4333-8333-444444444444","Name":"Locked Out","Type":"Book","OfficialRating":"NC-17"}
+                ],"TotalRecordCount":2,"StartIndex":0}
+            """.trimIndent(),
+        )
+        engine.updateApi(api)
+
+        val page = client.getMediaItems(
+            parentId = null,
+            filters = LibraryFilters(),
+            studioIds = null,
+            startIndex = 0,
+            limit = 20,
+            searchTerm = null,
+            kindFilter = ItemKindFilter.TOP_LEVEL,
+        ).getOrThrow()
+
+        assertEquals(listOf("Safe One"), page.items.map { it.name })
+        assertEquals(2, page.totalRecordCount)
+        assertEquals(2, page.serverPageCount, "serverPageCount is the raw server page size before the parental filter")
     }
 
     @Test

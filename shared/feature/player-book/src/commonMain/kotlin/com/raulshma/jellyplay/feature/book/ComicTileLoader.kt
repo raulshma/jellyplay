@@ -144,6 +144,7 @@ internal class ComicTileLoader(
             metrics = metrics,
             autoCropBorders = autoCropBorders,
             splitHalf = splitHalf,
+            fingerprint = backend.fingerprint,
         ) ?: return null
         tileCache.get(key)?.let { return it }
         val srcRect = PageSrcRect(
@@ -168,6 +169,7 @@ internal class ComicTileLoader(
         metrics: LocalPageMetrics?,
         autoCropBorders: Boolean,
         splitHalf: SplitHalf,
+        fingerprint: String = "",
     ): ComicTileKey? {
         if (metrics == null || metrics.widthPx <= 0 || metrics.heightPx <= 0 || targetWidthPx <= 0) return null
         val baseRect = sourceRectFor(metrics, autoCropBorders)
@@ -183,6 +185,7 @@ internal class ComicTileLoader(
             cropApplied = baseRect != fullRectOf(metrics),
             tileLeftPx = srcRect.left,
             tileWidthPx = srcRect.width,
+            fingerprint = fingerprint,
         )
     }
 
@@ -283,6 +286,7 @@ internal class ComicTileLoader(
             cropApplied = cropApplied,
             tileLeftPx = srcRect.left,
             tileWidthPx = srcRect.width,
+            fingerprint = backend.fingerprint,
         )
         tileCache.get(key)?.let { return it }
         val bitmap = withContext(ioDispatcher) {

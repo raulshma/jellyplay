@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.book
 
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.LocalArchiveExtractionCacheControl
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -13,7 +14,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -44,6 +48,10 @@ class ArchiveExtractionCache(
     val rootDir: File,
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Per-entry extraction ceiling; rejected before any bytes hit disk. */
+    private val maxEntryBytes: Long = DEFAULT_MAX_ENTRY_BYTES,
+    /** Per-session staged byte ceiling; distinct from the [maxBytes] eviction target. */
+    private val maxSessionBytes: Long = DEFAULT_MAX_SESSION_BYTES,
 ) : LocalArchiveExtractionCacheControl {
 
     private val stateLock = Any()
@@ -84,6 +92,7 @@ class ArchiveExtractionCache(
     ) {
         private var partCounter = 0
         private val stagedImages = ArrayList<Pair<String, File>>()
+        private var stagedBytes = 0L
         private var comicInfoWritten = false
         private val finished = AtomicBoolean(false)
 
@@ -91,11 +100,16 @@ class ArchiveExtractionCache(
 
         /**
          * Copies one image entry into a temporary part file in `.tmp` and
-         * records it for the post-pass natural sort. Returns false on short
-         * read or I/O failure (caller aborts the session).
+         * records it for the post-pass natural sort. Enforces per-entry and
+         * per-session safety limits before touching disk. Returns false on
+         * limit rejection, short read, or I/O failure (caller aborts the
+         * session).
          */
         fun addImage(originalName: String, input: InputStream, expectedSize: Long): Boolean {
             if (finished.get() || expectedSize < 0L) return false
+            if (expectedSize > cache.maxEntryBytes) return false
+            val sessionLimit = cache.maxSessionBytes
+            if (stagedBytes > sessionLimit - expectedSize) return false
             val partFile = File(tmpDir, "part_${partCounter++}.${safeExtension(originalName)}")
             return try {
                 var written = 0L
@@ -113,6 +127,7 @@ class ArchiveExtractionCache(
                     partFile.delete()
                     return false
                 }
+                stagedBytes += written
                 stagedImages.add(originalName to partFile)
                 true
             } catch (_: IOException) {
@@ -273,9 +288,14 @@ class ArchiveExtractionCache(
             }
             prune
         }
-        // Synchronous so close() callers observe budget cleanup on return, but outside
-        // stateLock so recursive size/delete walks never block pin bookkeeping.
-        if (shouldPrune) prune(protectedSlot = null)
+        // Close() can run on the main thread (reload/teardown), so budget cleanup
+        // hops to the injected I/O dispatcher; NonCancellable keeps the fire-and-
+        // forget prune alive even when captured from a cancelled scope.
+        if (shouldPrune) {
+            CoroutineScope(ioDispatcher + NonCancellable).launch {
+                runCatchingRethrowingCancellation { prune(protectedSlot = null) }.getOrNull()
+            }
+        }
     }
 
     private fun promoteSlot(slotKey: String, tmpDir: File, manifest: ExtractionManifest): ExtractionHandle {
@@ -408,12 +428,30 @@ class ArchiveExtractionCache(
     }
 
     companion object {
+        /**
+         * Extension for a staged part file, chosen ONLY from a fixed literal
+         * set — never a substring carved out of the archive entry name. The
+         * staged file name is an internal temp name (the manifest keeps the
+         * original entry name separately); breaking the data flow from an
+         * untrusted entry name to the filesystem path also closes the
+         * archive-extraction trail into `partFile.outputStream()`/`delete()`.
+         */
         private fun safeExtension(originalName: String): String {
             val ext = originalName.substringAfterLast('.', "").lowercase()
-            return if (ext.isNotEmpty() && ext.length <= 10 && ext.all { it in 'a'..'z' || it in '0'..'9' }) ext else "img"
+            return when (ext) {
+                "jpg" -> "jpg"
+                "jpeg" -> "jpeg"
+                "png" -> "png"
+                "gif" -> "gif"
+                "bmp" -> "bmp"
+                "webp" -> "webp"
+                else -> "img"
+            }
         }
 
         const val DEFAULT_MAX_BYTES: Long = 512L * 1024L * 1024L
+        const val DEFAULT_MAX_ENTRY_BYTES: Long = 64L * 1024L * 1024L
+        const val DEFAULT_MAX_SESSION_BYTES: Long = 1024L * 1024L * 1024L
         const val MAX_COMIC_INFO_BYTES: Long = 4L * 1024L * 1024L
         internal const val COMIC_INFO_FILE: String = "comicinfo.xml"
         internal const val MANIFEST_FILE: String = "manifest.json"

@@ -385,8 +385,8 @@ class ComicReaderControllerTest {
 
         harness.controller.loadPageBitmap(pageIndex = 0, targetWidthPx = 400)
         harness.controller.loadPageBitmap(pageIndex = 1, targetWidthPx = 400)
-        val visibleKey = ComicTileKey(source.bookKey, 0, 0, 1200, 400, SplitHalf.FULL, false, 0, 800)
-        val offscreenKey = ComicTileKey(source.bookKey, 1, 0, 1200, 400, SplitHalf.FULL, false, 0, 800)
+        val visibleKey = ComicTileKey(source.bookKey, 0, 0, 1200, 400, SplitHalf.FULL, false, 0, 800, fingerprint = session.fingerprint)
+        val offscreenKey = ComicTileKey(source.bookKey, 1, 0, 1200, 400, SplitHalf.FULL, false, 0, 800, fingerprint = session.fingerprint)
         assertTrue(registry.tileCache.get(visibleKey) != null)
         assertTrue(registry.tileCache.get(offscreenKey) != null)
 

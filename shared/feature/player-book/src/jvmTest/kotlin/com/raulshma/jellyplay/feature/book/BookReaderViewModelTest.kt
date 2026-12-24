@@ -22,10 +22,12 @@ import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import com.raulshma.jellyplay.feature.book.epub.EpubAnnotationSpec
 import com.raulshma.jellyplay.feature.book.epub.EpubReaderHandle
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModelStore
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -115,6 +117,7 @@ class BookReaderViewModelTest {
         // The read-aloud sentence split hops to this dispatcher — the test
         // main, so advanceUntilIdle() drives the split deterministically.
         speechSplitDispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher,
+        ioDispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher,
     ): BookReaderViewModel = BookReaderViewModel(
         detailFeed = detailFeed,
         playbackRepository = playbackRepository,
@@ -128,7 +131,7 @@ class BookReaderViewModelTest {
         playbackFocus = playbackFocus,
         speechSplitDispatcher = speechSplitDispatcher,
         parseDispatcher = mainDispatcherRule.testDispatcher,
-        ioDispatcher = mainDispatcherRule.testDispatcher,
+        ioDispatcher = ioDispatcher,
         flushScope = CoroutineScope(UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)),
     )
 
@@ -1011,8 +1014,69 @@ class BookReaderViewModelTest {
             assertEquals(2f / 3f, paged.pageAspects[39] ?: 0f, absoluteTolerance = 0.001f)
         }
 
+    @Test
+    fun `reload and teardown hand outgoing document close to injected io dispatcher`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { detailFeed.getMediaDetail("item-1", force = false) } returns Result.success(
+                MediaDetail(
+                    item = MediaItem(id = "item-1", name = "First", mediaType = MediaType.BOOK),
+                    path = "doc.cbz",
+                    playbackPositionTicks = 0L,
+                ),
+            )
+            val firstDoc = RecordingRenderDocument(pageCount = 4)
+            val secondDoc = RecordingRenderDocument(pageCount = 5)
+            var openCount = 0
+            val queued = mutableListOf<Runnable>()
+            val ioDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    queued += block
+                }
+            }
+            val vm = viewModel(
+                documentOpener = object : BookDocumentOpener {
+                    override suspend fun open(path: Path, format: BookFormat): BookDocument =
+                        if (openCount++ == 0) firstDoc else secondDoc
+                },
+                ioDispatcher = ioDispatcher,
+            )
+            vm.load("item-1")
+            advanceUntilIdle()
+            assertEquals(1, openCount)
+            assertFalse(firstDoc.closed)
+
+            coEvery { detailFeed.getMediaDetail("item-2", force = false) } returns Result.success(
+                MediaDetail(
+                    item = MediaItem(id = "item-2", name = "Second", mediaType = MediaType.BOOK),
+                    path = "doc2.cbz",
+                    playbackPositionTicks = 0L,
+                ),
+            )
+            vm.load("item-2")
+            advanceUntilIdle()
+
+            assertEquals(2, openCount, "new session must open without waiting for the old document close")
+            assertTrue(assertIs<BookReaderUiState.Ready>(vm.uiState.value).content is ReadyContent.Paged)
+            assertFalse(firstDoc.closed, "old document close must be scheduled, not run inline on main")
+            assertTrue(queued.isNotEmpty(), "releasing an outgoing document must go through ioDispatcher")
+            while (queued.isNotEmpty()) queued.removeAt(0).run()
+            assertTrue(firstDoc.closed, "queued io task must close the outgoing document")
+            assertFalse(secondDoc.closed)
+
+            // ViewModelStore teardown (onCleared) closes the live document the same way.
+            val store = ViewModelStore()
+            store.put("reader", vm)
+            store.clear()
+            assertFalse(secondDoc.closed, "onCleared must not close the live document inline")
+            assertTrue(queued.isNotEmpty())
+            while (queued.isNotEmpty()) queued.removeAt(0).run()
+            assertTrue(secondDoc.closed)
+        }
+
     private class RecordingRenderDocument(override val pageCount: Int) : BookDocument {
         private val renders = mutableMapOf<Pair<Int, Int>, Int>()
+
+        var closed: Boolean = false
 
         fun renderCount(page: Int, width: Int): Int = renders[page to width] ?: 0
 
@@ -1024,7 +1088,9 @@ class BookReaderViewModelTest {
             return ImageBitmap(widthPx.coerceAtLeast(1), 2)
         }
 
-        override fun close() = Unit
+        override fun close() {
+            closed = true
+        }
     }
 }
 

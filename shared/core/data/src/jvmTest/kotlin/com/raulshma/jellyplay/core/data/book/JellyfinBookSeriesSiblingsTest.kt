@@ -128,6 +128,88 @@ class JellyfinBookSeriesSiblingsTest {
     }
 
     @Test
+    fun `filtered pages advance by raw server page count and all-filtered pages do not stop the sweep`() = runTest {
+        // Page 1: server returned 3 rows, but the client-side parental filter
+        // left only 1 book (the rest were filtered out / non-book rows).
+        // Page 2: server returned 2 rows that were ALL filtered out -> items is
+        // empty while serverPageCount is 2. Page 3: one allowed book.
+        // startIndex must step 0 -> 3 -> 5 using serverPageCount, never overlap
+        // or stop on the empty filtered page.
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 0,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(
+            SearchResult(
+                items = listOf(item("ch-0")),
+                totalRecordCount = 6,
+                startIndex = 0,
+                serverPageCount = 3,
+            ),
+        )
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 3,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(
+            SearchResult(
+                items = emptyList(),
+                totalRecordCount = 6,
+                startIndex = 3,
+                serverPageCount = 2,
+            ),
+        )
+        coEvery {
+            api.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                studioIds = any(),
+                startIndex = 5,
+                limit = any(),
+                searchTerm = any(),
+                kindFilter = any(),
+            )
+        } returns Result.success(
+            SearchResult(
+                items = listOf(item("ch-5")),
+                totalRecordCount = 6,
+                startIndex = 5,
+                serverPageCount = 1,
+            ),
+        )
+
+        val result = siblings.getSiblingBooks("series-42")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("ch-0", "ch-5"), result.getOrThrow().map { it.id })
+        listOf(0, 3, 5).forEach { start ->
+            coVerify(exactly = 1) {
+                api.getMediaItems(
+                    parentId = "series-42",
+                    filters = any(),
+                    studioIds = null,
+                    startIndex = start,
+                    limit = 500,
+                    searchTerm = null,
+                    kindFilter = ItemKindFilter.TOP_LEVEL,
+                )
+            }
+        }
+    }
+
+    @Test
     fun `failure on a later page propagates unchanged`() = runTest {
         val failure = IllegalStateException("page 2 boom")
         val firstRaw = (0 until 500).map { item("ch-$it") }

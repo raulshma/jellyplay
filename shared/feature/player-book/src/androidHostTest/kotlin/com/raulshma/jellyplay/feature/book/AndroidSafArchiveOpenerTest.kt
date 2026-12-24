@@ -23,6 +23,8 @@ import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Random
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -33,6 +35,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZMethod
@@ -75,6 +78,8 @@ class AndroidSafArchiveOpenerTest {
         var sizeAndModifiedForUri: (Uri) -> Pair<Long, Long>? = { null }
         val openCounts = mutableMapOf<Uri, Int>()
         val openedUris = mutableListOf<Uri>()
+        /** Test hook invoked inside [openPfd] before the descriptor is built. */
+        var onOpenPfd: (Uri) -> Unit = {}
         private var emptyFile: File? = null
 
         override fun onCreate(): Boolean = true
@@ -149,6 +154,7 @@ class AndroidSafArchiveOpenerTest {
             val count = (openCounts[uri] ?: 0) + 1
             openCounts[uri] = count
             openedUris += uri
+            onOpenPfd(uri)
             val target: File? = if (uri in nonSeekableFirstOpenUris && count == 1) {
                 emptyProbeFile()
             } else {
@@ -482,6 +488,49 @@ class AndroidSafArchiveOpenerTest {
             assertEquals(1, fallbackFiles().size)
             assertTrue(fallbackFiles().single().name.endsWith(".cb7"))
         } finally {
+            cache.rootDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cancelled CB7 open finishing in IO closes the document and releases its extraction pin`() = runTest {
+        val cb7 = writeCb7(tempCbz("cancel.cb7"), listOf("1.png" to pngBytes(0x00AAFF)))
+        provider.fileForUri = { uri -> if (uri.authority == AUTHORITY) cb7 else null }
+        val uri = "content://$AUTHORITY/comics/cancel.cb7"
+        val cache = newExtractionCache()
+        val safOpener = AndroidSafArchiveOpener(
+            context = context,
+            ioDispatcher = Dispatchers.IO,
+            extractionCache = cache,
+        )
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        provider.onOpenPfd = { targetUri ->
+            if (targetUri.toString() == uri) {
+                entered.countDown()
+                check(release.await(10, TimeUnit.SECONDS)) { "timed out waiting for test to let open finish" }
+            }
+        }
+        try {
+            val job = launch(Dispatchers.Default) {
+                safOpener.openCb7(chapter(uri, LocalEntryFormat.CB7, cb7.length()))
+            }
+            assertTrue(entered.await(10, TimeUnit.SECONDS), "open must reach the SAF descriptor handoff")
+            job.cancel()
+            release.countDown()
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertTrue(cache.cacheSizeBytesBlocking() > 0L, "open extracted pages before cancellation landed")
+            cache.clearAllBlocking()
+            assertEquals(
+                0L,
+                cache.cacheSizeBytesBlocking(),
+                "cancelled open must close its document and release the extraction pin so clear can evict the slot",
+            )
+        } finally {
+            release.countDown()
+            provider.onOpenPfd = {}
             cache.rootDir.deleteRecursively()
         }
     }

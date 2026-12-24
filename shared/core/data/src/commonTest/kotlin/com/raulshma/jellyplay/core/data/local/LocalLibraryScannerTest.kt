@@ -417,6 +417,32 @@ class LocalLibraryScannerTest {
     }
 
     @Test
+    fun `generic walk treats series folder with cover image and chapter subfolders as series not raw chapter`() = runTest {
+        val rootUri = "tree:comics-cover-series"
+        val root = addRoot(rootUri, "Comics", RootLayoutMode.GENERIC)
+        val series = dir(rootUri, "Series")
+        val coverBytes = byteArrayOf(9, 8, 7)
+        file(series, "cover.jpg", size = 300L, mtime = 900L, bytes = coverBytes)
+        val ch1 = dir(series, "Chapter 1")
+        file(ch1, "001.jpg", size = 100L, mtime = 500L)
+        file(ch1, "002.jpg", size = 150L, mtime = 600L)
+        val ch2 = dir(series, "Chapter 2")
+        file(ch2, "001.png", size = 120L, mtime = 700L)
+
+        scanner().scanRoot(root.id)
+
+        val present = seriesRows.values.filter { !it.missing }.associateBy { it.relativePath }
+        assertEquals(setOf("Series"), present.keys)
+        val seriesId = present.getValue("Series").id
+        val chapters = chapterRows.values.filter { it.seriesId == seriesId && !it.missing }.sortedBy { it.sortOrder }
+        assertEquals(listOf("Chapter 1", "Chapter 2"), chapters.map { it.displayTitle })
+        assertTrue(chapters.all { it.format == LocalEntryFormat.RAW_DIR })
+        assertEquals(listOf(2, 1), chapters.map { it.pageCount })
+        assertTrue(storedCovers.any { (id, _, bytes) -> id == seriesId && bytes.contentEquals(coverBytes) },
+            "series cover.jpg must become the series cover, not a one-page chapter")
+    }
+
+    @Test
     fun `cb7 cbt and archive formats all map to readable BookFormats`() = runTest {
         val rootUri = "tree:formats"
         val root = addRoot(rootUri, "Formats", RootLayoutMode.GENERIC)

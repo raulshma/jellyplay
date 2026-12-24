@@ -38,6 +38,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -495,7 +496,7 @@ class BookReaderViewModel(
      * fetch. (Per-book pref state dies in [preferences.attach].)
      */
     private fun resetForNewSession() {
-        document?.close()
+        document?.let(::closeDocumentAsync)
         document = null
         pageCache.clear()
         inFlightRenders.clear()
@@ -1127,7 +1128,18 @@ class BookReaderViewModel(
         stopReadAloud()
         sleepTimer.cancel()
         speechEngine.shutdown()
-        document?.close()
+        document?.let(::closeDocumentAsync)
         document = null
+    }
+
+    /**
+     * Closes an outgoing document without blocking the caller: reload and
+     * teardown run on the main thread, while archive/PDF close can do disk
+     * work (e.g. release an extraction pin and prune the cache).
+     */
+    private fun closeDocumentAsync(oldDocument: BookDocument) {
+        CoroutineScope(ioDispatcher + NonCancellable).launch {
+            runCatchingRethrowingCancellation { oldDocument.close() }.getOrNull()
+        }
     }
 }

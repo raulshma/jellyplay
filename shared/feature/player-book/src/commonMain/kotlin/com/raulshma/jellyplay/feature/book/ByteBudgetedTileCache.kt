@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.ImageBitmap
  * Identity of one decoded strip/panel slice. `tileTopPx` / `tileHeightPx` are in
  * original (pre-crop, uncropped source) coordinates of the tile slice so cached
  * tiles stay distinct across crop toggles, split halves and target widths.
+ * `fingerprint` carries the source revision so a replaced chapter with
+ * identical dimensions never serves stale pages from the process-wide cache.
  */
 internal data class ComicTileKey(
     val bookKey: String,
@@ -17,6 +19,7 @@ internal data class ComicTileKey(
     val cropApplied: Boolean = false,
     val tileLeftPx: Int = 0,
     val tileWidthPx: Int = 0,
+    val fingerprint: String = "",
 )
 
 /**

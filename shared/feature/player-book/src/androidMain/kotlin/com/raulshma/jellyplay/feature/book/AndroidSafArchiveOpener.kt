@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.ArchiveMetadata
 import com.raulshma.jellyplay.core.data.local.LocalArchiveMetadataReader
 import com.raulshma.jellyplay.core.data.local.LocalTreeEnumerator
@@ -21,8 +22,10 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okio.Path
 import okio.Path.Companion.toPath
@@ -76,48 +79,76 @@ class AndroidSafArchiveOpener(
     }
 
     suspend fun openCbz(chapter: LocalChapter): ComicArchiveDocument? =
-        withContext(ioDispatcher) { openCbzBlocking(chapter) }
+        openDocumentCancellableIo { openCbzBlocking(chapter) }
 
     suspend fun openCbr(chapter: LocalChapter): BookDocument? =
-        withContext(ioDispatcher) { openCbrBlocking(chapter) }
+        openDocumentCancellableIo { openCbrBlocking(chapter) }
 
     suspend fun openPdf(chapter: LocalChapter): AndroidPdfDocument? =
-        withContext(ioDispatcher) { openPdfBlocking(chapter) }
+        openDocumentCancellableIo { openPdfBlocking(chapter) }
 
     suspend fun openCb7(chapter: LocalChapter): ComicArchiveDocument? =
-        withContext(ioDispatcher) { openCb7Blocking(chapter) }
+        openDocumentCancellableIo { openCb7Blocking(chapter) }
 
     suspend fun openCbt(chapter: LocalChapter): ComicArchiveDocument? =
-        withContext(ioDispatcher) { openCbtBlocking(chapter) }
+        openDocumentCancellableIo { openCbtBlocking(chapter) }
 
     suspend fun openRawDir(chapter: LocalChapter): ComicArchiveDocument? =
-        withContext(ioDispatcher) {
-            val uriString = chapter.documentUri
-            val local = localFileOrNull(uriString)
-            if (local != null) {
-                RawDirFilePageSource.open(local, ComicArchiveDocument.IMAGE_EXTENSIONS)
-                    ?.let(ComicArchiveDocument::openSource)
-            } else {
-                val enumerator = treeEnumerator
-                if (enumerator == null) {
-                    null
-                } else {
-                    val source = RawDirSafPageSource.open(
-                        treeEnumerator = enumerator,
-                        treeUri = uriString,
-                        dirUri = uriString,
-                        openStream = { childUri -> openRawChildStream(childUri) },
-                        imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
-                    )
-                    source?.let(ComicArchiveDocument::openSource)
-                }
-            }
-        }
+        openDocumentCancellableIo { openRawDirBlocking(chapter) }
 
     suspend fun resolveReflowableFile(chapter: LocalChapter): Path? =
         withContext(ioDispatcher) { resolveReflowableBlocking(chapter) }
 
     // ── Blocking helpers (class-level so no bare runCatching sits in a suspend body) ──
+
+    /**
+     * Runs a blocking open on [ioDispatcher] and closes the returned document
+     * if this coroutine was cancelled while open was finishing: withContext's
+     * prompt cancellation discards the return value on exit, so capture it in
+     * a local var and dispose it on the cancellation path (mirrors
+     * `ComicReaderController.openSessionCancellableIo`).
+     */
+    private suspend fun <T : BookDocument> openDocumentCancellableIo(open: suspend () -> T?): T? {
+        var handle: T? = null
+        try {
+            withContext(ioDispatcher + NonCancellable) {
+                handle = open()
+            }
+        } catch (ce: CancellationException) {
+            handle?.let { closeDocumentQuietly(it) }
+            throw ce
+        }
+        return handle
+    }
+
+    private suspend fun closeDocumentQuietly(document: BookDocument) {
+        withContext(ioDispatcher + NonCancellable) {
+            runCatchingRethrowingCancellation { document.close() }.getOrNull()
+        }
+    }
+
+    private suspend fun openRawDirBlocking(chapter: LocalChapter): ComicArchiveDocument? {
+        val uriString = chapter.documentUri
+        val local = localFileOrNull(uriString)
+        return if (local != null) {
+            RawDirFilePageSource.open(local, ComicArchiveDocument.IMAGE_EXTENSIONS)
+                ?.let(ComicArchiveDocument::openSource)
+        } else {
+            val enumerator = treeEnumerator
+            if (enumerator == null) {
+                null
+            } else {
+                val source = RawDirSafPageSource.open(
+                    treeEnumerator = enumerator,
+                    treeUri = uriString,
+                    dirUri = uriString,
+                    openStream = { childUri -> openRawChildStream(childUri) },
+                    imageExtensions = ComicArchiveDocument.IMAGE_EXTENSIONS,
+                )
+                source?.let(ComicArchiveDocument::openSource)
+            }
+        }
+    }
 
     private fun resolveReflowableBlocking(chapter: LocalChapter): Path? {
         if (chapter.format != LocalEntryFormat.EPUB) return null

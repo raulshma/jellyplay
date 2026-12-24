@@ -51,10 +51,10 @@ class JellyfinBookSeriesSiblings(
                 onSuccess = { it },
                 onFailure = { return Result.failure(it) },
             )
-            if (page.items.isEmpty()) break
+            if (page.serverPageCount <= 0) break
             accumulated += page.items.filter { it.mediaType == MediaType.BOOK && !it.isVirtual }
-            if (page.items.size > Int.MAX_VALUE - startIndex) break
-            startIndex += page.items.size
+            if (page.serverPageCount > Int.MAX_VALUE - startIndex) break
+            startIndex += page.serverPageCount
             if (startIndex >= page.totalRecordCount) break
         }
         return Result.success(accumulated)

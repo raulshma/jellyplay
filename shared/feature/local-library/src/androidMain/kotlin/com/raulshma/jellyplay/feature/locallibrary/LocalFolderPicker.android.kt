@@ -9,10 +9,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.Res
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_default_folder_name
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -24,26 +28,36 @@ actual fun rememberLocalFolderPicker(
     val defaultFolderName = stringResource(Res.string.local_library_default_folder_name)
     val currentOnFolderPicked by rememberUpdatedState(onFolderPicked)
     val currentOnPermissionError by rememberUpdatedState(onPermissionError)
+    val scope = rememberCoroutineScope()
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
         if (uri != null) {
             val treeUri = uri.toString()
-            val persisted = runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-                true
-            }.getOrDefault(false)
-            if (!persisted) {
-                currentOnPermissionError()
-            } else {
-                currentOnFolderPicked(
-                    treeUri,
-                    resolveFolderDisplayName(context.contentResolver, uri, defaultFolderName),
-                )
+            scope.launch {
+                // Persisting the grant and resolving the display name's
+                // ContentResolver.query are blocking provider calls: keep
+                // them off the main thread and deliver callbacks back on it.
+                val displayName = withContext(Dispatchers.IO) {
+                    val persisted = runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                        true
+                    }.getOrDefault(false)
+                    if (!persisted) {
+                        null
+                    } else {
+                        resolveFolderDisplayName(context.contentResolver, uri, defaultFolderName)
+                    }
+                }
+                if (displayName == null) {
+                    currentOnPermissionError()
+                } else {
+                    currentOnFolderPicked(treeUri, displayName)
+                }
             }
         }
     }

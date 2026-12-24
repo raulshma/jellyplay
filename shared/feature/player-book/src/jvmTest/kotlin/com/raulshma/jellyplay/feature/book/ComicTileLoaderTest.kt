@@ -328,6 +328,48 @@ class ComicTileLoaderTest {
     }
 
     @Test
+    fun `tile cache keys include source fingerprint for paged and webtoon tiles`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val loader = ComicTileLoader(cache, null, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        val decoderV1 = FakeDecoder()
+        val decoderV2 = FakeDecoder()
+        val v1 = backend(decoder = decoderV1, fingerprint = "rev-1")
+        val v2 = backend(decoder = decoderV2, fingerprint = "rev-2")
+        val m = metrics(3, 2000, 1000)
+
+        assertNotNull(loader.loadPageBitmap(v1, 3, targetWidthPx = 1000, metrics = m))
+        assertNotNull(loader.loadPageBitmap(v1, 3, targetWidthPx = 1000, metrics = m))
+        assertEquals(1, decoderV1.regionCalls.size, "same fingerprint must hit the tile cache")
+
+        // Replacing the chapter with identical dimensions/mtime-less metrics but a
+        // new fingerprint must decode fresh pages instead of serving rev-1 tiles.
+        assertNotNull(loader.loadPageBitmap(v2, 3, targetWidthPx = 1000, metrics = m))
+        assertEquals(1, decoderV2.regionCalls.size)
+        assertEquals(2, cache.entryCount)
+        assertEquals(
+            "rev-1",
+            loader.pageTileKey(v1.bookKey, 3, 1000, m, false, SplitHalf.FULL, fingerprint = v1.fingerprint)?.fingerprint,
+        )
+
+        val span = TileSpan(0, 100, 1100, 1)
+        val keyV1 = loader.pageTileKey(v1.bookKey, 3, 1000, m, false, SplitHalf.FULL, fingerprint = v1.fingerprint)
+        assertNotNull(keyV1)
+        assertTrue(keyV1 != keyV1.copy(fingerprint = v2.fingerprint))
+
+        val beforeWebtoonV1 = decoderV1.regionCalls.size
+        assertNotNull(loader.loadWebtoonTile(v1, 3, span, cropLeftPx = 0, cropWidthPx = 2000, targetWidthPx = 1000))
+        assertNotNull(loader.loadWebtoonTile(v1, 3, span, cropLeftPx = 0, cropWidthPx = 2000, targetWidthPx = 1000))
+        assertEquals(beforeWebtoonV1 + 1, decoderV1.regionCalls.size, "same fingerprint webtoon tile must hit the cache")
+        val beforeWebtoonV2 = decoderV2.regionCalls.size
+        assertNotNull(loader.loadWebtoonTile(v2, 3, span, cropLeftPx = 0, cropWidthPx = 2000, targetWidthPx = 1000))
+        assertEquals(
+            beforeWebtoonV2 + 1,
+            decoderV2.regionCalls.size,
+            "webtoon tile under a new fingerprint must decode instead of hitting the old cache entry",
+        )
+    }
+
+    @Test
     fun `onTrimMemory critical levels keep protected viewport keys and moderate levels trim to half`() {
         val budget = 4L * 1024 * 1024
         val registry = ComicTileCacheRegistry(maxBytes = budget)

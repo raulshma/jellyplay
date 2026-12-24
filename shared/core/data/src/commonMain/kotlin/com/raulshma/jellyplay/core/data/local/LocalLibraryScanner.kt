@@ -611,7 +611,11 @@ class LocalLibraryScanner(
         val kids = listDir(entry.documentUri) ?: return null
         val images = kids.filter { !it.isDirectory && isImageFile(it.name) }
         val archives = kids.filter { !it.isDirectory && LocalEntryFormat.fromFileName(it.name) != null }
-        if (images.isEmpty() || archives.isNotEmpty()) return null
+        // A folder with direct images AND subfolders is a series folder whose
+        // cover (e.g. `cover.jpg`) sits beside nested chapter folders — not a
+        // RAW_DIR leaf. Returning null lets GENERIC walk recurse into it.
+        val hasSubdirectories = kids.any { it.isDirectory }
+        if (images.isEmpty() || archives.isNotEmpty() || hasSubdirectories) return null
         val sortedImages = images.sortedWith { a, b -> LocalChapterNameParser.naturalCompare(a.name, b.name) }
         return ChapterUnit(
             entry = entry,
