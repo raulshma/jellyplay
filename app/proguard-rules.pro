@@ -73,6 +73,15 @@
 # R8 otherwise fails the release build with a missing-class error.
 -dontwarn com.gemalto.jp2.**
 
+# commons-compress (book reader CBZ/CBT/CB7) references optional codec
+# libraries it does not pull in: zstd-jni (ZipFile -> ZstdCompressorInputStream),
+# brotli-dec, and ASM (Pack200). Only xz is bundled for SevenZFile; encounters
+# with the other codecs fail at runtime instead of at build time. Warn-only:
+# R8 otherwise fails the release build with a missing-class error.
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+
 -dontwarn okio.**
 -dontwarn org.conscrypt.**
 
