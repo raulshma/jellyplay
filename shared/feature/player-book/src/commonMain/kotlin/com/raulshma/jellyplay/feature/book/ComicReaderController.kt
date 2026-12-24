@@ -253,6 +253,16 @@ internal class ComicReaderController(
         }
     }
 
+    /** Series-root `ComicInfo.xml` mode declaration as the scanner recorded it (local chapters only). */
+    private suspend fun seriesRootHint(): AutoDetectedComicHint? {
+        val repository = localLibraryRepository ?: return null
+        val s = source as? BookSource.LocalChapter ?: return null
+        val seriesId = runCatchingRethrowingCancellation { repository.getChapter(s.chapterId) }
+            .getOrNull()?.seriesId?.takeIf { it.isNotBlank() } ?: return null
+        val series = runCatchingRethrowingCancellation { repository.getSeries(seriesId) }.getOrNull() ?: return null
+        return comicInfoAutoHint(manga = series.comicInfoManga, web = if (series.comicInfoWeb) "yes" else null)
+    }
+
     private suspend fun openSessionAndMetadata() {
         if (!format.isComic || closed) return
         // Open and ownership handoff share one NonCancellable section so prompt
@@ -295,7 +305,10 @@ internal class ComicReaderController(
         val info = runCatchingRethrowingCancellation {
             withContext(ioDispatcher) { opened.readComicInfo() }
         }.getOrNull()
-        autoHint.value = comicInfoAutoHint(info)
+        // The autoHint tier's value: the series-root ComicInfo.xml is the series-metadata
+        // source (ADR-0027 §3.3 rule 6 — the scanner records <Manga>/<Web> on the series
+        // row); the chapter's embedded file only names a mode when the root doesn't.
+        autoHint.value = seriesRootHint() ?: comicInfoAutoHint(info)
 
         val probed = tileLoader.probeMetrics(opened)
         if (probed.isNotEmpty()) {

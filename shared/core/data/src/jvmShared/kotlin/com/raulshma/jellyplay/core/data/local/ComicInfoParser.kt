@@ -5,42 +5,103 @@ import org.xml.sax.ErrorHandler
 import org.xml.sax.SAXParseException
 import java.io.ByteArrayInputStream
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 /**
  * XXE-hardened `ComicInfo.xml` parser (ADR-0027 §3.3 rule 6).
  *
- * Disables DOCTYPE declarations, external general/parameter entities and
- * external DTD loading, XInclude and entity expansion. Any parser failure
- * (malformed XML, rejected DOCTYPE, non-`ComicInfo` root, oversize payload)
- * returns `null` so one bad archive never aborts a library scan.
+ * Two controls, because only the first holds on every platform:
+ *
+ * 1. **Prolog gate.** A payload is refused unless its prolog is nothing but
+ *    whitespace, closed comments and closed processing instructions followed
+ *    by the root start tag — so no DOCTYPE, and with it no entity declaration
+ *    (internal or external), ever reaches the platform parser. `ComicInfo.xml`
+ *    never legitimately carries one. Encodings that do not scan as ASCII
+ *    (UTF-16, a non-UTF-8 byte-order mark) are refused rather than guessed at.
+ * 2. **Parser switches, where the platform offers them.** The factory also
+ *    turns off XInclude, entity expansion, external general/parameter
+ *    entities and external DTD loading. Android's platform factory throws for
+ *    XInclude and every one of those SAX/Xerces features — an exception that
+ *    used to abort the whole parse and drop ALL ComicInfo metadata on Android
+ *    — so each switch is now applied only where supported; the gate above is
+ *    what carries the guarantee everywhere.
+ *
+ * Any failure (malformed XML, refused prolog, non-`ComicInfo` root, oversize
+ * payload) returns `null` so one bad archive never aborts a library scan.
  */
 object ComicInfoParser {
 
     private const val MAX_XML_BYTES = 4 * 1024 * 1024
 
-    fun parse(bytes: ByteArray): ComicInfo? {
-        if (bytes.isEmpty() || bytes.size > MAX_XML_BYTES) return null
-        return parseInternal(bytes)
+    fun parse(bytes: ByteArray): ComicInfo? = parse(bytes, DocumentBuilderFactory::newInstance)
+
+    fun parse(xml: String): ComicInfo? = parse(xml.toByteArray(Charsets.UTF_8))
+
+    /** [newFactory] is injectable so the JVM lane can stand in for Android's platform factory. */
+    internal fun parse(bytes: ByteArray, newFactory: () -> DocumentBuilderFactory): ComicInfo? {
+        if (bytes.isEmpty() || bytes.size > MAX_XML_BYTES || refusesProlog(bytes)) return null
+        return parseInternal(bytes, newFactory())
     }
 
-    fun parse(xml: String): ComicInfo? {
-        if (xml.isEmpty() || xml.length > MAX_XML_BYTES) return null
-        return parseInternal(xml.toByteArray(Charsets.UTF_8))
+    /**
+     * XML admits a DOCTYPE only before the root element, so a prolog made of
+     * nothing but whitespace, closed comments and closed processing
+     * instructions, ending in a start tag, declares none. Anything else is
+     * refused: a `<!DOCTYPE`, an unterminated comment or PI, a NUL or other
+     * non-ASCII byte (UTF-16 and friends do not scan as text here), no root.
+     */
+    private fun refusesProlog(bytes: ByteArray): Boolean {
+        var i = if (bytes.hasUtf8Bom()) 3 else 0
+        while (true) {
+            while (i < bytes.size && bytes[i].isXmlWhitespace()) i++
+            if (!bytes.has("<", i)) return true
+            when {
+                bytes.has("<!--", i) -> {
+                    val end = bytes.indexOfAscii("-->", i + 4)
+                    if (end < 0) return true
+                    i = end + 3
+                }
+                bytes.has("<?", i) -> {
+                    val end = bytes.indexOfAscii("?>", i + 2)
+                    if (end < 0) return true
+                    i = end + 2
+                }
+                // A start tag opens the root (no DOCTYPE can follow it); a `<!`,
+                // `</`, a NUL, ... do not.
+                else -> return !bytes.hasNameStartCharAt(i + 1)
+            }
+        }
     }
 
-    private fun parseInternal(bytes: ByteArray): ComicInfo? = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
+    /**
+     * One defence-in-depth switch. Its rejection means the platform parser
+     * doesn't offer the knob (Android offers none of them), not that the
+     * payload is unsafe — the prolog gate already settled that.
+     */
+    private inline fun harden(apply: () -> Unit) {
+        try {
+            apply()
+        } catch (_: UnsupportedOperationException) {
+            // XInclude on Android.
+        } catch (_: ParserConfigurationException) {
+            // SAX/Xerces features on Android.
+        } catch (_: IllegalArgumentException) {
+            // JAXP attributes on Android.
+        }
+    }
+
+    private fun parseInternal(bytes: ByteArray, factory: DocumentBuilderFactory): ComicInfo? = runCatching {
+        factory.apply {
             isNamespaceAware = true
-            isXIncludeAware = false
             isExpandEntityReferences = false
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            harden { isXIncludeAware = false }
+            harden { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            harden { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            harden { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            harden { setFeature("http://xml.org/sax/features/nonvalidating/load-external-dtd", false) }
             // Literal property names: Android's stub javax.xml.XMLConstants omits these fields.
-            // Optional belt-and-braces atop disallow-doctype-decl (which must succeed — fail closed).
-            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
-            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
+            harden { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
+            harden { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
         }
         val builder = factory.newDocumentBuilder()
         builder.setErrorHandler(
@@ -94,4 +155,26 @@ object ComicInfoParser {
             notes = text("Notes"),
         )
     }.getOrNull()
+
+    private fun ByteArray.has(text: String, at: Int): Boolean {
+        if (at < 0 || at + text.length > size) return false
+        for (k in text.indices) if (this[at + k] != text[k].code.toByte()) return false
+        return true
+    }
+
+    private fun ByteArray.indexOfAscii(text: String, from: Int): Int {
+        for (at in from.coerceAtLeast(0)..(size - text.length)) if (has(text, at)) return at
+        return -1
+    }
+
+    private fun ByteArray.hasUtf8Bom(): Boolean =
+        size >= 3 && this[0] == 0xEF.toByte() && this[1] == 0xBB.toByte() && this[2] == 0xBF.toByte()
+
+    private fun ByteArray.hasNameStartCharAt(index: Int): Boolean {
+        val c = getOrNull(index)?.toInt()?.and(0xFF)?.toChar() ?: return false
+        return c in 'a'..'z' || c in 'A'..'Z' || c == '_' || c == ':'
+    }
+
+    private fun Byte.isXmlWhitespace(): Boolean =
+        this == 0x20.toByte() || this == 0x09.toByte() || this == 0x0A.toByte() || this == 0x0D.toByte()
 }

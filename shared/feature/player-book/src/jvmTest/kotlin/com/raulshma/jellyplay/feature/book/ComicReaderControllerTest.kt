@@ -16,6 +16,7 @@ import com.raulshma.jellyplay.core.model.ComicInfo
 import com.raulshma.jellyplay.core.model.LocalChapter
 import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
+import com.raulshma.jellyplay.core.model.LocalSeries
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -189,6 +190,43 @@ class ComicReaderControllerTest {
         inSeries.advance()
         coVerify(exactly = 1) { inSeries.userData.markPlayed("ep5") }
         inSeries.close()
+    }
+
+    @Test
+    fun `series root ComicInfo reading mode is the auto hint and the chapter embedded one only fills in`() = runTest {
+        // Root declares RTL, the chapter's embedded file says webtoon: the root wins.
+        val rootWins = harness(
+            localChapterId = "c1",
+            opener = opening(FakeComicSession(bookKey = "book-c1", comicInfo = ComicInfo(web = "Yes"))),
+            series = localSeries(comicInfoManga = "YesAndRightToLeft"),
+        )
+        rootWins.advance()
+        assertEquals(ComicReadingMode.PAGED_RTL, rootWins.controller.profile.value.mode)
+
+        // A webtoon root likewise outranks the embedded file.
+        val webRoot = harness(
+            localChapterId = "c1",
+            opener = opening(FakeComicSession(bookKey = "book-c1", comicInfo = ComicInfo(manga = "YesAndRightToLeft"))),
+            series = localSeries(comicInfoWeb = true),
+        )
+        webRoot.advance()
+        assertEquals(ComicReadingMode.WEBTOON, webRoot.controller.profile.value.mode)
+
+        // The root names no mode (plain manga or nothing): the embedded file decides.
+        val embeddedOnly = harness(
+            localChapterId = "c1",
+            opener = opening(FakeComicSession(bookKey = "book-c1", comicInfo = ComicInfo(web = "Yes"))),
+            series = localSeries(comicInfoManga = "Yes"),
+        )
+        embeddedOnly.advance()
+        assertEquals(ComicReadingMode.WEBTOON, embeddedOnly.controller.profile.value.mode)
+
+        // No metadata anywhere: the global default stands.
+        val bare = harness(localChapterId = "c1", series = localSeries())
+        bare.advance()
+        assertEquals(ReaderSlice().comicMode, bare.controller.profile.value.mode)
+
+        listOf(rootWins, webRoot, embeddedOnly, bare).forEach { it.close() }
     }
 
     @Test
@@ -381,6 +419,11 @@ class ComicReaderControllerTest {
         fun close() = controller.close()
     }
 
+    private fun opening(session: ComicRenderSession): ComicSessionOpener =
+        object : ComicSessionOpener {
+            override suspend fun open(source: BookSource, format: BookFormat, onProgress: (Float?) -> Unit): ComicRenderSession? = session
+        }
+
     private fun harness(
         localChapterId: String? = null,
         jellyfinId: String? = null,
@@ -388,6 +431,7 @@ class ComicReaderControllerTest {
         autoMarkDefault: Boolean = false,
         sequence: ChapterSequence = EMPTY_CHAPTER_SEQUENCE,
         opener: ComicSessionOpener? = null,
+        series: LocalSeries? = null,
         tileCacheRegistry: ComicTileCacheRegistry = ComicTileCacheRegistry(maxBytes = 16L * 1024 * 1024),
     ): Harness {
         val testDispatcher = StandardTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)
@@ -398,6 +442,7 @@ class ComicReaderControllerTest {
         val localRepo: LocalLibraryRepository = mockk(relaxed = true)
         val localChId = localChapterId ?: "fallback-c"
         coEvery { localRepo.getChapter(localChId) } returns localChapter(localChId, LocalEntryFormat.CBZ)
+        series?.let { coEvery { localRepo.getSeries(it.id) } returns it }
 
         val detailFeed: DetailFeed = mockk(relaxed = true)
         val jId = jellyfinId ?: "fallback-j"
@@ -457,6 +502,7 @@ class ComicReaderControllerTest {
         override val bookKey: String,
         override val pageCount: Int = 10,
         val decoder: RecordingDecoder = RecordingDecoder(),
+        val comicInfo: ComicInfo? = null,
     ) : ComicRenderSession {
         override val fingerprint: String = "fp-$bookKey"
         override val regionDecoder: PageRegionDecoder get() = decoder
@@ -465,7 +511,7 @@ class ComicReaderControllerTest {
         override suspend fun probeMetrics(): List<LocalPageMetrics> =
             (0 until pageCount).map { metrics(it, 800, 1200, bookKey = bookKey) }
 
-        override suspend fun readComicInfo(): ComicInfo? = null
+        override suspend fun readComicInfo(): ComicInfo? = comicInfo
 
         override fun close() {
             closed = true
@@ -507,6 +553,18 @@ class ComicReaderControllerTest {
             rawFileName = "$id.cbz",
             displayTitle = "Title $id",
             sortOrder = 1,
+        )
+
+        private fun localSeries(
+            comicInfoManga: String? = null,
+            comicInfoWeb: Boolean = false,
+        ) = LocalSeries(
+            id = "series-1",
+            rootId = "root-1",
+            relativePath = "series-1",
+            title = "Series 1",
+            comicInfoManga = comicInfoManga,
+            comicInfoWeb = comicInfoWeb,
         )
 
         private fun profile(

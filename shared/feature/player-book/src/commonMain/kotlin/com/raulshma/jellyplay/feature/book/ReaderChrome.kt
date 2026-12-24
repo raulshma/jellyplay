@@ -235,6 +235,12 @@ private fun BrightnessSliderRow(
  * the format has an outline), a page slider with a live "Page N of M" +
  * "N pages left" label. [onSeekPage] receives the 0-based target once the
  * drag settles — dragging must not page per frame.
+ *
+ * [currentPage] is a SOURCE page — the currency everything downstream keeps
+ * (ticks, bookmarks, jumps): a spread slot reports its lead page and a split
+ * wide page repeats its own number on both halves, so the label may step by
+ * two or hold still while the reader advances one slot. The slider seeks on
+ * the same index.
  */
 @Composable
 internal fun PagedBottomBar(

@@ -273,6 +273,7 @@ internal fun PdfScrollReaderContent(
     direction: ReadingDirection,
     viewModel: BookReaderViewModel,
     onBack: () -> Unit,
+    sheets: ReaderSheetStack,
     onUserActivity: () -> Unit = {},
 ) {
     val maxPage = (content.pageCount - 1).coerceAtLeast(0)
@@ -284,7 +285,6 @@ internal fun PdfScrollReaderContent(
     val pdfOutline by viewModel.pdfOutline.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val layout by viewModel.readingLayout.collectAsStateWithLifecycle()
-    val sheets = remember { ReaderSheetStack() }
     val bookmarked = remember(bookmarks, state) { viewModel.hasBookmarkAtCurrentPosition() }
 
     val isTv = LocalTvMode.current

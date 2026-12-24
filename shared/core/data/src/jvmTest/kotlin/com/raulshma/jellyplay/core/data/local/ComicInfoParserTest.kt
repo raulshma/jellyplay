@@ -1,6 +1,8 @@
 package com.raulshma.jellyplay.core.data.local
 
+import com.raulshma.jellyplay.core.testfixtures.AndroidPlatformDocumentBuilderFactory
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -118,5 +120,77 @@ class ComicInfoParserTest {
         } finally {
             secretFile.delete()
         }
+    }
+
+    @Test
+    fun `parses under a factory that rejects every hardening switch like Android's platform parser`() {
+        val xml = """
+            <ComicInfo>
+              <Series>Berserk</Series>
+              <Manga>YesAndRightToLeft</Manga>
+              <Volume>1</Volume>
+            </ComicInfo>
+        """.trimIndent()
+        val factory = AndroidPlatformDocumentBuilderFactory()
+
+        val ci = assertNotNull(ComicInfoParser.parse(xml.toByteArray()) { factory })
+
+        assertEquals("Berserk", ci.series)
+        assertEquals("YesAndRightToLeft", ci.manga)
+        assertEquals("1", ci.volume)
+        // Every switch is still attempted: one rejection must not skip the rest.
+        assertEquals(
+            listOf(
+                "XInclude",
+                "http://apache.org/xml/features/disallow-doctype-decl",
+                "http://xml.org/sax/features/external-general-entities",
+                "http://xml.org/sax/features/external-parameter-entities",
+                "http://xml.org/sax/features/nonvalidating/load-external-dtd",
+                "http://javax.xml.XMLConstants/property/accessExternalDTD",
+                "http://javax.xml.XMLConstants/property/accessExternalSchema",
+            ),
+            factory.rejected,
+        )
+    }
+
+    @Test
+    fun `doctype in the prolog is refused before any parser is consulted`() {
+        var factoriesCreated = 0
+        val newFactory: () -> DocumentBuilderFactory = {
+            factoriesCreated++
+            DocumentBuilderFactory.newInstance()
+        }
+        val refused = listOf(
+            // Internal subset: entity declarations.
+            "<!DOCTYPE ComicInfo [ <!ENTITY xxe SYSTEM \"file:///etc/passwd\"> ]>" +
+                "<ComicInfo><Series>&xxe;</Series></ComicInfo>",
+            // External subset only — never fetched either.
+            "<!DOCTYPE ComicInfo SYSTEM \"http://example.invalid/ComicInfo.dtd\">" +
+                "<ComicInfo><Series>x</Series></ComicInfo>",
+            // Past a byte-order mark, a declaration, a comment and a PI.
+            "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- exported -->" +
+                "<?xml-stylesheet type=\"text/xsl\" href=\"c.xsl\"?>" +
+                "<!DOCTYPE ComicInfo><ComicInfo><Series>x</Series></ComicInfo>",
+            // An unterminated prolog.
+            "<!-- unterminated <ComicInfo><Series>x</Series></ComicInfo>",
+            // No root at all.
+            "   ",
+        )
+        for (xml in refused) {
+            assertNull(ComicInfoParser.parse(xml.toByteArray(), newFactory), xml.take(48))
+        }
+        // Encodings that do not scan as ASCII are refused, not guessed at.
+        val utf16 = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><ComicInfo><Series>x</Series></ComicInfo>"
+        assertNull(ComicInfoParser.parse(utf16.toByteArray(Charsets.UTF_16)))
+        assertEquals(0, factoriesCreated)
+    }
+
+    @Test
+    fun `byte order mark comments and processing instructions before the root still parse`() {
+        val xml = "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- exported -->" +
+            "<?xml-stylesheet type=\"text/xsl\" href=\"c.xsl\"?>" +
+            "<ComicInfo><Series>Kept</Series></ComicInfo>"
+
+        assertEquals("Kept", ComicInfoParser.parse(xml.toByteArray())?.series)
     }
 }

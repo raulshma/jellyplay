@@ -32,6 +32,8 @@ class LocalBookTocProber(
     private val pdfOutlineParser: PdfOutlineParser,
 ) : BookTocProber {
 
+    private val epubTocParser = EpubTocParser()
+
     override suspend fun probe(filePath: String?, format: BookFormat): BookTocProbe? {
         if (filePath.isNullOrBlank()) return null
         val file = File(filePath)
@@ -47,7 +49,7 @@ class LocalBookTocProber(
                 }
 
                 BookFormat.EPUB -> {
-                    val entries = EpubTocParser.parse(file)
+                    val entries = epubTocParser.parse(file)
                     if (entries.isEmpty()) null else BookTocProbe(format = format, pageCount = 0, entries = entries)
                 }
 

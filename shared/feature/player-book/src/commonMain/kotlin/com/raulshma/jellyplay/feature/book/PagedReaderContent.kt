@@ -139,6 +139,13 @@ internal fun PagedReaderContent(
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val pdfOutline by viewModel.pdfOutline.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    // Same admission holder as the reflowable half (the settings sheet and the two
+    // paged sheets are ever raised here); one `open` fold feeds the auto-hide
+    // suppression in either body. It sits ABOVE the paged ↔ scroll branch on
+    // purpose: a View mode change made from inside the settings sheet swaps the
+    // PDF body, and the stack must outlive that swap or the sheet dismisses
+    // itself under the finger that toggled it.
+    val sheets = remember { ReaderSheetStack() }
     if (content.format == BookFormat.PDF && prefs.global.pdfScrollMode) {
         PdfScrollReaderContent(
             state = state,
@@ -146,6 +153,7 @@ internal fun PagedReaderContent(
             direction = direction,
             viewModel = viewModel,
             onBack = onBack,
+            sheets = sheets,
             onUserActivity = onUserActivity,
         )
         return
@@ -177,10 +185,6 @@ internal fun PagedReaderContent(
     val volumeKeyPaging = prefs.global.volumeKeyPaging
     val animatedPageTurns = prefs.global.animatedPageTurns
     val tocRailVisible = prefs.global.tocRailVisible
-    // Same admission holder as the reflowable half (the settings sheet and
-    // the two paged sheets are ever raised here); one `open` fold feeds the
-    // auto-hide suppression below.
-    val sheets = remember { ReaderSheetStack() }
 
     // Bookmarks load per item; the current page rides `state` — keying the
     // derived fill on both keeps the icon in step with either changing.

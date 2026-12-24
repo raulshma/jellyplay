@@ -592,3 +592,42 @@ Decision numbers cite "Settled decisions (D1–D16)" above.
     blank parsed object — or an incremental chapter 0 with no fresh read — no
     longer shadows later chapters' metadata with `existingS?.title`; the Web
     flag resolves from the first chapter CI that declares one.
+
+### Hardware pass closeout
+
+Found by the first on-device pass (`docs/e2e/device-local-library-pass.md`);
+the JVM lanes had been green throughout because the desktop JDK parser
+accepts every hardening switch — and the Robolectric host lane resolves that
+same JDK factory (`javax.*` is never acquired from the sandbox), so no JVM
+lane can stand in for the Android parser. Hardware is the only place this
+class of failure shows.
+
+- **`ComicInfoParser` hardening:** the factory switches (DOCTYPE ban, external
+  general/parameter entities, external DTD loading, XInclude, entity
+  expansion, `accessExternal*`) are now applied per call and tolerated where
+  the platform parser doesn't offer them. Android's platform factory throws
+  for XInclude and every SAX/Xerces feature, and the old fail-closed abort
+  silently returned `null` for EVERY `ComicInfo.xml` on Android (no series or
+  chapter metadata, no reading-mode hint). The guarantee is carried by a
+  platform-independent **prolog gate** instead: a payload is refused unless
+  its prolog is only whitespace, closed comments and closed processing
+  instructions up to the root start tag, so no DOCTYPE — and no entity
+  declaration — can reach the parser; non-ASCII-compatible encodings (UTF-16)
+  are refused rather than guessed at. JVM lanes stand in for Android with
+  `AndroidPlatformDocumentBuilderFactory` (`:shared:core:test-fixtures`).
+- **`EpubTocParser`** (the detail screen's never-opened-book TOC fallback)
+  takes the same tolerant switches and became an injectable class. Its prolog
+  walk never honors a DTD: the public/system DOCTYPE that XHTML nav documents
+  and NCX files legitimately open with is dropped before the parse (the old
+  `disallow-doctype-decl` emptied the TOC for nearly every real EPUB on
+  desktop, while XInclude threw on Android), a DOCTYPE with an internal
+  subset is refused, and the external DTD is never fetched.
+- **D12 auto hint source (rule 6 precedence):** `ComicReaderController` feeds
+  the `autoDetected` tier from the series-root `ComicInfo.xml` as the scanner
+  recorded it on the series row (`comicInfoManga`/`comicInfoWeb`); the opened
+  chapter's embedded file names a mode only when the root doesn't. Only the
+  embedded file was read before, so the Mihon-local convention (root
+  `ComicInfo.xml`, bare archives) never produced a hint.
+- **PDF paged ↔ scroll bodies share one `ReaderSheetStack`** (hoisted above
+  the body branch in `PagedReaderContent`): a View mode change made inside
+  the settings sheet no longer dismisses the sheet.
