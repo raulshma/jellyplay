@@ -105,10 +105,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      # macOS: Zulu instead of Temurin — macOS runners preload no Temurin,
+      # so setup-java resolves via api.adoptium.net, which went offline
+      # (403, security incident) and would kill this leg while
+      # ubuntu/windows resolve from their tool-caches. Zulu resolves via
+      # the Azul API and ships jpackage (this lane's packaging tool).
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: ${{ matrix.platform == 'macos' && 'zulu' || 'temurin' }}
           java-version: '17'
 
       - name: Setup Gradle
