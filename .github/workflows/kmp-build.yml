@@ -65,11 +65,12 @@ env:
   # windows daemon falls back to the foojay redirect URL — which answers 400
   # to Actions egress (2026-10: both windows jobs died at daemon start while
   # ubuntu/macos found a local 21). setup-java (below) installs 21 too and
-  # exports JAVA_HOME_21_X64; this property adds that env var to Gradle's
-  # detection sources so the daemon criteria resolve locally on every OS.
+  # exports JAVA_HOME_21_X64 (JAVA_HOME_21_AARCH64 on the arm64 macOS
+  # runners); this property adds those env vars to Gradle's detection
+  # sources so the daemon criteria resolve locally on every OS.
   # JAVA_HOME itself stays on 17 (the LAST version in setup-java's list wins)
   # so the jvmToolchain(17) build lane never downloads a JDK either.
-  GRADLE_OPTS: -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64
+  GRADLE_OPTS: -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_21_AARCH64
 
 jobs:
   shared-targets:
@@ -412,9 +413,15 @@ jobs:
         # Same split as shared-targets: 17 = build toolchain/JAVA_HOME,
         # 21 = daemon JVM criteria (GRADLE_OPTS at the workflow level) —
         # windows packaging died at daemon start on the foojay 400 otherwise.
+        # macOS runners preload no Temurin, so setup-java resolves the
+        # download through api.adoptium.net — which answered 403
+        # ("temporarily offline", security incident) and killed this leg
+        # while ubuntu/windows resolved from their tool-caches. Zulu
+        # resolves through the Azul API instead and ships jpackage, the
+        # one JDK tool this packaging lane needs beyond javac.
         uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: ${{ matrix.os == 'macos-latest' && 'zulu' || 'temurin' }}
           java-version: |
             21
             17
