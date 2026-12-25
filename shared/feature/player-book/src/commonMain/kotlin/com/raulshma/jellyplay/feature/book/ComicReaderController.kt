@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,11 +45,61 @@ internal data class VisibleComicTarget(
     val splitHalf: SplitHalf = SplitHalf.FULL,
 )
 
+/** Live preloaded next chapter held open in Webtoon mode for seamless inline continuation. */
+internal data class PreloadedNextChapter(
+    val link: ChapterLink,
+    val session: ComicRenderSession,
+    val metrics: Map<Int, LocalPageMetrics>,
+)
+
+/** Single-shot in-memory handoff so seamless chapter advance reuses the open session and metrics. */
+internal class ComicSessionHandoff(
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val lock = Any()
+    private var pending: PreloadedNextChapter? = null
+
+    fun offer(chapter: PreloadedNextChapter) {
+        val stale = synchronized(lock) {
+            val prev = pending?.takeIf { it.session !== chapter.session }
+            pending = chapter
+            prev
+        }
+        if (stale != null) closeAsync(stale.session)
+    }
+
+    fun takeFor(source: BookSource): PreloadedNextChapter? = synchronized(lock) {
+        val current = pending ?: return@synchronized null
+        if (current.link.source.bookKey == source.bookKey) {
+            pending = null
+            current
+        } else {
+            null
+        }
+    }
+
+    fun clear() {
+        val stale = synchronized(lock) {
+            val current = pending
+            pending = null
+            current
+        }
+        if (stale != null) closeAsync(stale.session)
+    }
+
+    private fun closeAsync(session: ComicRenderSession) {
+        CoroutineScope(ioDispatcher + NonCancellable).launch {
+            runCatchingRethrowingCancellation { session.close() }.getOrNull()
+        }
+    }
+}
+
 private const val ASPECT_SAMPLE_PAGES = 5
 private const val ASPECT_WEBTOON_THRESHOLD = 2.0
 private const val PRELOAD_TRIGGER_FRACTION = 0.8f
+private const val PRELOAD_PAGES_REMAINING = 5
 private const val PRELOAD_TARGET_WIDTH_PX = 1080
-private const val PRELOAD_FIRST_PAGES = 2
+private const val PRELOAD_FIRST_PAGES = 3
 private const val CROP_SCAN_AHEAD = 2
 
 /**
@@ -122,15 +173,19 @@ internal fun shouldAutoMarkComicRead(
     return isLastPage || progressFraction >= thresholdFraction
 }
 
-/** Next-chapter preload trigger rule: >= 80% progress, pref on, next chapter exists, once per next book. */
+/**
+ * Next-chapter preload trigger rule: pref on, next chapter exists, once per next book,
+ * and either >= 80% progress OR within the last 5 pages (Mihon's rule).
+ */
 internal fun shouldPreloadNextChapter(
     profile: EffectiveComicProfile,
     next: ChapterLink?,
     progressFraction: Float,
     alreadyPreloaded: Boolean,
+    pagesRemaining: Int? = null,
 ): Boolean =
     profile.preloadNextChapter && next != null && !alreadyPreloaded &&
-        progressFraction >= PRELOAD_TRIGGER_FRACTION
+        (progressFraction >= PRELOAD_TRIGGER_FRACTION || (pagesRemaining != null && pagesRemaining <= PRELOAD_PAGES_REMAINING))
 
 /**
  * Screen-lifetime comic collaborator owned by composition (`remember` +
@@ -155,6 +210,7 @@ internal class ComicReaderController(
     private val userDataWriteOperations: UserDataWriteOperations?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val initialPreloaded: PreloadedNextChapter? = null,
 ) {
     private val controllerJob = SupervisorJob()
     private val controllerScope = CoroutineScope(controllerJob + dispatcher)
@@ -167,7 +223,7 @@ internal class ComicReaderController(
     private val _profile = MutableStateFlow(currentProfile(seriesKey = null, hint = null, aspect = false))
     val profile: StateFlow<EffectiveComicProfile> = _profile.asStateFlow()
 
-    private val _metrics = MutableStateFlow<Map<Int, LocalPageMetrics>>(emptyMap())
+    private val _metrics = MutableStateFlow<Map<Int, LocalPageMetrics>>(initialPreloaded?.metrics.orEmpty())
     val metrics: StateFlow<Map<Int, LocalPageMetrics>> = _metrics.asStateFlow()
 
     private val _sequence = MutableStateFlow(EMPTY_CHAPTER_SEQUENCE)
@@ -179,28 +235,62 @@ internal class ComicReaderController(
     private val _seriesKey = MutableStateFlow<String?>(null)
     val seriesKey: StateFlow<String?> = _seriesKey.asStateFlow()
 
-    private val _session = MutableStateFlow<ComicRenderSession?>(null)
+    private val _session = MutableStateFlow<ComicRenderSession?>(initialPreloaded?.session)
     val session: StateFlow<ComicRenderSession?> = _session.asStateFlow()
 
+    private val _nextChapter = MutableStateFlow<PreloadedNextChapter?>(null)
+    val nextChapter: StateFlow<PreloadedNextChapter?> = _nextChapter.asStateFlow()
+
+    private val _metricsProbeComplete = MutableStateFlow(false)
+    val metricsProbeComplete: StateFlow<Boolean> = _metricsProbeComplete.asStateFlow()
+
     private val autoHint = MutableStateFlow<AutoDetectedComicHint?>(null)
-    private val aspectSuggestsWebtoon = MutableStateFlow(false)
+    private val aspectSuggestsWebtoon = MutableStateFlow(
+        initialPreloaded?.metrics?.values?.toList()?.let(::suggestsWebtoonAspectFromMetrics) ?: false,
+    )
     private val markedBookKeys = mutableSetOf<String>()
     private val preloadedBookKeys = mutableSetOf<String>()
     private var cropScanJob: Job? = null
     private var preloadJob: Job? = null
 
     @Volatile
+    private var preloadTargetWidthPx: Int = PRELOAD_TARGET_WIDTH_PX
+
+    @Volatile
     private var closed = false
     private val sessionLock = Any()
     private val protectedViewportLock = Any()
     private var protectedTargets: List<VisibleComicTarget> = emptyList()
+    private var protectedRawKeys: Set<ComicTileKey> = emptySet()
 
     init {
         controllerScope.launch {
+            var prevWebtoon: Boolean? = null
             combine(preferences.snapshot, _seriesKey, autoHint, aspectSuggestsWebtoon) { snap, sKey, hint, aspect ->
                 currentProfile(sKey, hint, aspect)
             }.collect { resolved ->
+                val wasWebtoon = prevWebtoon
+                prevWebtoon = resolved.isWebtoon
                 _profile.value = resolved
+                if (wasWebtoon != null && wasWebtoon != resolved.isWebtoon) {
+                    // Clear stale protection set from the outgoing mode so off-screen
+                    // entries can be trimmed freely.
+                    synchronized(protectedViewportLock) {
+                        if (resolved.isWebtoon) protectedTargets = emptyList()
+                        else protectedRawKeys = emptySet()
+                    }
+                    // Release unused live next-chapter handle when leaving Webtoon mode.
+                    if (!resolved.isWebtoon) {
+                        val staleNext = synchronized(sessionLock) {
+                            val current = _nextChapter.value?.session
+                            _nextChapter.value = null
+                            current
+                        }
+                        if (staleNext != null) {
+                            controllerScope.launch { closeSessionQuietly(staleNext) }
+                        }
+                    }
+                }
                 refreshProtectedKeys()
             }
         }
@@ -208,6 +298,17 @@ internal class ComicReaderController(
             _sequence.value = runCatchingRethrowingCancellation {
                 chapterSequenceProvider.resolve(source)
             }.getOrDefault(EMPTY_CHAPTER_SEQUENCE)
+            // Short chapters (pagesRemaining <= 5 from page 0, i.e. 1..6 pages)
+            // qualify for immediate next-chapter preload once sequence resolves.
+            val currentSession = _session.value
+            if (currentSession != null && currentSession.pageCount > 0 &&
+                currentSession.pageCount - 1 <= PRELOAD_PAGES_REMAINING
+            ) {
+                maybePreloadNextChapter(
+                    progressFraction = comicProgressFraction(0, currentSession.pageCount),
+                    pagesRemaining = currentSession.pageCount - 1,
+                )
+            }
         }
         controllerScope.launch { resolveSeriesKey() }
         controllerScope.launch { openSessionAndMetadata() }
@@ -265,40 +366,47 @@ internal class ComicReaderController(
 
     private suspend fun openSessionAndMetadata() {
         if (!format.isComic || closed) return
-        // Open and ownership handoff share one NonCancellable section so prompt
-        // cancellation on withContext exit cannot strand an unattached handle:
-        // either we store it under sessionLock (where close() will close it) or
-        // we close it right here before returning.
-        val opened = runCatchingRethrowingCancellation {
-            withContext(ioDispatcher + NonCancellable) {
-                val candidate = sessionOpener.open(source, format, onProgress = {})
-                if (candidate == null) {
-                    null
-                } else {
-                    val canAttach = synchronized(sessionLock) {
-                        if (closed) {
-                            false
+        // If seamlessly promoted from the previous chapter's preloaded session,
+        // skip reopening the archive entirely (zero reopen latency / zip churn).
+        val handedOff = initialPreloaded?.session
+        val opened = if (handedOff != null) {
+            handedOff
+        } else {
+            // Open and ownership handoff share one NonCancellable section so prompt
+            // cancellation on withContext exit cannot strand an unattached handle:
+            // either we store it under sessionLock (where close() will close it) or
+            // we close it right here before returning.
+            runCatchingRethrowingCancellation {
+                withContext(ioDispatcher + NonCancellable) {
+                    val candidate = sessionOpener.open(source, format, onProgress = {})
+                    if (candidate == null) {
+                        null
+                    } else {
+                        val canAttach = synchronized(sessionLock) {
+                            if (closed) {
+                                false
+                            } else {
+                                _session.value = candidate
+                                true
+                            }
+                        }
+                        if (canAttach) {
+                            candidate
                         } else {
-                            _session.value = candidate
-                            true
+                            closeSessionQuietly(candidate)
+                            null
                         }
                     }
-                    if (canAttach) {
-                        candidate
-                    } else {
-                        closeSessionQuietly(candidate)
-                        null
-                    }
                 }
-            }
-        }.getOrNull() ?: return
+            }.getOrNull() ?: return
+        }
         if (closed) return
         refreshProtectedKeys()
 
         val cached = tileLoader.cachedMetrics(opened.bookKey, opened.fingerprint)
         if (cached.isNotEmpty()) {
-            _metrics.value = cached
-            aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(cached.values.toList())
+            _metrics.update { it + cached }
+            aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(_metrics.value.values.toList())
             refreshProtectedKeys()
         }
 
@@ -310,11 +418,27 @@ internal class ComicReaderController(
         // row); the chapter's embedded file only names a mode when the root doesn't.
         autoHint.value = seriesRootHint() ?: comicInfoAutoHint(info)
 
-        val probed = tileLoader.probeMetrics(opened)
+        val probed = tileLoader.probeMetrics(opened) { batch ->
+            if (!closed && batch.isNotEmpty()) {
+                val indexed = batch.associateBy { it.pageIndex }
+                _metrics.update { it + indexed }
+                if (!aspectSuggestsWebtoon.value) {
+                    aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(_metrics.value.values.toList())
+                }
+                refreshProtectedKeys()
+            }
+        }
         if (probed.isNotEmpty()) {
-            _metrics.value = _metrics.value + probed
+            _metrics.update { it + probed }
             aspectSuggestsWebtoon.value = suggestsWebtoonAspectFromMetrics(_metrics.value.values.toList())
             refreshProtectedKeys()
+        }
+        _metricsProbeComplete.value = true
+        if (opened.pageCount > 0 && opened.pageCount - 1 <= PRELOAD_PAGES_REMAINING) {
+            maybePreloadNextChapter(
+                progressFraction = comicProgressFraction(0, opened.pageCount),
+                pagesRemaining = opened.pageCount - 1,
+            )
         }
         if (_profile.value.autoCropBorders) {
             scanBorderCropsNow(listOf(0, 1, 2))
@@ -325,13 +449,32 @@ internal class ComicReaderController(
     // Render + prefetch delegating surface (UI never touches session directly)
     // -----------------------------------------------------------------
 
+    fun peekPageBitmap(
+        pageIndex: Int,
+        targetWidthPx: Int,
+        splitHalf: SplitHalf = SplitHalf.FULL,
+        metrics: LocalPageMetrics? = _metrics.value[pageIndex],
+        targetSession: ComicRenderSession? = _session.value,
+    ): ImageBitmap? {
+        val backend = targetSession ?: return null
+        return tileLoader.peekPageBitmap(
+            backend = backend,
+            pageIndex = pageIndex,
+            targetWidthPx = targetWidthPx,
+            metrics = metrics,
+            autoCropBorders = _profile.value.autoCropBorders,
+            splitHalf = splitHalf,
+        )
+    }
+
     suspend fun loadPageBitmap(
         pageIndex: Int,
         targetWidthPx: Int,
         splitHalf: SplitHalf = SplitHalf.FULL,
         metrics: LocalPageMetrics? = _metrics.value[pageIndex],
+        targetSession: ComicRenderSession? = _session.value,
     ): ImageBitmap? {
-        val backend = _session.value ?: return null
+        val backend = targetSession ?: return null
         return tileLoader.loadPageBitmap(
             backend = backend,
             pageIndex = pageIndex,
@@ -342,6 +485,27 @@ internal class ComicReaderController(
         )
     }
 
+    fun peekWebtoonTile(
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean,
+        targetSession: ComicRenderSession? = _session.value,
+    ): ImageBitmap? {
+        val backend = targetSession ?: return null
+        return tileLoader.peekWebtoonTile(
+            backend = backend,
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = cropLeftPx,
+            cropWidthPx = cropWidthPx,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+        )
+    }
+
     suspend fun loadWebtoonTile(
         pageIndex: Int,
         span: TileSpan,
@@ -349,8 +513,9 @@ internal class ComicReaderController(
         cropWidthPx: Int,
         targetWidthPx: Int,
         cropApplied: Boolean,
+        targetSession: ComicRenderSession? = _session.value,
     ): ImageBitmap? {
-        val backend = _session.value ?: return null
+        val backend = targetSession ?: return null
         return tileLoader.loadWebtoonTile(
             backend = backend,
             pageIndex = pageIndex,
@@ -362,25 +527,68 @@ internal class ComicReaderController(
         )
     }
 
+    fun webtoonTileKey(
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean,
+        targetSession: ComicRenderSession? = _session.value,
+    ): ComicTileKey? {
+        val backend = targetSession ?: return null
+        return tileLoader.webtoonTileKey(
+            bookKey = backend.bookKey,
+            fingerprint = backend.fingerprint,
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = cropLeftPx,
+            cropWidthPx = cropWidthPx,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+        )
+    }
+
+    fun setPreloadTargetWidth(targetWidthPx: Int) {
+        if (targetWidthPx > 0) {
+            preloadTargetWidthPx = targetWidthPx
+        }
+    }
+
     fun prefetchNeighbors(
         currentPage: Int,
         neighborPages: List<Int>,
         targetWidthPx: Int,
         webtoon: Boolean,
+        targetSession: ComicRenderSession? = _session.value,
+        metricsByPage: Map<Int, LocalPageMetrics> = _metrics.value,
     ) {
-        val backend = _session.value ?: return
+        val backend = targetSession ?: return
         if (closed) return
+        if (targetWidthPx > 0) preloadTargetWidthPx = targetWidthPx
         tileLoader.scheduleNeighborPrefetch(
             scope = controllerScope,
             backend = backend,
             currentPage = currentPage,
             neighborPages = neighborPages,
-            metricsByPage = _metrics.value,
+            metricsByPage = metricsByPage,
             targetWidthPx = targetWidthPx,
             webtoon = webtoon,
             autoCropBorders = _profile.value.autoCropBorders,
         )
     }
+
+    /** Detaches the open preloaded next chapter so the successor controller adopts it without re-opening. */
+    fun takePreloadedNextChapter(source: BookSource): PreloadedNextChapter? =
+        synchronized(sessionLock) {
+            val current = _nextChapter.value ?: return@synchronized null
+            if (current.link.source.bookKey == source.bookKey) {
+                _nextChapter.value = null
+                current
+            } else {
+                null
+            }
+        }
 
     // -----------------------------------------------------------------
     // Progress-driven triggers (auto-mark-read, preload, lazy border crop)
@@ -393,7 +601,10 @@ internal class ComicReaderController(
             progressFraction = progress,
             isLastPage = realPageIndex >= pageCount - 1,
         )
-        maybePreloadNextChapter(progress)
+        maybePreloadNextChapter(
+            progressFraction = progress,
+            pagesRemaining = (pageCount - (realPageIndex + 1)).coerceAtLeast(0),
+        )
         if (_profile.value.autoCropBorders) {
             requestBorderCrops((0..CROP_SCAN_AHEAD).map { realPageIndex + it })
         }
@@ -440,12 +651,12 @@ internal class ComicReaderController(
         }
     }
 
-    private fun maybePreloadNextChapter(progressFraction: Float) {
+    private fun maybePreloadNextChapter(progressFraction: Float, pagesRemaining: Int? = null) {
         val next = _sequence.value.next
         val alreadyPreloaded = synchronized(preloadedBookKeys) {
             next != null && next.source.bookKey in preloadedBookKeys
         }
-        if (!shouldPreloadNextChapter(_profile.value, next, progressFraction, alreadyPreloaded)) return
+        if (!shouldPreloadNextChapter(_profile.value, next, progressFraction, alreadyPreloaded, pagesRemaining)) return
         val nextLink = next ?: return
         synchronized(preloadedBookKeys) {
             if (!preloadedBookKeys.add(nextLink.source.bookKey)) return
@@ -456,6 +667,7 @@ internal class ComicReaderController(
 
     private suspend fun preloadNextChapter(nextLink: ChapterLink) {
         _preloadState.value = ChapterPreloadState.PRELOADING
+        val targetWidth = preloadTargetWidthPx.coerceAtLeast(320)
         val ready = runCatchingRethrowingCancellation {
             val nextFormat = resolveNextComicFormat(nextLink.source)
             if (nextFormat == null || !nextFormat.isComic) {
@@ -465,48 +677,102 @@ internal class ComicReaderController(
                 if (nextSession == null) {
                     false
                 } else {
+                    val keepLive = currentProfile(_seriesKey.value, autoHint.value, aspectSuggestsWebtoon.value).isWebtoon
+                    var retained = false
+                    var completed = false
                     try {
-                        val nextMetrics = tileLoader.probeMetrics(nextSession)
-                        val profileNow = _profile.value
-                        val pageLimit = minOf(PRELOAD_FIRST_PAGES, nextSession.pageCount)
-                        for (pageIndex in 0 until pageLimit) {
-                            val m = nextMetrics[pageIndex]
-                            if (profileNow.isWebtoon && m != null) {
-                                val crop = if (profileNow.autoCropBorders) {
-                                    m.effectiveCropRect()
+                        if (keepLive) {
+                            val cachedNextMetrics = tileLoader.cachedMetrics(nextSession.bookKey, nextSession.fingerprint)
+                            val stale = synchronized(sessionLock) {
+                                if (closed || !currentProfile(_seriesKey.value, autoHint.value, aspectSuggestsWebtoon.value).isWebtoon) {
+                                    nextSession
                                 } else {
-                                    BorderCropRect(0, 0, m.widthPx, m.heightPx)
+                                    val prev = _nextChapter.value?.session
+                                    _nextChapter.value = PreloadedNextChapter(nextLink, nextSession, cachedNextMetrics)
+                                    retained = true
+                                    prev
                                 }
-                                val spans = WebtoonTileMath.tileSpans(
-                                    crop.top,
-                                    crop.width,
-                                    crop.height,
-                                    PRELOAD_TARGET_WIDTH_PX,
-                                )
-                                for (span in spans.take(PRELOAD_FIRST_PAGES)) {
-                                    tileLoader.loadWebtoonTile(
+                            }
+                            if (stale !== nextSession) closeSessionQuietly(stale)
+                        }
+                        if (closed) {
+                            false
+                        } else {
+                            val nextMetrics = tileLoader.probeMetrics(nextSession) { batch ->
+                                if (retained && !closed && batch.isNotEmpty()) {
+                                    val indexed = batch.associateBy { it.pageIndex }
+                                    synchronized(sessionLock) {
+                                        val current = _nextChapter.value
+                                        if (current != null && current.session === nextSession) {
+                                            _nextChapter.value = current.copy(metrics = current.metrics + indexed)
+                                        }
+                                    }
+                                }
+                            }
+                            if (retained && !closed && nextMetrics.isNotEmpty()) {
+                                synchronized(sessionLock) {
+                                    val current = _nextChapter.value
+                                    if (current != null && current.session === nextSession) {
+                                        _nextChapter.value = current.copy(metrics = current.metrics + nextMetrics)
+                                    }
+                                }
+                            }
+                            val autoCrop = _profile.value.autoCropBorders
+                            val pageLimit = minOf(PRELOAD_FIRST_PAGES, nextSession.pageCount)
+                            for (pageIndex in 0 until pageLimit) {
+                                val m = nextMetrics[pageIndex]
+                                if (keepLive && m != null) {
+                                    val crop = if (autoCrop) {
+                                        m.effectiveCropRect()
+                                    } else {
+                                        BorderCropRect(0, 0, m.widthPx, m.heightPx)
+                                    }
+                                    val spans = WebtoonTileMath.tileSpans(
+                                        crop.top,
+                                        crop.width,
+                                        crop.height,
+                                        targetWidth,
+                                    )
+                                    for (span in spans.take(PRELOAD_FIRST_PAGES)) {
+                                        tileLoader.loadWebtoonTile(
+                                            backend = nextSession,
+                                            pageIndex = pageIndex,
+                                            span = span,
+                                            cropLeftPx = crop.left,
+                                            cropWidthPx = crop.width,
+                                            targetWidthPx = targetWidth,
+                                            cropApplied = autoCrop,
+                                        )
+                                    }
+                                } else {
+                                    tileLoader.loadPageBitmap(
                                         backend = nextSession,
                                         pageIndex = pageIndex,
-                                        span = span,
-                                        cropLeftPx = crop.left,
-                                        cropWidthPx = crop.width,
-                                        targetWidthPx = PRELOAD_TARGET_WIDTH_PX,
-                                        cropApplied = profileNow.autoCropBorders,
+                                        targetWidthPx = targetWidth,
+                                        metrics = m,
+                                        autoCropBorders = autoCrop,
                                     )
                                 }
-                            } else {
-                                tileLoader.loadPageBitmap(
-                                    backend = nextSession,
-                                    pageIndex = pageIndex,
-                                    targetWidthPx = PRELOAD_TARGET_WIDTH_PX,
-                                    metrics = m,
-                                    autoCropBorders = profileNow.autoCropBorders,
-                                )
                             }
+                            completed = true
+                            true
                         }
-                        true
                     } finally {
-                        closeSessionQuietly(nextSession)
+                        if (!retained) {
+                            closeSessionQuietly(nextSession)
+                        } else if (!completed) {
+                            val dropped = synchronized(sessionLock) {
+                                val current = _nextChapter.value
+                                if (current != null && current.session === nextSession) {
+                                    _nextChapter.value = null
+                                    current.session
+                                } else {
+                                    null
+                                }
+                            }
+                            closeSessionQuietly(dropped)
+                            if (!closed) _preloadState.value = ChapterPreloadState.IDLE
+                        }
                     }
                 }
             }
@@ -540,20 +806,19 @@ internal class ComicReaderController(
             if (m.cropLeft != null) continue
             val rect = tileLoader.ensureBorderCrop(backend, m)
             if (rect != null) {
-                _metrics.value = _metrics.value + (
-                    pageIndex to m.copy(
-                        cropLeft = rect.left,
-                        cropTop = rect.top,
-                        cropRight = rect.right,
-                        cropBottom = rect.bottom,
-                    )
-                    )
+                val updated = m.copy(
+                    cropLeft = rect.left,
+                    cropTop = rect.top,
+                    cropRight = rect.right,
+                    cropBottom = rect.bottom,
+                )
+                _metrics.update { it + (pageIndex to updated) }
                 changed = true
             }
         }
         if (changed && metricsRepository != null) {
             val refreshed = tileLoader.cachedMetrics(backend.bookKey, backend.fingerprint)
-            if (refreshed.isNotEmpty()) _metrics.value = _metrics.value + refreshed
+            if (refreshed.isNotEmpty()) _metrics.update { it + refreshed }
         }
         if (changed) refreshProtectedKeys()
     }
@@ -571,10 +836,20 @@ internal class ComicReaderController(
         refreshProtectedKeys()
     }
 
+    /** Replaces the set of explicit on-screen tile keys (Webtoon slices) protected from trim eviction. */
+    fun setProtectedTileKeys(keys: Set<ComicTileKey>) {
+        synchronized(protectedViewportLock) {
+            if (closed) return
+            protectedRawKeys = keys
+        }
+        refreshProtectedKeys()
+    }
+
     private fun refreshProtectedKeys() {
         val keys = synchronized(protectedViewportLock) {
             val result = HashSet<ComicTileKey>()
             if (!closed) {
+                result.addAll(protectedRawKeys)
                 val backend = _session.value
                 val metrics = _metrics.value
                 val cropEnabled = _profile.value.autoCropBorders
@@ -732,10 +1007,14 @@ internal class ComicReaderController(
         synchronized(sessionLock) {
             if (closed) return
             closed = true
-            toClose = listOfNotNull(_session.value)
+            toClose = listOfNotNull(_session.value, _nextChapter.value?.session)
             _session.value = null
+            _nextChapter.value = null
         }
-        synchronized(protectedViewportLock) { protectedTargets = emptyList() }
+        synchronized(protectedViewportLock) {
+            protectedTargets = emptyList()
+            protectedRawKeys = emptySet()
+        }
         tileCacheRegistry.setProtectedKeys(emptySet())
         controllerJob.cancel()
         tileLoader.cancelNeighborPrefetch()

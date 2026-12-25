@@ -202,7 +202,26 @@ class CbzChannelPageSourceTest {
         assertEquals(1, closeCalls.get())
         assertNull(source.readBytes(0))
         assertNull(source.openEntryStream(0))
+        assertNull(source.readHeaderBytes(0, 64))
         assertNull(source.readComicInfoXml())
+    }
+
+    @Test
+    fun `readHeaderBytes returns only leading bytes without corrupting full reads`() {
+        val full = ByteArray(100_000) { i -> (i and 0xFF).toByte() }
+        val file = buildArchive(listOf("01.bin" to full))
+        val channel = Files.newByteChannel(file.toPath(), StandardOpenOption.READ)
+        val source = assertNotNull(CbzChannelPageSource.open(channel, imageExtensions = setOf("bin")))
+        try {
+            val header = assertNotNull(source.readHeaderBytes(0, 256))
+            assertEquals(256, header.size)
+            assertTrue(header.contentEquals(full.copyOf(256)))
+
+            val reread = assertNotNull(source.readBytes(0))
+            assertTrue(reread.contentEquals(full))
+        } finally {
+            source.close()
+        }
     }
 
     @Test

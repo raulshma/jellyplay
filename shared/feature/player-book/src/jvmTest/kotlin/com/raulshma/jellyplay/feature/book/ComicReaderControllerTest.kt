@@ -110,9 +110,124 @@ class ComicReaderControllerTest {
         val next = ChapterLink(BookSource.LocalChapter("next"), "Next")
         assertFalse(shouldPreloadNextChapter(enabled, next, 0.79f, alreadyPreloaded = false))
         assertTrue(shouldPreloadNextChapter(enabled, next, 0.8f, alreadyPreloaded = false))
+        assertTrue(shouldPreloadNextChapter(enabled, next, 0.5f, alreadyPreloaded = false, pagesRemaining = 5))
+        assertFalse(shouldPreloadNextChapter(enabled, next, 0.5f, alreadyPreloaded = false, pagesRemaining = 6))
         assertFalse(shouldPreloadNextChapter(enabled, next, 0.95f, alreadyPreloaded = true))
         assertFalse(shouldPreloadNextChapter(enabled, null, 0.95f, alreadyPreloaded = false))
         assertFalse(shouldPreloadNextChapter(profile(preloadNextChapter = false), next, 0.95f, alreadyPreloaded = false))
+    }
+
+    @Test
+    fun `webtoon mode keeps preloaded next chapter live and handoff skips reopening`() = runTest {
+        val currentSource = BookSource.LocalChapter("c1")
+        val nextSource = BookSource.LocalChapter("c2")
+        val currentSession = FakeComicSession(bookKey = currentSource.bookKey, pageCount = 10)
+        val nextSession = FakeComicSession(bookKey = nextSource.bookKey, pageCount = 6)
+        val multiOpener = object : ComicSessionOpener {
+            override suspend fun open(
+                source: BookSource,
+                format: BookFormat,
+                onProgress: (Float?) -> Unit,
+            ): ComicRenderSession? = when (source.bookKey) {
+                currentSource.bookKey -> currentSession
+                nextSource.bookKey -> nextSession
+                else -> null
+            }
+        }
+        val nextLink = ChapterLink(nextSource, "Chapter 2")
+        val harness = harness(
+            localChapterId = "c1",
+            sequence = ChapterSequence(current = ChapterLink(currentSource, "Chapter 1"), previous = null, next = nextLink),
+            opener = multiOpener,
+        )
+        coEvery { harness.localRepo.getChapter("c2") } returns localChapter("c2", LocalEntryFormat.CBZ)
+        harness.controller.setMode(ProfileScope.GLOBAL, ComicReadingMode.WEBTOON)
+        harness.controller.setPreloadNextChapter(true)
+        harness.advance()
+        harness.controller.onPageChanged(realPageIndex = 8, pageCount = 10)
+        harness.advance()
+
+        val preloaded = harness.controller.nextChapter.value
+        assertTrue(preloaded != null, "webtoon preload should retain live next chapter")
+        assertFalse(nextSession.closed, "retained next session must stay open for inline scrolling")
+        assertEquals(6, preloaded.metrics.size)
+
+        val taken = harness.controller.takePreloadedNextChapter(nextSource)
+        assertTrue(taken != null && taken.session === nextSession)
+        assertEquals(null, harness.controller.nextChapter.value)
+        harness.controller.close()
+        harness.advance()
+        assertFalse(nextSession.closed, "handed-off session belongs to successor controller")
+
+        // Successor controller initialized with preloaded chapter never calls sessionOpener.open.
+        val successorOpener = mockk<ComicSessionOpener>()
+        val successor = ComicReaderController(
+            source = nextSource,
+            format = BookFormat.CBZ,
+            preferences = harness.preferences,
+            sessionOpener = successorOpener,
+            chapterSequenceProvider = object : ChapterSequenceProvider {
+                override suspend fun resolve(source: BookSource) = EMPTY_CHAPTER_SEQUENCE
+            },
+            tileCacheRegistry = harness.tileCacheRegistry,
+            metricsRepository = null,
+            localLibraryRepository = harness.localRepo,
+            detailFeed = null,
+            userDataWriteOperations = harness.userData,
+            dispatcher = harness.testDispatcher,
+            ioDispatcher = harness.testDispatcher,
+            initialPreloaded = taken,
+        )
+        harness.advance()
+        assertTrue(successor.session.value === nextSession)
+        assertEquals(6, successor.metrics.value.size)
+        assertTrue(successor.metricsProbeComplete.value)
+        coVerify(exactly = 0) { successorOpener.open(any(), any(), any()) }
+        successor.close()
+        harness.advance()
+        assertTrue(nextSession.closed)
+    }
+
+    @Test
+    fun `6-page chapter preloads immediately and leaving webtoon closes unused live next chapter`() = runTest {
+        val currentSource = BookSource.LocalChapter("c1")
+        val nextSource = BookSource.LocalChapter("c2")
+        val currentSession = FakeComicSession(bookKey = currentSource.bookKey, pageCount = 6)
+        val nextSession = FakeComicSession(bookKey = nextSource.bookKey, pageCount = 4)
+        val multiOpener = object : ComicSessionOpener {
+            override suspend fun open(
+                source: BookSource,
+                format: BookFormat,
+                onProgress: (Float?) -> Unit,
+            ): ComicRenderSession? = when (source.bookKey) {
+                currentSource.bookKey -> currentSession
+                nextSource.bookKey -> nextSession
+                else -> null
+            }
+        }
+        val nextLink = ChapterLink(nextSource, "Chapter 2")
+        val harness = harness(
+            localChapterId = "c1",
+            sequence = ChapterSequence(current = ChapterLink(currentSource, "Chapter 1"), previous = null, next = nextLink),
+            opener = multiOpener,
+        )
+        coEvery { harness.localRepo.getChapter("c2") } returns localChapter("c2", LocalEntryFormat.CBZ)
+        harness.controller.setMode(ProfileScope.GLOBAL, ComicReadingMode.WEBTOON)
+        harness.controller.setPreloadNextChapter(true)
+        harness.controller.setPreloadTargetWidth(720)
+        harness.advance()
+
+        assertTrue(harness.controller.metricsProbeComplete.value)
+        assertTrue(harness.controller.nextChapter.value != null, "6-page chapter has pagesRemaining == 5 and should preload")
+        assertFalse(nextSession.closed)
+
+        harness.controller.setMode(ProfileScope.GLOBAL, ComicReadingMode.PAGED_LTR)
+        harness.advance()
+        assertEquals(null, harness.controller.nextChapter.value)
+        assertTrue(nextSession.closed, "leaving webtoon mode should close unused live next session")
+
+        harness.controller.close()
+        harness.advance()
     }
 
     @Test
@@ -413,7 +528,7 @@ class ComicReaderControllerTest {
         val localRepo: LocalLibraryRepository,
         val userData: UserDataWriteOperations,
         val sessionOpener: ComicSessionOpener,
-        private val testDispatcher: TestDispatcher,
+        val testDispatcher: TestDispatcher,
     ) {
         fun advance() = testDispatcher.scheduler.advanceUntilIdle()
         fun close() = controller.close()

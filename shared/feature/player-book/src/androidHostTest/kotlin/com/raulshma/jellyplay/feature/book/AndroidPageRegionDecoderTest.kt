@@ -13,6 +13,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
 import org.junit.Test
@@ -163,6 +165,38 @@ class AndroidPageRegionDecoderTest {
             assertTrue(crop.right in 354..366, "unexpected crop.right ${crop.right}")
             assertTrue(crop.top in 34..46, "unexpected crop.top ${crop.top}")
             assertTrue(crop.bottom in 554..566, "unexpected crop.bottom ${crop.bottom}")
+        } finally {
+            doc.close()
+        }
+    }
+
+    @Test
+    fun `decodeRegion clamps tall sampleSize and handles concurrent multi-page reads safely`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val tallPng = encodePng(200, 4800)
+        val normalPng = encodePng(400, 600)
+        val file = buildZip(
+            context,
+            (0 until 6).map { i -> if (i == 0) "p0.png" to tallPng else "p$i.png" to normalPng },
+        )
+        val doc = ComicArchiveDocument.open(file.absolutePath.toPath())
+            ?: error("archive should open")
+        try {
+            val decoder = AndroidPageRegionDecoder(doc.pageSource, Dispatchers.IO)
+            val fullTall = decoder.decodeRegion(0, PageSrcRect(0, 0, 200, 4800), sampleSize = 1)
+            assertNotNull(fullTall)
+            assertTrue(fullTall.height <= 4095, "decoded height ${fullTall.height} exceeded safe edge cap")
+
+            val results = coroutineScope {
+                (0 until 6).map { page ->
+                    async(Dispatchers.IO) {
+                        val h = if (page == 0) 4800 else 600
+                        decoder.decodeRegion(page, PageSrcRect(0, 0, 200, h), sampleSize = 1)
+                    }
+                }.map { it.await() }
+            }
+            assertTrue(results.all { it != null }, "concurrent decodes across evicted LRU pages must succeed")
+            decoder.close()
         } finally {
             doc.close()
         }

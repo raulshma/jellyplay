@@ -55,6 +55,16 @@ internal class CbzChannelPageSource private constructor(
         return ByteArrayInputStream(bytes)
     }
 
+    override fun readHeaderBytes(pageIndex: Int, maxBytes: Int): ByteArray? {
+        if (pageIndex !in entries.indices || maxBytes <= 0 || closed) return null
+        return synchronized(lock) {
+            if (closed) return@synchronized null
+            runCatching {
+                zip.getInputStream(entries[pageIndex]).use { stream -> stream.readUpToBytes(maxBytes) }
+            }.getOrNull()
+        }
+    }
+
     override fun readComicInfoXml(): ByteArray? {
         val entry = comicInfoEntry ?: return null
         if (closed) return null

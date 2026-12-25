@@ -990,15 +990,6 @@ private fun ComicPageTile(
     comicController: ComicReaderController,
     onPanToTurn: (ReaderNavDecision) -> Unit,
 ) {
-    val bitmap = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics) {
-        mutableStateOf<ImageBitmap?>(null)
-    }
-    val failed = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics) {
-        mutableStateOf(false)
-    }
-    val currentRaster = remember(pageIndex, splitHalf) { mutableStateOf(1f) }
-    val zoomState = remember(pageIndex, splitHalf) { PageZoomState() }
-
     val baseTargetWidth = comicBaseTargetWidth(
         metrics = metrics,
         autoCropBorders = autoCropBorders,
@@ -1007,6 +998,25 @@ private fun ComicPageTile(
         heightPx = heightPx,
         fitMode = fitMode,
     )
+
+    val bitmap = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics, sessionReady) {
+        val warm = if (sessionReady && metrics != null && metrics.widthPx > 0 && metrics.heightPx > 0) {
+            comicController.peekPageBitmap(
+                pageIndex = pageIndex,
+                targetWidthPx = baseTargetWidth,
+                splitHalf = splitHalf,
+                metrics = metrics,
+            )
+        } else {
+            null
+        }
+        mutableStateOf(warm)
+    }
+    val failed = remember(pageIndex, splitHalf, widthPx, heightPx, fitMode, autoCropBorders, metrics) {
+        mutableStateOf(false)
+    }
+    val currentRaster = remember(pageIndex, splitHalf) { mutableStateOf(1f) }
+    val zoomState = remember(pageIndex, splitHalf) { PageZoomState() }
 
     LaunchedEffect(pageIndex, autoCropBorders, metrics, sessionReady) {
         if (sessionReady && autoCropBorders && metrics != null && metrics.cropLeft == null) {
@@ -1021,7 +1031,7 @@ private fun ComicPageTile(
         zoomState.reset()
         currentRaster.value = 1f
         failed.value = false
-        bitmap.value = null
+        if (bitmap.value != null) return@LaunchedEffect
         val decoded = runCatchingRethrowingCancellation {
             comicController.loadPageBitmap(
                 pageIndex = pageIndex,

@@ -45,4 +45,36 @@ class WebtoonVisibleTileRangeTest {
         val range = visibleWebtoonTileRange(listOf(0f, 0.5f), 100, 0, 100, 0)
         assertEquals(0..0, range)
     }
+
+    @Test
+    fun `sampleSizeForRegion clamps tall webtoon pages within safe edge and byte caps`() {
+        val tallSample = WebtoonTileMath.sampleSizeForRegion(800, 18_000, targetWidthPx = 1080)
+        assertTrue(tallSample >= 8, "expected sampleSize >= 8 for 18000px height, got $tallSample")
+        assertTrue((18_000 + tallSample - 1) / tallSample <= WebtoonTileMath.MAX_BITMAP_EDGE_PX)
+
+        assertEquals(1, WebtoonTileMath.sampleSizeForRegion(1000, 1500, targetWidthPx = 1080))
+
+        // 4000x4000x4 = 64 MB > 16 MB; sample 2 => 2000x2000x4 = 16 MB (fits).
+        assertEquals(
+            2,
+            WebtoonTileMath.safeSampleSizeForBounds(
+                srcWidthPx = 4000,
+                srcHeightPx = 4000,
+                requestedSampleSize = 1,
+                maxEdgePx = 4095,
+                maxBytes = 16L * 1024 * 1024,
+            ),
+        )
+        // With a tighter 8 MB cap, sample 2 (16 MB) still exceeds and raises to 4 (4 MB).
+        assertEquals(
+            4,
+            WebtoonTileMath.safeSampleSizeForBounds(
+                srcWidthPx = 4000,
+                srcHeightPx = 4000,
+                requestedSampleSize = 1,
+                maxEdgePx = 4095,
+                maxBytes = 8L * 1024 * 1024,
+            ),
+        )
+    }
 }

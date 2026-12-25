@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.book
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +41,15 @@ internal class PageDimensionProber(
      * Returns all cached + newly probed metrics for `source.pageCount` pages,
      * ordered by `pageIndex`. Never throws for an unreadable entry — a page
      * whose header cannot be read is simply omitted from the result.
+     * [onBatch] receives each newly probed chunk (e.g. pages 0..31) immediately
+     * so visible pages can switch to tiled layout without waiting for the tail
+     * of a long chapter.
      */
     suspend fun probeAll(
         bookKey: String,
         fingerprint: String,
         source: PageSource,
+        onBatch: (List<LocalPageMetrics>) -> Unit = {},
     ): List<LocalPageMetrics> {
         if (source.pageCount <= 0 || bookKey.isBlank() || fingerprint.isBlank()) return emptyList()
         val cached = runCatchingRethrowingCancellation {
@@ -59,6 +64,7 @@ internal class PageDimensionProber(
                 val rows = batch.mapNotNull { index -> probeOne(bookKey, fingerprint, source, index) }
                 if (rows.isNotEmpty()) {
                     runCatchingRethrowingCancellation { metricsRepository.putAll(rows) }
+                    onBatch(rows)
                 }
                 rows
             }
@@ -74,8 +80,17 @@ internal class PageDimensionProber(
         source: PageSource,
         pageIndex: Int,
     ): LocalPageMetrics? = runCatching {
-        val dims = source.openEntryStream(pageIndex)?.use { stream -> boundsDecoder.readBounds(stream) }
-            ?: return@runCatching null
+        val headerBytes = source.readHeaderBytes(pageIndex, PageSource.DEFAULT_HEADER_PROBE_BYTES)
+        val fromHeader = headerBytes?.let { bytes ->
+            ByteArrayInputStream(bytes).use { stream -> boundsDecoder.readBounds(stream) }
+        }
+        // Only fall back to the full entry stream when the header read hit the cap
+        // (smaller byte arrays already contained the entire entry).
+        val dims = fromHeader ?: if (headerBytes == null || headerBytes.size >= PageSource.DEFAULT_HEADER_PROBE_BYTES) {
+            source.openEntryStream(pageIndex)?.use { stream -> boundsDecoder.readBounds(stream) }
+        } else {
+            null
+        } ?: return@runCatching null
         if (dims.widthPx <= 0 || dims.heightPx <= 0) return@runCatching null
         LocalPageMetrics(
             bookKey = bookKey,

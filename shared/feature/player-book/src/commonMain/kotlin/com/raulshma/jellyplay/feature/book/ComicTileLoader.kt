@@ -43,9 +43,12 @@ internal class ComicTileLoader(
         }
     }
 
-    suspend fun probeMetrics(backend: ComicPageBackend): Map<Int, LocalPageMetrics> =
+    suspend fun probeMetrics(
+        backend: ComicPageBackend,
+        onBatch: (List<LocalPageMetrics>) -> Unit = {},
+    ): Map<Int, LocalPageMetrics> =
         withContext(ioDispatcher) {
-            runCatchingRethrowingCancellation { backend.probeMetrics() }
+            runCatchingRethrowingCancellation { backend.probeMetrics(onBatch) }
                 .getOrDefault(emptyList())
                 .filter { it.widthPx > 0 && it.heightPx > 0 }
                 .associateBy { it.pageIndex }
@@ -123,6 +126,78 @@ internal class ComicTileLoader(
         return loadTileForPage(backend, pageIndex, span, crop, targetWidthPx, cropApplied)
     }
 
+    /** Exact cache key for a Webtoon tile slice, or null when bounds are invalid. */
+    fun webtoonTileKey(
+        bookKey: String,
+        fingerprint: String,
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean = false,
+    ): ComicTileKey? {
+        val srcRect = PageSrcRect(cropLeftPx, span.srcTopPx, cropLeftPx + cropWidthPx, span.srcBottomPx)
+        if (!srcRect.isValid) return null
+        return ComicTileKey(
+            bookKey = bookKey,
+            pageIndex = pageIndex,
+            tileTopPx = srcRect.top,
+            tileHeightPx = srcRect.height,
+            targetWidthPx = targetWidthPx,
+            splitHalf = SplitHalf.FULL,
+            cropApplied = cropApplied,
+            tileLeftPx = srcRect.left,
+            tileWidthPx = srcRect.width,
+            fingerprint = fingerprint,
+        )
+    }
+
+    /** Synchronous in-memory cache lookup for a Webtoon tile (zero blank frame on warm hits). */
+    fun peekWebtoonTile(
+        backend: ComicPageBackend,
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean = false,
+    ): ImageBitmap? {
+        val key = webtoonTileKey(
+            bookKey = backend.bookKey,
+            fingerprint = backend.fingerprint,
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = cropLeftPx,
+            cropWidthPx = cropWidthPx,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+        ) ?: return null
+        return tileCache.get(key)
+    }
+
+    /** Synchronous in-memory cache lookup for a paged comic bitmap (zero blank frame on warm hits). */
+    fun peekPageBitmap(
+        backend: ComicPageBackend,
+        pageIndex: Int,
+        targetWidthPx: Int,
+        metrics: LocalPageMetrics? = null,
+        autoCropBorders: Boolean = false,
+        splitHalf: SplitHalf = SplitHalf.FULL,
+    ): ImageBitmap? {
+        if (pageIndex !in 0 until backend.pageCount) return null
+        val key = pageTileKey(
+            bookKey = backend.bookKey,
+            pageIndex = pageIndex,
+            targetWidthPx = targetWidthPx,
+            metrics = metrics,
+            autoCropBorders = autoCropBorders,
+            splitHalf = splitHalf,
+            fingerprint = backend.fingerprint,
+        ) ?: return null
+        return tileCache.get(key)
+    }
+
     /**
      * Decodes (or returns from cache) one paged comic tile. Requires real page
      * [metrics]: never fabricates or caches a sentinel-sized rect when metrics
@@ -153,7 +228,7 @@ internal class ComicTileLoader(
             right = key.tileLeftPx + key.tileWidthPx,
             bottom = key.tileTopPx + key.tileHeightPx,
         )
-        val sample = WebtoonTileMath.sampleSizeFor(srcRect.width, targetWidthPx)
+        val sample = WebtoonTileMath.sampleSizeForRegion(srcRect.width, srcRect.height, targetWidthPx)
         val bitmap = withContext(ioDispatcher) {
             runCatchingRethrowingCancellation { backend.regionDecoder.decodeRegion(pageIndex, srcRect, sample) }.getOrNull()
         } ?: return null
@@ -227,10 +302,11 @@ internal class ComicTileLoader(
         webtoon: Boolean,
         autoCropBorders: Boolean,
     ) {
+        val maxSlots = if (webtoon) WEBTOON_NEIGHBOR_SLOTS else NEIGHBOR_SLOTS
         val slots = neighborPages
             .filter { it != currentPage && it in 0 until backend.pageCount }
             .distinct()
-            .take(NEIGHBOR_SLOTS)
+            .take(maxSlots)
         for (pageIndex in slots) {
             coroutineContext.ensureActive()
             val metrics = metricsByPage[pageIndex]
@@ -276,22 +352,25 @@ internal class ComicTileLoader(
     ): ImageBitmap? {
         val srcRect = PageSrcRect(crop.left, span.srcTopPx, crop.left + crop.width, span.srcBottomPx)
         if (!srcRect.isValid) return null
-        val key = ComicTileKey(
+        val key = webtoonTileKey(
             bookKey = backend.bookKey,
-            pageIndex = pageIndex,
-            tileTopPx = srcRect.top,
-            tileHeightPx = srcRect.height,
-            targetWidthPx = targetWidthPx,
-            splitHalf = SplitHalf.FULL,
-            cropApplied = cropApplied,
-            tileLeftPx = srcRect.left,
-            tileWidthPx = srcRect.width,
             fingerprint = backend.fingerprint,
-        )
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = crop.left,
+            cropWidthPx = crop.width,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+        ) ?: return null
         tileCache.get(key)?.let { return it }
+        val safeSample = WebtoonTileMath.safeSampleSizeForBounds(
+            srcWidthPx = srcRect.width,
+            srcHeightPx = srcRect.height,
+            requestedSampleSize = span.sampleSize,
+        )
         val bitmap = withContext(ioDispatcher) {
             runCatchingRethrowingCancellation {
-                backend.regionDecoder.decodeRegion(pageIndex, srcRect, span.sampleSize)
+                backend.regionDecoder.decodeRegion(pageIndex, srcRect, safeSample)
             }.getOrNull()
         } ?: return null
         tileCache.put(key, bitmap)
@@ -300,7 +379,8 @@ internal class ComicTileLoader(
 
     companion object {
         const val NEIGHBOR_SLOTS = 2
-        const val WEBTOON_VIEWPORT_TILES = 2
+        const val WEBTOON_NEIGHBOR_SLOTS = 4
+        const val WEBTOON_VIEWPORT_TILES = 4
 
         internal fun sourceRectFor(metrics: LocalPageMetrics, autoCropBorders: Boolean): PageSrcRect {
             if (!autoCropBorders) return fullRectOf(metrics)
