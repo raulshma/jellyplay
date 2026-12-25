@@ -210,6 +210,22 @@ internal fun isRootComicInfoName(name: String): Boolean {
     return normalized.equals("ComicInfo.xml", ignoreCase = true)
 }
 
+/**
+ * Reads up to [maxBytes] bytes from this stream (`read < 0` is EOF — a legal
+ * 0-byte read keeps looping). Returns `null` when EOF arrives with 0 bytes.
+ */
+internal fun InputStream.readUpToBytes(maxBytes: Int): ByteArray? {
+    if (maxBytes <= 0) return null
+    val buffer = ByteArray(maxBytes)
+    var total = 0
+    while (total < maxBytes) {
+        val read = read(buffer, total, maxBytes - total)
+        if (read < 0) break
+        total += read
+    }
+    return if (total == 0) null else if (total == maxBytes) buffer else buffer.copyOf(total)
+}
+
 /** File-scoped per-page byte source; members block — call from Dispatchers.IO. */
 internal interface PageSource : AutoCloseable {
     val pageCount: Int
@@ -221,10 +237,23 @@ internal interface PageSource : AutoCloseable {
     /** Stream over the page's entry bytes for header-only probes; caller closes it. */
     fun openEntryStream(pageIndex: Int): InputStream?
 
+    /**
+     * Reads at most [maxBytes] leading bytes of [pageIndex] so header-only
+     * dimension probes avoid decompressing multi-MB images into RAM.
+     */
+    fun readHeaderBytes(pageIndex: Int, maxBytes: Int = DEFAULT_HEADER_PROBE_BYTES): ByteArray? {
+        if (maxBytes <= 0) return null
+        return openEntryStream(pageIndex)?.use { stream -> stream.readUpToBytes(maxBytes) }
+    }
+
     /** Bytes of root `ComicInfo.xml` when present, else null. */
     fun readComicInfoXml(): ByteArray?
 
     override fun close()
+
+    companion object {
+        const val DEFAULT_HEADER_PROBE_BYTES: Int = 64 * 1024
+    }
 }
 
 private class ZipPageSource(

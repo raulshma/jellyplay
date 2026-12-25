@@ -23,13 +23,16 @@ internal fun ComicReaderContent(
     onBack: () -> Unit,
     comicController: ComicReaderController,
     onAdvanceChapter: (BookSource) -> Unit,
+    onSeamlessAdvance: (BookSource, PreloadedNextChapter?) -> Unit,
     onUserActivity: () -> Unit = {},
 ) {
     val profile by comicController.profile.collectAsStateWithLifecycle()
     val metrics by comicController.metrics.collectAsStateWithLifecycle()
+    val metricsProbeComplete by comicController.metricsProbeComplete.collectAsStateWithLifecycle()
     val sequence by comicController.sequence.collectAsStateWithLifecycle()
     val seriesKey by comicController.seriesKey.collectAsStateWithLifecycle()
     val preloadState by comicController.preloadState.collectAsStateWithLifecycle()
+    val nextChapter by comicController.nextChapter.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
 
     val sheets = remember { ReaderSheetStack() }
@@ -44,9 +47,12 @@ internal fun ComicReaderContent(
             comicController = comicController,
             comicProfile = profile,
             comicMetrics = metrics,
+            metricsProbeComplete = metricsProbeComplete,
             comicSequence = sequence,
             comicPreloadState = preloadState,
+            nextChapter = nextChapter,
             onAdvanceChapter = onAdvanceChapter,
+            onSeamlessAdvance = onSeamlessAdvance,
             sheets = sheets,
             onUserActivity = onUserActivity,
         )

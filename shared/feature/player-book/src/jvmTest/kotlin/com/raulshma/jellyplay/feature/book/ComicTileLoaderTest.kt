@@ -397,4 +397,38 @@ class ComicTileLoaderTest {
             protected.forEach { assertNotNull(registry.tileCache.get(it)) }
         }
     }
+
+    @Test
+    fun `loadPageBitmap passes safe sample size for tall webtoon strips`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+        val tallMetrics = metrics(0, 800, 18_000)
+
+        assertNotNull(loader.loadPageBitmap(b, 0, targetWidthPx = 1080, metrics = tallMetrics))
+        assertTrue(decoder.regionCalls.last().sampleSize >= 8)
+    }
+
+    @Test
+    fun `peekWebtoonTile and peekPageBitmap return warm cached bitmaps synchronously`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+        val span = TileSpan(0, 0, 1000, 1)
+        val m = metrics(1, 1000, 1500)
+
+        assertNull(loader.peekWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000))
+        val loadedTile = assertNotNull(
+            loader.loadWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000),
+        )
+        assertTrue(
+            loader.peekWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000) === loadedTile,
+        )
+
+        assertNull(loader.peekPageBitmap(b, 1, targetWidthPx = 1000, metrics = m))
+        val loadedPage = assertNotNull(loader.loadPageBitmap(b, 1, targetWidthPx = 1000, metrics = m))
+        assertTrue(loader.peekPageBitmap(b, 1, targetWidthPx = 1000, metrics = m) === loadedPage)
+    }
 }

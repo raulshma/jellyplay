@@ -42,7 +42,11 @@ internal class AndroidPageRegionDecoder(
         val decoder: BitmapRegionDecoder?,
         val intrinsicWidth: Int,
         val intrinsicHeight: Int,
-    )
+    ) {
+        val decodeLock = Any()
+        var inUse: Int = 0
+        var evicted: Boolean = false
+    }
 
     private val lock = Any()
     private val entries = LinkedHashMap<Int, CachedPage>(16, 0.75f, true)
@@ -72,76 +76,110 @@ internal class AndroidPageRegionDecoder(
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
+            val toRecycle = ArrayList<BitmapRegionDecoder>()
             synchronized(lock) {
                 for (entry in entries.values) {
-                    runCatching { entry.decoder?.recycle() }
+                    entry.evicted = true
+                    if (entry.inUse == 0 && entry.decoder != null) {
+                        toRecycle.add(entry.decoder)
+                    }
                 }
                 entries.clear()
+            }
+            for (decoder in toRecycle) {
+                runCatching { if (!decoder.isRecycled) decoder.recycle() }
             }
         }
     }
 
     private fun decodeRegionBlocking(pageIndex: Int, srcRect: PageSrcRect, sampleSize: Int): ImageBitmap? = runCatching {
         if (!srcRect.isValid || closed.get()) return@runCatching null
-        val entry = entryFor(pageIndex) ?: return@runCatching null
-        val decoder = entry.decoder
-        if (decoder != null) {
-            val clipped = clipRect(srcRect, decoder.width, decoder.height)
-            if (clipped != null) {
-                val opts = regionOptions(sampleSize)
-                val bmp = synchronized(lock) {
-                    if (closed.get() || decoder.isRecycled) null else runCatching { decoder.decodeRegion(clipped, opts) }.getOrNull()
+        val entry = acquireEntry(pageIndex) ?: return@runCatching null
+        try {
+            val decoder = entry.decoder
+            if (decoder != null) {
+                val clipped = clipRect(srcRect, decoder.width, decoder.height)
+                if (clipped != null) {
+                    val safeSample = WebtoonTileMath.safeSampleSizeForBounds(
+                        srcWidthPx = clipped.width(),
+                        srcHeightPx = clipped.height(),
+                        requestedSampleSize = sampleSize,
+                        maxEdgePx = DEFAULT_MAX_EDGE_PX,
+                    )
+                    val opts = regionOptions(safeSample)
+                    val bmp = synchronized(entry.decodeLock) {
+                        if (closed.get() || decoder.isRecycled) {
+                            null
+                        } else {
+                            runCatching { decoder.decodeRegion(clipped, opts) }.getOrNull()
+                        }
+                    }
+                    if (bmp != null) return@runCatching bmp.asImageBitmap()
                 }
-                if (bmp != null) return@runCatching bmp.asImageBitmap()
             }
+            // Non-region format (or region miss): bounded full decode cropped to srcRect.
+            val bytes = entry.bytes ?: return@runCatching null
+            val maxEdge = (maxOf(srcRect.width, srcRect.height) * 2).coerceIn(1024, DEFAULT_MAX_EDGE_PX)
+            val full = decodeImageBytes(bytes, maxEdge)?.asAndroidBitmap() ?: return@runCatching null
+            cropSoftware(full, srcRect, entry.intrinsicWidth, entry.intrinsicHeight)?.asImageBitmap()
+        } finally {
+            releaseEntry(entry)
         }
-        // Non-region format (or region miss): bounded full decode cropped to srcRect.
-        val bytes = entry.bytes ?: return@runCatching null
-        val maxEdge = (maxOf(srcRect.width, srcRect.height) * 2).coerceIn(1024, DEFAULT_MAX_EDGE_PX)
-        val full = decodeImageBytes(bytes, maxEdge)?.asAndroidBitmap() ?: return@runCatching null
-        cropSoftware(full, srcRect, entry.intrinsicWidth, entry.intrinsicHeight)?.asImageBitmap()
     }.getOrNull()
 
     private fun decodeFullBoundedBlocking(pageIndex: Int, maxEdge: Int): ImageBitmap? = runCatching {
         if (closed.get()) return@runCatching null
-        val entry = entryFor(pageIndex) ?: return@runCatching null
-        val bytes = entry.bytes ?: return@runCatching null
-        decodeImageBytes(bytes, maxEdge.coerceIn(1, DEFAULT_MAX_EDGE_PX))
+        val entry = acquireEntry(pageIndex) ?: return@runCatching null
+        try {
+            val bytes = entry.bytes ?: return@runCatching null
+            decodeImageBytes(bytes, maxEdge.coerceIn(1, DEFAULT_MAX_EDGE_PX))
+        } finally {
+            releaseEntry(entry)
+        }
     }.getOrNull()
 
     private fun decodeSampledArgbBlocking(pageIndex: Int, maxEdge: Int): Pair<IntArray, Pair<Int, Int>>? = runCatching {
         if (closed.get()) return@runCatching null
-        val entry = entryFor(pageIndex) ?: return@runCatching null
-        val bytes = entry.bytes ?: return@runCatching null
-        val longest = maxOf(entry.intrinsicWidth, entry.intrinsicHeight)
-        if (longest <= 0) return@runCatching null
-        val cap = maxEdge.coerceIn(1, DEFAULT_MAX_EDGE_PX)
-        var sample = 1
-        while (longest / sample > cap && sample < 1024) sample = sample shl 1
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@runCatching null
-        if (bmp.config == Bitmap.Config.HARDWARE) {
-            bmp.recycle()
-            return@runCatching null
-        }
+        val entry = acquireEntry(pageIndex) ?: return@runCatching null
         try {
-            val w = bmp.width
-            val h = bmp.height
-            val pixels = IntArray(w * h)
-            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-            Pair(pixels, Pair(w, h))
+            val bytes = entry.bytes ?: return@runCatching null
+            val longest = maxOf(entry.intrinsicWidth, entry.intrinsicHeight)
+            if (longest <= 0) return@runCatching null
+            val cap = maxEdge.coerceIn(1, DEFAULT_MAX_EDGE_PX)
+            var sample = 1
+            while (longest / sample > cap && sample < 1024) sample = sample shl 1
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@runCatching null
+            if (bmp.config == Bitmap.Config.HARDWARE) {
+                bmp.recycle()
+                return@runCatching null
+            }
+            try {
+                val w = bmp.width
+                val h = bmp.height
+                val pixels = IntArray(w * h)
+                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                Pair(pixels, Pair(w, h))
+            } finally {
+                bmp.recycle()
+            }
         } finally {
-            bmp.recycle()
+            releaseEntry(entry)
         }
     }.getOrNull()
 
-    private fun entryFor(pageIndex: Int): CachedPage? {
+    private fun acquireEntry(pageIndex: Int): CachedPage? {
         if (pageIndex !in 0 until source.pageCount || closed.get()) return null
         synchronized(lock) {
-            entries[pageIndex]?.let { return it }
+            entries[pageIndex]?.let { existing ->
+                if (!existing.evicted) {
+                    existing.inUse++
+                    return existing
+                }
+            }
         }
         val bytes = runCatching { source.readBytes(pageIndex) }.getOrNull()
         val intrinsic = bytes?.let(::readIntrinsicBounds)
@@ -157,33 +195,59 @@ internal class AndroidPageRegionDecoder(
             intrinsicWidth = intrinsic?.first ?: 0,
             intrinsicHeight = intrinsic?.second ?: 0,
         )
+        val toRecycle: List<BitmapRegionDecoder>
+        val chosen: CachedPage
         synchronized(lock) {
             if (closed.get()) {
                 runCatching { entry.decoder?.recycle() }
                 return null
             }
-            entries[pageIndex]?.let { existing ->
-                runCatching { regionDecoder?.recycle() }
-                return existing
+            val existing = entries[pageIndex]
+            if (existing != null && !existing.evicted) {
+                existing.inUse++
+                toRecycle = listOfNotNull(regionDecoder)
+                chosen = existing
+            } else {
+                entry.inUse = 1
+                entries[pageIndex] = entry
+                toRecycle = evictOverflowLocked()
+                chosen = entry
             }
-            entries[pageIndex] = entry
-            evictOverflowLocked()
-            return entry
+        }
+        for (decoder in toRecycle) {
+            runCatching { if (!decoder.isRecycled) decoder.recycle() }
+        }
+        return chosen
+    }
+
+    private fun releaseEntry(entry: CachedPage) {
+        val decoderToRecycle = synchronized(lock) {
+            entry.inUse = (entry.inUse - 1).coerceAtLeast(0)
+            if (entry.inUse == 0 && entry.evicted) entry.decoder else null
+        }
+        if (decoderToRecycle != null) {
+            runCatching { if (!decoderToRecycle.isRecycled) decoderToRecycle.recycle() }
         }
     }
 
-    private fun evictOverflowLocked() {
+    private fun evictOverflowLocked(): List<BitmapRegionDecoder> {
         val limit = maxCachedPages.coerceAtLeast(1)
+        val toRecycle = mutableListOf<BitmapRegionDecoder>()
         val iterator = entries.entries.iterator()
         while (entries.size > limit && iterator.hasNext()) {
             val eldest = iterator.next()
             iterator.remove()
-            val decoder = eldest.value.decoder
+            val page = eldest.value
+            page.evicted = true
+            val decoder = page.decoder
             if (decoder != null) {
                 decoderEvictionCount++
-                runCatching { if (!decoder.isRecycled) decoder.recycle() }
+                if (page.inUse == 0) {
+                    toRecycle.add(decoder)
+                }
             }
         }
+        return toRecycle
     }
 
     // Two-arg overload is shadowed by Robolectric across API levels (1-arg API 31 overload is not)
@@ -227,7 +291,7 @@ internal class AndroidPageRegionDecoder(
 
     companion object {
         const val DEFAULT_MAX_CACHED_PAGES = 4
-        private const val DEFAULT_MAX_EDGE_PX = 4095
+        private const val DEFAULT_MAX_EDGE_PX = WebtoonTileMath.MAX_BITMAP_EDGE_PX
         private val REGION_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
         /** Tile decode options — HARDWARE config requested so region decodes never allocate app-heap pixel buffers. */

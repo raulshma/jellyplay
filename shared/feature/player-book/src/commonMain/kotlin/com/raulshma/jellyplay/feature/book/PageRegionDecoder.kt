@@ -66,6 +66,13 @@ internal object WebtoonTileMath {
     const val MAX_TILE_HEIGHT_PX = 1536
     const val TILE_SPLIT_THRESHOLD_PX = 2048
     const val MAX_SAMPLE_SIZE = 16
+    const val MAX_REGION_SAMPLE_SIZE = 64
+
+    /** Conservative GPU-texture / RecordingCanvas edge cap (safely under 4096 / 8192 GL limits). */
+    const val MAX_BITMAP_EDGE_PX = 4095
+
+    /** Conservative byte cap per decoded bitmap (64 MB < Android's 100 MB RecordingCanvas crash limit). */
+    const val MAX_BITMAP_BYTES = 64L * 1024L * 1024L
 
     /** Largest power-of-two `inSampleSize` whose ceil-decoded width stays `>= targetWidthPx` (capped at [MAX_SAMPLE_SIZE]). */
     fun sampleSizeFor(sourceWidthPx: Int, targetWidthPx: Int): Int {
@@ -75,6 +82,56 @@ internal object WebtoonTileMath {
             sample *= 2
         }
         return sample
+    }
+
+    /**
+     * Raises [requestedSampleSize] (power-of-two) until the decoded bitmap fits
+     * within [maxEdgePx] on BOTH axes AND within [maxBytes] (assuming 4 B/px).
+     * Prevents `Canvas: trying to draw too large bitmap` / `GL_MAX_TEXTURE_SIZE`
+     * crashes when switching tall webtoon strips into paged mode or falling back
+     * to a full-page decode.
+     */
+    fun safeSampleSizeForBounds(
+        srcWidthPx: Int,
+        srcHeightPx: Int,
+        requestedSampleSize: Int,
+        maxEdgePx: Int = MAX_BITMAP_EDGE_PX,
+        maxBytes: Long = MAX_BITMAP_BYTES,
+    ): Int {
+        if (srcWidthPx <= 0 || srcHeightPx <= 0) return requestedSampleSize.coerceAtLeast(1)
+        var sample = normalizePowerOfTwo(requestedSampleSize)
+        val edgeCap = maxEdgePx.coerceAtLeast(1)
+        val byteCap = maxBytes.coerceAtLeast(4L)
+        while (sample < MAX_REGION_SAMPLE_SIZE) {
+            val w = ceilDiv(srcWidthPx, sample)
+            val h = ceilDiv(srcHeightPx, sample)
+            val bytes = w.toLong() * h.toLong() * 4L
+            if (w <= edgeCap && h <= edgeCap && bytes <= byteCap) break
+            sample *= 2
+        }
+        return sample
+    }
+
+    /** Target-width sample size further clamped against [maxEdgePx] and [maxBytes]. */
+    fun sampleSizeForRegion(
+        srcWidthPx: Int,
+        srcHeightPx: Int,
+        targetWidthPx: Int,
+        maxEdgePx: Int = MAX_BITMAP_EDGE_PX,
+        maxBytes: Long = MAX_BITMAP_BYTES,
+    ): Int = safeSampleSizeForBounds(
+        srcWidthPx = srcWidthPx,
+        srcHeightPx = srcHeightPx,
+        requestedSampleSize = sampleSizeFor(srcWidthPx, targetWidthPx),
+        maxEdgePx = maxEdgePx,
+        maxBytes = maxBytes,
+    )
+
+    private fun normalizePowerOfTwo(value: Int): Int {
+        val v = value.coerceAtLeast(1)
+        var p = 1
+        while (p < v && p < MAX_REGION_SAMPLE_SIZE) p *= 2
+        return p
     }
 
     /**

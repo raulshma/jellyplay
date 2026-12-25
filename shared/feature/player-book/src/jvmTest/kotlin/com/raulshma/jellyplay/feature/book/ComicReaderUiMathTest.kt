@@ -28,7 +28,7 @@ class ComicReaderUiMathTest {
 
     @Test
     fun `webtoon neighbor pages skip out of range and current`() {
-        assertEquals(listOf(1, 2), webtoonNeighborPages(0, 5))
+        assertEquals(listOf(1, 2, 3), webtoonNeighborPages(0, 5))
         assertEquals(listOf(3, 1, 4), webtoonNeighborPages(2, 5))
         assertEquals(listOf(3), webtoonNeighborPages(4, 5))
         assertTrue(webtoonNeighborPages(0, 0).isEmpty())

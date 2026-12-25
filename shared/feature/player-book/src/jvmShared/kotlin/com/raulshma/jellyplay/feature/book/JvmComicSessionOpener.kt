@@ -154,6 +154,9 @@ internal class JvmComicRenderSession(
     override suspend fun probeMetrics(): List<LocalPageMetrics> =
         prober.probeAll(bookKey, fingerprint, pageSource)
 
+    override suspend fun probeMetrics(onBatch: (List<LocalPageMetrics>) -> Unit): List<LocalPageMetrics> =
+        prober.probeAll(bookKey, fingerprint, pageSource, onBatch = onBatch)
+
     override suspend fun readComicInfo(): ComicInfo? = withContext(ioDispatcher) {
         val xml = runCatchingRethrowingCancellation { pageSource.readComicInfoXml() }.getOrNull()
             ?: return@withContext null

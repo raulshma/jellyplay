@@ -98,10 +98,16 @@ fun BookReaderScreen(
         mutableStateOf(BookSource.fromRoute(itemId, localChapterId))
     }
     val formatCache = remember { mutableStateMapOf<String, BookFormat>() }
-    val pagedFormat = (uiState as? BookReaderUiState.Ready)?.content?.let { (it as? ReadyContent.Paged)?.format }
-    val knownFormat = pagedFormat ?: formatCache[activeSource.bookKey]
+    val pagedContent = (uiState as? BookReaderUiState.Ready)?.content as? ReadyContent.Paged
+    val matchingPagedFormat = pagedContent
+        ?.takeIf { it.bookKey.isBlank() || it.bookKey == activeSource.bookKey }
+        ?.format
+    val knownFormat = formatCache[activeSource.bookKey] ?: matchingPagedFormat
     SideEffect {
-        if (pagedFormat != null) formatCache[activeSource.bookKey] = pagedFormat
+        if (pagedContent != null) {
+            val key = pagedContent.bookKey.ifBlank { activeSource.bookKey }
+            formatCache[key] = pagedContent.format
+        }
     }
 
     val windowOps = rememberReaderWindowOps()
@@ -129,6 +135,12 @@ fun BookReaderScreen(
         viewModel.load(itemId, jumpHref, jumpPage, localChapterId)
     }
 
+    val sessionHandoff = remember { ComicSessionHandoff() }
+    DisposableEffect(sessionHandoff) {
+        onDispose { sessionHandoff.clear() }
+    }
+    var seamlessAdvancingTo by remember { mutableStateOf<String?>(null) }
+
     // In-screen chapter chaining advances WITHOUT pushing a new Route.BookReader,
     // so Back from any chained chapter returns straight to the prior route.
     // final = false flushes the outgoing chapter's position without latching
@@ -150,6 +162,36 @@ fun BookReaderScreen(
                     jumpPage = null,
                     localChapterId = null,
                 )
+            }
+        }
+    }
+
+    val onSeamlessAdvance: (BookSource, PreloadedNextChapter?) -> Unit = remember(viewModel, onAdvanceChapter, sessionHandoff) {
+        { nextSource, preloaded ->
+            if (preloaded != null) {
+                sessionHandoff.offer(preloaded)
+                seamlessAdvancingTo = nextSource.bookKey
+                // Start cleanly at page 0 so continuous scroll never teleports to a
+                // previously saved mid-chapter position on the next chapter.
+                viewModel.reportNow(final = false)
+                activeSource = nextSource
+                when (nextSource) {
+                    is BookSource.LocalChapter -> viewModel.load(
+                        itemId = LocalBookKeys.forChapter(nextSource.chapterId),
+                        jumpHref = null,
+                        jumpPage = 0,
+                        localChapterId = nextSource.chapterId,
+                    )
+                    is BookSource.Jellyfin -> viewModel.load(
+                        itemId = nextSource.itemId,
+                        jumpHref = null,
+                        jumpPage = 0,
+                        localChapterId = null,
+                    )
+                }
+            } else {
+                seamlessAdvancingTo = null
+                onAdvanceChapter(nextSource)
             }
         }
     }
@@ -311,6 +353,7 @@ fun BookReaderScreen(
                 localLibraryRepository = localLibraryRepository,
                 detailFeed = detailFeed,
                 userDataWriteOperations = userDataWriteOperations,
+                initialPreloaded = sessionHandoff.takeFor(activeSource),
             )
         }
     }
@@ -318,10 +361,29 @@ fun BookReaderScreen(
         onDispose { comicController?.close() }
     }
 
+    LaunchedEffect(uiState, seamlessAdvancingTo) {
+        when (val state = uiState) {
+            is BookReaderUiState.Ready -> {
+                val readyBookKey = (state.content as? ReadyContent.Paged)?.bookKey
+                if (seamlessAdvancingTo != null && (readyBookKey.isNullOrBlank() || readyBookKey == seamlessAdvancingTo)) {
+                    seamlessAdvancingTo = null
+                } else if (!readyBookKey.isNullOrBlank() && readyBookKey != activeSource.bookKey) {
+                    sessionHandoff.clear()
+                    seamlessAdvancingTo = null
+                }
+            }
+            is BookReaderUiState.Error -> {
+                sessionHandoff.clear()
+                seamlessAdvancingTo = null
+            }
+            else -> Unit
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val state = uiState) {
             BookReaderUiState.Idle -> LoadingVeil(BookReaderUiState.Loading())
-            is BookReaderUiState.Loading -> LoadingVeil(state)
+            is BookReaderUiState.Loading -> if (seamlessAdvancingTo == null) LoadingVeil(state)
             is BookReaderUiState.Error -> ErrorVeil(state, onBack)
             is BookReaderUiState.Ready -> when (val content = state.content) {
                 is ReadyContent.Paged -> {
@@ -335,6 +397,7 @@ fun BookReaderScreen(
                                 onBack = onBack,
                                 comicController = activeController,
                                 onAdvanceChapter = onAdvanceChapter,
+                                onSeamlessAdvance = onSeamlessAdvance,
                                 onUserActivity = onReaderUserActivity,
                             )
                         }

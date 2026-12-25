@@ -14,6 +14,10 @@ internal interface ComicPageBackend {
 
     /** Returns cached + newly probed intrinsic dimensions ordered by `pageIndex`. */
     suspend fun probeMetrics(): List<LocalPageMetrics>
+
+    /** Incremental variant: invokes [onBatch] as each batch completes (defaults to [probeMetrics]). */
+    suspend fun probeMetrics(onBatch: (List<LocalPageMetrics>) -> Unit): List<LocalPageMetrics> =
+        probeMetrics().also { if (it.isNotEmpty()) onBatch(it) }
 }
 
 /** An open comic archive plus its region decoder and metrics prober. */
