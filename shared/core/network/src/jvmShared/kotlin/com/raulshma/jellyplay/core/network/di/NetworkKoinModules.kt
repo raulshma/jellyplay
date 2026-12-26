@@ -477,7 +477,7 @@ internal fun flooredReadTimeoutSec(presetReadSec: Int, longReadTagSec: Int?): In
  * open, and the per-path max-age table lives in [HttpCachePolicy].
  */
 internal fun baseOkHttpClient(
-    allowExternalMetadata: () -> Boolean = { false },
+    allowExternalMetadata: suspend () -> Boolean = { false },
     cacheDir: File,
     okHttpConfigProvider: OkHttpConfigProvider,
     bandwidthInterceptor: BandwidthInterceptor,
