@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  * cold-start buffering on slow networks, short enough to feel responsive when
  * playback is genuinely stuck (e.g. undecodable content). This is the DEFAULT
  * — each host passes its own window via [EngineEventCoordinator.Config]
- * when buffering begins, so a player swap can change the window.
+ * or delegates the deadline to its session manager.
  */
 internal const val BUFFERING_TIMEOUT_MS = 20_000L
 
@@ -67,10 +67,8 @@ sealed interface EngineDecision {
 }
 
 /**
- * How widely the initial-buffering watchdog may arm. The two shipped hosts
- * pinned DIFFERENT scopes before the coordinator was shared — both are
- * preserved verbatim via this knob:
- *  - [INITIAL_BUFFER_ONLY] — the VOD player's pin: arm only before the
+ * [SESSION_MANAGED] leaves initial buffering deadlines to the VOD load pipeline.
+ *  - [INITIAL_BUFFER_ONLY] arms the coordinator only before the
  *    engine instance's first READY, so legitimate mid-playback rebuffers
  *    (seeks, quality switches, network blips) never trip it.
  *  - [EVERY_BUFFERING_EPISODE] — the live tuner's pin: a stalled live tuner
@@ -78,7 +76,10 @@ sealed interface EngineDecision {
  *    PlaybackException, so every BUFFERING episode (re-)arms a fresh window.
  */
 enum class WatchdogScope {
-    /** Arm only before the engine instance's first READY (VOD pin). */
+    /** The session manager owns the load and replacement deadlines. */
+    SESSION_MANAGED,
+
+    /** Arm only before the engine instance's first READY. */
     INITIAL_BUFFER_ONLY,
 
     /** Re-arm on every BUFFERING episode (live tuner pin). */
@@ -227,7 +228,7 @@ class EngineEventCoordinator(
      * @param fallbackPolicy who triggers the transcode fallback — see [FallbackPolicy].
      */
     data class Config(
-        val bufferingTimeoutMs: () -> Long = { BUFFERING_TIMEOUT_MS },
+        val bufferingTimeoutMs: Long = BUFFERING_TIMEOUT_MS,
         val watchdogScope: WatchdogScope = WatchdogScope.INITIAL_BUFFER_ONLY,
         val passOutPollIntervalMs: Long = 60_000L,
         val fallbackPolicy: FallbackPolicy = FallbackPolicy.FORCE_DIRECT_PLAY_ONE_SHOT,
@@ -341,7 +342,7 @@ class EngineEventCoordinator(
                 }
             }
         }
-        launch { collectWatchdog(source) }
+        if (config.watchdogScope != WatchdogScope.SESSION_MANAGED) launch { collectWatchdog(source) }
         launch {
             source.errors.collect { error -> onEngineError(error) }
         }
@@ -370,20 +371,14 @@ class EngineEventCoordinator(
      * so the error path never fires and the spinner spins indefinitely.
      *
      * How widely it arms is the host's [WatchdogScope] pin:
-     *  - [WatchdogScope.INITIAL_BUFFER_ONLY] (VOD): only armed before first
+     *  - [WatchdogScope.INITIAL_BUFFER_ONLY]: only armed before first
      *    READY so it does not trigger on legitimate mid-playback rebuffer.
      *  - [WatchdogScope.EVERY_BUFFERING_EPISODE] (live): every BUFFERING
      *    episode re-arms a fresh window, because a tuner can stall
      *    mid-playback exactly like a cold start.
      *
-     * follow-up: under INITIAL_BUFFER_ONLY the `hasReachedReady` latch is
-     * scoped to this collector, which lives as long as the engine *instance*.
-     * All real VOD reload paths swap in a fresh engine instance
-     * (PlayerSessionManager always re-creates via the factory), so the
-     * watchdog re-arms per reload — but an engine instance that survives a
-     * reload (e.g. a reclaimed mini-player engine, or a same-instance retry)
-     * stays disarmed for the subsequent load. Pinned as-is ("moves policy,
-     * does not change it"); see the coordinator suite's `watchdog_*` quirk pins.
+     * INITIAL_BUFFER_ONLY has a per-engine latch. SESSION_MANAGED hosts
+     * skip this collector and can re-arm per request even on a reused engine.
      */
     private suspend fun collectWatchdog(source: EngineEventSource) {
         var hasReachedReady = false
@@ -392,12 +387,13 @@ class EngineEventCoordinator(
             when (state) {
                 EnginePlaybackState.BUFFERING -> {
                     val scopeAllowsArming = when (config.watchdogScope) {
+                        WatchdogScope.SESSION_MANAGED -> false
                         WatchdogScope.INITIAL_BUFFER_ONLY -> !hasReachedReady
                         WatchdogScope.EVERY_BUFFERING_EPISODE -> true
                     }
                     if (scopeAllowsArming && watchdogJob == null) {
                         watchdogJob = coordinatorScope.launch {
-                            delay(config.bufferingTimeoutMs())
+                            delay(config.bufferingTimeoutMs)
                             // Fire guard, per scope pin: INITIAL_BUFFER_ONLY
                             // keeps the original latch read;
                             // EVERY_BUFFERING_EPISODE re-reads the live state
@@ -405,6 +401,7 @@ class EngineEventCoordinator(
                             // expiry never fires (the live tuner's original
                             // `state.value == BUFFERING` guard).
                             val stillArmed = when (config.watchdogScope) {
+                                WatchdogScope.SESSION_MANAGED -> false
                                 WatchdogScope.INITIAL_BUFFER_ONLY -> !hasReachedReady
                                 WatchdogScope.EVERY_BUFFERING_EPISODE ->
                                     source.playbackState.value == EnginePlaybackState.BUFFERING

@@ -1993,7 +1993,7 @@ class SettingsCatalogScreenContractTest {
         assertEquals(0, hiddenRowsFor(DownloadsSettingsScreenSlots, RowAdmissionFlags(showAdvanced = false)), "the downloads screen grew an advanced row")
         assertEquals(
             hiddenRowsFor(
-                listOf(SettingsScreenGroups.security, SettingsScreenGroups.securityDeepLinks),
+                listOf(SettingsScreenGroups.security, SettingsScreenGroups.securityDeepLinks, SettingsScreenGroups.securityPrivacy),
                 RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false),
             ),
             hiddenRowsFor(securitySlots, RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false)),
@@ -2293,6 +2293,7 @@ class SettingsCatalogScreenContractTest {
         Route.SecuritySettings::class to listOf(
             SettingsScreenGroups.security,
             SettingsScreenGroups.securityDeepLinks,
+            SettingsScreenGroups.securityPrivacy,
         ),
         Route.NotificationSettings::class to listOf(SettingsScreenGroups.notifications),
         Route.BackupSettings::class to listOf(SettingsScreenGroups.backup),

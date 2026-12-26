@@ -1606,4 +1606,9 @@
     <string name="settings_app_logs_empty_description">경고, 오류 및 활성화된 네트워크 로그가 여기에 표시됩니다.</string>
     <string name="settings_app_logs_refresh">로그 새로고침</string>
     <string name="settings_app_logs_export_failed">로그를 내보내지 못했습니다. 다시 시도하세요.</string>
+    <string name="settings_privacy_external_services">개인정보 및 외부 서비스</string>
+    <string name="settings_external_metadata">외부 메타데이터</string>
+    <string name="settings_external_metadata_summary">미디어 ID와 검색어를 TMDB에 전송하고 이미지와 YouTube 미리보기를 불러옵니다.</string>
+    <string name="settings_automatic_lyrics">자동 가사</string>
+    <string name="settings_automatic_lyrics_summary">Jellyfin에 가사가 없으면 아티스트, 제목, 재생 시간을 LRCLIB에 전송합니다.</string>
 </resources>

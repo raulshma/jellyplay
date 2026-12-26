@@ -546,8 +546,17 @@ class PlayerSessionManagerLoadPhaseTest {
         advanceTimeBy(35_000)
         runCurrent()
         assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Failed)
+        manager.failStalledLoad()
         assertEquals(1, timeouts)
         verify(exactly = 1) { mockEngine.stop() }
+
+        repeat(3) {
+            manager.reloadWithEngine(PlayerType.LIBVLC, currentPositionMs = 0L)
+            manager.onStartupError("surface unavailable")
+            advanceTimeBy(41_000)
+            assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Failed)
+            assertEquals(1, timeouts)
+        }
     }
 
     /**

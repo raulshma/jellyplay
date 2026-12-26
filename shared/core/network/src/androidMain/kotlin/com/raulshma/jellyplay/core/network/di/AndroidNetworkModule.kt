@@ -52,7 +52,9 @@ fun androidNetworkModule(context: Context): Module = module {
     single<ClientCertificateFacade> { get<ClientCertificateManager>() }
     single<ClientCertificateProvider> { get<ClientCertificateManager>() }
     single {
+        val security = get<com.raulshma.jellyplay.core.datastore.security.SecurityStore>()
         baseOkHttpClient(
+            allowExternalMetadata = { security.security.value.externalMetadataEnabled },
             cacheDir = File(context.cacheDir, "http_cache"),
             okHttpConfigProvider = get(),
             bandwidthInterceptor = get(),

@@ -1,5 +1,21 @@
 package com.raulshma.jellyplay.feature.details
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.app.NotificationManagerCompat
+import com.raulshma.jellyplay.core.datastore.security.SecurityStore
+import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_alert_continue
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_alert_permission_reason
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_alert_settings
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cancel
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -285,27 +301,68 @@ internal actual fun AmbientThemeVideoSurface(url: String, modifier: Modifier) {
  */
 internal actual val platformHasNotificationStack: Boolean = true
 
-/** A prior denial requires a rationale. Never automatically re-prompt on the next download. */
 @Composable
-internal actual fun rememberNotificationPermissionRequest(): () -> Unit {
+internal actual fun rememberNotificationPermissionRequest(onAlertsGranted: () -> Unit): (NotificationAction) -> Unit {
     val context = LocalContext.current
     val activity = androidx.activity.compose.LocalActivity.current
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { /* grant/deny is read fresh at the next fire; the config written either way */ }
-    return remember(context, activity, launcher) {
-        {
-            if (shouldRequestPostNotifications(
-                    sdkInt = Build.VERSION.SDK_INT,
-                    previouslyDenied = activity?.shouldShowRequestPermissionRationale(
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) == true,
-                    granted = ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.POST_NOTIFICATIONS,
-                    ) == PackageManager.PERMISSION_GRANTED,
+    val security = koinInject<SecurityStore>()
+    val scope = rememberCoroutineScope()
+    val onGranted by rememberUpdatedState(onAlertsGranted)
+    var pending by rememberSaveable { mutableStateOf<NotificationAction?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<NotificationStep?>(null) }
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    fun enabled() = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun finish(granted: Boolean) {
+        val alerts = pending == NotificationAction.ENABLE_ALERTS
+        pending = null
+        if (alerts && granted) onGranted()
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        finish(granted && enabled())
+    }
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        finish(enabled())
+    }
+    if (dialog != null) {
+        val explain = dialog == NotificationStep.EXPLAIN
+        val dismiss = { dialog = null; finish(false) }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            text = { Text(stringResource(Res.string.detail_alert_permission_reason)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = null
+                    if (explain) launcher.launch(permission)
+                    else settings.launch(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }) {
+                    Text(stringResource(if (explain) Res.string.detail_alert_continue else Res.string.detail_alert_settings))
+                }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(Res.string.detail_cancel)) } },
+        )
+    }
+    return remember(context, activity, launcher, settings, security, scope) {
+        request@{ action ->
+            if (pending != null) return@request
+            pending = action
+            scope.launch {
+                val missing = Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+                val step = notificationStep(
+                    action, enabled() && !missing, missing,
+                    requested = missing && security.notificationsRequested(),
+                    showRationale = missing && activity?.shouldShowRequestPermissionRationale(permission) == true,
                 )
-            ) {
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                when (step) {
+                    NotificationStep.PROCEED -> finish(true)
+                    NotificationStep.SKIP -> finish(false)
+                    NotificationStep.ASK -> {
+                        security.markNotificationsRequested()
+                        launcher.launch(permission)
+                    }
+                    NotificationStep.EXPLAIN, NotificationStep.SETTINGS -> dialog = step
+                }
             }
         }
     }

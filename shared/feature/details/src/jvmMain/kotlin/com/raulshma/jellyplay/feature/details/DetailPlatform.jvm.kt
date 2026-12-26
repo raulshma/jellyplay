@@ -223,5 +223,5 @@ internal actual val platformHasNotificationStack: Boolean = false
 
 /** Desktop downloads do not need Android notification permission. */
 @Composable
-internal actual fun rememberNotificationPermissionRequest(): () -> Unit =
-    remember { { /* no notifications to permit on desktop */ } }
+internal actual fun rememberNotificationPermissionRequest(onAlertsGranted: () -> Unit): (NotificationAction) -> Unit =
+    remember { { _ -> } }

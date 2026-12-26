@@ -477,6 +477,7 @@ internal fun flooredReadTimeoutSec(presetReadSec: Int, longReadTagSec: Int?): In
  * open, and the per-path max-age table lives in [HttpCachePolicy].
  */
 internal fun baseOkHttpClient(
+    allowExternalMetadata: () -> Boolean = { false },
     cacheDir: File,
     okHttpConfigProvider: OkHttpConfigProvider,
     bandwidthInterceptor: BandwidthInterceptor,
@@ -536,6 +537,7 @@ internal fun baseOkHttpClient(
         // never be served from the response cache above: the query is
         // byte-identical every time and the shuffle happens server-side, so a
         // cache hit replays the previous shuffle — see the interceptor's KDoc.
+        .addInterceptor(ExternalMetadataInterceptor(allowExternalMetadata))
         .addInterceptor(RandomSortCacheBusterInterceptor())
         .addInterceptor(BrowseCacheFreshnessInterceptor(structureWriteFeed))
         .connectionPool(ConnectionPool(16, 15, TimeUnit.MINUTES))

@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.model.VideoEffectsConfig
 import com.raulshma.jellyplay.core.model.mediaRuleContentType
 import com.raulshma.jellyplay.feature.player.video.engine.EngineDecision
 import com.raulshma.jellyplay.feature.player.video.engine.EngineError
+import com.raulshma.jellyplay.feature.player.video.engine.WatchdogScope
 import com.raulshma.jellyplay.feature.player.video.engine.EngineEventCoordinator
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.EngineSessionShell
@@ -380,9 +381,7 @@ internal class PlaybackSession(
             offlineMediaProbe = platform.offlineMediaProbe,
             offlineModeManager = offlineSources.offlineModeManager,
             userMessageBus = userMessageBus,
-            onLoadTimeout = {
-                executeEngineDecision(EngineDecision.ShowError(EngineError.Timeout(), clearBuffering = true))
-            },
+            onLoadTimeout = ::onLoadTimeout,
             getPreferredMediaSourceId = { itemId, seriesId ->
                 itemPlaybackPreferenceRepository.get(PlaybackPrefScope.ITEM, itemId)
                     ?.preferredMediaSourceId
@@ -401,16 +400,13 @@ internal class PlaybackSession(
     // decision fan-out to the executor below and the one-shot SessionEvent
     // pipe. The session keeps the DECISION EXECUTION (reload choreography,
     // reporting, engine commands) and the `released` latch — the shell never
-    // sees them. VOD pins: the coordinator Config defaults
-    // (FallbackPolicy.FORCE_DIRECT_PLAY_ONE_SHOT +
-    // WatchdogScope.INITIAL_BUFFER_ONLY).
+    // sees them. PlayerSessionManager owns VOD startup timeouts.
     private val engineEventShell = EngineSessionShell<SessionEvent>(
         scope = scope,
-        // Each engine swap supplies a fresh event source and buffering deadline.
         engineSources = playerSessionManager.engineFlow.map { it?.toEngineEventSource() },
         onDecision = ::executeEngineDecision,
         config = EngineSessionShell.Config(
-            coordinator = EngineEventCoordinator.Config(bufferingTimeoutMs = playerSessionManager::primingTimeoutMs),
+            coordinator = EngineEventCoordinator.Config(watchdogScope = WatchdogScope.SESSION_MANAGED),
             getPlaybackMode = uiMirrors.getPlaybackMode,
             directPlayFallbackNotice = uiMirrors.resolveDirectPlayFallbackNotice,
             passOutHours = uiMirrors.passOutHours,
@@ -1539,6 +1535,9 @@ internal class PlaybackSession(
      * playback state are dropped rather than executing against a released
      * session (the mirrors and pure notices pass through, as before).
      */
+    internal fun onLoadTimeout() =
+        executeEngineDecision(EngineDecision.ShowError(EngineError.Timeout(), clearBuffering = true))
+
     private fun executeEngineDecision(decision: EngineDecision) {
         when (decision) {
             is EngineDecision.ShowError -> {
@@ -1551,6 +1550,7 @@ internal class PlaybackSession(
                 // Any engine-error surface latches the reporter's
                 // watched-threshold suppression for the remainder of this
                 // item (and flags the teardown stop `failed`).
+                playerSessionManager.onStartupError(decision.error.message)
                 progressReporter.onEngineError()
                 engineEventShell.emitEvent(
                     SessionEvent.ShowError(

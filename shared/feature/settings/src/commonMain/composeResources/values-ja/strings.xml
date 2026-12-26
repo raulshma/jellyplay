@@ -1606,4 +1606,9 @@
     <string name="settings_app_logs_empty_description">警告、エラー、および有効にしたネットワークログがここに表示されます。</string>
     <string name="settings_app_logs_refresh">ログを更新</string>
     <string name="settings_app_logs_export_failed">ログをエクスポートできませんでした。もう一度お試しください。</string>
+    <string name="settings_privacy_external_services">プライバシーと外部サービス</string>
+    <string name="settings_external_metadata">外部メタデータ</string>
+    <string name="settings_external_metadata_summary">メディアIDと検索語をTMDBに送信し、画像とYouTubeのサムネイルを読み込みます。</string>
+    <string name="settings_automatic_lyrics">歌詞の自動取得</string>
+    <string name="settings_automatic_lyrics_summary">Jellyfinに歌詞がない場合、アーティスト名、曲名、再生時間をLRCLIBに送信します。</string>
 </resources>

@@ -13,6 +13,26 @@ import org.junit.Test
 class SessionLoadWatchdogTest {
 
     @Test
+    fun recentBufferProgressBuysTimeOnlyUntilTheAbsoluteDeadline() = runTest {
+        var percent = 20
+        var failures = 0
+        val watchdog = SessionLoadWatchdog(
+            scope = this,
+            primingTimeoutMs = { 35_000L },
+            primingProgress = { percent },
+            onTimeout = { failures++ },
+        )
+        watchdog.start("PrimingBuffer")
+        advanceTimeBy(31_000L)
+        percent = 60
+        advanceTimeBy(8_000L)
+        assertEquals(0, failures)
+        percent = 90
+        advanceTimeBy(2_000L)
+        assertEquals(1, failures)
+    }
+
+    @Test
     fun testFastLoadCompletesWithoutWarnings() = runTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)

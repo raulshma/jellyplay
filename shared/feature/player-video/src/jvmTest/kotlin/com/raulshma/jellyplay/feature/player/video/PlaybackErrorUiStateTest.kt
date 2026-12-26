@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaStreamSelection
 import com.raulshma.jellyplay.core.testfixtures.FakeMediaEngine
 import com.raulshma.jellyplay.feature.player.video.engine.EngineError
-import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
 import java.io.File
 import kotlin.test.AfterTest
@@ -112,9 +111,7 @@ class PlaybackErrorUiStateTest {
         buildArmedSession()
         graph.uiState.update { it.copy(isBuffering = true) }
 
-        engine.playbackState.value = EnginePlaybackState.BUFFERING
-        testScheduler.runCurrent()
-        testScheduler.advanceTimeBy(20_000L) // EngineEventCoordinator's BUFFERING_TIMEOUT_MS
+        session.onLoadTimeout()
         testScheduler.runCurrent()
 
         assertEquals(

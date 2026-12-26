@@ -29,12 +29,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Pins the launch-time show-once behavior of [WhatsNewCoordinator]: upgrade
- * with cached content presents instantly (offline-first), a version the cache
- * doesn't know gets exactly one remote chance (a SUCCESSFUL fetch that still
- * lacks it stamps silently; a failed fetch leaves the stamp so the next
- * launch retries), fresh installs stamp without presenting, and dismiss
- * stamps so the same release never re-presents.
+ * Upgrades present cached release notes once. A fresh install or a cache
+ * miss stamps silently. Only opening the archive may refresh the feed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -60,7 +56,6 @@ class WhatsNewCoordinatorTest {
         Dispatchers.setMain(dispatcher)
         every { repository.releases } returns feedReleases
         coEvery { repository.releasesSnapshot() } answers { feedReleases.value }
-        coEvery { repository.refresh() } returns Result.success(Unit)
         every { experimentalStore.whatsNewSeenVersion } returns MutableStateFlow(seenVersion)
         coEvery { experimentalStore.setWhatsNewSeenVersion(any()) } answers {
             capturedSeenStamps += firstArg<String?>()
@@ -88,60 +83,17 @@ class WhatsNewCoordinatorTest {
         val state = coordinator.state.value
         assertTrue("expected Show, got $state", state is WhatsNewState.Show)
         assertEquals("0.11.2", (state as WhatsNewState.Show).release.version)
-        // Presented WITHOUT waiting on the network first (offline-first).
-        coVerify(exactly = 1) { repository.refresh() }
+        coVerify(exactly = 0) { repository.refresh() }
     }
 
     @Test
-    fun `a failed fetch never stamps so the next launch retries`() = runTest(dispatcher) {
+    fun `upgrade with empty cache stamps silently without contacting GitHub`() = runTest(dispatcher) {
         installedVersion = "0.11.3"
-        coEvery { repository.refresh() } returns Result.failure(java.io.IOException("offline"))
-
-        // First launch: offline, no cached content for 0.11.3 — nothing
-        // shown, and crucially nothing stamped.
         coordinator.onSessionRestored()
         advanceUntilIdle()
-
         assertEquals(WhatsNewState.Idle, coordinator.state.value)
-        assertTrue("no stamp expected: $capturedSeenStamps", capturedSeenStamps.isEmpty())
-
-        // The next launch retries (the stamp was left alone).
-        coordinator.onSessionRestored()
-        advanceUntilIdle()
-
-        coVerify(exactly = 2) { repository.refresh() }
-        assertTrue(capturedSeenStamps.isEmpty())
-    }
-
-    @Test
-    fun `unknown version gets one remote chance then stamps silently`() = runTest(dispatcher) {
-        installedVersion = "0.11.3"
-        // Remote fetch does not bring the version either.
-        coEvery { repository.refresh() } answers { Result.success(Unit) }
-
-        coordinator.onSessionRestored()
-        advanceUntilIdle()
-
-        assertEquals(WhatsNewState.Idle, coordinator.state.value)
-        coVerify(exactly = 1) { repository.refresh() }
+        coVerify(exactly = 0) { repository.refresh() }
         assertEquals(listOf("0.11.3"), capturedSeenStamps)
-    }
-
-    @Test
-    fun `unknown version found by the remote fetch presents`() = runTest(dispatcher) {
-        installedVersion = "0.11.3"
-        // The refresh brings the missing release into the flow.
-        coEvery { repository.refresh() } answers {
-            feedReleases.value = listOf(release("0.11.3"), release("0.11.2"))
-            Result.success(Unit)
-        }
-
-        coordinator.onSessionRestored()
-        advanceUntilIdle()
-
-        val state = coordinator.state.value
-        assertTrue(state is WhatsNewState.Show)
-        assertEquals("0.11.3", (state as WhatsNewState.Show).release.version)
     }
 
     @Test

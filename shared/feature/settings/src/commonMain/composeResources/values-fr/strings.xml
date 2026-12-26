@@ -1608,4 +1608,9 @@
     <string name="settings_app_logs_empty_description">Les avertissements, erreurs et journaux réseau activés apparaîtront ici.</string>
     <string name="settings_app_logs_refresh">Actualiser les journaux</string>
     <string name="settings_app_logs_export_failed">Impossible d'exporter les journaux. Veuillez réessayer.</string>
+    <string name="settings_privacy_external_services">Confidentialité et services externes</string>
+    <string name="settings_external_metadata">Métadonnées externes</string>
+    <string name="settings_external_metadata_summary">Envoyer les identifiants et recherches à TMDB et charger les images et miniatures YouTube.</string>
+    <string name="settings_automatic_lyrics">Paroles automatiques</string>
+    <string name="settings_automatic_lyrics_summary">Envoyer artiste, titre et durée à LRCLIB si Jellyfin ne propose pas de paroles.</string>
 </resources>

@@ -165,7 +165,9 @@ fun MediaDetailScreen(
     // Hidden Content hide-confirm snooze opt-in — same clearing rule.
     var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
-    val requestNotificationPermission = rememberNotificationPermissionRequest()
+    val requestNotificationPermission = rememberNotificationPermissionRequest {
+        viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(true))
+    }
 
     // Navigation keeps covered entries alive. Only the resumed destination owns
     // the shared theme player and download progress refreshes.
@@ -424,7 +426,7 @@ fun MediaDetailScreen(
                     viewModel.onEvent(DetailUiEvent.MarkRowItemPlayed(item = item, played = played))
                 },
                 onDownload = { item ->
-                    requestNotificationPermission()
+                    requestNotificationPermission(NotificationAction.DOWNLOAD)
                     viewModel.onEvent(DetailUiEvent.DownloadRowItem(item = item, onOpenDetail = onItemClick))
                 },
                 onRemoveDownload = { item ->
@@ -882,7 +884,7 @@ fun MediaDetailScreen(
                 val downloadCallbacks = remember(viewModel, routeItemId, detail, requestNotificationPermission) {
                     DownloadCallbacks(
                         onDownloadClick = {
-                            requestNotificationPermission()
+                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.downloads.startDownload()
                         },
                         onOpenDownloadPicker = { viewModel.downloads.openDownloadPicker() },
@@ -1027,8 +1029,8 @@ fun MediaDetailScreen(
                             viewModel.onEvent(DetailUiEvent.HideFranchiseRow(collectionId))
                         },
                         onToggleSeriesNotifications = { enabled ->
-                            viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(enabled))
-                            if (enabled) requestNotificationPermission()
+                            if (enabled) requestNotificationPermission(NotificationAction.ENABLE_ALERTS)
+                            else viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(false))
                         },
                     )
                 }
@@ -1143,7 +1145,7 @@ fun MediaDetailScreen(
                         // One entry on its own: a plain item download (never the
                         // offline copy), and the confirm for one entry's delete.
                         onDownloadEntry = { entry ->
-                            requestNotificationPermission()
+                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.onEvent(
                                 DetailUiEvent.DownloadRowItem(item = entry.item, onOpenDetail = onItemClick),
                             )
@@ -1363,7 +1365,7 @@ fun MediaDetailScreen(
                     onDeselectAll = { viewModel.downloads.deselectAllPlaylistEntries(entries) },
                     onQualityChange = viewModel.downloads::setPlaylistSheetQuality,
                     onConfirm = {
-                        requestNotificationPermission()
+                        requestNotificationPermission(NotificationAction.DOWNLOAD)
                         viewModel.downloads.confirmPlaylistDownload(entries, sheetDownloadedIds)
                     },
                     onDismiss = { viewModel.downloads.dismissPlaylistDownloadSheet() },
@@ -1474,7 +1476,7 @@ fun MediaDetailScreen(
                     onDownload = { selectedEpisodes, policy ->
                         val nonEmpty = selectedEpisodes.filter { it.value.isNotEmpty() }
                         dialogSession.seriesDownloadConfirmed {
-                            requestNotificationPermission()
+                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.downloads.downloadSeries(nonEmpty, policy.toSeriesPolicyChoice())
                         }
                     },

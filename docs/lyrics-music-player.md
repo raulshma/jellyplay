@@ -75,11 +75,13 @@ Details worth knowing:
 ## Synced lyrics
 
 Lyrics come from your library first — embedded lyrics, an `.lrc` file,
-or external lyrics served by Jellyfin. If none exist, JellyPlay falls
-back to the [LRCLIB](https://lrclib.net/) database (not on
+or external lyrics served by Jellyfin. Enable **Automatic lyrics** under
+**Settings → Security → Privacy and external services** to allow automatic
+lookups on this device. With that option enabled, JellyPlay falls
+back to the [LRCLIB](https://lrclib.net/) database for missing lyrics (except on
 local-network-only connections) and caches the result for 30 days.
 The lookup can send the artist, track title and duration to LRCLIB as soon
-as playback starts or the queue advances, even when the lyrics panel is closed.
+as you open track details, start playback or advance the queue, even when the lyrics panel is closed.
 
 - 🟢 **Synced lyrics** — lines highlight in time with playback,
   word-by-word when the file has word timings (Enhanced LRC)

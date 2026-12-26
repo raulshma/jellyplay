@@ -158,7 +158,7 @@ internal class LivePlaybackSession(
         onDecision = ::executeEngineDecision,
         config = EngineSessionShell.Config(
             coordinator = EngineEventCoordinator.Config(
-                bufferingTimeoutMs = { LIVE_BUFFERING_TIMEOUT_MS },
+                bufferingTimeoutMs = LIVE_BUFFERING_TIMEOUT_MS,
                 watchdogScope = WatchdogScope.EVERY_BUFFERING_EPISODE,
                 fallbackPolicy = FallbackPolicy.EXTERNAL_REQUEST_ONLY,
             ),

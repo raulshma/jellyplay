@@ -35,6 +35,8 @@ fun stubMediaSessionPlayer(isPlaying: Boolean = false): Player {
     every { player.contentBufferedPosition } returns 0L
     every { player.contentDuration } returns C.TIME_UNSET
     every { player.playbackParameters } returns PlaybackParameters.DEFAULT
+    every { player.trackSelectionParameters } returns androidx.media3.common.TrackSelectionParameters.DEFAULT
+    every { player.currentTracks } returns androidx.media3.common.Tracks.EMPTY
     every { player.currentMediaItem } returns null
     every { player.currentMediaItemIndex } returns 0
     every { player.playWhenReady } returns isPlaying

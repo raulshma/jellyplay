@@ -48,6 +48,7 @@ class LyricsRepositoryImplTest {
     /** Controllable wall clock behind the eviction throttle + fetchedAt stamps. */
     private val fakeTimeSource = FakeTimeSource()
 
+    private var allowAutomaticLyrics = true
     private lateinit var repository: LyricsRepositoryImpl
 
     @BeforeTest
@@ -59,7 +60,18 @@ class LyricsRepositoryImplTest {
             lyricsCacheDao,
             networkMonitor,
             fakeTimeSource,
+            { allowAutomaticLyrics },
         )
+    }
+
+    @Test
+    fun `disabled fallback sends no track details and does not cache a miss`() = runTest {
+        allowAutomaticLyrics = false
+        coEvery { lyricsCacheDao.getByItemId(any()) } returns null
+        coEvery { apiClient.getLyrics(any()) } returns Result.failure(Exception("absent"))
+        assertTrue(repository.getLyricsWithFallback("id", "Artist", "Track", null).getOrThrow().lines.isEmpty())
+        coVerify(exactly = 0) { lrcLibApi.getBestMatch(any(), any(), any()) }
+        coVerify(exactly = 0) { lyricsCacheDao.upsert(any()) }
     }
 
     @Test

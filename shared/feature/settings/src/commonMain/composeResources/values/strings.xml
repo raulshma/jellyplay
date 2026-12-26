@@ -1129,4 +1129,9 @@
     <string name="settings_app_logs_empty_description">Warnings, errors, and enabled network logs will appear here.</string>
     <string name="settings_app_logs_refresh">Refresh Logs</string>
     <string name="settings_app_logs_export_failed">Couldn't export logs. Please try again.</string>
+    <string name="settings_privacy_external_services">Privacy and external services</string>
+    <string name="settings_external_metadata">External metadata</string>
+    <string name="settings_external_metadata_summary">Send media IDs and searches to TMDB and load artwork and YouTube thumbnails.</string>
+    <string name="settings_automatic_lyrics">Automatic lyrics</string>
+    <string name="settings_automatic_lyrics_summary">Send artist, title and duration to LRCLIB when Jellyfin has no lyrics.</string>
 </resources>

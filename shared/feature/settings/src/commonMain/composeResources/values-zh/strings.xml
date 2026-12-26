@@ -1608,4 +1608,9 @@
     <string name="settings_app_logs_empty_description">警告、错误及已启用的网络日志将显示在此处。</string>
     <string name="settings_app_logs_refresh">刷新日志</string>
     <string name="settings_app_logs_export_failed">无法导出日志，请重试。</string>
+    <string name="settings_privacy_external_services">隐私和外部服务</string>
+    <string name="settings_external_metadata">外部元数据</string>
+    <string name="settings_external_metadata_summary">向 TMDB 发送媒体 ID 和搜索词，并加载图片和 YouTube 缩略图。</string>
+    <string name="settings_automatic_lyrics">自动获取歌词</string>
+    <string name="settings_automatic_lyrics_summary">当 Jellyfin 没有歌词时，向 LRCLIB 发送歌手、曲名和时长。</string>
 </resources>

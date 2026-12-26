@@ -27,6 +27,10 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_display_content
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_display_content_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_security
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_external_metadata
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_external_metadata_summary
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_automatic_lyrics
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_automatic_lyrics_summary
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_auto_lock_timer_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_auto_lock_timer_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_biometric_lock_subtitle
@@ -175,6 +179,30 @@ internal object SecurityRows {
         gate = RowAdmission.Always,
     )
 
+    val ExternalMetadata = SettingsRow(
+        id = "external_metadata_enabled",
+        icon = Tabler.Outline.World,
+        titleRes = Res.string.settings_external_metadata,
+        subtitleRes = Res.string.settings_external_metadata_summary,
+        searchTitleRes = Res.string.settings_external_metadata,
+        searchSubtitleRes = Res.string.settings_external_metadata_summary,
+        keywords = listOf("privacy", "tmdb", "youtube", "artwork"),
+        route = Route.SecuritySettings(),
+        gate = RowAdmission.Always,
+    )
+
+    val AutomaticLyrics = SettingsRow(
+        id = "automatic_lyrics_enabled",
+        icon = Tabler.Outline.World,
+        titleRes = Res.string.settings_automatic_lyrics,
+        subtitleRes = Res.string.settings_automatic_lyrics_summary,
+        searchTitleRes = Res.string.settings_automatic_lyrics,
+        searchSubtitleRes = Res.string.settings_automatic_lyrics_summary,
+        keywords = listOf("privacy", "lyrics", "lrclib"),
+        route = Route.SecuritySettings(),
+        gate = RowAdmission.Always,
+    )
+
     /**
      * Every fused security row. A computed accessor
      * (not an initializer): the group row lists are top-level vals declared
@@ -182,7 +210,7 @@ internal object SecurityRows {
      * object-to-file-facade initialization order into a cycle.
      */
     val all: List<SettingsRow>
-        get() = SecurityRowsList + SecurityDeepLinksRowsList
+        get() = SecurityRowsList + SecurityDeepLinksRowsList + SecurityPrivacyRowsList
 }
 
 // ---------------------------------------------------------------------
@@ -220,6 +248,10 @@ internal val SecurityDeepLinksRowsList: List<SettingsRow> = listOf(
 
 internal val SecurityDeepLinksGroup =
     SecurityDeepLinksRowsList.asRowGroup("security.deepLinks", emptyList(), searchRoutes, securityCategory)
+
+internal val SecurityPrivacyRowsList = listOf(SecurityRows.ExternalMetadata, SecurityRows.AutomaticLyrics)
+internal val SecurityPrivacyGroup =
+    SecurityPrivacyRowsList.asRowGroup("security.privacy", emptyList(), searchRoutes, securityCategory)
 
 // The catalog projections, kept as named vals — the search/catalog-order
 // pins (SpecDerivedSearchItemsTest, SettingsSearchCatalogTest) read these

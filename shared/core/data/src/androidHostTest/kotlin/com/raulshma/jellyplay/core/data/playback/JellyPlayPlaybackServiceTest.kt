@@ -1,6 +1,10 @@
 package com.raulshma.jellyplay.core.data.playback
 
 import android.content.Context
+import android.os.Looper
+import androidx.media3.common.Player
+import io.mockk.every
+import java.time.Duration
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ControllerInfo
@@ -116,6 +120,28 @@ class JellyPlayPlaybackServiceTest {
         val service: JellyPlayPlaybackService,
         val session: MediaSession,
     )
+
+    @Test
+    fun `ended audio queue stops after grace while pause and a resumed queue survive`() {
+        val active = activeSession(isPlaying = false)
+        val player = active.session.player
+        val service = active.service
+        val main = shadowOf(Looper.getMainLooper())
+        every { player.playbackState } returns Player.STATE_READY
+        service.onSessionChanged(active.session, null)
+        main.idleFor(Duration.ofMinutes(2))
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        every { player.playbackState } returns Player.STATE_ENDED
+        service.onSessionChanged(active.session, active.session)
+        main.idleFor(Duration.ofSeconds(2))
+        every { player.playbackState } returns Player.STATE_BUFFERING
+        main.idleFor(Duration.ofSeconds(4))
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        every { player.playbackState } returns Player.STATE_ENDED
+        service.onSessionChanged(active.session, active.session)
+        main.idleFor(Duration.ofSeconds(6))
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
 
     @Test
     fun `onGetSession hands out the active session as a MediaLibrarySession`() {

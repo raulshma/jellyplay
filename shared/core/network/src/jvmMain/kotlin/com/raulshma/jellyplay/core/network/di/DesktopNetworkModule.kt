@@ -52,7 +52,9 @@ fun desktopNetworkModule(configDir: Path): Module = module {
     single<ClientCertificateFacade> { get<ClientCertificateManager>() }
     single<ClientCertificateProvider> { get<ClientCertificateManager>() }
     single {
+        val security = get<com.raulshma.jellyplay.core.datastore.security.SecurityStore>()
         baseOkHttpClient(
+            allowExternalMetadata = { security.security.value.externalMetadataEnabled },
             cacheDir = (configDir / "http-cache").toFile(),
             okHttpConfigProvider = get(),
             bandwidthInterceptor = get(),

@@ -211,6 +211,29 @@ class SecurityStoreTest {
     }
 
     @Test
+    fun `notification history remains local and survives restore`() = runTest {
+        assertFalse(store.notificationsRequested())
+        store.markNotificationsRequested()
+        store.restore(SecuritySlice())
+        assertTrue(store.notificationsRequested())
+        assertTrue("notifications_requested" in SecurityStore.SyncExcludedKeys)
+    }
+
+    @Test
+    fun `external requests require independent device consent even after restore`() = runTest {
+        store.restore(SecuritySlice(externalMetadataEnabled = true, automaticLyricsEnabled = true))
+        assertFalse(store.firstPersistedSecurity().externalMetadataEnabled)
+        assertFalse(store.firstPersistedSecurity().automaticLyricsEnabled)
+        store.setAutomaticLyricsEnabled(true)
+        assertTrue(store.firstPersistedSecurity().automaticLyricsEnabled)
+        assertFalse(store.firstPersistedSecurity().externalMetadataEnabled)
+        store.setExternalMetadataEnabled(true)
+        assertTrue(store.firstPersistedSecurity().externalMetadataEnabled)
+        assertTrue("external_metadata_enabled" in SecurityStore.SyncExcludedKeys)
+        assertTrue("automatic_lyrics_enabled" in SecurityStore.SyncExcludedKeys)
+    }
+
+    @Test
     fun `deep link toggles round-trip and stay excluded from sync`() = runTest {
         store.setDeepLinksEnabled(false)
         store.setExternalWebDeepLinksEnabled(true)

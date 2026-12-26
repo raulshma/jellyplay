@@ -7,6 +7,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** Optional, measured buffer progress. A running clock alone does not prove video output. */
+internal interface PrimingProgress {
+    val bufferPercent: Int
+}
+
 /**
  * Diagnostics and stage latency tracking for session media loads.
  * Tracks monotonic duration spent in each progressive loading stage and
@@ -16,6 +21,7 @@ import kotlinx.coroutines.launch
 internal class SessionLoadWatchdog(
     private val scope: CoroutineScope,
     private val primingTimeoutMs: () -> Long = { STAGE_TOTAL_TIMEOUT_MS },
+    private val primingProgress: () -> Int? = { null },
     private val onWarning: (warningMessage: String) -> Unit = {},
     private val onTimeout: (stageName: String) -> Unit = {},
     /**
@@ -121,9 +127,15 @@ internal class SessionLoadWatchdog(
                     delay(BUFFER_PRIMING_PROMPT_MS - BUFFER_PRIMING_WARN_MS)
                     if (!isActive || isCancelled) return@launch
                     onWarning("Playback taking longer to start than usual.")
-                    delay(deadlineMs - BUFFER_PRIMING_PROMPT_MS)
+                    // Only recent, measured progress earns the remaining budget.
+                    delay(deadlineMs - BUFFER_PRIMING_PROMPT_MS - PROGRESS_WINDOW_MS)
+                    val baseline = primingProgress()
+                    delay(PROGRESS_WINDOW_MS)
                     if (!isActive || isCancelled) return@launch
-                    onTimeout(stageName)
+                    if (baseline != null && (primingProgress() ?: baseline) > baseline) {
+                        delay((SessionLoadPipeline.LOAD_SETTLE_TOTAL_BUDGET_MS - deadlineMs).coerceAtLeast(0L))
+                    }
+                    if (isActive && !isCancelled) onTimeout(stageName)
                 }
                 else -> {
                     // Local setup stages like "Preparing" do not perform network IO
@@ -137,6 +149,7 @@ internal class SessionLoadWatchdog(
         const val STAGE_RESOLVE_WARN_MS = 2_000L
         const val BUFFER_PRIMING_WARN_MS = 3_000L
         const val BUFFER_PRIMING_PROMPT_MS = 8_000L
+        private const val PROGRESS_WINDOW_MS = 5_000L
         const val STAGE_TOTAL_TIMEOUT_MS = 20_000L
     }
 }

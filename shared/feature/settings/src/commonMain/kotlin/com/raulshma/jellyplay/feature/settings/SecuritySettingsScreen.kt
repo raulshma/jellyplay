@@ -79,6 +79,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remo
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_remote_control_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_require_pin_player
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_security
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_privacy_external_services
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_set_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_set_pin_lock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_slide_to_unlock
@@ -325,6 +326,10 @@ internal val SecuritySettingsScreenSlots: List<PreferenceScreenGroup> = listOf(
             SecurityRows.ExternalWebDeepLinksEnabled.id,
         ),
         emittedRows = { flags -> rowTotalFor(SettingsScreenGroups.securityDeepLinks, flags) },
+    ),
+    PreferenceScreenGroup(
+        idSet = SecurityPrivacyRowsList.map { it.id }.toSet(),
+        emittedRows = { flags -> rowTotalFor(SettingsScreenGroups.securityPrivacy, flags) },
     ),
 )
 
@@ -642,6 +647,37 @@ val biometricGate = rememberBiometricGate()
                             highlighted = highlightSettingId == SecurityRows.ExternalWebDeepLinksEnabled.id,
                             onCheckedChange = { enabled ->
                                 viewModel.edit { scope -> scope.security.setExternalWebDeepLinksEnabled(enabled) }
+                            },
+                        )
+                    }
+                }
+        },
+        { _ ->
+                SettingsGroup(
+                    icon = Tabler.Outline.World,
+                    title = stringResource(Res.string.settings_privacy_external_services),
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    initiallyExpanded = true,
+                ) {
+                    SettingsItemList(total = rowTotalFor(SettingsScreenGroups.securityPrivacy, securityRowFlags)) {
+                        SettingToggleItem(
+                            icon = SecurityRows.ExternalMetadata.icon,
+                            title = rowTitle(SecurityRows.ExternalMetadata),
+                            subtitle = rowSubtitle(SecurityRows.ExternalMetadata),
+                            checked = preferences.externalMetadataEnabled,
+                            highlighted = highlightSettingId == SecurityRows.ExternalMetadata.id,
+                            onCheckedChange = { enabled ->
+                                viewModel.edit { scope -> scope.security.setExternalMetadataEnabled(enabled) }
+                            },
+                        )
+                        SettingToggleItem(
+                            icon = SecurityRows.AutomaticLyrics.icon,
+                            title = rowTitle(SecurityRows.AutomaticLyrics),
+                            subtitle = rowSubtitle(SecurityRows.AutomaticLyrics),
+                            checked = preferences.automaticLyricsEnabled,
+                            highlighted = highlightSettingId == SecurityRows.AutomaticLyrics.id,
+                            onCheckedChange = { enabled ->
+                                viewModel.edit { scope -> scope.security.setAutomaticLyricsEnabled(enabled) }
                             },
                         )
                     }

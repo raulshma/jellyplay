@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.engine
 
 import android.content.Context
+import com.raulshma.jellyplay.feature.player.video.PrimingProgress
 
 import android.net.Uri
 import android.os.Handler
@@ -40,7 +41,7 @@ import org.videolan.libvlc.util.VLCVideoLayout
 class LibVlcPlayerEngine(
     private val context: Context,
     private val fontProvider: AndroidFontProvider,
-) : ReloadablePlayerEngine(context), AndroidSurfaceProvider {
+) : ReloadablePlayerEngine(context), AndroidSurfaceProvider, PrimingProgress {
 
     companion object {
         private const val TAG = "LibVlcPlayerEngine"
@@ -189,6 +190,8 @@ class LibVlcPlayerEngine(
      * publishes even though it quantizes to 0.
      */
     private var lastAppliedBufferPercent = -1
+    override val bufferPercent: Int get() = lastAppliedBufferPercent
+    private val firstFrame = VlcFirstFrameMonitor()
 
     private var pendingPlay = false
     private var hasRenderer = false
@@ -403,6 +406,7 @@ class LibVlcPlayerEngine(
             }
             MediaPlayer.Event.TimeChanged -> {
                 cachedPositionMs = event.timeChanged
+                checkVideoOutput(event.timeChanged)
                 // A real position consumes the pending start/seek hold (the
                 // getter's former read-consume, moved to the event that owns
                 // the truth); a 0 event leaves the hold armed.
@@ -433,6 +437,23 @@ class LibVlcPlayerEngine(
                 _playbackState.value = EnginePlaybackState.ERROR
                 _errorFlow.tryEmit(VlcErrorMapper.fromMessage("VLC encountered an error during playback"))
             }
+        }
+    }
+
+    private fun checkVideoOutput(positionMs: Long) {
+        val mp = mediaPlayer ?: return
+        val visible = !hasRenderer && _isPlaying.value && videoLayout?.isShown == true
+        if (!firstFrame.shouldSample(android.os.SystemClock.elapsedRealtime(), visible)) return
+        // getMedia retains a native reference. Release every sample, including unavailable stats.
+        val media = mp.media ?: return
+        try {
+            val stats = media.stats ?: return
+            if (firstFrame.stalled(positionMs, stats.decodedVideo, stats.displayedPictures)) {
+                stop()
+                _errorFlow.tryEmit(EngineError.Timeout(IllegalStateException("VLC decoded video without displaying frames")))
+            }
+        } finally {
+            media.release()
         }
     }
 
@@ -601,6 +622,7 @@ class LibVlcPlayerEngine(
         // media's first (0%) event must publish even though it quantizes to
         // the same whole percent the previous media ended on.
         lastAppliedBufferPercent = -1
+        firstFrame.reset()
         statsInputsDirty = true
         mediaPlayer?.let { mp ->
             mediaPlayer = null

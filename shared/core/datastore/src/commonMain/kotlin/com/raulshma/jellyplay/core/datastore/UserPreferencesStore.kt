@@ -85,6 +85,7 @@ import com.raulshma.jellyplay.core.datastore.notification.NotificationSlice
 import com.raulshma.jellyplay.core.datastore.screensaver.ScreensaverSlice
 import com.raulshma.jellyplay.core.datastore.security.PinRateLimiter
 import com.raulshma.jellyplay.core.datastore.security.SecuritySlice
+import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.datastore.subtitle.SubtitleSlice
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
 import kotlinx.coroutines.launch
@@ -698,6 +699,7 @@ class UserPreferencesStore constructor(
         Keys.MEDIA_STREAM_SELECTIONS,
         Keys.VIDEO_EFFECTS_SELECTIONS,
         Keys.ONBOARDING_COMPLETED,
+        SecurityStore.Keys.NOTIFICATIONS_REQUESTED,
         Keys.TYPED_MIGRATION_DONE,
         Keys.NEWSLETTER_LAST_VIEWED_MS,
         Keys.RECENT_DLNA_DEVICES,
@@ -745,7 +747,9 @@ class UserPreferencesStore constructor(
         dataStore.edit { prefs ->
             val onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED]
             val typedMigrationDone = prefs[Keys.TYPED_MIGRATION_DONE]
+            val requested = prefs[SecurityStore.Keys.NOTIFICATIONS_REQUESTED]
             prefs.clear()
+            if (requested == true) prefs[SecurityStore.Keys.NOTIFICATIONS_REQUESTED] = true
             if (onboardingCompleted != null) {
                 prefs[Keys.ONBOARDING_COMPLETED] = onboardingCompleted
             }

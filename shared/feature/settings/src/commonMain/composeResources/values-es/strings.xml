@@ -1608,4 +1608,9 @@
     <string name="settings_app_logs_empty_description">Aquí aparecerán advertencias, errores y registros de red habilitados.</string>
     <string name="settings_app_logs_refresh">Actualizar registros</string>
     <string name="settings_app_logs_export_failed">No se pudieron exportar los registros. Inténtalo de nuevo.</string>
+    <string name="settings_privacy_external_services">Privacidad y servicios externos</string>
+    <string name="settings_external_metadata">Metadatos externos</string>
+    <string name="settings_external_metadata_summary">Enviar identificadores y búsquedas a TMDB y cargar imágenes y miniaturas de YouTube.</string>
+    <string name="settings_automatic_lyrics">Letras automáticas</string>
+    <string name="settings_automatic_lyrics_summary">Enviar artista, título y duración a LRCLIB cuando Jellyfin no tenga la letra.</string>
 </resources>

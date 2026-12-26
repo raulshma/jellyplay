@@ -223,7 +223,7 @@ Click any section to expand. The full feature list is preserved — collapsed on
 - Playback speed control
 - Waveform-style seek bar
 - Real-time FFT audio visualizer (Android)
-- Synced and unsynced lyrics — from your library first, LRCLIB as fallback
+- Synced and unsynced lyrics — from your library first, optional LRCLIB fallback
 - 10-band equalizer with presets, plus Bass Boost
 - Night Mode (loudness enhancement with configurable strength)
 - Dialogue Boost (vocal frequency equalization with configurable strength)
@@ -593,13 +593,13 @@ Settings opens on a flat, media-first root: 24 entrances grouped under seven non
 
 ## Network activity
 
-JellyPlay streams your library from the Jellyfin servers you configure. Some features also contact other services.
+JellyPlay streams your library from the Jellyfin servers you configure. Some features also contact other services. In **Settings → Security → Privacy and external services**, external metadata and automatic lyrics are off by default. Each device keeps its own choices. These switches control direct requests from JellyPlay. Your server and configured integrations may contact their own providers.
 
 | When | What leaves your device |
 | --- | --- |
-| Opening movie or series details | JellyPlay can automatically request videos, reviews and artwork from TMDB using media IDs and a built-in API key. Images can load from `image.tmdb.org` and trailer thumbnails from YouTube. |
-| Starting a song or advancing the queue | If cached and Jellyfin lyrics are unavailable, JellyPlay can send the artist, track title and available duration to `lrclib.net` automatically, even with lyrics hidden. It skips this fallback on local-only connections. |
-| Starting the app or opening What's New | Android can fetch release notes from `api.github.com` after an upgrade or when you open the archive. Builds with automatic updates enabled can also check GitHub at launch, including before sign-in. |
+| Opening details or searching for metadata | With external metadata enabled, JellyPlay can send media IDs and search terms to TMDB using a built-in API key. Images can load from `image.tmdb.org` and trailer thumbnails from YouTube. |
+| Opening a track, starting a song or advancing the queue | With automatic lyrics enabled, JellyPlay checks the cache and Jellyfin first. If neither has lyrics, it can send the artist, track title and available duration to `lrclib.net` automatically, even with lyrics hidden. It skips this fallback on local-only connections. Manual lyrics searches send your query to LRCLIB. |
+| Starting the app or opening What's New | Opening the archive fetches release notes from `api.github.com`. The Android upgrade prompt uses cached notes only. Builds with automatic updates enabled can also check GitHub at launch, including before sign-in. |
 | Playing a trailer | The embedded Android player loads YouTube in a WebView. Opening a trailer externally hands the link to your browser or player. |
 | Running the speed test in playback settings | JellyPlay downloads a test sample from `speed.cloudflare.com` to estimate throughput. |
 | Searching for subtitles | Searches can send media identifiers or search terms to Wyzie or OpenSubtitles. |

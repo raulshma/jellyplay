@@ -1607,4 +1607,9 @@
     <string name="settings_app_logs_empty_description">Warnungen, Fehler und aktivierte Netzwerkprotokolle erscheinen hier.</string>
     <string name="settings_app_logs_refresh">Protokolle aktualisieren</string>
     <string name="settings_app_logs_export_failed">Protokolle konnten nicht exportiert werden. Bitte erneut versuchen.</string>
+    <string name="settings_privacy_external_services">Datenschutz und externe Dienste</string>
+    <string name="settings_external_metadata">Externe Metadaten</string>
+    <string name="settings_external_metadata_summary">Medien-IDs und Suchanfragen an TMDB senden und Bilder und YouTube-Vorschaubilder laden.</string>
+    <string name="settings_automatic_lyrics">Automatische Liedtexte</string>
+    <string name="settings_automatic_lyrics_summary">Interpret, Titel und Dauer an LRCLIB senden, wenn Jellyfin keinen Liedtext hat.</string>
 </resources>

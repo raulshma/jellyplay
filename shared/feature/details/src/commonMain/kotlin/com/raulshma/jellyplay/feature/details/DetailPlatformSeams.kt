@@ -134,12 +134,22 @@ internal expect fun AmbientThemeVideoSurface(url: String, modifier: Modifier = M
  */
 internal expect val platformHasNotificationStack: Boolean
 
-/** Requested by the user enabling series alerts or confirming a download. Desktop no-ops. */
-@Composable
-internal expect fun rememberNotificationPermissionRequest(): () -> Unit
+internal enum class NotificationAction { DOWNLOAD, ENABLE_ALERTS }
+internal enum class NotificationStep { PROCEED, ASK, EXPLAIN, SETTINGS, SKIP }
 
-internal fun shouldRequestPostNotifications(
-    sdkInt: Int,
-    granted: Boolean,
-    previouslyDenied: Boolean = false,
-): Boolean = sdkInt >= 33 && !granted && !previouslyDenied
+internal fun notificationStep(
+    action: NotificationAction,
+    enabled: Boolean,
+    runtimePermissionMissing: Boolean,
+    requested: Boolean,
+    showRationale: Boolean,
+): NotificationStep = when {
+    enabled -> NotificationStep.PROCEED
+    runtimePermissionMissing && !requested && !showRationale -> NotificationStep.ASK
+    action == NotificationAction.DOWNLOAD -> NotificationStep.SKIP
+    runtimePermissionMissing && showRationale -> NotificationStep.EXPLAIN
+    else -> NotificationStep.SETTINGS
+}
+
+@Composable
+internal expect fun rememberNotificationPermissionRequest(onAlertsGranted: () -> Unit): (NotificationAction) -> Unit

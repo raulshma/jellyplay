@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  *    platforms only — the offersPlayWithPrerolls template);
  *  - [showsSeriesNotifyBell] — the upcoming rows' per-row bell (stack +
  *    SERIES);
- *  - [shouldRequestPostNotifications] — the Android 13+ runtime-prompt gate
+ *  - [notificationStep] — the Android 13+ runtime-prompt gate
  *    behind the first-enable flow.
  */
 class SeriesNotificationsGatingTest {
@@ -84,24 +84,21 @@ class SeriesNotificationsGatingTest {
         }
     }
 
-    // ── the POST_NOTIFICATIONS runtime gate ─────────────────────────────
-
     @Test
-    fun `prompt fires on android 13 plus when not granted`() {
-        assertTrue(shouldRequestPostNotifications(sdkInt = 33, granted = false))
-        assertTrue(shouldRequestPostNotifications(sdkInt = 34, granted = false))
-    }
-
-    @Test
-    fun `no prompt below android 13 - notifications are granted by default`() {
-        assertFalse(shouldRequestPostNotifications(sdkInt = 32, granted = false))
-        assertFalse(shouldRequestPostNotifications(sdkInt = 26, granted = false))
-    }
-
-    @Test
-    fun `no prompt when already granted`() {
-        assertFalse(shouldRequestPostNotifications(sdkInt = 33, granted = true))
-        assertFalse(shouldRequestPostNotifications(sdkInt = 34, granted = true))
+    fun `downloads ask once while alerts offer recovery after denial`() {
+        val download = NotificationAction.DOWNLOAD
+        val alert = NotificationAction.ENABLE_ALERTS
+        for (action in NotificationAction.entries) {
+            assertEquals(NotificationStep.ASK, notificationStep(action, false, true, false, false))
+            assertEquals(NotificationStep.PROCEED, notificationStep(action, true, false, true, false))
+        }
+        for (rationale in listOf(false, true)) {
+            assertEquals(NotificationStep.SKIP, notificationStep(download, false, true, true, rationale))
+        }
+        assertEquals(NotificationStep.EXPLAIN, notificationStep(alert, false, true, true, true))
+        assertEquals(NotificationStep.SETTINGS, notificationStep(alert, false, true, true, false))
+        assertEquals(NotificationStep.SETTINGS, notificationStep(alert, false, false, false, false))
+        assertEquals(NotificationStep.SKIP, notificationStep(download, false, false, false, false))
     }
 
     // ── the store toggle seam's keying (episodes resolve to their series) ──
@@ -121,10 +118,5 @@ class SeriesNotificationsGatingTest {
             mediaType = MediaType.SERIES,
         )
         assertEquals("series-9", series.seriesId ?: series.id)
-    }
-
-    @Test
-    fun `later downloads respect a notification permission denial`() {
-        assertFalse(shouldRequestPostNotifications(sdkInt = 35, granted = false, previouslyDenied = true))
     }
 }

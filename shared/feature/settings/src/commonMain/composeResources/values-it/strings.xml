@@ -1610,4 +1610,9 @@
     <string name="settings_app_logs_empty_description">Avvisi, errori e log di rete abilitati appariranno qui.</string>
     <string name="settings_app_logs_refresh">Aggiorna log</string>
     <string name="settings_app_logs_export_failed">Impossibile esportare i log. Riprova.</string>
+    <string name="settings_privacy_external_services">Privacy e servizi esterni</string>
+    <string name="settings_external_metadata">Metadati esterni</string>
+    <string name="settings_external_metadata_summary">Invia ID dei contenuti e ricerche a TMDB e carica immagini e miniature di YouTube.</string>
+    <string name="settings_automatic_lyrics">Testi automatici</string>
+    <string name="settings_automatic_lyrics_summary">Invia artista, titolo e durata a LRCLIB se Jellyfin non ha il testo.</string>
 </resources>

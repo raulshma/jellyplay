@@ -380,14 +380,14 @@ internal class SessionLoadPipeline(
         // create a media session or report playback start, and a release
         // during the wait (Idle) means the session is dead — starting
         // position/progress tracking for it would resurrect a released
-        // session. The budget renews across engine replacements during
+        // session. The budget is shared across engine replacements during
         // priming — reloadWithEngine re-arms the manager's watchdog, not this
         // wait.
         if (sessionManager.sessionState.value.loadPhase is LoadPhase.Loading) {
             var settledPhase = sessionManager.sessionState.value.loadPhase
-            val settleDeadlineMs = System.currentTimeMillis() + LOAD_SETTLE_TOTAL_BUDGET_MS
+            val settleDeadlineMs = com.raulshma.jellyplay.core.model.monotonicNowMillis() + LOAD_SETTLE_TOTAL_BUDGET_MS
             while (settledPhase is LoadPhase.Loading) {
-                val remainingMs = settleDeadlineMs - System.currentTimeMillis()
+                val remainingMs = settleDeadlineMs - com.raulshma.jellyplay.core.model.monotonicNowMillis()
                 if (remainingMs <= 0L) break
                 settledPhase = sessionManager.awaitLoadReadyOrFailed(remainingMs)
             }
@@ -529,7 +529,7 @@ internal class SessionLoadPipeline(
         }
     }
 
-    private companion object {
+    internal companion object {
         /**
          * The §5.7/§5.8 budget for the prefs-seed's profile resolve (~1 s):
          * a pathological device probe must never wedge the load spine — on
