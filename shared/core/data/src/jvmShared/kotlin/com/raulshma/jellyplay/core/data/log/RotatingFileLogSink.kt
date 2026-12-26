@@ -12,9 +12,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -42,16 +42,23 @@ class RotatingFileLogSink(
     }
 
     private val lock = Any()
+    @Volatile private var generation = 0L
     private val activeFile: File get() = File(logsDir, ACTIVE_FILE_NAME)
     private val archiveFile: File get() = File(logsDir, ARCHIVE_FILE_NAME)
 
-    private val writerExecutor: ExecutorService? = if (async) {
-        Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "jellyplay-app-log-writer").apply {
-                isDaemon = true
-                priority = Thread.MIN_PRIORITY
-            }
-        }
+    // Drop new entries during bursts. Never retain an unbounded number of
+    // messages/throwables or run disk work on a caller's thread.
+    private val writerExecutor = if (async) {
+        ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(MAX_PENDING_ENTRIES),
+            { runnable ->
+                Thread(runnable, "jellyplay-app-log-writer").apply {
+                    isDaemon = true
+                    priority = Thread.MIN_PRIORITY
+                }
+            },
+            ThreadPoolExecutor.DiscardPolicy(),
+        )
     } else {
         null
     }
@@ -63,12 +70,14 @@ class RotatingFileLogSink(
     }
 
     override fun record(level: AppLogLevel, tag: String, message: String, throwable: Throwable?) {
+        val entryGeneration = generation
         val timestampMs = clockMillis()
         val task = Runnable {
             val formatted = formatEntry(timestampMs, level, tag, message, throwable)
             val bytes = formatted.toByteArray(StandardCharsets.UTF_8)
             synchronized(lock) {
                 try {
+                    if (entryGeneration != generation) return@synchronized
                     if (!logsDir.exists() && !logsDir.mkdirs()) return@synchronized
                     rotateIfNeeded(bytes.size.toLong())
                     FileOutputStream(activeFile, true).use { out ->
@@ -95,8 +104,15 @@ class RotatingFileLogSink(
         val executor = writerExecutor ?: return
         val latch = CountDownLatch(1)
         try {
-            executor.execute { latch.countDown() }
-            latch.await(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            // A flush barrier must bypass the record discard policy even at capacity.
+            executor.prestartCoreThread()
+            val budget = TimeUnit.SECONDS.toNanos(FLUSH_TIMEOUT_SECONDS)
+            val start = System.nanoTime()
+            if (executor.queue.offer(Runnable { latch.countDown() }, budget, TimeUnit.NANOSECONDS)) {
+                latch.await(budget - (System.nanoTime() - start), TimeUnit.NANOSECONDS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         } catch (_: Exception) {
             // Best-effort flush.
         }
@@ -156,8 +172,9 @@ class RotatingFileLogSink(
     }
 
     override fun clear() {
-        flush()
         synchronized(lock) {
+            // Invalidate queued and partially formatted pre-clear records.
+            generation++
             try {
                 archiveFile.delete()
                 activeFile.delete()
@@ -225,6 +242,7 @@ class RotatingFileLogSink(
         const val ARCHIVE_FILE_NAME: String = "app.log.1"
         const val DEFAULT_MAX_FILE_BYTES: Long = 1024L * 1024L // 1 MiB per file (2 MiB total)
         const val DEFAULT_MAX_STACK_TRACE_BYTES: Int = 8 * 1024 // 8 KiB per event
+        internal const val MAX_PENDING_ENTRIES = 256
         private const val FLUSH_TIMEOUT_SECONDS: Long = 3L
 
         /** Truncates [text] to at most [maxBytes] UTF-8 bytes without splitting a code point. */

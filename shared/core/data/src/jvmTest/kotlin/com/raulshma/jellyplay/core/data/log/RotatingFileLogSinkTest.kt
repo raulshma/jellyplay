@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.log
 
 import com.raulshma.jellyplay.core.model.log.AppLogLevel
 import java.io.File
+import java.io.PrintWriter
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -23,6 +24,33 @@ class RotatingFileLogSinkTest {
     fun cleanup() {
         tempDirs.forEach { it.deleteRecursively() }
         tempDirs.clear()
+    }
+
+    @Test
+    fun stalledWriterDropsOverflowAndClearInvalidatesQueuedEntries() {
+        val sink = RotatingFileLogSink(newLogsDir())
+        val started = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val stalled = object : Throwable() {
+            override fun printStackTrace(s: PrintWriter) {
+                started.countDown()
+                resume.await(5, TimeUnit.SECONDS)
+            }
+        }
+        sink.record(AppLogLevel.ERROR, "Test", "in progress", stalled)
+        try {
+            assertTrue(started.await(3, TimeUnit.SECONDS))
+            repeat(RotatingFileLogSink.MAX_PENDING_ENTRIES) {
+                sink.record(AppLogLevel.INFO, "Test", "pending $it")
+            }
+            sink.clear()
+            sink.record(AppLogLevel.INFO, "Test", "overflow")
+        } finally {
+            resume.countDown()
+        }
+        assertTrue(sink.readTail(10).isEmpty())
+        sink.record(AppLogLevel.INFO, "Test", "recovered")
+        assertTrue(sink.readTail(10).single().endsWith("recovered"))
     }
 
     @Test

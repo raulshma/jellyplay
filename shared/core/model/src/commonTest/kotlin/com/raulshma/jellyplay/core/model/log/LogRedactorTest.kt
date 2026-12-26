@@ -8,6 +8,16 @@ import kotlin.test.assertTrue
 class LogRedactorTest {
 
     @Test
+    fun removesUrlUserInfoOnlyWithinTheAuthority() {
+        val input = "GET https://alice:p%40ss@media.example:8096/path/@me?token=secret and http://user@[::1]/"
+        val expected = "GET https://media.example:8096/path/@me?token=[redacted] and http://[::1]/"
+        assertEquals(expected, LogRedactor.redactLine(input))
+        assertEquals(expected, LogRedactor.redact(expected))
+        val header = LogRedactor.formatDiagnosticsHeader("1", "Debug", "Android", "https://alice:secret@media.example/jellyfin")
+        assertTrue("Server: https://media.example/jellyfin" in header)
+    }
+
+    @Test
     fun redactsQueryParamTokensWhileKeepingHostAndPath() {
         val url = "GET https://media.example.com:8096/Items/123?api_key=secret123&Limit=20&AccessToken=abcXYZ"
         val redacted = LogRedactor.redactLine(url)

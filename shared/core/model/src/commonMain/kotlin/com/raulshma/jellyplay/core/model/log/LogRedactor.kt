@@ -18,7 +18,7 @@ object LogRedactor {
      * identifiers like `mytoken=...`, and stops before closing braces/brackets.
      */
     val TOKEN_PARAM_PATTERN: Regex = Regex(
-        "(?i)(^|[\\s?&;,{])(api_key|api-key|apikey|token|x-emby-token|x-api-key|accesstoken|access_token)=[^&\\s\"'\\])},;]+",
+        "(?i)(^|[\\s?&;,{])(api_key|api-key|apikey|token|x-emby-token|x-api-key|accesstoken|access_token)=(?:\\[redacted\\]|[^&\\s\"'\\])},;]+)",
     )
 
     /**
@@ -36,6 +36,9 @@ object LogRedactor {
     private val MEDIABROWSER_TOKEN_PATTERN: Regex = Regex(
         "(?i)(Token\\s*=\\s*\")([^\"]+)(\")",
     )
+
+    // Userinfo ends at the last @ in the authority. Leave path/query @ signs intact.
+    private val URL_USERINFO = Regex("""://[^/\s?#]*@""")
 
     const val REDACTED: String = "[redacted]"
 
@@ -55,7 +58,7 @@ object LogRedactor {
     /** Redacts credentials from a single line without splitting on newlines. */
     fun redactLine(line: String): String {
         if (line.isEmpty()) return line
-        var out = line
+        var out = if ('@' in line) URL_USERINFO.replace(line, "://") else line
         if (SENSITIVE_HEADER_LINE_PATTERN.containsMatchIn(out)) {
             out = SENSITIVE_HEADER_LINE_PATTERN.replace(out) { mr ->
                 "${mr.groupValues[1]}$REDACTED"
