@@ -23,6 +23,21 @@ import kotlin.test.assertTrue
 class DeviceProfileProviderTest {
     private val provider = DeviceProfileProvider(DesktopDeviceCodecCapabilities())
 
+    @Test
+    fun `simple-only MPEG4 decoder keeps Exo on a transcodable path without limiting other engines`() {
+        val profiles = DeviceProfileProvider(object : DeviceCodecCapabilities {
+            override val supportedVideoCodecs = setOf("h264", "mpeg4")
+            override val exoPlayerVideoCodecs = setOf("h264")
+            override val supportedAudioCodecs = setOf("aac")
+        })
+        val exo = profiles.forPlayer(PlayerType.EXO_PLAYER)
+        assertEquals("h264", exo.directPlayProfiles.first().videoCodec)
+        assertTrue(exo.transcodingProfiles.any { "h264" in it.videoCodec })
+        for (type in listOf(PlayerType.LIBVLC, PlayerType.MPV)) {
+            assertTrue("mpeg4" in profiles.forPlayer(type).directPlayProfiles.first().videoCodec.orEmpty().split(','))
+        }
+    }
+
     /** The direct-play audio tokens of [profile]'s first video profile. */
     private fun audioTokens(profile: org.jellyfin.sdk.model.api.DeviceProfile): List<String> =
         profile.directPlayProfiles.first().audioCodec.orEmpty().split(',').map { it.trim() }

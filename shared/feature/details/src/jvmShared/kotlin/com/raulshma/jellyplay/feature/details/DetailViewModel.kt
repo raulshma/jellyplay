@@ -1428,7 +1428,7 @@ class DetailViewModel internal constructor(
     /** The fold's message sink: this screen's DetailMessage queue + strings. */
     private val rowDownloadSink = object : DownloadOutcomeMessenger {
         override fun downloadStarted() {
-            launch { _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_download_started))) }
+            launch { _messages.tryEmit(DetailMessage.DownloadStarted(strings.get(Res.string.detail_msg_download_started))) }
         }
 
         override fun downloadStartFailed() {

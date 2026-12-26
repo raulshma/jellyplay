@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.network.api
 
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 
@@ -12,13 +13,25 @@ import android.media.MediaFormat
  */
 class AndroidDeviceCodecCapabilities() : DeviceCodecCapabilities {
 
-    /** Jellyfin video codec names the device decodes in hardware. */
-    override val supportedVideoCodecs: Set<String> by lazy { collectCodecs().first }
+    private data class Codecs(val video: Set<String>, val audio: Set<String>, val exoVideo: Set<String>)
 
-    /** Jellyfin audio codec names the device decodes in hardware. */
-    override val supportedAudioCodecs: Set<String> by lazy { collectCodecs().second }
+    private val codecs by lazy { collectCodecs() }
+    override val supportedVideoCodecs get() = codecs.video
+    override val supportedAudioCodecs get() = codecs.audio
+    override val exoPlayerVideoCodecs get() = codecs.exoVideo
 
-    private fun collectCodecs(): Pair<Set<String>, Set<String>> {
+    // Jellyfin's mpeg4 token also covers Advanced Simple streams. Android's
+    // Simple-only decoder can accept these and then silently drop frames.
+    private fun supportsAdvancedSimple(info: MediaCodecInfo, mime: String): Boolean = try {
+        info.getCapabilitiesForType(mime).profileLevels.any {
+            it.profile == MediaCodecInfo.CodecProfileLevel.MPEG4ProfileAdvancedSimple
+        }
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun collectCodecs(): Codecs {
+        val exoVideo = mutableSetOf<String>()
         val video = mutableSetOf<String>()
         val audio = mutableSetOf<String>()
         return try {
@@ -29,6 +42,7 @@ class AndroidDeviceCodecCapabilities() : DeviceCodecCapabilities {
                     val vCodec = mimeToVideoCodec(mime)
                     if (vCodec != null) {
                         video.add(vCodec)
+                        if (vCodec != "mpeg4" || supportsAdvancedSimple(info, mime)) exoVideo.add(vCodec)
                         continue
                     }
                     val aCodec = mimeToAudioCodec(mime)
@@ -39,13 +53,13 @@ class AndroidDeviceCodecCapabilities() : DeviceCodecCapabilities {
             // is universally "direct playable" as raw samples, so we always
             // count it — matches the official client's FORCED_AUDIO_CODECS.
             audio.addAll(PCM_CODECS)
-            video.toSet() to audio.toSet()
+            Codecs(video, audio, exoVideo)
         } catch (_: Throwable) {
             // If the framework query fails (rare — e.g. instrumented test
             // host without MediaCodec), fall back to an empty set so the
             // profile builder still produces a valid (if conservative)
             // profile rather than crashing.
-            emptySet<String>() to emptySet()
+            Codecs(emptySet(), emptySet(), emptySet())
         }
     }
 

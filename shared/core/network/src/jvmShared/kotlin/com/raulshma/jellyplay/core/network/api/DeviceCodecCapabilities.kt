@@ -19,6 +19,9 @@ interface DeviceCodecCapabilities {
     /** Jellyfin video codec names the platform decodes in hardware. */
     val supportedVideoCodecs: Set<String>
 
+    /** Video codecs safe to advertise without a software fallback in ExoPlayer. */
+    val exoPlayerVideoCodecs: Set<String> get() = supportedVideoCodecs
+
     /** Jellyfin audio codec names the platform decodes in hardware. */
     val supportedAudioCodecs: Set<String>
 }

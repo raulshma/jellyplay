@@ -528,6 +528,8 @@ internal class DownloadLifecycleActions(
                     val message = result.error
                         ?: strings.get(Res.string.detail_error_download_failed)
                     messages.tryEmit(DetailMessage.Text(message))
+                } else {
+                    messages.tryEmit(DetailMessage.DownloadStarted())
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -410,7 +410,7 @@ fun MediaDetailScreen(
         isDownloaded = remember(viewModel) {
             { item: MediaItem -> viewModel.quickActionDownloadedIds.value.contains(item.id) }
         },
-        adapter = remember(viewModel, onPlayClick, onItemClick, requestNotificationPermission) {
+        adapter = remember(viewModel, onPlayClick, onItemClick) {
             QuickActionAdapter(
                 onPlay = { item ->
                     onPlayClick(
@@ -426,7 +426,6 @@ fun MediaDetailScreen(
                     viewModel.onEvent(DetailUiEvent.MarkRowItemPlayed(item = item, played = played))
                 },
                 onDownload = { item ->
-                    requestNotificationPermission(NotificationAction.DOWNLOAD)
                     viewModel.onEvent(DetailUiEvent.DownloadRowItem(item = item, onOpenDetail = onItemClick))
                 },
                 onRemoveDownload = { item ->
@@ -463,10 +462,14 @@ fun MediaDetailScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel, requestNotificationPermission) {
         viewModel.messages.collect { message ->
             when (message) {
                 is DetailMessage.Text -> snackbarHostState.showSnackbar(message.text)
+                is DetailMessage.DownloadStarted -> {
+                    requestNotificationPermission(NotificationAction.DOWNLOAD)
+                    message.text?.let { snackbarHostState.showSnackbar(it) }
+                }
                 is DetailMessage.SeriesDownload -> {
                     // Plain strings resolve via the suspend compose-resources
                     // resolver inside collect (syncplay flow-escape pattern).
@@ -477,6 +480,7 @@ fun MediaDetailScreen(
                     if (message.error != null) {
                         snackbarHostState.showSnackbar(message.error)
                     } else if (message.queuedCount > 0) {
+                        requestNotificationPermission(NotificationAction.DOWNLOAD)
                         snackbarQueue.enqueue(message.queuedCount)
                     } else {
                         snackbarHostState.showSnackbar(getString(Res.string.detail_msg_no_episodes_queued))
@@ -511,6 +515,9 @@ fun MediaDetailScreen(
                 }
                 is DetailMessage.PlaylistDeleted -> onBack()
                 is DetailMessage.PlaylistDownload -> {
+                    if (message.error == null && message.queuedCount > 0) {
+                        requestNotificationPermission(NotificationAction.DOWNLOAD)
+                    }
                     // The playlist batch's one snackbar. Plain strings resolve
                     // via the suspend compose-resources resolver (the pattern
                     // above); no plural is involved, so no queue either. The
@@ -881,10 +888,9 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val downloadCallbacks = remember(viewModel, routeItemId, detail, requestNotificationPermission) {
+                val downloadCallbacks = remember(viewModel, routeItemId, detail) {
                     DownloadCallbacks(
                         onDownloadClick = {
-                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.downloads.startDownload()
                         },
                         onOpenDownloadPicker = { viewModel.downloads.openDownloadPicker() },
@@ -1120,7 +1126,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val playlistCallbacks = remember(viewModel, playbackCallbacks, requestNotificationPermission) {
+                val playlistCallbacks = remember(viewModel, playbackCallbacks) {
                     PlaylistCallbacks(
                         onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
                         onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
@@ -1145,7 +1151,6 @@ fun MediaDetailScreen(
                         // One entry on its own: a plain item download (never the
                         // offline copy), and the confirm for one entry's delete.
                         onDownloadEntry = { entry ->
-                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.onEvent(
                                 DetailUiEvent.DownloadRowItem(item = entry.item, onOpenDetail = onItemClick),
                             )
@@ -1365,7 +1370,6 @@ fun MediaDetailScreen(
                     onDeselectAll = { viewModel.downloads.deselectAllPlaylistEntries(entries) },
                     onQualityChange = viewModel.downloads::setPlaylistSheetQuality,
                     onConfirm = {
-                        requestNotificationPermission(NotificationAction.DOWNLOAD)
                         viewModel.downloads.confirmPlaylistDownload(entries, sheetDownloadedIds)
                     },
                     onDismiss = { viewModel.downloads.dismissPlaylistDownloadSheet() },
@@ -1476,7 +1480,6 @@ fun MediaDetailScreen(
                     onDownload = { selectedEpisodes, policy ->
                         val nonEmpty = selectedEpisodes.filter { it.value.isNotEmpty() }
                         dialogSession.seriesDownloadConfirmed {
-                            requestNotificationPermission(NotificationAction.DOWNLOAD)
                             viewModel.downloads.downloadSeries(nonEmpty, policy.toSeriesPolicyChoice())
                         }
                     },

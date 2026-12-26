@@ -32,6 +32,8 @@ import androidx.compose.runtime.Immutable
 @Immutable
 sealed interface DetailMessage {
     data class Text(val text: String) : DetailMessage
+    /** An accepted single download. Row actions also supply confirmation text. */
+    data class DownloadStarted(val text: String? = null) : DetailMessage
     data class SeriesDownload(val queuedCount: Int, val error: String?) : DetailMessage
     data class PlaylistDownload(
         val queuedCount: Int,
