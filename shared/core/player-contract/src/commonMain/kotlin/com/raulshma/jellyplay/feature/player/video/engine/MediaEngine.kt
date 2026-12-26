@@ -678,6 +678,10 @@ interface MediaEngine :
     override fun play()
     override fun pause()
     override fun stop()
+
+    /** A controller Stop keeps the item available to Play. Load failures use [stop] to abort it. */
+    fun stopForController() = stop()
+
     override fun seekTo(positionMs: Long)
     override val isPlaying: StateFlow<Boolean>
     override val currentPositionMs: Long

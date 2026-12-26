@@ -687,8 +687,14 @@ class LibVlcPlayerEngine(
     }
 
     override fun play() {
+        val mp = mediaPlayer
+        if (mp == null) {
+            // Only a controller stop retains the request. load() recreates the
+            // player and owns immediate or deferred playback on the surviving layout.
+            currentPlaybackRequest?.let { load(it.copy(startPositionMs = currentPositionMs)) }
+            return
+        }
         try {
-            val mp = mediaPlayer ?: return
             val wasEnded = _playbackState.value == EnginePlaybackState.ENDED
             mp.play()
             // After EndReached VLC is in stopped state; setTime() on a
@@ -709,7 +715,16 @@ class LibVlcPlayerEngine(
         try { mediaPlayer?.pause() } catch (_: Exception) {}
     }
 
+    override fun stopForController() {
+        val request = currentPlaybackRequest
+        val position = currentPositionMs
+        stop()
+        currentPlaybackRequest = request
+        pendingStartPositionMs = position
+    }
+
     override fun stop() {
+        wasPlayingBeforeActivityPause = false
         resetForNextMedia()
         _isPlaying.value = false
         _playbackState.value = EnginePlaybackState.IDLE
