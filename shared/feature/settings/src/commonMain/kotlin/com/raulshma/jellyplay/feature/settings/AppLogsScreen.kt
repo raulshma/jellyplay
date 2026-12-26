@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -49,7 +48,7 @@ import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.houseFilterChipColors
-import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.diagnosticMonoStyle
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
@@ -134,7 +133,7 @@ fun AppLogsScreen(
             }
             if (settingsCapabilities.supportsLogSharing) {
                 IconButton(
-                    enabled = !viewModel.isExporting,
+                    enabled = viewModel.exportPhase != AppLogExportPhase.Exporting,
                     onClick = {
                         viewModel.exportLogs { ref ->
                             if (ref != null) {
@@ -143,7 +142,7 @@ fun AppLogsScreen(
                         }
                     },
                 ) {
-                    if (viewModel.isExporting) {
+                    if (viewModel.exportPhase == AppLogExportPhase.Exporting) {
                         JellyPlayCircularProgressIndicator(modifier = Modifier.size(18.dp))
                     } else {
                         Icon(Tabler.Outline.Download, contentDescription = stringResource(Res.string.settings_send_app_logs))
@@ -211,7 +210,7 @@ fun AppLogsScreen(
                 )
             }
 
-            if (viewModel.exportFailed) {
+            if (viewModel.exportPhase == AppLogExportPhase.Failed) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = stringResource(Res.string.settings_app_logs_export_failed),
@@ -238,9 +237,7 @@ fun AppLogsScreen(
                     }
                 }
                 else -> {
-                    val monoStyle = LocalThemeAppearance.current.monoStyleOr(
-                        MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    )
+                    val monoStyle = LocalThemeAppearance.current.diagnosticMonoStyle()
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),

@@ -10,9 +10,14 @@ import com.raulshma.jellyplay.core.ui.logs.detectLogLineRole
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Severity filter options for [AppLogsScreen]. */
 enum class AppLogFilter {
@@ -20,6 +25,8 @@ enum class AppLogFilter {
     WARN_PLUS,
     ERROR,
 }
+
+enum class AppLogExportPhase { Idle, Exporting, Failed }
 
 /** Sequential load lifecycle for [AppLogsViewModel] (avoids parallel boolean flags). */
 sealed interface AppLogsLoadPhase {
@@ -74,6 +81,7 @@ class AppLogsViewModel(
     private val networkOfflineStore: NetworkOfflineStore? = null,
 ) : JellyPlayViewModel() {
 
+    private val tailMutex = Mutex()
     private var refreshJob: Job? = null
 
     val appVersion: String by lazy {
@@ -92,10 +100,7 @@ class AppLogsViewModel(
     var loadPhase by composeState<AppLogsLoadPhase>(AppLogsLoadPhase.Ready)
         private set
 
-    var isExporting by composeState(false)
-        private set
-
-    var exportFailed by composeState(false)
+    var exportPhase by composeState(AppLogExportPhase.Idle)
         private set
 
     /** Monotonic counter bumped after each completed tail load so auto-scroll fires even at cap. */
@@ -115,13 +120,15 @@ class AppLogsViewModel(
 
     fun refresh() {
         refreshJob?.cancel()
-        val job = launch {
+        val job = launch(start = CoroutineStart.LAZY) {
             loadPhase = AppLogsLoadPhase.Loading
             try {
-                allLines = withContext(ioDispatcher) {
-                    AppLogRegistry.readTail(maxTailLines)
+                tailMutex.withLock {
+                    val tail = withContext(ioDispatcher) { AppLogRegistry.readTail(maxTailLines) }
+                    ensureActive()
+                    allLines = tail
+                    refreshToken++
                 }
-                refreshToken++
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -133,6 +140,7 @@ class AppLogsViewModel(
             }
         }
         refreshJob = job
+        job.start()
     }
 
     fun updateFilter(newFilter: AppLogFilter) {
@@ -144,17 +152,18 @@ class AppLogsViewModel(
     }
 
     fun dismissExportError() {
-        exportFailed = false
+        if (exportPhase == AppLogExportPhase.Failed) exportPhase = AppLogExportPhase.Idle
     }
 
     fun clearLogs() {
+        refreshJob?.cancel()
         launch {
             try {
-                withContext(ioDispatcher) {
-                    AppLogRegistry.clear()
+                tailMutex.withLock {
+                    withContext(ioDispatcher) { AppLogRegistry.clear() }
+                    allLines = emptyList()
+                    refreshToken++
                 }
-                allLines = emptyList()
-                refreshToken++
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -164,16 +173,18 @@ class AppLogsViewModel(
     }
 
     fun exportLogs(onResult: (String?) -> Unit) {
-        if (isExporting) return
-        exportFailed = false
+        if (exportPhase == AppLogExportPhase.Exporting) return
+        exportPhase = AppLogExportPhase.Exporting
         launch {
-            isExporting = true
-            try {
+            val ref = try {
                 val buildType = if (appMetaProvider.isDebugBuild) "Debug" else "Release"
                 val serverAddress = authRepository.currentServer.first()?.address
                 val serverVersion = try {
                     if (serverAdminActions?.isSupported == true) {
-                        serverAdminActions.getSystemInfo().getOrNull()?.version
+                        // The version is optional. Never wait for normal server retry deadlines.
+                        withTimeoutOrNull(SERVER_INFO_TIMEOUT_MS) {
+                            serverAdminActions.getSystemInfo().getOrNull()?.version
+                        }
                     } else {
                         null
                     }
@@ -189,7 +200,7 @@ class AppLogsViewModel(
                 } catch (_: Exception) {
                     null
                 }
-                val ref = withContext(ioDispatcher) {
+                withContext(ioDispatcher) {
                     logCollector.collectLogsWithMetadata(
                         appVersion = appVersion,
                         buildType = buildType,
@@ -198,22 +209,19 @@ class AppLogsViewModel(
                         verboseNetworkLogging = verboseNetworkLogging,
                     )
                 }
-                if (ref == null) {
-                    exportFailed = true
-                }
-                onResult(ref)
             } catch (e: CancellationException) {
+                exportPhase = AppLogExportPhase.Idle
                 throw e
             } catch (_: Exception) {
-                exportFailed = true
-                onResult(null)
-            } finally {
-                isExporting = false
+                null
             }
+            exportPhase = if (ref == null) AppLogExportPhase.Failed else AppLogExportPhase.Idle
+            onResult(ref)
         }
     }
 
     companion object {
+        private const val SERVER_INFO_TIMEOUT_MS = 750L
         const val DEFAULT_MAX_TAIL_LINES: Int = 1_000
     }
 }

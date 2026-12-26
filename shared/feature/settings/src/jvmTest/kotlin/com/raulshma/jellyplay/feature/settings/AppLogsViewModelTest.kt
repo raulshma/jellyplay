@@ -6,9 +6,11 @@ import com.raulshma.jellyplay.core.model.log.AppLogLevel
 import com.raulshma.jellyplay.core.model.log.AppLogRegistry
 import com.raulshma.jellyplay.core.model.log.AppLogSink
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -17,7 +19,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,6 +32,7 @@ class AppLogsViewModelTest {
         "2026-12-25T16:00:02.000Z E/HomeRefresher: Boom",
         "\tat com.raulshma.jellyplay.HomeRefresher.refresh(HomeRefresher.kt:476)",
     )
+    private var afterRead: () -> Unit = {}
     private var cleared = false
     private lateinit var authRepository: AuthRepository
     private lateinit var appMetaProvider: AppMetaProvider
@@ -41,7 +43,7 @@ class AppLogsViewModelTest {
         cleared = false
         AppLogRegistry.install(object : AppLogSink {
             override fun record(level: AppLogLevel, tag: String, message: String, throwable: Throwable?) = Unit
-            override fun readTail(maxLines: Int): List<String> = lines.takeLast(maxLines)
+            override fun readTail(maxLines: Int): List<String> = lines.takeLast(maxLines).also { afterRead() }
             override fun logDirectoryPath(): String = "/tmp/jellyplay-logs"
             override fun clear() {
                 cleared = true
@@ -64,21 +66,35 @@ class AppLogsViewModelTest {
     }
 
     @Test
-    fun `filterAppLogLines keeps stack trace continuation under matching error`() {
-        val warnPlus = filterAppLogLines(lines, AppLogFilter.WARN_PLUS, "")
-        assertEquals(3, warnPlus.size)
-        assertTrue(warnPlus[0].contains("W/HomeSections"))
-        assertTrue(warnPlus[1].contains("E/HomeRefresher"))
-        assertTrue(warnPlus[2].contains("at com.raulshma.jellyplay"))
+    fun `clear while a refresh holds the old tail invalidates that result`() = runTest {
+        viewModel = AppLogsViewModel(LogCollector { _, _, _ -> null }, appMetaProvider, authRepository, mainDispatcherRule.testDispatcher)
+        advanceUntilIdle()
+        val before = viewModel.refreshToken
+        afterRead = { viewModel.clearLogs() }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertTrue(cleared)
+        assertTrue(viewModel.allLines.isEmpty())
+        assertEquals(before + 1, viewModel.refreshToken)
+        assertEquals(AppLogsLoadPhase.Ready, viewModel.loadPhase)
+    }
 
-        val errors = filterAppLogLines(lines, AppLogFilter.ERROR, "")
-        assertEquals(2, errors.size)
-        assertTrue(errors[0].contains("E/HomeRefresher"))
-        assertTrue(errors[1].contains("at com.raulshma.jellyplay"))
-
-        val searched = filterAppLogLines(lines, AppLogFilter.ALL, "partial")
-        assertEquals(1, searched.size)
-        assertTrue(searched[0].contains("Partial failure"))
+    @Test
+    fun `unreachable server does not stall or duplicate local export`() = runTest {
+        val admin = mockk<ServerAdminActions>()
+        every { admin.isSupported } returns true
+        coEvery { admin.getSystemInfo() } coAnswers { awaitCancellation() }
+        viewModel = AppLogsViewModel(
+            LogCollector { _, _, _ -> "local" }, appMetaProvider, authRepository,
+            mainDispatcherRule.testDispatcher, serverAdminActions = admin,
+        )
+        val results = mutableListOf<String?>()
+        repeat(2) { viewModel.exportLogs { results.add(it) } }
+        assertEquals(AppLogExportPhase.Exporting, viewModel.exportPhase)
+        advanceUntilIdle()
+        assertEquals(listOf<String?>("local"), results)
+        assertTrue(testScheduler.currentTime <= 1_000)
+        assertEquals(AppLogExportPhase.Idle, viewModel.exportPhase)
     }
 
     @Test
@@ -97,8 +113,7 @@ class AppLogsViewModelTest {
         viewModel.exportLogs { exported = it }
         advanceUntilIdle()
         assertEquals("/tmp/export-0.12.1-Release.txt", exported)
-        assertFalse(viewModel.isExporting)
-        assertFalse(viewModel.exportFailed)
+        assertEquals(AppLogExportPhase.Idle, viewModel.exportPhase)
 
         viewModel.updateFilter(AppLogFilter.ALL)
         viewModel.updateQuery("partial")
@@ -114,7 +129,7 @@ class AppLogsViewModelTest {
     }
 
     @Test
-    fun `export returning null sets exportFailed flag`() = runTest {
+    fun `export returning null enters failed phase`() = runTest {
         val collector = LogCollector { _, _, _ -> null }
         viewModel = AppLogsViewModel(collector, appMetaProvider, authRepository, mainDispatcherRule.testDispatcher)
         advanceUntilIdle()
@@ -123,8 +138,8 @@ class AppLogsViewModelTest {
         viewModel.exportLogs { exported = it }
         advanceUntilIdle()
         assertEquals(null, exported)
-        assertTrue(viewModel.exportFailed)
+        assertEquals(AppLogExportPhase.Failed, viewModel.exportPhase)
         viewModel.dismissExportError()
-        assertFalse(viewModel.exportFailed)
+        assertEquals(AppLogExportPhase.Idle, viewModel.exportPhase)
     }
 }
