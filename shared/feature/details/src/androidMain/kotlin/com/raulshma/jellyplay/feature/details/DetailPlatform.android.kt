@@ -285,25 +285,21 @@ internal actual fun AmbientThemeVideoSurface(url: String, modifier: Modifier) {
  */
 internal actual val platformHasNotificationStack: Boolean = true
 
-/**
- * The app's cold-start permission prompt pattern (MainActivity:
- * `checkSelfPermission(POST_NOTIFICATIONS)` → `launcher.launch`) mirrored
- * into composition behind the activity-result launcher, so a first enable
- * from the ⋮ menu or the bell raises the Android 13+ system dialog when the
- * permission is not yet granted. Below API 33 (notifications on by default)
- * and when already granted, the returned lambda no-ops — the pure gate
- * ([shouldRequestPostNotifications]) decides.
- */
+/** A prior denial requires a rationale. Never automatically re-prompt on the next download. */
 @Composable
-internal actual fun rememberSeriesNotificationPermissionRequest(): () -> Unit {
+internal actual fun rememberNotificationPermissionRequest(): () -> Unit {
     val context = LocalContext.current
+    val activity = androidx.activity.compose.LocalActivity.current
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { /* grant/deny is read fresh at the next fire; the config written either way */ }
-    return remember(context, launcher) {
+    return remember(context, activity, launcher) {
         {
             if (shouldRequestPostNotifications(
                     sdkInt = Build.VERSION.SDK_INT,
+                    previouslyDenied = activity?.shouldShowRequestPermissionRationale(
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    ) == true,
                     granted = ContextCompat.checkSelfPermission(
                         context, Manifest.permission.POST_NOTIFICATIONS,
                     ) == PackageManager.PERMISSION_GRANTED,

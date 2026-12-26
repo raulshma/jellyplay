@@ -145,7 +145,7 @@ class WhatsNewCoordinatorTest {
     }
 
     @Test
-    fun `fresh install stamps silently and never presents`() = runTest(dispatcher) {
+    fun `fresh install stamps silently without contacting GitHub`() = runTest(dispatcher) {
         seenVersion = null
         onboardingCompleted = false
         every { experimentalStore.whatsNewSeenVersion } returns MutableStateFlow(null)
@@ -153,6 +153,7 @@ class WhatsNewCoordinatorTest {
         coordinator.onSessionRestored()
         advanceUntilIdle()
 
+        coVerify(exactly = 0) { repository.refresh() }
         assertEquals(WhatsNewState.Idle, coordinator.state.value)
         assertEquals(listOf("0.11.2"), capturedSeenStamps)
     }

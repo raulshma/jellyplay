@@ -540,10 +540,8 @@ internal class SessionLoadPipeline(
         const val PERFORMANCE_SEED_RESOLVE_TIMEOUT_MS = 1_000L
 
         /**
-         * The settlement gate's terminal budget: the manager's initial 20 s
-         * PrimingBuffer watchdog window plus one replacement engine's fresh
-         * 20 s window (a mid-priming reloadWithEngine re-arms the manager's
-         * watchdog, not this wait) — one deadline for the whole gate.
+         * One absolute deadline across engine replacements. It covers two
+         * standard priming windows or one slower LibVLC startup with slack.
          */
         const val LOAD_SETTLE_TOTAL_BUDGET_MS = 40_000L
     }

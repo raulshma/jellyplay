@@ -6,7 +6,7 @@
     <!-- Android 17+ (API 37): required to reach servers on the local network —
          both SSDP/DLNA discovery and direct connections to LAN hosts
          (e.g. 192.168.x.x). Declared as a runtime permission and requested
-         from MainActivity on cold start, mirroring POST_NOTIFICATIONS.
+         from MainActivity on cold start.
          See https://developer.android.com/privacy-and-security/local-network-permission -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

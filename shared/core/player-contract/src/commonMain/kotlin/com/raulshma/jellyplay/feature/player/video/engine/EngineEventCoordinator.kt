@@ -26,8 +26,7 @@ import kotlinx.coroutines.launch
  * cold-start buffering on slow networks, short enough to feel responsive when
  * playback is genuinely stuck (e.g. undecodable content). This is the DEFAULT
  * — each host passes its own window via [EngineEventCoordinator.Config]
- * (both shipped players use 20 s; the live tuner passes it explicitly at its
- * construction site).
+ * when buffering begins, so a player swap can change the window.
  */
 internal const val BUFFERING_TIMEOUT_MS = 20_000L
 
@@ -228,7 +227,7 @@ class EngineEventCoordinator(
      * @param fallbackPolicy who triggers the transcode fallback — see [FallbackPolicy].
      */
     data class Config(
-        val bufferingTimeoutMs: Long = BUFFERING_TIMEOUT_MS,
+        val bufferingTimeoutMs: () -> Long = { BUFFERING_TIMEOUT_MS },
         val watchdogScope: WatchdogScope = WatchdogScope.INITIAL_BUFFER_ONLY,
         val passOutPollIntervalMs: Long = 60_000L,
         val fallbackPolicy: FallbackPolicy = FallbackPolicy.FORCE_DIRECT_PLAY_ONE_SHOT,
@@ -398,7 +397,7 @@ class EngineEventCoordinator(
                     }
                     if (scopeAllowsArming && watchdogJob == null) {
                         watchdogJob = coordinatorScope.launch {
-                            delay(config.bufferingTimeoutMs)
+                            delay(config.bufferingTimeoutMs())
                             // Fire guard, per scope pin: INITIAL_BUFFER_ONLY
                             // keeps the original latch read;
                             // EVERY_BUFFERING_EPISODE re-reads the live state

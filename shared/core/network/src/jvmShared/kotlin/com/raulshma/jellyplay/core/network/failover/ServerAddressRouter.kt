@@ -205,73 +205,59 @@ class ServerAddressRouter(
     val preferenceOrder: List<String>
         get() = endpoints.map { addressString(it.url) }
 
-    /**
-     * The endpoint for [url] when it targets a known address of the active
-     * server (matched on scheme + host + port), else null. Requests that
-     * return null (GitHub, TMDB, Seerr, …) must never be rewritten.
-     */
-    fun endpointFor(url: HttpUrl): Endpoint? = endpoints.firstOrNull { sameTarget(it.url, url) }
+    /** A reverse proxy can serve several apps at the same origin. Match whole path
+     * segments and prefer the most specific configured base when they overlap. */
+    fun endpointFor(url: HttpUrl): Endpoint? = endpointFor(url, endpoints)
 
-    /** Canonical no-trailing-slash address string for an endpoint. */
-    fun addressString(url: HttpUrl): String {
-        val port = if (url.port == HttpUrl.defaultPort(url.scheme)) "" else ":${url.port}"
-        return "${url.scheme}://${url.host}$port"
+    private fun endpointFor(url: HttpUrl, snapshot: List<Endpoint>): Endpoint? {
+        var best: Endpoint? = null
+        for (endpoint in snapshot) {
+            val base = endpoint.url
+            if (base.scheme != url.scheme || base.host != url.host || base.port != url.port) continue
+            val path = base.encodedPath
+            if (path != "/" && url.encodedPath != path &&
+                !(url.encodedPath.startsWith(path) && url.encodedPath.getOrNull(path.length) == '/')
+            ) continue
+            if (best == null || path.length > best.url.encodedPath.length) best = endpoint
+        }
+        return best
     }
 
-    /**
-     * Rewrites [url] onto the active endpoint when it targets a *different*
-     * known endpoint of the same server. Returns null when no rewrite applies
-     * (url not a known endpoint, or already targeting the active one).
-     */
+    /** Only called on configured bases. Request paths and queries never become session state. */
+    internal fun addressString(url: HttpUrl): String = url.toString().trimEnd('/')
+
     fun rewriteToActive(url: HttpUrl): HttpUrl? {
+        val snapshot = endpoints
+        val source = endpointFor(url, snapshot) ?: return null
         val active = activeUrl ?: return null
-        val known = endpointFor(url) ?: return null
-        if (known.url == active) return null
-        return retarget(url, active)
+        if (source.url == active || snapshot.none { it.url == active }) return null
+        return retarget(url, source.url, active)
     }
 
-    /**
-     * Candidate URLs (in preference order) that [ServerFailoverInterceptor]
-     * should try for a request whose original URL targets [url]: the active
-     * endpoint first (it is the one known to work), then every other endpoint
-     * in primary-first order. Empty when the URL is not a known endpoint.
-     */
+    /** Active first, then the remaining configured bases in preference order. */
     fun failoverCandidates(url: HttpUrl): List<HttpUrl> {
-        if (endpoints.isEmpty() || endpointFor(url) == null) return emptyList()
-        val currentActiveUrl = activeUrl
         val snapshot = endpoints
-        // Single-endpoint fast path — the one-server majority. For one endpoint
-        // the general path below builds [activeUrl?] + [the endpoint when it
-        // differs from activeUrl] and maps each candidate through
-        // sameTarget ⇒ url / retarget; this mirrors that shape exactly.
-        // activeUrl is the path-stripped addressString() form, so an endpoint
-        // whose stored address carries a base path (https://host/jellyfin)
-        // stays object-unequal to it and must keep the two-candidate ordering
-        // [activeUrl, endpoint], and the sameTarget mapping (instead of a bare
-        // `url`) covers a configure() swap landing between the endpointFor scan
-        // and this snapshot.
-        if (snapshot.size == 1) {
-            val single = snapshot[0].url
-            return if (currentActiveUrl == null || single == currentActiveUrl) {
-                listOf(
-                    if (sameTarget(single, url)) url else retarget(url, single),
-                )
-            } else {
-                listOf(
-                    if (sameTarget(currentActiveUrl, url)) url else retarget(url, currentActiveUrl),
-                    if (sameTarget(single, url)) url else retarget(url, single),
-                )
+        val source = endpointFor(url, snapshot) ?: return emptyList()
+        if (snapshot.size == 1) return listOf(url)
+        val active = activeUrl
+        return buildList {
+            if (active != null && snapshot.any { it.url == active }) add(retarget(url, source.url, active))
+            for (endpoint in snapshot) {
+                if (endpoint.url != active) add(retarget(url, source.url, endpoint.url))
             }
         }
-        val ordered = buildList {
-            currentActiveUrl?.let { add(it) }
-            endpoints.forEach { endpoint -> if (endpoint.url != currentActiveUrl) add(endpoint.url) }
-        }
-        return ordered.map { candidate ->
-            // sameTarget ⇒ retarget would rebuild the identical HttpUrl —
-            // skip the allocation.
-            if (sameTarget(candidate, url)) url else retarget(url, candidate)
-        }
+    }
+
+    private fun retarget(url: HttpUrl, source: HttpUrl, target: HttpUrl): HttpUrl {
+        if (source == target) return url
+        val resource = url.encodedPath.removePrefix(source.encodedPath.removeSuffix("/"))
+        val path = target.encodedPath.removeSuffix("/") + resource
+        return url.newBuilder()
+            .scheme(target.scheme)
+            .host(target.host)
+            .port(target.port)
+            .encodedPath(path.ifEmpty { "/" })
+            .build()
     }
 
     /**
@@ -291,8 +277,9 @@ class ServerAddressRouter(
      * lands here).
      */
     fun markActive(url: HttpUrl) {
-        if (endpointFor(url) == null) return
-        val address = addressString(url)
+        val endpoint = endpointFor(url) ?: return
+        if (endpoint.url == activeUrl) return
+        val address = addressString(endpoint.url)
         if (_activeAddress.value == address) return
         setActive(address)
     }
@@ -416,27 +403,11 @@ class ServerAddressRouter(
         null to null
     }
 
-    /**
-     * Two URLs target the same endpoint when their scheme/host/port match —
-     * the exact triple [retarget] rewrites, so `retarget(x, y) == x`
-     * whenever this holds (any broadening of [retarget] must widen this
-     * predicate to match). [endpointFor] and [failoverCandidates] both
-     * branch on it.
-     */
-    private fun sameTarget(a: HttpUrl, b: HttpUrl): Boolean =
-        a.scheme == b.scheme && a.host == b.host && a.port == b.port
-
-    private fun retarget(url: HttpUrl, endpoint: HttpUrl): HttpUrl =
-        url.newBuilder()
-            .scheme(endpoint.scheme)
-            .host(endpoint.host)
-            .port(endpoint.port)
-            .build()
-
     private fun String.toHttpUrlOrNull(): HttpUrl? = try {
         val withScheme = if (startsWith("http://") || startsWith("https://")) this else "https://$this"
         val normalized = withScheme.trim().trimEnd('/')
-        if (normalized.isBlank()) null else normalized.toHttpUrl()
+        if (normalized.isBlank()) null else normalized.toHttpUrl().newBuilder()
+            .username("").password("").query(null).fragment(null).build()
     } catch (_: IllegalArgumentException) {
         null
     }

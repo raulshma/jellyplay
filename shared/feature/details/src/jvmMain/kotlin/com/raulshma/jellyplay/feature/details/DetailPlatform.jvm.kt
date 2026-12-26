@@ -221,11 +221,7 @@ internal actual fun AmbientThemeVideoSurface(url: String, modifier: Modifier) {
  */
 internal actual val platformHasNotificationStack: Boolean = false
 
-/**
- * Desktop permission seam — no POST_NOTIFICATIONS runtime flow exists
- * off Android; the lambda is a no-op (the surfaces that would invoke it are
- * hidden by [platformHasNotificationStack] anyway).
- */
+/** Desktop downloads do not need Android notification permission. */
 @Composable
-internal actual fun rememberSeriesNotificationPermissionRequest(): () -> Unit =
+internal actual fun rememberNotificationPermissionRequest(): () -> Unit =
     remember { { /* no notifications to permit on desktop */ } }

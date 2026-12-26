@@ -115,6 +115,21 @@ class ServerFailoverInterceptorTest {
     }
 
     @Test
+    fun `connect failure replaces the proxy prefix and remembers only the alternate base`() {
+        alternateServer.enqueue(MockResponse().setBody("ok"))
+        val alternate = "$alternateAddress/public/jellyfin"
+        configureServer(primary = "$deadAddress/stable", alternate = alternate)
+        val resource = "/Items/a%2Fb?field=x%2By&field=z"
+
+        client.newCall(Request.Builder().url("$deadAddress/stable$resource").build()).execute().use {
+            assertEquals("ok", it.body.string())
+        }
+
+        assertEquals("/public/jellyfin$resource", alternateServer.takeRequest().path)
+        assertEquals(alternate, router.activeAddress.value)
+    }
+
+    @Test
     fun `throws when every endpoint refuses connections`() {
         configureServer(primary = deadAddress, alternate = deadAddress)
 

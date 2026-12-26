@@ -120,6 +120,7 @@ internal class PlaybackSessionTestGraph private constructor(
 
     val playerSessionManager = mockk<PlayerSessionManager>(relaxed = true).apply {
         every { sessionState } returns sessionStateFlow
+        every { primingTimeoutMs() } returns SessionLoadWatchdog.STAGE_TOTAL_TIMEOUT_MS
         every { engineFlow } returns this@PlaybackSessionTestGraph.engineFlow
         // Qualified on purpose: inside `apply` the mock's own `engine`
         // shadows the harness field, and an unqualified read here would call

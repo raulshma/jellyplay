@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.core.model.SyncPlayShuffleMode
 import com.raulshma.jellyplay.core.model.VideoEffectsConfig
 import com.raulshma.jellyplay.core.model.mediaRuleContentType
 import com.raulshma.jellyplay.feature.player.video.engine.EngineDecision
+import com.raulshma.jellyplay.feature.player.video.engine.EngineError
 import com.raulshma.jellyplay.feature.player.video.engine.EngineEventCoordinator
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.EngineSessionShell
@@ -379,6 +380,9 @@ internal class PlaybackSession(
             offlineMediaProbe = platform.offlineMediaProbe,
             offlineModeManager = offlineSources.offlineModeManager,
             userMessageBus = userMessageBus,
+            onLoadTimeout = {
+                executeEngineDecision(EngineDecision.ShowError(EngineError.Timeout(), clearBuffering = true))
+            },
             getPreferredMediaSourceId = { itemId, seriesId ->
                 itemPlaybackPreferenceRepository.get(PlaybackPrefScope.ITEM, itemId)
                     ?.preferredMediaSourceId
@@ -402,12 +406,11 @@ internal class PlaybackSession(
     // WatchdogScope.INITIAL_BUFFER_ONLY).
     private val engineEventShell = EngineSessionShell<SessionEvent>(
         scope = scope,
-        // The coordinator consumes the engine-agnostic EngineEventSource slice;
-        // each MediaEngine swap maps to a fresh source (same emission points as
-        // when the coordinator collected the engine flow directly).
+        // Each engine swap supplies a fresh event source and buffering deadline.
         engineSources = playerSessionManager.engineFlow.map { it?.toEngineEventSource() },
         onDecision = ::executeEngineDecision,
         config = EngineSessionShell.Config(
+            coordinator = EngineEventCoordinator.Config(bufferingTimeoutMs = playerSessionManager::primingTimeoutMs),
             getPlaybackMode = uiMirrors.getPlaybackMode,
             directPlayFallbackNotice = uiMirrors.resolveDirectPlayFallbackNotice,
             passOutHours = uiMirrors.passOutHours,

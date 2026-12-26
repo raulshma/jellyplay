@@ -28,10 +28,8 @@ import kotlinx.coroutines.launch
  *  3. A failed refresh never stamps: an offline first launch retries on the
  *     NEXT launch instead of silently losing the prompt. A successful fetch
  *     that still lacks the version stamps, so an unknown version never nags.
- *  4. STAMP_SILENTLY still fires a best-effort refresh so a first browse of
- *     the Settings archive starts warm; NONE does not — the archive
- *     refreshes itself on open, so a steady-state launch makes no network
- *     call.
+ *  4. Fresh installs and steady-state launches make no feed requests.
+ *     The Settings archive refreshes itself when opened.
  *
  * The sheet is rendered by the shell only while the update sheet is Idle —
  * an available self-update outranks the What's New presentation; this
@@ -69,7 +67,6 @@ class WhatsNewCoordinator(
                 }
                 WhatsNewDecision.Phase.STAMP_SILENTLY -> {
                     experimentalStore.setWhatsNewSeenVersion(installed)
-                    whatsNewRepository.refresh()
                 }
                 WhatsNewDecision.Phase.SHOW_IF_CONTENT -> presentOrUpdateStamp(installed)
             }

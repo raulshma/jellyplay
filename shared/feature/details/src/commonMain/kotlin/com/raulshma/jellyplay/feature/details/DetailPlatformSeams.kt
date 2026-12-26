@@ -134,21 +134,12 @@ internal expect fun AmbientThemeVideoSurface(url: String, modifier: Modifier = M
  */
 internal expect val platformHasNotificationStack: Boolean
 
-/**
- * The POST_NOTIFICATIONS runtime-flow seam behind the per-series notify
- * toggle's first enable. Mirrors the app's cold-start prompt pattern
- * (MainActivity: checkSelfPermission → launcher.launch): the returned lambda
- * fires the Android 13+ system dialog when the permission is not yet
- * granted and no-ops otherwise. Desktop actual: no-op (its bell/menu are
- * hidden by [platformHasNotificationStack] anyway).
- */
+/** Requested by the user enabling series alerts or confirming a download. Desktop no-ops. */
 @Composable
-internal expect fun rememberSeriesNotificationPermissionRequest(): () -> Unit
+internal expect fun rememberNotificationPermissionRequest(): () -> Unit
 
-/**
- * The pure permission gate behind the Android actual: the runtime prompt
- * exists on Android 13+ (API 33) only and fires only when the permission is
- * not yet granted. Pure — pinned by the jvmTest gating matrix.
- */
-internal fun shouldRequestPostNotifications(sdkInt: Int, granted: Boolean): Boolean =
-    sdkInt >= 33 && !granted
+internal fun shouldRequestPostNotifications(
+    sdkInt: Int,
+    granted: Boolean,
+    previouslyDenied: Boolean = false,
+): Boolean = sdkInt >= 33 && !granted && !previouslyDenied

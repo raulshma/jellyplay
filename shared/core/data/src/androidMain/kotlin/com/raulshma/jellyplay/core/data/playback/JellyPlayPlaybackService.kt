@@ -26,6 +26,9 @@ class JellyPlayPlaybackService : MediaLibraryService(), PlaybackSessionManager.L
 
     override fun onCreate() {
         super.onCreate()
+        // Give a quick resume or queue change a grace period, then let Media3
+        // demote idle playback without clearing the session or its queue.
+        setForegroundServiceTimeoutMs(60_000L)
         // Hold our own reference so onDestroy can release the provider's
         // coroutine scope + cached bitmap. Without this the provider (held
         // only weakly by the parent MediaLibraryService) leaks a

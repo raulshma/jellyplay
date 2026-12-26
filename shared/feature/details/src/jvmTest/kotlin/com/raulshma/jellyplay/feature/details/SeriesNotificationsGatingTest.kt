@@ -122,4 +122,9 @@ class SeriesNotificationsGatingTest {
         )
         assertEquals("series-9", series.seriesId ?: series.id)
     }
+
+    @Test
+    fun `later downloads respect a notification permission denial`() {
+        assertFalse(shouldRequestPostNotifications(sdkInt = 35, granted = false, previouslyDenied = true))
+    }
 }

@@ -1,9 +1,7 @@
 package com.raulshma.jellyplay
 
-import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -178,15 +176,11 @@ class MainActivity : FragmentActivity() {
     // matter — the app HAS displayed usable content by then.
     private val shellGateUsable = MutableStateFlow(false)
 
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { _ -> }
-
     // Android 17+ blocks local network access (LAN Jellyfin servers + SSDP/DLNA
     // discovery) unless ACCESS_LOCAL_NETWORK is granted. Requested once on cold
     // start so returning users — who never see the Add Server screen — still get
     // prompted. On grant, the self-healing WebSocket/health monitor reconnect on
-    // their own. Mirrors the notification permission launcher above.
+    // their own.
     private val requestLocalNetworkPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
@@ -321,12 +315,6 @@ class MainActivity : FragmentActivity() {
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         triggerLocalLibraryScanIfDue()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
 
         // Android 17+: request local network access so LAN servers and discovery
         // work for returning users on cold start. The session restore in

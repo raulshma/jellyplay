@@ -165,11 +165,7 @@ fun MediaDetailScreen(
     // Hidden Content hide-confirm snooze opt-in — same clearing rule.
     var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
-    // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
-    // Android 13+ system dialog when not granted; desktop is a no-op). The
-    // per-series notify toggle's first enable invokes it beside the config
-    // write — the MainActivity cold-start prompt pattern, mirrored.
-    val requestSeriesNotificationPermission = rememberSeriesNotificationPermissionRequest()
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
 
     // Navigation keeps covered entries alive. Only the resumed destination owns
     // the shared theme player and download progress refreshes.
@@ -412,7 +408,7 @@ fun MediaDetailScreen(
         isDownloaded = remember(viewModel) {
             { item: MediaItem -> viewModel.quickActionDownloadedIds.value.contains(item.id) }
         },
-        adapter = remember(viewModel, onPlayClick, onItemClick) {
+        adapter = remember(viewModel, onPlayClick, onItemClick, requestNotificationPermission) {
             QuickActionAdapter(
                 onPlay = { item ->
                     onPlayClick(
@@ -428,6 +424,7 @@ fun MediaDetailScreen(
                     viewModel.onEvent(DetailUiEvent.MarkRowItemPlayed(item = item, played = played))
                 },
                 onDownload = { item ->
+                    requestNotificationPermission()
                     viewModel.onEvent(DetailUiEvent.DownloadRowItem(item = item, onOpenDetail = onItemClick))
                 },
                 onRemoveDownload = { item ->
@@ -882,9 +879,12 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val downloadCallbacks = remember(viewModel, routeItemId, detail) {
+                val downloadCallbacks = remember(viewModel, routeItemId, detail, requestNotificationPermission) {
                     DownloadCallbacks(
-                        onDownloadClick = { viewModel.downloads.startDownload() },
+                        onDownloadClick = {
+                            requestNotificationPermission()
+                            viewModel.downloads.startDownload()
+                        },
                         onOpenDownloadPicker = { viewModel.downloads.openDownloadPicker() },
                         onDismissDownloadPicker = { viewModel.downloads.dismissDownloadPicker() },
                         onPendingQualityChange = { viewModel.downloads.setPendingQuality(it) },
@@ -991,6 +991,7 @@ fun MediaDetailScreen(
                 }
                 val userDataCallbacks = remember(
                     viewModel,
+                    requestNotificationPermission,
                     dispatchMarkPlayedAction,
                     uiState.spoilerGuardEnabled,
                     uiState.spoilerGuardToggleAvailable,
@@ -1025,14 +1026,9 @@ fun MediaDetailScreen(
                         onHideFranchiseRow = { collectionId ->
                             viewModel.onEvent(DetailUiEvent.HideFranchiseRow(collectionId))
                         },
-                        // The config write routes through the VM; the
-                        // POST_NOTIFICATIONS runtime prompt (first enable on
-                        // Android 13+, the MainActivity cold-start pattern)
-                        // fires beside it via the platform seam. Desktop —
-                        // where the surfaces are hidden — never reaches this.
                         onToggleSeriesNotifications = { enabled ->
                             viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(enabled))
-                            if (enabled) requestSeriesNotificationPermission()
+                            if (enabled) requestNotificationPermission()
                         },
                     )
                 }
@@ -1122,7 +1118,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val playlistCallbacks = remember(viewModel, playbackCallbacks) {
+                val playlistCallbacks = remember(viewModel, playbackCallbacks, requestNotificationPermission) {
                     PlaylistCallbacks(
                         onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
                         onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
@@ -1147,6 +1143,7 @@ fun MediaDetailScreen(
                         // One entry on its own: a plain item download (never the
                         // offline copy), and the confirm for one entry's delete.
                         onDownloadEntry = { entry ->
+                            requestNotificationPermission()
                             viewModel.onEvent(
                                 DetailUiEvent.DownloadRowItem(item = entry.item, onOpenDetail = onItemClick),
                             )
@@ -1366,6 +1363,7 @@ fun MediaDetailScreen(
                     onDeselectAll = { viewModel.downloads.deselectAllPlaylistEntries(entries) },
                     onQualityChange = viewModel.downloads::setPlaylistSheetQuality,
                     onConfirm = {
+                        requestNotificationPermission()
                         viewModel.downloads.confirmPlaylistDownload(entries, sheetDownloadedIds)
                     },
                     onDismiss = { viewModel.downloads.dismissPlaylistDownloadSheet() },
@@ -1476,6 +1474,7 @@ fun MediaDetailScreen(
                     onDownload = { selectedEpisodes, policy ->
                         val nonEmpty = selectedEpisodes.filter { it.value.isNotEmpty() }
                         dialogSession.seriesDownloadConfirmed {
+                            requestNotificationPermission()
                             viewModel.downloads.downloadSeries(nonEmpty, policy.toSeriesPolicyChoice())
                         }
                     },

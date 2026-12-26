@@ -217,6 +217,7 @@ internal class PlayerSessionManager(
      * noise.
      */
     private val nowPlayingReporter: com.raulshma.jellyplay.core.data.playback.NowPlayingReporter,
+    private val onLoadTimeout: () -> Unit = {},
 ) {
     private val _sessionState = MutableStateFlow(PlayerSessionState())
     val sessionState: StateFlow<PlayerSessionState> = _sessionState.asStateFlow()
@@ -252,9 +253,15 @@ internal class PlayerSessionManager(
     /** Owns stage latency tracking and slow-load watchdog checks during session load. */
     private val sessionLoadWatchdog = SessionLoadWatchdog(
         scope = scope,
+        primingTimeoutMs = ::primingTimeoutMs,
         onWarning = { warning -> userMessageBus.info(warning) },
         onTimeout = { stage -> timeoutLoad(stage) },
     )
+
+    // Cold LibVLC startup can take ~30 s. Keep the early warnings and the
+    // pipeline's overall deadline, and leave other engines' deadlines alone.
+    internal fun primingTimeoutMs(): Long =
+        if (lastPlayerType == PlayerType.LIBVLC) 35_000L else SessionLoadWatchdog.STAGE_TOTAL_TIMEOUT_MS
 
     /**
      * The terminal timeout fold shared by the PrimingBuffer watchdog's
@@ -270,6 +277,9 @@ internal class PlayerSessionManager(
     private fun timeoutLoad(stageName: String) {
         failLoad("Playback timed out during $stageName")
         _engine.value?.stop()
+        // stop() can move the engine to IDLE before the buffering watchdog
+        // fires. The terminating path must itself offer a retry.
+        onLoadTimeout()
     }
 
     /**
@@ -604,7 +614,7 @@ internal class PlayerSessionManager(
      * silently skipped for a load that is dead, and never raced by a late
      * READY for one that timed out.
      */
-    suspend fun awaitLoadReadyOrFailed(timeoutMs: Long = 20_000L): LoadPhase {
+    suspend fun awaitLoadReadyOrFailed(timeoutMs: Long = primingTimeoutMs()): LoadPhase {
         val settled = withTimeoutOrNull(timeoutMs) {
             _sessionState.map { it.loadPhase }.first { it !is LoadPhase.Loading }
         }

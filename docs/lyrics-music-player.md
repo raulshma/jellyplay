@@ -78,6 +78,8 @@ Lyrics come from your library first — embedded lyrics, an `.lrc` file,
 or external lyrics served by Jellyfin. If none exist, JellyPlay falls
 back to the [LRCLIB](https://lrclib.net/) database (not on
 local-network-only connections) and caches the result for 30 days.
+The lookup can send the artist, track title and duration to LRCLIB as soon
+as playback starts or the queue advances, even when the lyrics panel is closed.
 
 - 🟢 **Synced lyrics** — lines highlight in time with playback,
   word-by-word when the file has word timings (Enhanced LRC)

@@ -657,6 +657,18 @@ class PlaybackSessionLifecycleTest {
     }
 
     @Test
+    fun watchdogTimeout_usesTheCurrentEnginesPrimingWindow() = runTest {
+        buildSession()
+        every { playerSessionManager.primingTimeoutMs() } returns 35_000L
+        engine.playbackState.value = EnginePlaybackState.BUFFERING
+        testScheduler.advanceTimeBy(30_000L)
+        assertTrue(events.isEmpty())
+        engine.playbackState.value = EnginePlaybackState.READY
+        testScheduler.advanceTimeBy(10_000L)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun watchdogTimeout_surfacesAShowErrorThatClearsBuffering() = runTest {
         buildSession()
 

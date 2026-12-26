@@ -591,6 +591,21 @@ Settings opens on a flat, media-first root: 24 entrances grouped under seven non
 
 ---
 
+## Network activity
+
+JellyPlay streams your library from the Jellyfin servers you configure. Some features also contact other services.
+
+| When | What leaves your device |
+| --- | --- |
+| Opening movie or series details | JellyPlay can automatically request videos, reviews and artwork from TMDB using media IDs and a built-in API key. Images can load from `image.tmdb.org` and trailer thumbnails from YouTube. |
+| Starting a song or advancing the queue | If cached and Jellyfin lyrics are unavailable, JellyPlay can send the artist, track title and available duration to `lrclib.net` automatically, even with lyrics hidden. It skips this fallback on local-only connections. |
+| Starting the app or opening What's New | Android can fetch release notes from `api.github.com` after an upgrade or when you open the archive. Builds with automatic updates enabled can also check GitHub at launch, including before sign-in. |
+| Playing a trailer | The embedded Android player loads YouTube in a WebView. Opening a trailer externally hands the link to your browser or player. |
+| Running the speed test in playback settings | JellyPlay downloads a test sample from `speed.cloudflare.com` to estimate throughput. |
+| Searching for subtitles | Searches can send media identifiers or search terms to Wyzie or OpenSubtitles. |
+
+Local discovery uses broadcasts and multicast to find servers and playback devices. Optional integrations also contact the Seerr, Radarr, Sonarr and notification services you configure.
+
 ## Requirements
 
 - Android 9.0 (API 28) or later

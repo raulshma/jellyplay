@@ -103,7 +103,7 @@ class PlayerSessionManagerLoadPhaseTest {
      * dispatcher — the Unconfined default would run the watcher at arm time
      * and mask the race) build their own manager over the shared mocks.
      */
-    private fun buildSessionManager(scope: CoroutineScope): PlayerSessionManager {
+    private fun buildSessionManager(scope: CoroutineScope, onLoadTimeout: () -> Unit = {}): PlayerSessionManager {
         enginePlaybackStateFlow = MutableStateFlow(EnginePlaybackState.IDLE)
         mockEngine = mockk(relaxed = true) {
             every { playbackState } returns enginePlaybackStateFlow
@@ -120,6 +120,7 @@ class PlayerSessionManagerLoadPhaseTest {
         }
 
         return PlayerSessionManager(
+            onLoadTimeout = onLoadTimeout,
             scope = scope,
             nowPlayingReporter = NowPlayingReporter(),
             detailFeed = detailFeed,
@@ -512,6 +513,41 @@ class PlayerSessionManagerLoadPhaseTest {
         replacementEngine.publishProof(replacementEngine.currentEpoch)
         runCurrent()
         assertTrue("the replacement engine's own proof settles the attempt", manager.sessionState.value.isReady)
+    }
+
+    @Test
+    fun `LibVLC can settle after thirty seconds but a stalled retry still times out`() = runTest {
+        var timeouts = 0
+        val manager = buildSessionManager(CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob())) {
+            timeouts++
+        }
+        val aggregate = VideoPlayerAggregate(playback = PlaybackSlice(preferredPlayer = PlayerType.LIBVLC))
+        every { aggregateStore.aggregateRaw } returns flowOf(aggregate)
+        every { aggregateStore.aggregate } returns MutableStateFlow(aggregate)
+        val detail = MediaDetail(
+            item = MediaItem(id = "vlc", name = "Slow start", mediaType = MediaType.MOVIE),
+            mediaSources = listOf(MediaSource(id = "src", name = "1080p")),
+        )
+        coEvery { detailFeed.getMediaDetail("vlc", force = false) } returns Result.success(detail)
+        coEvery { playbackRepository.resolvePlayable(any()) } returns
+            PlaybackResolution.StaticFallback("https://example.com/slow.mp4")
+
+        manager.loadMedia(PlaybackSource.Auto("vlc", null), startPositionTicks = 0L)
+        advanceTimeBy(30_000)
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Loading.PrimingBuffer)
+        enginePlaybackStateFlow.value = EnginePlaybackState.READY
+        runCurrent()
+        assertTrue(manager.sessionState.value.isReady)
+        assertEquals(0, timeouts)
+        verify(exactly = 0) { mockEngine.stop() }
+
+        enginePlaybackStateFlow.value = EnginePlaybackState.IDLE
+        manager.loadMedia(PlaybackSource.Auto("vlc", null), startPositionTicks = 0L)
+        advanceTimeBy(35_000)
+        runCurrent()
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Failed)
+        assertEquals(1, timeouts)
+        verify(exactly = 1) { mockEngine.stop() }
     }
 
     /**

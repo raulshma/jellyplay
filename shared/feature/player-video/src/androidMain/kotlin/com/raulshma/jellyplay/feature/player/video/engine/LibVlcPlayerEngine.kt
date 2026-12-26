@@ -86,17 +86,9 @@ class LibVlcPlayerEngine(
     // `MediaPlayer` + `Media` it actually needs, and any option delta retires
     // the old handle instead.
     //
-    // Retirement — and the terminal `release()` teardown — never calls
-    // `LibVLC.release()` on the main thread: libvlc_release synchronously
-    // destroys the whole instance (module unloads, thread joins) and blocks
-    // for tens to hundreds of ms, which the mpv adapter already routes onto a
-    // dedicated release HandlerThread. The two pieces are deliberately split:
-    // EVERYTHING MediaPlayer-side (stop / detachViews / MediaPlayer.release)
-    // stays on the main thread, because those calls land in libVLC's
-    // VideoHelper / AWindow / SurfaceHelper, which remove layout listeners and
-    // surface-holder callbacks — Android View-tree work that must run where
-    // the views live — while `LibVLC.release()` is pure native teardown with
-    // no Android surface involvement and is the expensive half of the stall.
+    // Detach the Android views on main, then serialize native player stop,
+    // player release and instance release on the same queue. nativeStop joins
+    // the input thread and can block until a stalled network read times out.
     private val handleCache = VlcHandleCache<LibVLC>()
 
     private var releaseThreadGeneration: HandlerThread? = null
@@ -227,29 +219,9 @@ class LibVlcPlayerEngine(
      * non-retryable affordances for a failure with no codec evidence; mpv's
      * verify arm publishes `Source` for its command-drop shape (the loadfile
      * was ISSUED and silently dropped), while this shape is "play never
-     * issued at all" — the same never-started family the coordinator's 20 s
-     * buffering watchdog publishes `EngineError.Timeout` for.
-     *
-     * The stalled-vs-stopped guard (mpv's verify closes its record on
-     * START_FILE): this engine's equivalents — `Event.Playing` (playback
-     * began), `Event.Stopped` (deliberately stopped) and
-     * `Event.EncounteredError` (an error is already surfacing; never stack
-     * the synthetic timeout behind a real one) — stand the verifier down via
-     * [deferredPlayTimeoutTick]'s siblings in [eventListener]. DECLARED:
-     * `pendingPlay` itself is NOT cleared by those events (the stop→detach→
-     * re-attach replay nuance stays exactly as it was) — only the verify
-     * record closes, so the latch can outlive a disarmed verifier and a
-     * later re-attach still replays the play.
-     *
-     * DECLARED residuals: pre-play the engine has no richer "accepted" signal
-     * than the latch, so the timeout gates on the same state the
-     * inline-consume arm checks (latch armed + live player) — a deliberate
-     * `stop()` before the surface ever attached emits no Stopped event (the
-     * player was never playing) and will surface the timeout; a renderer-only
-     * load whose local layout never attaches follows the same window (the old
-     * behavior stayed silent there too). The timeout does not write
-     * `playbackState` (mpv's verify arm doesn't either) — the published error
-     * drives the dialog.
+     * issued at all" — the same never-started family as the buffering watchdog.
+     * Explicit stop retires the player and disarms the pending play, so
+     * a subsequent surface attach cannot start an abandoned load.
      *
      * Transport: the timeout post rides [mainHandler] (the slave-registration
      * poll's scheduling idiom) — one shared runnable token below, so both the
@@ -580,6 +552,7 @@ class LibVlcPlayerEngine(
         // the thread if the engine is ever re-used.
         val releaseThread = releaseThreadGeneration
         if (releaseThread?.isAlive == true) {
+            releaseThreadGeneration = null
             runCatching { releaseThread.quitSafely() }
         }
     }
@@ -596,18 +569,8 @@ class LibVlcPlayerEngine(
     }
 
     /**
-     * Per-media teardown: everything tied to the CURRENT media/player, shared
-     * verbatim by [load] (next item) and [release] (session end).
-     *
-     * MediaPlayer-side only, and deliberately main-thread: `stop()`,
-     * `detachViews()` and `MediaPlayer.release()` each descend into libVLC's
-     * VideoHelper/AWindow/SurfaceHelper, which remove layout listeners,
-     * surface-holder callbacks and TextureView listeners — View-tree writes
-     * that must run where the views live (the engine is main-thread-affine,
-     * matching BasePlayerEngine's threading contract). What this does NOT do
-     * is destroy the libVLC instance: that is the retired-handle path
-     * ([retireCachedVlcHandle] / [obtainVlcHandle]) and it runs on the
-     * serialized release thread.
+     * Retire the current player on stop, next item, or session end. The
+     * instance can still be reused for the next item with matching options.
      */
     private fun resetForNextMedia() {
         // A pending coalesced rebuild must never fire against the NEXT
@@ -641,17 +604,15 @@ class LibVlcPlayerEngine(
         statsInputsDirty = true
         mediaPlayer?.let { mp ->
             mediaPlayer = null
-            // The event listener must not outlive the player it was bound to:
-            // a release dispatched here clears VLCObject's handler, so no
-            // queued native event can fire into a half-torn-down player — and
-            // the next media's fresh MediaPlayer installs its own listener
-            // anyway.
+            // Remove callbacks and detach VideoHelper / AWindow while we
+            // still own the view tree. A retry can now bind a new player.
             mp.setEventListener(null)
-            try { if (mp.isPlaying) mp.stop() } catch (_: Exception) {}
-            try { mp.detachViews() } catch (_: Exception) {}
-            try { mp.release() } catch (_: Exception) {}
+            try { mp.detachViews() } catch (e: Exception) { Log.w(TAG, "Failed to detach VLC views", e) }
+            releaseHandler.post {
+                try { mp.stop() } catch (e: Exception) { Log.w(TAG, "Failed to stop retired VLC player", e) }
+                try { mp.release() } catch (e: Exception) { Log.w(TAG, "Failed to release VLC player", e) }
+            }
         }
-        mediaPlayer = null
         // The seam-owned layout deliberately SURVIVES the per-media reset (it
         // dies with the ENGINE, in [release]): the screen seam creates ONE
         // VLCVideoLayout per engine instance (key(currentEngine) — the factory
@@ -727,7 +688,9 @@ class LibVlcPlayerEngine(
     }
 
     override fun stop() {
-        try { mediaPlayer?.stop() } catch (_: Exception) {}
+        resetForNextMedia()
+        _isPlaying.value = false
+        _playbackState.value = EnginePlaybackState.IDLE
     }
 
     override fun seekTo(positionMs: Long) {
@@ -957,7 +920,7 @@ class LibVlcPlayerEngine(
         // subtitle SurfaceView as well as the video SurfaceView.
         attachViews(layout, null, true, false)
         layout.post {
-            if (videoLayout === layout) updateVideoSurfaces()
+            if (mediaPlayer === this && videoLayout === layout) updateVideoSurfaces()
         }
     }
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
  */
 internal class SessionLoadWatchdog(
     private val scope: CoroutineScope,
+    private val primingTimeoutMs: () -> Long = { STAGE_TOTAL_TIMEOUT_MS },
     private val onWarning: (warningMessage: String) -> Unit = {},
     private val onTimeout: (stageName: String) -> Unit = {},
     /**
@@ -113,13 +114,14 @@ internal class SessionLoadWatchdog(
                     onWarning("Resolving stream with server (taking longer than expected)...")
                 }
                 "PrimingBuffer" -> {
+                    val deadlineMs = primingTimeoutMs()
                     delay(BUFFER_PRIMING_WARN_MS)
                     if (!isActive || isCancelled) return@launch
                     onWarning("Priming player buffer (slow network)...")
                     delay(BUFFER_PRIMING_PROMPT_MS - BUFFER_PRIMING_WARN_MS)
                     if (!isActive || isCancelled) return@launch
                     onWarning("Playback taking longer to start than usual.")
-                    delay(STAGE_TOTAL_TIMEOUT_MS - BUFFER_PRIMING_PROMPT_MS)
+                    delay(deadlineMs - BUFFER_PRIMING_PROMPT_MS)
                     if (!isActive || isCancelled) return@launch
                     onTimeout(stageName)
                 }
