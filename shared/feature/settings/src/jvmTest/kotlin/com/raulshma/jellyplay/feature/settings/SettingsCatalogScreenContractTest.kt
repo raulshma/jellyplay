@@ -1993,7 +1993,7 @@ class SettingsCatalogScreenContractTest {
         assertEquals(0, hiddenRowsFor(DownloadsSettingsScreenSlots, RowAdmissionFlags(showAdvanced = false)), "the downloads screen grew an advanced row")
         assertEquals(
             hiddenRowsFor(
-                listOf(SettingsScreenGroups.security, SettingsScreenGroups.securityDeepLinks),
+                listOf(SettingsScreenGroups.security, SettingsScreenGroups.securityDeepLinks, SettingsScreenGroups.securityPrivacy),
                 RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false),
             ),
             hiddenRowsFor(securitySlots, RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false)),
@@ -2293,6 +2293,7 @@ class SettingsCatalogScreenContractTest {
         Route.SecuritySettings::class to listOf(
             SettingsScreenGroups.security,
             SettingsScreenGroups.securityDeepLinks,
+            SettingsScreenGroups.securityPrivacy,
         ),
         Route.NotificationSettings::class to listOf(SettingsScreenGroups.notifications),
         Route.BackupSettings::class to listOf(SettingsScreenGroups.backup),
@@ -2349,6 +2350,7 @@ class SettingsCatalogScreenContractTest {
         Route.SeerrSettings::class to "SeerrSettingsScreen (inline body) — migrate onto the shell",
         Route.JellyPlaySync::class to "JellyPlaySyncScreen (bespoke body) — migrate onto the shell",
         Route.About::class to "AboutScreen (bespoke body) — migrate onto the shell",
+        Route.AppLogs::class to "AppLogsScreen (bespoke read-only log viewer)",
         Route.ExperimentalSettings::class to "ExperimentalSettingsScreen (the spec-direct hold-out, inline body)",
         Route.ArrSettings::class to "ArrSettingsScreen (bespoke body) — migrate onto the shell",
         Route.MediaTagSettings::class to "MediaTagSettingsScreen (inline body) — migrate onto the shell",

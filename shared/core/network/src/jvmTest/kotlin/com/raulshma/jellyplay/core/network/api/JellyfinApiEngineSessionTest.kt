@@ -148,22 +148,43 @@ class JellyfinApiEngineSessionTest {
         }
     }
 
+    private fun realEngine(): JellyfinApiEngine {
+        val jellyfin = createJellyfin {
+            clientInfo = ClientInfo(name = "JellyPlayTest", version = "1.0.0")
+            deviceInfo = DeviceInfo(id = "session-test", name = "SessionTest")
+        }
+        return JellyfinApiEngine(
+            LazyProvider { jellyfin },
+            LazyProvider { OkHttpClient() },
+            DeviceProfileProvider(DesktopDeviceCodecCapabilities()),
+            ServerAddressRouter(),
+        )
+    }
+
+    @Test
+    fun `adopting a user after sign-in and restoring a session keep the proxy base`() = runBlocking {
+        val engine = realEngine()
+        val server = server("s1").copy(address = "https://example.com/stable")
+        val user = user("u1").copy(serverAddress = server.address)
+
+        engine.updateSession(server, null)
+        engine.adoptUser(user)
+        assertEquals(server.address, engine.activeServerAddress)
+        assertEquals(server.address, engine.requireApi().baseUrl)
+
+        engine.updateSession(null, null)
+        engine.updateSession(server, user)
+        assertEquals(server.address, engine.activeServerAddress)
+        assertEquals(server.address, engine.requireApi().baseUrl)
+    }
+
     @Test
     fun `the multi-write rebuilds the api client from the published pair in the same step`() = runBlocking {
         // PIN (b): `_api` must agree with the published server the moment the
         // multi-write returns — no stale window in the covered (full-pair)
         // path. A REAL Jellyfin so createApi answers with a real client whose
         // baseUrl/accessToken are observable.
-        val jellyfin = createJellyfin {
-            clientInfo = ClientInfo(name = "JellyPlayTest", version = "1.0.0")
-            deviceInfo = DeviceInfo(id = "session-test", name = "SessionTest")
-        }
-        val engine = JellyfinApiEngine(
-            LazyProvider { jellyfin },
-            LazyProvider { OkHttpClient() },
-            DeviceProfileProvider(DesktopDeviceCodecCapabilities()),
-            ServerAddressRouter(),
-        )
+        val engine = realEngine()
         val server = ServerInfo(id = "s1", name = "s1", address = "https://s1.example.com")
         val user = user("u1").copy(serverAddress = "https://s1.example.com")
 

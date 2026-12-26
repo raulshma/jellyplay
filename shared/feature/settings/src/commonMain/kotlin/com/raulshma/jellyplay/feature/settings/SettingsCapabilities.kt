@@ -59,8 +59,10 @@ internal data class SettingsCapabilities(
     val supportsBiometric: Boolean,
     /** Mirrors `PlatformIntents.canOpenSystemNotificationSettings()`. */
     val supportsSystemNotificationSettings: Boolean,
-    /** Mirrors `LogCollector` returning collected logs (null on desktop). */
+    /** Mirrors `LogCollector` returning collected logs (true on both Android and Desktop). */
     val supportsLogSharing: Boolean,
+    /** Whether the OS supports opening the local persistent logs folder directly (Desktop). */
+    val supportsOpenLogsFolder: Boolean,
     /**
      * mpv audio-device enumeration exists: the ONLY desktop-backed
      * flag in this surface (every other flag hides Android-backed rows on

@@ -215,8 +215,8 @@ class ServerAddressRouterTest {
         val candidates = router.failoverCandidates(url)
 
         assertEquals(2, candidates.size)
-        assertEquals(alternate, router.addressString(candidates[0]))
-        assertEquals(primary, router.addressString(candidates[1]))
+        assertEquals("$alternate/Items".toHttpUrl(), candidates[0])
+        assertEquals(url, candidates[1])
         // Path and query survive the rewrite.
         assertEquals("/Items", candidates[0].encodedPath)
     }
@@ -242,18 +242,60 @@ class ServerAddressRouterTest {
     }
 
     @Test
-    fun `failoverCandidates single endpoint with base path keeps the two-candidate shape`() {
-        // addressString() strips the path, so the active address never
-        // object-equals a base-path endpoint: the general path builds
-        // [activeUrl, endpoint] and maps both onto the request url. The fast
-        // path must reproduce that exact [url, url] shape, not a shorter list.
-        val based = "https://home.example.com/jellyfin"
-        router.configure(server.copy(address = based, alternateAddresses = emptyList()))
+    fun `a successful request keeps the configured base and produces one candidate`() {
+        val based = "https://[::1]:8920/stable"
+        router.configure(server.copy(address = "$based/", alternateAddresses = emptyList()))
+        assertEquals(based, router.activeAddress.value)
+        val url = "$based/Items?api_key=x".toHttpUrl()
+        assertEquals(listOf(url), router.failoverCandidates(url))
+        router.markActive(url)
+        assertEquals(based, router.activeAddress.value)
+        assertNull(router.rewriteToActive(url))
+    }
 
-        val url = "$based/Items".toHttpUrl()
-        val candidates = router.failoverCandidates(url)
+    @Test
+    fun `probes and sticky routing use complete endpoints across different prefixes`() = runTest {
+        val local = "$primary/jelly%20fin"
+        val remote = "$alternate/proxy/stable"
+        val config = server.copy(address = local, alternateAddresses = listOf(remote))
+        router.configure(config)
+        reachable += remote
+        assertTrue(router.reselectActiveEndpoint())
+        assertEquals(listOf(local, remote), probeCalls)
+        val tail = "/Items/a%2Fb?fields=x%2By&fields=z"
+        val request = "$local$tail".toHttpUrl()
+        val routed = "$remote$tail".toHttpUrl()
+        assertEquals(routed, router.rewriteToActive(request))
+        assertEquals(listOf(routed, request), router.failoverCandidates(request))
+        router.markActive(routed)
+        router.configure(config.copy(userId = "signed-in"))
+        assertEquals(remote, router.activeAddress.value)
+        router.markActive(request)
+        assertEquals(request, router.rewriteToActive(routed))
+    }
 
-        assertEquals(listOf(url, url), candidates)
+    @Test
+    fun `same origin routes by longest whole path and ignores sibling services`() {
+        val base = "$primary/jelly"
+        val nested = "$base/proxy"
+        router.configure(server.copy(address = base, alternateAddresses = listOf(nested)))
+        for (other in listOf("$primary/seerr", "$primary/jellyfin/Items")) {
+            assertTrue(router.failoverCandidates(other.toHttpUrl()).isEmpty())
+        }
+        router.markActive("$nested/Items".toHttpUrl())
+        assertEquals(nested, router.activeAddress.value)
+        assertEquals("$nested/Items".toHttpUrl(), router.rewriteToActive("$base/Items".toHttpUrl()))
+    }
+
+    @Test
+    fun `failover between root and subpath preserves the resource path`() {
+        val based = "$alternate/stable"
+        router.configure(server.copy(alternateAddresses = listOf(based)))
+        val rootItem = "$primary/Items".toHttpUrl()
+        val basedItem = "$based/Items".toHttpUrl()
+        assertEquals(rootItem, router.rewriteToActive(basedItem))
+        router.markActive(basedItem)
+        assertEquals(basedItem, router.rewriteToActive(rootItem))
     }
 
     @Test

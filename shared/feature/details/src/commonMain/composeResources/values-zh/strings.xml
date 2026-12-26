@@ -705,4 +705,7 @@
     <string name="detail_arr_downloading_time_left">剩余 %1$s</string>
     <string name="detail_download_series_armed_short">已加入</string>
     <string name="detail_seerr_section_error_title">无法加载 Seerr 区域</string>
+    <string name="detail_alert_permission_reason">允许通知以接收新剧集提醒。</string>
+    <string name="detail_alert_continue">继续</string>
+    <string name="detail_alert_settings">打开设置</string>
 </resources>

@@ -335,7 +335,6 @@ class ThemeTokenRatchetTest {
     private val monoCensus = mapOf(
         "shared/core/ui/src/commonMain/kotlin/com/raulshma/jellyplay/core/ui/components/MarkdownText.kt" to 2,
         "shared/core/ui/src/commonMain/kotlin/com/raulshma/jellyplay/core/ui/components/arr/ReleaseSearchSheet.kt" to 1,
-        "shared/feature/admin/src/jvmShared/kotlin/com/raulshma/jellyplay/feature/admin/logs/LogsScreen.kt" to 1,
         "shared/feature/auth/src/commonMain/kotlin/com/raulshma/jellyplay/feature/auth/QuickConnectScreen.kt" to 1,
         "shared/feature/details/src/commonMain/kotlin/com/raulshma/jellyplay/feature/details/DetailExternalLinks.kt" to 1,
         "shared/feature/details/src/commonMain/kotlin/com/raulshma/jellyplay/feature/details/MediaInfoSections.kt" to 1,

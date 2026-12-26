@@ -27,7 +27,7 @@ internal sealed interface HomeSurface {
      * while [HomeRenderSource.FallbackPending]: downloads may yet exist, and
      * that window renders [Content] with the loading feed.
      */
-    data object HardError : HomeSurface
+    data class HardError(val detail: String? = null) : HomeSurface
 
     /**
      * An explicit offline mode is active and nothing is downloaded for this
@@ -77,7 +77,9 @@ internal fun homeSurface(
 ): HomeSurface = when {
     // The hard-error verdict, folded once on [HomeUiState.isHardError] — the
     // same three terms this arm renders on.
-    state.isHardError -> HomeSurface.HardError
+    state.isHardError -> HomeSurface.HardError(
+        detail = (state.loadPhase as? HomeLoadPhase.Failed)?.message?.takeIf { it.isNotBlank() },
+    )
 
     state.renderSource == HomeRenderSource.Offline.Explicit &&
         offlineContent.sections.isEmpty() -> HomeSurface.NoDownloads(state.isGoingOnline)

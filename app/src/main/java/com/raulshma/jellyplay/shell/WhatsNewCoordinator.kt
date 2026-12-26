@@ -21,17 +21,8 @@ import kotlinx.coroutines.launch
  *
  * Launch flow ([onSessionRestored], after session restore):
  *  1. Decide the phase from seen-version + onboarding state.
- *  2. `SHOW_IF_CONTENT`: serve from the cached feed first (works offline,
- *     instantly — there is no compiled-in snapshot, the GitHub release body
- *     is the single source); only when the cache doesn't know this version
- *     yet does the launch await one [WhatsNewRepository.refresh].
- *  3. A failed refresh never stamps: an offline first launch retries on the
- *     NEXT launch instead of silently losing the prompt. A successful fetch
- *     that still lacks the version stamps, so an unknown version never nags.
- *  4. STAMP_SILENTLY still fires a best-effort refresh so a first browse of
- *     the Settings archive starts warm; NONE does not — the archive
- *     refreshes itself on open, so a steady-state launch makes no network
- *     call.
+ *  2. Present cached release notes only. Opening the Settings archive
+ *     explicitly refreshes the feed. A launch never contacts GitHub for notes.
  *
  * The sheet is rendered by the shell only while the update sheet is Idle —
  * an available self-update outranks the What's New presentation; this
@@ -69,35 +60,16 @@ class WhatsNewCoordinator(
                 }
                 WhatsNewDecision.Phase.STAMP_SILENTLY -> {
                     experimentalStore.setWhatsNewSeenVersion(installed)
-                    whatsNewRepository.refresh()
                 }
                 WhatsNewDecision.Phase.SHOW_IF_CONTENT -> presentOrUpdateStamp(installed)
             }
         }
     }
 
-    /**
-     * The SHOW_IF_CONTENT arm: offline-first content lookup. The cached feed
-     * is checked synchronously; only a version the cache doesn't know yet
-     * waits for one remote fetch.
-     */
     private suspend fun presentOrUpdateStamp(installed: String) {
         val cached = WhatsNewDecision.releaseToShow(installed, whatsNewRepository.releasesSnapshot())
         if (cached != null) {
             _state.value = WhatsNewState.Show(cached)
-            // Warm the archive without gating the presentation.
-            whatsNewRepository.refresh()
-            return
-        }
-        // The cache doesn't know this version: give the remote exactly one
-        // chance. Stamp ONLY on a successful fetch that still lacks the
-        // version — a failed one (offline launch) leaves the stamp alone so
-        // the next launch retries rather than losing the prompt forever.
-        val refreshed = whatsNewRepository.refresh()
-        if (refreshed.isFailure) return
-        val fetched = WhatsNewDecision.releaseToShow(installed, whatsNewRepository.releasesSnapshot())
-        if (fetched != null) {
-            _state.value = WhatsNewState.Show(fetched)
         } else {
             experimentalStore.setWhatsNewSeenVersion(installed)
         }

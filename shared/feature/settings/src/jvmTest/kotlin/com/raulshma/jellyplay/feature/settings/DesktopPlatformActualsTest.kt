@@ -37,11 +37,68 @@ class DesktopPlatformActualsTest {
     // -------------------------------------------------------- log collector
 
     @Test
-    fun `desktop log collection always reports unavailable`() {
-        val collector = DesktopLogCollector()
+    fun `desktop log collection writes redacted diagnostics bundle`() {
+        val logsDir = java.nio.file.Files.createTempDirectory("jellyplay-desktop-log-test").toFile()
+        try {
+            java.io.File(logsDir, "app.log").writeText("2026-12-25T16:00:00.000Z W/Net: api_key=secret123\n")
+            java.io.File(logsDir, "crash-100.log").writeText("Crash Authorization: Bearer tok999\n")
+            val staleExport = java.io.File(logsDir, "shared_logs/jellyplay_logs_1.txt").apply {
+                parentFile?.mkdirs()
+                writeText("stale")
+                setLastModified(1_000L)
+            }
 
-        assertNull(collector.collectLogs("1.2.3", "Release", "https://jelly.example"))
-        assertNull(collector.collectLogs("1.2.3", "Release", serverAddress = null))
+            val collector = DesktopLogCollector(logsDir)
+            val path = collector.collectLogsWithMetadata(
+                appVersion = "1.2.3",
+                buildType = "Release",
+                serverAddress = "https://jelly.example",
+                serverVersion = "10.10.2",
+                verboseNetworkLogging = true,
+            )
+            assertTrue(path != null)
+            val exported = java.io.File(path).readText()
+            assertTrue(exported.contains("JellyPlay 1.2.3 (Release)"))
+            assertTrue(exported.contains("Server Version: 10.10.2"))
+            assertTrue(exported.contains("Verbose Network Logging: On"))
+            assertTrue(exported.contains("crash-100.log"))
+            assertTrue(exported.contains("api_key=[redacted]"))
+            assertTrue(exported.contains("Authorization: [redacted]"))
+            assertFalse(exported.contains("secret123"))
+            assertFalse(exported.contains("tok999"))
+            assertFalse(staleExport.exists(), "stale exports should be pruned")
+        } finally {
+            logsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `bundle writer picks numerically newest same-ms crash and redacts prefixed headers`() {
+        val logsDir = java.nio.file.Files.createTempDirectory("jellyplay-bundle-order-test").toFile()
+        try {
+            java.io.File(logsDir, "crash-1000.log").writeText("older crash")
+            java.io.File(logsDir, "crash-1000-1.log").writeText("newer crash")
+            val out = LogBundleWriter.writeBundle(
+                exportDir = java.io.File(logsDir, "exports"),
+                logsDir = logsDir,
+                appVersion = "1.2.3",
+                buildType = "Release",
+                platform = "Test OS",
+                serverAddress = "https://jelly.example",
+                serverVersion = "10.10.0",
+                verboseNetworkLogging = false,
+                extraSectionTitle = "Logcat",
+                extraLinesProvider = {
+                    listOf("12-25 16:00:00.000 I/OkHttp(1): X-Emby-Token: secretHeaderVal")
+                },
+            )
+            val content = out.readText()
+            assertTrue(content.contains("crash-1000-1.log"))
+            assertFalse(content.contains("secretHeaderVal"))
+            assertTrue(content.contains("X-Emby-Token: [redacted]"))
+        } finally {
+            logsDir.deleteRecursively()
+        }
     }
 
     // ------------------------------------------------------- app meta (jvm)
@@ -146,7 +203,8 @@ class DesktopPlatformActualsTest {
         )
         assertFalse(caps.supportsBiometric, "rememberBiometricGate returns null (DesktopBiometricGate)")
         assertFalse(caps.supportsSystemNotificationSettings)
-        assertFalse(caps.supportsLogSharing)
+        assertTrue(caps.supportsLogSharing, "desktop now exports rotating app logs and crash reports")
+        assertTrue(caps.supportsOpenLogsFolder, "desktop can open the persistent logs folder directly")
         assertFalse(caps.supportsPip, "desktop binds NoOpPipController — the auto-PiP row stays hidden")
     }
 
@@ -244,11 +302,16 @@ class DesktopPlatformActualsTest {
             intents.canOpenSystemNotificationSettings(),
             settingsCapabilities.supportsSystemNotificationSettings,
         )
-        val collector = DesktopLogCollector()
-        assertEquals(
-            collector.collectLogs("1.2.3", "Release", "https://jelly.example") != null,
-            settingsCapabilities.supportsLogSharing,
-        )
+        val logsDir = java.nio.file.Files.createTempDirectory("jellyplay-desktop-log-cap").toFile()
+        try {
+            val collector = DesktopLogCollector(logsDir)
+            assertEquals(
+                collector.collectLogs("1.2.3", "Release", "https://jelly.example") != null,
+                settingsCapabilities.supportsLogSharing,
+            )
+        } finally {
+            logsDir.deleteRecursively()
+        }
         assertEquals(
             desktopBiometricGate != null,
             settingsCapabilities.supportsBiometric,

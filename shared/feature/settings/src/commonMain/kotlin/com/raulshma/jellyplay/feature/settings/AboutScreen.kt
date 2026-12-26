@@ -50,6 +50,12 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_about
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_logs_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_logs_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send_app_logs_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_verbose_logging
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_verbose_logging_link_off
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_verbose_logging_link_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_acknowledgements
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_info
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_built_with_jellyfin
@@ -93,6 +99,8 @@ fun AboutScreen(
     onBack: () -> Unit,
     onLicensesClick: () -> Unit,
     onCheckForUpdates: () -> Unit,
+    onViewAppLogs: () -> Unit = {},
+    onOpenVerboseNetworkLogging: () -> Unit = {},
     // Default true so any other caller keeps today's surface; fdroid passes
     // false (ShellSettingsHooks.selfUpdateSupported) to hide the update rows.
     selfUpdateSupported: Boolean = true,
@@ -268,24 +276,28 @@ fun AboutScreen(
                 title = stringResource(Res.string.settings_diagnostics),
                 initiallyExpanded = true,
             ) {
-                // Total = the rows emitted below: the optional log-share row,
-                // the two self-update toggles, and the two check/dismiss rows
-                // behind the enabled toggle.
+                // Total = the rows emitted below: View App Logs + Verbose Network Logging
+                // link + optional log-share row + self-update rows.
                 SettingsItemList(
-                    total = (if (settingsCapabilities.supportsLogSharing) 1 else 0) +
+                    total = 2 +
+                        (if (settingsCapabilities.supportsLogSharing) 1 else 0) +
                         if (selfUpdateSupported) {
                             2 + if (viewModel.selfUpdateCheckEnabled) 2 else 0
                         } else {
                             0
                         },
                 ) {
-                // Desktop's LogCollector seam returns null — no log bundle to
-                // share, so the row stays off the surface there.
+                SettingListItem(
+                    icon = Tabler.Outline.Activity,
+                    title = stringResource(Res.string.settings_app_logs_title),
+                    subtitle = stringResource(Res.string.settings_app_logs_subtitle),
+                    onClick = onViewAppLogs,
+                )
                 if (settingsCapabilities.supportsLogSharing) {
                     SettingListItem(
                         icon = if (viewModel.isCollectingLogs) Tabler.Outline.Refresh else Tabler.Outline.Download,
                         title = if (viewModel.isCollectingLogs) stringResource(Res.string.settings_collecting_logs) else stringResource(Res.string.settings_send_app_logs),
-                        subtitle = "",
+                        subtitle = stringResource(Res.string.settings_send_app_logs_subtitle),
                         onClick = {
                             if (!viewModel.isCollectingLogs) {
                                 viewModel.sendAppLogs { uri ->
@@ -297,6 +309,20 @@ fun AboutScreen(
                         },
                     )
                 }
+                SettingListItem(
+                    icon = Tabler.Outline.ExternalLink,
+                    title = stringResource(Res.string.settings_verbose_logging),
+                    subtitle = stringResource(
+                        if (viewModel.verboseNetworkLogging) {
+                            Res.string.settings_verbose_logging_link_on
+                        } else {
+                            Res.string.settings_verbose_logging_link_off
+                        },
+                    ),
+                    onClick = {
+                        viewModel.openVerboseNetworkLogging(onOpenVerboseNetworkLogging)
+                    },
+                )
                 // Self-update surface — hidden entirely when the distribution
                 // line cannot self-update (fdroid: updates come from the
                 // F-Droid client). Inside it, the dismiss-period row keeps the

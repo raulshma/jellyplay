@@ -1,15 +1,14 @@
-package com.raulshma.jellyplay.feature.admin.logs
+package com.raulshma.jellyplay.core.ui.logs
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Pins the log-line parse ([parseLogLineSpans] + the token →
- * [LogLineRole] ladder) — the severity/color decision LogsScreen renders from
- * [AnnotatedString] spans, kept separate so it is JVM-testable. The
- * composable's role→color map is trivial by construction; everything
- * decidable is pinned here.
+ * Pins the shared log-line parse ([parseLogLineSpans] + [detectLogLineRole] +
+ * the token → [LogLineRole] ladder) consumed by both Admin `LogsScreen` and
+ * Settings `AppLogsScreen`.
  */
 class LogLineParseTest {
 
@@ -46,8 +45,6 @@ class LogLineParseTest {
 
     @Test
     fun `a token inside a word does not split the line`() {
-        // \b guards: "INFORMATION" must not yield its INFO prefix, and
-        // "WARNINGX"/"warned" contain no whole-word token.
         listOf(
             "INFORMATION extra",
             "warned about the leash",
@@ -63,8 +60,6 @@ class LogLineParseTest {
 
     @Test
     fun `warn yields to warning inside the longer word`() {
-        // The alternation order makes the shorter WARN arm fail its trailing
-        // word boundary inside WARNING — the longer token wins.
         val parsed = spans("WARNING disk almost full")
         assertEquals("WARNING", parsed[1].text)
         assertEquals(LogLineRole.WARNING, parsed[1].role)
@@ -112,5 +107,28 @@ class LogLineParseTest {
     @Test
     fun `an empty line parses to one empty span`() {
         assertEquals(listOf(LogLineSpan("", role = null, bold = false)), spans(""))
+    }
+
+    @Test
+    fun `detectLogLineRole handles compact app log prefixes and stack frames`() {
+        assertEquals(LogLineRole.ERROR, detectLogLineRole("2026-12-25T16:00:00.000Z E/HomeRefresher: boom"))
+        assertEquals(LogLineRole.WARNING, detectLogLineRole("2026-12-25T16:00:00.000Z W/HomeSections: retry"))
+        assertEquals(LogLineRole.INFO, detectLogLineRole("2026-12-25T16:00:00.000Z I/OkHttp: --> GET https://host"))
+        assertEquals(LogLineRole.DEBUG, detectLogLineRole("2026-12-25T16:00:00.000Z D/Sync: ok"))
+        assertNull(detectLogLineRole("\tat com.raulshma.jellyplay.Foo.bar(Foo.kt:42)"))
+        assertNull(detectLogLineRole("Caused by: java.lang.RuntimeException: error connecting"))
+    }
+
+    @Test
+    fun `parseAppLogLineSpans prioritizes compact prefix over severity words in message`() {
+        val line = "2026-12-25T16:00:00.000Z E/HomeRefresher: Failed to load info"
+        val spans = parseAppLogLineSpans(line)
+        assertEquals(3, spans.size)
+        assertEquals("2026-12-25T16:00:00.000Z ", spans[0].text)
+        assertEquals("E/HomeRefresher", spans[1].text)
+        assertEquals(LogLineRole.ERROR, spans[1].role)
+        assertTrue(spans[1].bold)
+        assertEquals(": Failed to load info", spans[2].text)
+        assertNull(spans[2].role)
     }
 }

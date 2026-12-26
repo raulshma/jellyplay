@@ -284,6 +284,7 @@ class DownloadLifecycleActionsTest {
         // downloadPicker.quality drives maxBitrate (NOT prefs.downloadQuality),
         // and the subtitle selection is threaded through to the intake.
         coVerify { downloadIntake.start(detail, 8_000_000, setOf(3, 5)) }
+        assertEquals(DetailMessage.DownloadStarted(), messages.recorded.single())
         assertFalse(h.state.value.downloadPicker.visible)
     }
     // endregion
@@ -931,6 +932,22 @@ class DownloadLifecycleActionsTest {
         assertEquals(DownloadLifecycleState(), h.state.value)
     }
     // endregion
+
+    @Test
+    fun `failed intake dismisses picker without prompting for notifications`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE),
+            mediaSources = listOf(MediaSource(id = "src-1", name = "Source")),
+        )
+        coEvery { downloadIntake.start(any(), any(), any()) } returns DownloadResult(null, "failed")
+        val h = makeActions(scope = helperScope(), detail = detail)
+        h.openDownloadPicker()
+        h.startDownload()
+        advanceUntilIdle()
+
+        assertFalse(h.state.value.downloadPicker.visible)
+        assertEquals(DetailMessage.Text("failed"), messages.recorded.single())
+    }
 
     // region startDownload — precondition + cellular-warning guards
     @Test

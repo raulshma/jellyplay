@@ -1,6 +1,8 @@
 package com.raulshma.jellyplay.core.data.playback
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -24,6 +26,31 @@ class JellyPlayPlaybackService : MediaLibraryService(), PlaybackSessionManager.L
 
     private var notificationProvider: JellyPlayNotificationProvider? = null
 
+    // Preserve Media3's resume window on pause. Only a completed audio queue
+    // that stays ended across the handoff window should stop the service.
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var observedPlayer: Player? = null
+    private val finishQueue = Runnable {
+        val player = observedPlayer ?: return@Runnable
+        if (sessionManager.currentSession?.player === player && player.playbackState == Player.STATE_ENDED) {
+            pauseAllPlayersAndStopSelf()
+        }
+    }
+    private val queueListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            mainHandler.removeCallbacks(finishQueue)
+            if (playbackState == Player.STATE_ENDED) mainHandler.postDelayed(finishQueue, 5_000L)
+        }
+    }
+
+    private fun observeQueue(player: Player?) {
+        mainHandler.removeCallbacks(finishQueue)
+        observedPlayer?.removeListener(queueListener)
+        observedPlayer = player
+        player?.addListener(queueListener)
+        if (player != null) queueListener.onPlaybackStateChanged(player.playbackState)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Hold our own reference so onDestroy can release the provider's
@@ -41,6 +68,7 @@ class JellyPlayPlaybackService : MediaLibraryService(), PlaybackSessionManager.L
     }
 
     override fun onSessionChanged(newSession: MediaSession?, oldSession: MediaSession?) {
+        observeQueue((newSession as? MediaLibrarySession)?.player)
         if (oldSession != null && isSessionAdded(oldSession)) {
             removeSession(oldSession)
         }
@@ -105,6 +133,7 @@ class JellyPlayPlaybackService : MediaLibraryService(), PlaybackSessionManager.L
     }
 
     override fun onDestroy() {
+        observeQueue(null)
         sessionManager.removeListener(this)
         val session = sessionManager.currentSession
         if (session != null) {

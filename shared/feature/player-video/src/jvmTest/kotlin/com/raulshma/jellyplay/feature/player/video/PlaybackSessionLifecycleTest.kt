@@ -657,18 +657,11 @@ class PlaybackSessionLifecycleTest {
     }
 
     @Test
-    fun watchdogTimeout_surfacesAShowErrorThatClearsBuffering() = runTest {
+    fun bufferingDoesNotStartASecondTimeoutBesideTheSessionManager() = runTest {
         buildSession()
-
         engine.playbackState.value = EnginePlaybackState.BUFFERING
-        testScheduler.runCurrent()
-        testScheduler.advanceTimeBy(20_000L)
-        testScheduler.runCurrent()
-
-        val event = events.single() as SessionEvent.ShowError
-        assertEquals(EngineError.Timeout().message, event.error)
-        assertTrue(event.retryable)
-        assertTrue(event.clearBuffering, "the start-up watchdog must lift the stuck buffering spinner")
+        testScheduler.advanceTimeBy(45_000L)
+        assertTrue(events.isEmpty())
     }
 
     @Test

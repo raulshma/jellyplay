@@ -42,6 +42,7 @@ class LyricsRepositoryImpl(
      * unit-testable with a fake.
      */
     private val timeSource: TimeSource,
+    private val automaticLyricsEnabled: suspend () -> Boolean,
 ) : LyricsRepository {
 
     override suspend fun getLyrics(itemId: String): Result<LyricsResult> = apiClient.getLyrics(itemId)
@@ -83,6 +84,8 @@ class LyricsRepositoryImpl(
             return@runCatchingRethrowingCancellation noLyrics
         }
 
+        // A skipped lookup is not a negative cache entry. Allow a later opt-in.
+        if (!automaticLyricsEnabled()) return@runCatchingRethrowingCancellation noLyrics
         val isLocal = networkMonitor.networkStatus.value == NetworkStatus.Local
         if (!isLocal) {
             val lrcLibResult = lrcLibApi.getBestMatch(artistName, trackName, duration)

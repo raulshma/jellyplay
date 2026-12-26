@@ -772,4 +772,7 @@
     <string name="detail_option_leaving_postpone">Postpone removal 30 days</string>
     <string name="detail_option_leaving_mark">Mark for removal</string>
     <string name="detail_option_leaving_request_removal">Request removal</string>
+    <string name="detail_alert_permission_reason">Allow notifications to receive new episode alerts.</string>
+    <string name="detail_alert_continue">Continue</string>
+    <string name="detail_alert_settings">Open settings</string>
 </resources>

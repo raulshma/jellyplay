@@ -217,6 +217,7 @@ internal class PlayerSessionManager(
      * noise.
      */
     private val nowPlayingReporter: com.raulshma.jellyplay.core.data.playback.NowPlayingReporter,
+    private val onLoadTimeout: () -> Unit = {},
 ) {
     private val _sessionState = MutableStateFlow(PlayerSessionState())
     val sessionState: StateFlow<PlayerSessionState> = _sessionState.asStateFlow()
@@ -252,9 +253,16 @@ internal class PlayerSessionManager(
     /** Owns stage latency tracking and slow-load watchdog checks during session load. */
     private val sessionLoadWatchdog = SessionLoadWatchdog(
         scope = scope,
+        primingTimeoutMs = ::primingTimeoutMs,
+        primingProgress = { (_engine.value as? PrimingProgress)?.bufferPercent },
         onWarning = { warning -> userMessageBus.info(warning) },
         onTimeout = { stage -> timeoutLoad(stage) },
     )
+
+    // Cold LibVLC startup can take ~30 s. Keep the early warnings and the
+    // pipeline's overall deadline, and leave other engines' deadlines alone.
+    private fun primingTimeoutMs(): Long =
+        if (lastPlayerType == PlayerType.LIBVLC) 35_000L else SessionLoadWatchdog.STAGE_TOTAL_TIMEOUT_MS
 
     /**
      * The terminal timeout fold shared by the PrimingBuffer watchdog's
@@ -268,8 +276,12 @@ internal class PlayerSessionManager(
      * cancel) is unchanged.
      */
     private fun timeoutLoad(stageName: String) {
-        failLoad("Playback timed out during $stageName")
+        if (_sessionState.value.loadPhase !is LoadPhase.Loading) return
+        failLoad("Playback timed out during $stageName", notify = false)
         _engine.value?.stop()
+        // stop() can move the engine to IDLE before the buffering watchdog
+        // fires. The terminating path must itself offer a retry.
+        onLoadTimeout()
     }
 
     /**
@@ -283,6 +295,11 @@ internal class PlayerSessionManager(
     fun failStalledLoad() {
         val current = _sessionState.value.loadPhase
         if (current is LoadPhase.Loading) timeoutLoad(current.stageName)
+    }
+
+    /** A terminal engine error already has a dialog. Cancel its pending deadline. */
+    fun onStartupError(message: String) {
+        if (_sessionState.value.loadPhase is LoadPhase.Loading) failLoad(message, notify = false)
     }
 
     private var engineReadyJob: Job? = null
@@ -604,7 +621,7 @@ internal class PlayerSessionManager(
      * silently skipped for a load that is dead, and never raced by a late
      * READY for one that timed out.
      */
-    suspend fun awaitLoadReadyOrFailed(timeoutMs: Long = 20_000L): LoadPhase {
+    suspend fun awaitLoadReadyOrFailed(timeoutMs: Long = primingTimeoutMs()): LoadPhase {
         val settled = withTimeoutOrNull(timeoutMs) {
             _sessionState.map { it.loadPhase }.first { it !is LoadPhase.Loading }
         }
@@ -744,7 +761,7 @@ internal class PlayerSessionManager(
      * lives ONLY in [LoadPhase.Failed.message] + the message bus; `title`
      * keeps whatever the item metadata had (blank for a never-resolved item).
      */
-    private fun failLoad(message: String) {
+    private fun failLoad(message: String, notify: Boolean = true) {
         val current = _sessionState.value.loadPhase
         val startMs = (current as? LoadPhase.Loading)?.startedAtMs ?: monotonicNowMillis()
         val failedStage = (current as? LoadPhase.Loading)?.stageName
@@ -752,7 +769,7 @@ internal class PlayerSessionManager(
         sessionLoadWatchdog.cancel()
         engineReadyJob?.cancel()
         _sessionState.update { it.copy(loadPhase = LoadPhase.Failed(message = message, failedStage = failedStage, totalElapsedMs = elapsed)) }
-        userMessageBus.error(message)
+        if (notify) userMessageBus.error(message)
     }
 
     private suspend fun loadOffline(
@@ -1806,12 +1823,10 @@ internal class PlayerSessionManager(
         //    session nor stop() this replacement engine — the outgoing
         //    schedule was already invalidated in createReplacementEngine, and
         //    the re-entered PrimingBuffer stage ACCUMULATES its latency;
-        //  - a mid-playback swap (Ready) arms only the readiness watcher:
-        //    onEngineReady no-ops there and no fresh timeout guard exists
-        //    (as before — the settle completed the watchdog).
+        //  - a mid-playback replacement also needs its own startup deadline.
         when (_sessionState.value.loadPhase) {
             is LoadPhase.Loading -> sessionLoadWatchdog.recordStage("PrimingBuffer")
-            is LoadPhase.Failed -> {
+            is LoadPhase.Ready, is LoadPhase.Failed -> {
                 val startMs = monotonicNowMillis()
                 sessionLoadWatchdog.start("PrimingBuffer")
                 _sessionState.update {

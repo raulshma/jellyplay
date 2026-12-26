@@ -20,4 +20,6 @@ data class SecurityPreferences(
     val deepLinksEnabled: Boolean = true,
     /** Opt-in for opening external web URLs (TMDB, configured Seerr/Jellyfin URLs). */
     val externalWebDeepLinksEnabled: Boolean = false,
+    val externalMetadataEnabled: Boolean = false,
+    val automaticLyricsEnabled: Boolean = false,
 )

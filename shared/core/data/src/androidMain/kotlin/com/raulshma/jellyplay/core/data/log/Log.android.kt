@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.core.data.log
 
+import com.raulshma.jellyplay.core.model.log.AppLogLevel
+import com.raulshma.jellyplay.core.model.log.AppLogRegistry
+
 /**
  * Android actual of the [Log] facade: delegation to `android.util.Log` —
  * identical tags, identical return values for migrated code — behind a
@@ -11,7 +14,7 @@ package com.raulshma.jellyplay.core.data.log
  * [setVerboseLoggingEnabled]. R8 additionally strips `d`/`i` call sites —
  * arguments included — from minified release builds, so the gate is
  * defense-in-depth for the non-minified debuggable release builds.
- * `w`/`e` always delegate.
+ * `w`/`e` always delegate. Passing calls also forward to [AppLogRegistry].
  */
 actual object Log {
     /**
@@ -37,28 +40,44 @@ actual object Log {
 
     actual fun d(tag: String, message: String): Int {
         if (minimumLevel > android.util.Log.DEBUG) return 0
+        AppLogRegistry.record(AppLogLevel.DEBUG, tag, message)
         return android.util.Log.d(tag, message)
     }
 
     actual fun d(tag: String, message: String, throwable: Throwable?): Int {
         if (minimumLevel > android.util.Log.DEBUG) return 0
+        AppLogRegistry.record(AppLogLevel.DEBUG, tag, message, throwable)
         return android.util.Log.d(tag, message, throwable)
     }
 
     actual fun i(tag: String, message: String): Int {
         if (minimumLevel > android.util.Log.DEBUG) return 0
+        AppLogRegistry.record(AppLogLevel.INFO, tag, message)
         return android.util.Log.i(tag, message)
     }
 
-    actual fun w(tag: String, message: String): Int = android.util.Log.w(tag, message)
+    actual fun w(tag: String, message: String): Int {
+        AppLogRegistry.record(AppLogLevel.WARN, tag, message)
+        return android.util.Log.w(tag, message)
+    }
 
-    actual fun w(tag: String, throwable: Throwable): Int = android.util.Log.w(tag, throwable)
+    actual fun w(tag: String, throwable: Throwable): Int {
+        AppLogRegistry.record(AppLogLevel.WARN, tag, throwable.toString(), throwable)
+        return android.util.Log.w(tag, throwable)
+    }
 
-    actual fun w(tag: String, message: String, throwable: Throwable?): Int =
-        android.util.Log.w(tag, message, throwable)
+    actual fun w(tag: String, message: String, throwable: Throwable?): Int {
+        AppLogRegistry.record(AppLogLevel.WARN, tag, message, throwable)
+        return android.util.Log.w(tag, message, throwable)
+    }
 
-    actual fun e(tag: String, message: String): Int = android.util.Log.e(tag, message)
+    actual fun e(tag: String, message: String): Int {
+        AppLogRegistry.record(AppLogLevel.ERROR, tag, message)
+        return android.util.Log.e(tag, message)
+    }
 
-    actual fun e(tag: String, message: String, throwable: Throwable?): Int =
-        android.util.Log.e(tag, message, throwable)
+    actual fun e(tag: String, message: String, throwable: Throwable?): Int {
+        AppLogRegistry.record(AppLogLevel.ERROR, tag, message, throwable)
+        return android.util.Log.e(tag, message, throwable)
+    }
 }

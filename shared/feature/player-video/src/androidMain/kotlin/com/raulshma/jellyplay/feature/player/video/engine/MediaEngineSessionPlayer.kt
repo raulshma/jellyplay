@@ -234,7 +234,8 @@ internal class MediaEngineSessionPlayer(
     override fun handlePrepare(): ListenableFuture<Void?> = Futures.immediateVoidFuture()
 
     override fun handleStop(): ListenableFuture<Void?> {
-        boundEngine.stop()
+        requestedPlayWhenReady = false
+        boundEngine.stopForController()
         return Futures.immediateVoidFuture()
     }
 

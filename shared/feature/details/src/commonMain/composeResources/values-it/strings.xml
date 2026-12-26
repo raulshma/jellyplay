@@ -718,4 +718,7 @@
     <string name="detail_arr_downloading_time_left">Mancano %1$s</string>
     <string name="detail_download_series_armed_short">Attivata</string>
     <string name="detail_seerr_section_error_title">Impossibile caricare le sezioni Seerr</string>
+    <string name="detail_alert_permission_reason">Consenti le notifiche per ricevere avvisi sui nuovi episodi.</string>
+    <string name="detail_alert_continue">Continua</string>
+    <string name="detail_alert_settings">Apri impostazioni</string>
 </resources>

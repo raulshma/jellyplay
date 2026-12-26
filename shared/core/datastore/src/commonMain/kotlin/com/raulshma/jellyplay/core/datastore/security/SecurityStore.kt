@@ -59,6 +59,9 @@ class SecurityStore constructor(
         val REMOTE_CONTROL_ENABLED = booleanPreferencesKey("remote_control_enabled")
         val REMOTE_DISPLAY_CONTENT_ENABLED = booleanPreferencesKey("remote_display_content_enabled")
         val DEEP_LINKS_ENABLED = booleanPreferencesKey("deep_links_enabled")
+        val NOTIFICATIONS_REQUESTED = booleanPreferencesKey("notifications_requested")
+        val EXTERNAL_METADATA = booleanPreferencesKey("external_metadata_enabled")
+        val AUTOMATIC_LYRICS = booleanPreferencesKey("automatic_lyrics_enabled")
         val EXTERNAL_WEB_DEEP_LINKS_ENABLED = booleanPreferencesKey("external_web_deep_links_enabled")
     }
 
@@ -71,6 +74,7 @@ class SecurityStore constructor(
          * settings-catalog generator denylist.
          */
         val SyncExcludedKeys: Set<String> = setOf(
+            Keys.NOTIFICATIONS_REQUESTED,
             Keys.PIN_LOCK_ENABLED,
             Keys.PIN_HASH,
             Keys.BIOMETRIC_LOCK_ENABLED,
@@ -80,7 +84,24 @@ class SecurityStore constructor(
             Keys.REMOTE_DISPLAY_CONTENT_ENABLED,
             Keys.DEEP_LINKS_ENABLED,
             Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED,
+            Keys.EXTERNAL_METADATA, Keys.AUTOMATIC_LYRICS,
         ).map { it.name }.toSet()
+    }
+
+    // Android permission history belongs to this install. Never export or restore it.
+    suspend fun notificationsRequested(): Boolean = sharedPrefs.first()[Keys.NOTIFICATIONS_REQUESTED] == true
+
+    suspend fun markNotificationsRequested() {
+        dataStore.edit { it[Keys.NOTIFICATIONS_REQUESTED] = true }
+    }
+
+    // Consent is local to this device. Neither backup restore nor sync can grant it.
+    suspend fun setExternalMetadataEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.EXTERNAL_METADATA] = enabled }
+    }
+
+    suspend fun setAutomaticLyricsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTOMATIC_LYRICS] = enabled }
     }
 
     private val sharedPrefs: Flow<Preferences> = dataStore.dataDegradingToDefaults()
@@ -115,6 +136,8 @@ class SecurityStore constructor(
             prefs, Keys.REMOTE_DISPLAY_CONTENT_ENABLED, "remote_display_content_enabled", false,
         ),
         deepLinksEnabled = prefs[Keys.DEEP_LINKS_ENABLED] ?: true,
+        externalMetadataEnabled = prefs[Keys.EXTERNAL_METADATA] ?: false,
+        automaticLyricsEnabled = prefs[Keys.AUTOMATIC_LYRICS] ?: false,
         externalWebDeepLinksEnabled = prefs[Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED] ?: false,
     )
 
@@ -278,6 +301,7 @@ class SecurityStore constructor(
             Keys.USE_PIN_FOR_PLAYER_LOCK, Keys.AUTO_LOCK_TIMER_MS,
             Keys.REMOTE_CONTROL_ENABLED, Keys.REMOTE_DISPLAY_CONTENT_ENABLED,
             Keys.DEEP_LINKS_ENABLED, Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED,
+            Keys.EXTERNAL_METADATA, Keys.AUTOMATIC_LYRICS,
         )
         else -> emptyList()
     }
@@ -333,4 +357,6 @@ data class SecuritySlice(
     val deepLinksEnabled: Boolean = true,
     /** Opt-in for opening external web URLs (TMDB, configured Seerr/Jellyfin URLs). */
     val externalWebDeepLinksEnabled: Boolean = false,
+    @kotlinx.serialization.Transient val externalMetadataEnabled: Boolean = false,
+    @kotlinx.serialization.Transient val automaticLyricsEnabled: Boolean = false,
 )

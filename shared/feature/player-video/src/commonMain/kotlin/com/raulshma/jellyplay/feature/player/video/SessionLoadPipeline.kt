@@ -380,14 +380,14 @@ internal class SessionLoadPipeline(
         // create a media session or report playback start, and a release
         // during the wait (Idle) means the session is dead — starting
         // position/progress tracking for it would resurrect a released
-        // session. The budget renews across engine replacements during
+        // session. The budget is shared across engine replacements during
         // priming — reloadWithEngine re-arms the manager's watchdog, not this
         // wait.
         if (sessionManager.sessionState.value.loadPhase is LoadPhase.Loading) {
             var settledPhase = sessionManager.sessionState.value.loadPhase
-            val settleDeadlineMs = System.currentTimeMillis() + LOAD_SETTLE_TOTAL_BUDGET_MS
+            val settleDeadlineMs = com.raulshma.jellyplay.core.model.monotonicNowMillis() + LOAD_SETTLE_TOTAL_BUDGET_MS
             while (settledPhase is LoadPhase.Loading) {
-                val remainingMs = settleDeadlineMs - System.currentTimeMillis()
+                val remainingMs = settleDeadlineMs - com.raulshma.jellyplay.core.model.monotonicNowMillis()
                 if (remainingMs <= 0L) break
                 settledPhase = sessionManager.awaitLoadReadyOrFailed(remainingMs)
             }
@@ -529,7 +529,7 @@ internal class SessionLoadPipeline(
         }
     }
 
-    private companion object {
+    internal companion object {
         /**
          * The §5.7/§5.8 budget for the prefs-seed's profile resolve (~1 s):
          * a pathological device probe must never wedge the load spine — on
@@ -540,10 +540,8 @@ internal class SessionLoadPipeline(
         const val PERFORMANCE_SEED_RESOLVE_TIMEOUT_MS = 1_000L
 
         /**
-         * The settlement gate's terminal budget: the manager's initial 20 s
-         * PrimingBuffer watchdog window plus one replacement engine's fresh
-         * 20 s window (a mid-priming reloadWithEngine re-arms the manager's
-         * watchdog, not this wait) — one deadline for the whole gate.
+         * One absolute deadline across engine replacements. It covers two
+         * standard priming windows or one slower LibVLC startup with slack.
          */
         const val LOAD_SETTLE_TOTAL_BUDGET_MS = 40_000L
     }

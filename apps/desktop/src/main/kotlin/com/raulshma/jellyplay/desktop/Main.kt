@@ -123,6 +123,25 @@ fun main(args: Array<String>) {
         }
     }
 
+    // Install the persistent rotating file logger before crash handling and
+    // Koin startup so early failures and every W/E (plus optional OkHttp
+    // header logs) land in <logsDir>/app.log*.
+    com.raulshma.jellyplay.core.model.log.AppLogRegistry.install(
+        com.raulshma.jellyplay.core.data.log.RotatingFileLogSink(paths.logsDirNio.toFile()),
+    )
+    val desktopVersion = runCatching {
+        java.util.Properties().apply {
+            Thread.currentThread().contextClassLoader
+                ?.getResourceAsStream("desktop-build.properties")
+                ?.use { load(it) }
+        }.getProperty("version")
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "dev"
+    com.raulshma.jellyplay.core.model.log.AppLogRegistry.record(
+        com.raulshma.jellyplay.core.model.log.AppLogLevel.INFO,
+        "App",
+        "Starting JellyPlay $desktopVersion Desktop (Release, ${System.getProperty("os.name")} ${System.getProperty("os.version")})",
+    )
+
     //  crash scaffold: hooks the JVM-wide uncaught-exception handler
     // BEFORE anything that can throw (Koin graph, player engines, compose
     // window), then consumes the previous session's crash marker — if the

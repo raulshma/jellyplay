@@ -267,7 +267,9 @@ internal val dataMediaRepositoryModule: Module = module {
     // Lyrics engine: its own impl (the LRC/LRCLIB fetch-parse-cache chain),
     // independent of the media single.
     single {
+        val security = get<com.raulshma.jellyplay.core.datastore.security.SecurityStore>()
         LyricsRepositoryImpl(
+            automaticLyricsEnabled = { security.firstPersistedSecurity().automaticLyricsEnabled },
             apiClient = get(),
             lrcLibApi = get(),
             lyricsCacheDao = get(),

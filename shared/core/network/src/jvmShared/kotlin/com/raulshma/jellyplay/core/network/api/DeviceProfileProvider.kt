@@ -93,8 +93,8 @@ class DeviceProfileProvider(
     ): org.jellyfin.sdk.model.api.DeviceProfile {
         val base = when (playerType) {
             PlayerType.MPV -> if (pgsDirectPlay) mpvProfilePgsDirectPlay else mpvProfileDefault
-            PlayerType.EXO_PLAYER, PlayerType.LIBVLC -> hardwareProfile
-            PlayerType.EXTERNAL -> hardwareProfile
+            PlayerType.EXO_PLAYER -> exoPlayerProfile
+            PlayerType.LIBVLC, PlayerType.EXTERNAL -> hardwareProfile
         }
         val removedTokens = directPlayRemovals(playerType, audioPassthrough, passthroughCodecs)
         val capChannels = maxAudioChannels.channelCount
@@ -350,9 +350,18 @@ class DeviceProfileProvider(
      * `FORCED_AUDIO_CODECS`.
      */
     private val hardwareProfile: org.jellyfin.sdk.model.api.DeviceProfile by lazy {
-        val videoCodecs = HARDWARE_VIDEO_CANDIDATES.intersect(deviceCodecCapabilities.supportedVideoCodecs)
+        buildHardwareProfile(deviceCodecCapabilities.supportedVideoCodecs)
+    }
+
+    private val exoPlayerProfile by lazy {
+        val codecs = deviceCodecCapabilities.exoPlayerVideoCodecs
+        if (codecs == deviceCodecCapabilities.supportedVideoCodecs) hardwareProfile else buildHardwareProfile(codecs)
+    }
+
+    private fun buildHardwareProfile(supported: Set<String>): org.jellyfin.sdk.model.api.DeviceProfile {
+        val videoCodecs = HARDWARE_VIDEO_CANDIDATES.intersect(supported)
         val audioCodecs = HARDWARE_AUDIO_CANDIDATES.intersect(deviceCodecCapabilities.supportedAudioCodecs) + FORCED_AUDIO_CODECS
-        buildDeviceProfile {
+        return buildDeviceProfile {
             name = "jellyplay-hardware"
 
             transcodingProfile {
@@ -366,7 +375,8 @@ class DeviceProfileProvider(
                 enableSubtitlesInManifest = true
             }
 
-            directPlayProfile {
+            // An omitted codec list is a wildcard. Keep it only for unknown capabilities.
+            if (videoCodecs.isNotEmpty() || deviceCodecCapabilities.supportedVideoCodecs.isEmpty()) directPlayProfile {
                 type = DlnaProfileType.VIDEO
                 // Containers ExoPlayer's bundled extractors can demux. Includes
                 // MPEG-TS variants (m2ts/mts for Blu-ray BDAV / AVCHD) and

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -577,6 +578,11 @@ fun ThemeAppearance.monoStyleOr(fallback: TextStyle): TextStyle = when (typograp
     MonoKind.EXPRESSIVE -> ExpressiveMonoStyle
     MonoKind.MINIMAL -> MinimalMonoStyle
 }
+
+/** Compact fixed-width text for logs and diagnostic output. */
+@Composable
+fun ThemeAppearance.diagnosticMonoStyle(): TextStyle =
+    monoStyleOr(MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
 
 /** Hero title style with the site's legibility [shadow] stamped on the variant slot. */
 @Composable

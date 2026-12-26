@@ -4,6 +4,8 @@ import com.raulshma.jellyplay.core.model.HomeSection
 import com.raulshma.jellyplay.core.model.HomeSectionQuery
 import com.raulshma.jellyplay.core.model.HomeSectionsResult
 import com.raulshma.jellyplay.core.model.HomeSectionType
+import com.raulshma.jellyplay.core.network.NetworkLog
+import com.raulshma.jellyplay.core.network.api.ApiException
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -100,7 +102,14 @@ internal class HomeRowAssembly(
     val latestAggregate = mutableListOf<MediaItem>()
 
     /** Records the first failure (input order decides which error surfaces). */
-    fun recordFailure(error: Throwable) {
+    fun recordFailure(error: Throwable, sectionType: HomeSectionType? = null) {
+        val statusSuffix = (error as? ApiException)?.httpCode?.let { " (HTTP $it)" } ?: ""
+        val sectionLabel = sectionType?.name ?: "UNKNOWN"
+        NetworkLog.w(
+            "HomeSections",
+            "Section $sectionLabel fetch failed$statusSuffix (${error::class.simpleName}): ${error.message}",
+            error,
+        )
         if (firstError == null) firstError = error
     }
 }
@@ -161,7 +170,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.CONTINUE_WATCHING)
                         ctx.failedTypes.add(HomeSectionType.CONTINUE_WATCHING)
                     }
             }
@@ -180,7 +189,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.CONTINUE_READING)
                         ctx.failedTypes.add(HomeSectionType.CONTINUE_READING)
                     }
             }
@@ -199,7 +208,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.NEXT_UP)
                         ctx.failedTypes.add(HomeSectionType.NEXT_UP)
                     }
             }
@@ -218,7 +227,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.UPCOMING)
                         ctx.failedTypes.add(HomeSectionType.UPCOMING)
                     }
             }
@@ -235,7 +244,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.LEAVING_SOON)
                         ctx.failedTypes.add(HomeSectionType.LEAVING_SOON)
                     }
             }
@@ -269,7 +278,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.MY_MEDIA)
                         ctx.failedTypes.add(HomeSectionType.MY_MEDIA)
                     }
             }
@@ -314,7 +323,7 @@ internal object HomeRowAssembleArms {
                                 // A per-folder Latest Media 403 (e.g. a stale cached
                                 // folder list racing with a permission change) should
                                 // surface as a partial-load banner, not vanish silently.
-                                ctx.recordFailure(it)
+                                ctx.recordFailure(it, HomeSectionType.LATEST_MEDIA)
                                 if (HomeSectionType.LATEST_MEDIA in enabledSections) {
                                     ctx.failedTypes.add(HomeSectionType.LATEST_MEDIA)
                                 }
@@ -322,7 +331,7 @@ internal object HomeRowAssembleArms {
                         }
                     }
                     .onFailure {
-                        ctx.recordFailure(it)
+                        ctx.recordFailure(it, HomeSectionType.LATEST_MEDIA)
                         // The shared folders fetch backs both Latest Media and
                         // Recently Added rows; a failure starves both sections.
                         if (HomeSectionType.LATEST_MEDIA in enabledSections) {
@@ -366,7 +375,7 @@ internal object HomeRowAssembleArms {
                     }
                 }
                 ?.onFailure {
-                    ctx.recordFailure(it)
+                    ctx.recordFailure(it, HomeSectionType.RECOMMENDATIONS)
                     ctx.failedTypes.add(HomeSectionType.RECOMMENDATIONS)
                 }
         },

@@ -157,7 +157,7 @@ class AboutViewModelTest {
 
     @Test
     fun `sendAppLogs hands the collected file to the callback and clears the spinner`() = runTest {
-        every { logCollector.collectLogs(any(), any(), any()) } returns "file:///logs.zip"
+        every { logCollector.collectLogsWithMetadata(any(), any(), any(), any(), any()) } returns "file:///logs.zip"
         val viewModel = viewModel()
         var result: String? = null
         var called = false
@@ -171,7 +171,7 @@ class AboutViewModelTest {
 
     @Test
     fun `sendAppLogs failure reports null instead of throwing`() = runTest {
-        every { logCollector.collectLogs(any(), any(), any()) } throws RuntimeException("no logs")
+        every { logCollector.collectLogsWithMetadata(any(), any(), any(), any(), any()) } throws RuntimeException("no logs")
         val viewModel = viewModel()
         var called = false
         var result: String? = "sentinel"
@@ -181,6 +181,32 @@ class AboutViewModelTest {
         awaitUntil { called }
         assertNull(result)
         assertFalse(viewModel.isCollectingLogs)
+    }
+
+    @Test
+    fun `verboseNetworkLogging mirrors networkOfflineStore and openVerboseNetworkLogging enables advanced gate first`() = runTest {
+        val networkStore = mockk<com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore>(relaxed = true)
+        every { networkStore.networkOffline } returns MutableStateFlow(
+            com.raulshma.jellyplay.core.datastore.network.NetworkOfflineSlice(verboseNetworkLogging = true),
+        )
+        val gate = mockk<AdvancedSettingsGate>(relaxed = true)
+        val viewModel = AboutViewModel(
+            appMetaProvider,
+            logCollector,
+            serverAdminActions,
+            authRepository,
+            experimentalStore,
+            networkOfflineStore = networkStore,
+            advancedSettings = gate,
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.verboseNetworkLogging)
+
+        var navigated = false
+        viewModel.openVerboseNetworkLogging { navigated = true }
+        advanceUntilIdle()
+        coVerify(exactly = 1) { gate.setShowAdvancedSettings(true) }
+        assertTrue(navigated)
     }
 }
 

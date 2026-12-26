@@ -717,4 +717,7 @@
     <string name="detail_arr_downloading_time_left">Noch %1$s</string>
     <string name="detail_download_series_armed_short">Aktiviert</string>
     <string name="detail_seerr_section_error_title">Seerr-Bereiche konnten nicht geladen werden</string>
+    <string name="detail_alert_permission_reason">Erlaube Benachrichtigungen für neue Folgen.</string>
+    <string name="detail_alert_continue">Weiter</string>
+    <string name="detail_alert_settings">Einstellungen öffnen</string>
 </resources>

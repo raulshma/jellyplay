@@ -214,6 +214,9 @@ internal class HomeRefresher(
 
         /** Logcat/console tag for the edge-pull section refresh's diagnostics. */
         private const val SECTION_REFRESH_TAG = "HomeSectionRefresh"
+
+        /** Logcat/console/file-log tag for full Home refresh diagnostics. */
+        private const val HOME_REFRESH_TAG = "HomeRefresher"
     }
 
     private val _state = stateStore
@@ -474,6 +477,11 @@ internal class HomeRefresher(
                         runCatchingRethrowingCancellation { librarySyncHook.onLibraryScanComplete() }
                     }
                     .onFailure { throwable ->
+                        Log.e(
+                            HOME_REFRESH_TAG,
+                            "Home refresh failed (${throwable::class.simpleName}): ${throwable.message}",
+                            throwable,
+                        )
                         // Always record the failure — stale sections stay on
                         // screen, but `fetchFailed` (the [HomeLoadPhase.Failed]
                         // variant) is what opens the implicit-offline gate

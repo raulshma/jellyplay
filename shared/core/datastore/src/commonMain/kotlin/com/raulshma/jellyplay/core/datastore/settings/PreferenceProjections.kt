@@ -533,6 +533,8 @@ internal fun toSecurityPreferences(security: SecuritySlice, video: VideoPlayerSl
         remoteControlEnabled = security.remoteControlEnabled,
         remoteDisplayContentEnabled = security.remoteDisplayContentEnabled,
         deepLinksEnabled = security.deepLinksEnabled,
+        externalMetadataEnabled = security.externalMetadataEnabled,
+        automaticLyricsEnabled = security.automaticLyricsEnabled,
         externalWebDeepLinksEnabled = security.externalWebDeepLinksEnabled,
     )
 

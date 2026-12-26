@@ -128,7 +128,7 @@ class RoutePredicatesTest {
                 "Plugins", "PluginDetail", "PluginConfig",
                 // misc
                 "Newsletter", "ActivityFeed", "CatchUp", "LeavingSoon", "Favorites", "PhotoAlbum", "About", "WhatsNew",
-                "Licenses",
+                "Licenses", "AppLogs",
                 "WatchProgressHeatmap", "ReadingStats", "SubtitleTester",
                 // home
                 "NextUpExcluded",

@@ -978,6 +978,9 @@ sealed class Route : NavKey {
 
     @Serializable data object About : Route()
 
+    /** In-app read-only viewer for persistent rotating app logs (Phone/TV/Desktop). */
+    @Serializable data object AppLogs : Route()
+
     /**
      * What's New archive — the browsable list of every known release's
      * curated entries (the structured feed behind the post-update sheet).

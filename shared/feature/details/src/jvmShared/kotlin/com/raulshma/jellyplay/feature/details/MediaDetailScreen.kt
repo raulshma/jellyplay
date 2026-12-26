@@ -165,11 +165,9 @@ fun MediaDetailScreen(
     // Hidden Content hide-confirm snooze opt-in — same clearing rule.
     var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
-    // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
-    // Android 13+ system dialog when not granted; desktop is a no-op). The
-    // per-series notify toggle's first enable invokes it beside the config
-    // write — the MainActivity cold-start prompt pattern, mirrored.
-    val requestSeriesNotificationPermission = rememberSeriesNotificationPermissionRequest()
+    val requestNotificationPermission = rememberNotificationPermissionRequest {
+        viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(true))
+    }
 
     // Navigation keeps covered entries alive. Only the resumed destination owns
     // the shared theme player and download progress refreshes.
@@ -464,10 +462,14 @@ fun MediaDetailScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel, requestNotificationPermission) {
         viewModel.messages.collect { message ->
             when (message) {
                 is DetailMessage.Text -> snackbarHostState.showSnackbar(message.text)
+                is DetailMessage.DownloadStarted -> {
+                    requestNotificationPermission(NotificationAction.DOWNLOAD)
+                    message.text?.let { snackbarHostState.showSnackbar(it) }
+                }
                 is DetailMessage.SeriesDownload -> {
                     // Plain strings resolve via the suspend compose-resources
                     // resolver inside collect (syncplay flow-escape pattern).
@@ -478,6 +480,7 @@ fun MediaDetailScreen(
                     if (message.error != null) {
                         snackbarHostState.showSnackbar(message.error)
                     } else if (message.queuedCount > 0) {
+                        requestNotificationPermission(NotificationAction.DOWNLOAD)
                         snackbarQueue.enqueue(message.queuedCount)
                     } else {
                         snackbarHostState.showSnackbar(getString(Res.string.detail_msg_no_episodes_queued))
@@ -512,6 +515,9 @@ fun MediaDetailScreen(
                 }
                 is DetailMessage.PlaylistDeleted -> onBack()
                 is DetailMessage.PlaylistDownload -> {
+                    if (message.error == null && message.queuedCount > 0) {
+                        requestNotificationPermission(NotificationAction.DOWNLOAD)
+                    }
                     // The playlist batch's one snackbar. Plain strings resolve
                     // via the suspend compose-resources resolver (the pattern
                     // above); no plural is involved, so no queue either. The
@@ -884,7 +890,9 @@ fun MediaDetailScreen(
 
                 val downloadCallbacks = remember(viewModel, routeItemId, detail) {
                     DownloadCallbacks(
-                        onDownloadClick = { viewModel.downloads.startDownload() },
+                        onDownloadClick = {
+                            viewModel.downloads.startDownload()
+                        },
                         onOpenDownloadPicker = { viewModel.downloads.openDownloadPicker() },
                         onDismissDownloadPicker = { viewModel.downloads.dismissDownloadPicker() },
                         onPendingQualityChange = { viewModel.downloads.setPendingQuality(it) },
@@ -991,6 +999,7 @@ fun MediaDetailScreen(
                 }
                 val userDataCallbacks = remember(
                     viewModel,
+                    requestNotificationPermission,
                     dispatchMarkPlayedAction,
                     uiState.spoilerGuardEnabled,
                     uiState.spoilerGuardToggleAvailable,
@@ -1025,14 +1034,9 @@ fun MediaDetailScreen(
                         onHideFranchiseRow = { collectionId ->
                             viewModel.onEvent(DetailUiEvent.HideFranchiseRow(collectionId))
                         },
-                        // The config write routes through the VM; the
-                        // POST_NOTIFICATIONS runtime prompt (first enable on
-                        // Android 13+, the MainActivity cold-start pattern)
-                        // fires beside it via the platform seam. Desktop —
-                        // where the surfaces are hidden — never reaches this.
                         onToggleSeriesNotifications = { enabled ->
-                            viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(enabled))
-                            if (enabled) requestSeriesNotificationPermission()
+                            if (enabled) requestNotificationPermission(NotificationAction.ENABLE_ALERTS)
+                            else viewModel.onEvent(DetailUiEvent.SetSeriesNotifications(false))
                         },
                     )
                 }

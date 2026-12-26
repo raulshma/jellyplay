@@ -396,6 +396,7 @@ internal object SettingsScreenGroups {
 
     val security = SecurityGroup
     val securityDeepLinks = SecurityDeepLinksGroup
+    val securityPrivacy = SecurityPrivacyGroup
     val backup = BackupGroup
     val about = AboutGroup
     val experimental = ExperimentalSettingsSearchItems.asSearchGroup("experimental")
@@ -461,6 +462,7 @@ internal object SettingsScreenGroups {
         storageDownloads,
         security,
         securityDeepLinks,
+        securityPrivacy,
         backup,
         about,
         experimental,

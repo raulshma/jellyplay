@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -70,8 +69,11 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.ui.logs.LogLineRole
+import com.raulshma.jellyplay.core.ui.logs.LogLineSpan
+import com.raulshma.jellyplay.core.ui.logs.parseLogLineSpans
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
-import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.diagnosticMonoStyle
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
@@ -437,11 +439,7 @@ private fun LogFilesTab(
 
                         Text(
                             text = annotatedLine,
-                            style = LocalThemeAppearance.current.monoStyleOr(
-                                MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                ),
-                            ),
+                            style = LocalThemeAppearance.current.diagnosticMonoStyle(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -739,10 +737,11 @@ private fun ActivityEntryItem(entry: ActivityLogEntry, isNew: Boolean = false) {
  */
 private fun annotatedLogLine(spans: List<LogLineSpan>): AnnotatedString = buildAnnotatedString {
     spans.forEach { span ->
-        if (span.role == null) {
+        val role = span.role
+        if (role == null) {
             append(span.text)
         } else {
-            val color = when (span.role) {
+            val color = when (role) {
                 LogLineRole.ERROR -> StatusColors.error
                 LogLineRole.WARNING -> StatusColors.warning
                 LogLineRole.INFO -> StatusColors.info
