@@ -9,14 +9,18 @@ import com.raulshma.jellyplay.core.ui.settingssearch.SettingsSearchItem
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_about
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_info
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_logs_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_app_logs_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send_app_logs
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_send_app_logs_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_about_version_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_about_version_title
 
 /**
  * The about domain's fused row declaration — the feature-side single home of
- * the about screen's row (the [AppearanceRows] template). The one
- * [SettingsRow] carries the search binding,
- * the screen face and the row identity in one declaration.
+ * the about screen's searchable rows (the [AppearanceRows] template). Each
+ * [SettingsRow] carries the search binding, screen face, and row identity in
+ * one declaration.
  *
  * HAND-MAINTAINED residual: the about row is a navigation fact whose knob
  * lives in a store without spec machinery — it carries its full hand search
@@ -25,7 +29,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_about_vers
  */
 internal object AboutRows {
 
-    // -- The "About" group's single row — in catalog order. --
+    // -- The "About" group's rows — in catalog order. --
 
     val AboutVersion = SettingsRow(
         id = "about_version",
@@ -34,6 +38,26 @@ internal object AboutRows {
         searchTitleRes = Res.string.ss_about_version_title,
         searchSubtitleRes = Res.string.ss_about_version_subtitle,
         keywords = listOf("about", "version", "licenses", "open source", "developer"),
+        route = Route.About,
+    )
+
+    val AboutViewAppLogs = SettingsRow(
+        id = "about_view_app_logs",
+        icon = Tabler.Outline.Activity,
+        titleRes = Res.string.settings_app_logs_title,
+        searchTitleRes = Res.string.settings_app_logs_title,
+        searchSubtitleRes = Res.string.settings_app_logs_subtitle,
+        keywords = listOf("logs", "app logs", "debug", "error", "diagnostics", "crash"),
+        route = Route.AppLogs,
+    )
+
+    val AboutSendAppLogs = SettingsRow(
+        id = "about_send_app_logs",
+        icon = Tabler.Outline.Download,
+        titleRes = Res.string.settings_send_app_logs,
+        searchTitleRes = Res.string.settings_send_app_logs,
+        searchSubtitleRes = Res.string.settings_send_app_logs_subtitle,
+        keywords = listOf("send logs", "export logs", "share logs", "bug report", "diagnostics"),
         route = Route.About,
     )
 
@@ -59,6 +83,8 @@ private val aboutCategory = CoreUiRes.string.ss_cat_about
 
 internal val AboutRowsList: List<SettingsRow> = listOf(
     AboutRows.AboutVersion,
+    AboutRows.AboutViewAppLogs,
+    AboutRows.AboutSendAppLogs,
 )
 
 /**

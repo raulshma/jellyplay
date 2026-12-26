@@ -682,7 +682,7 @@
     <string name="settings_data_saver_mode">Data Saver Mode</string>
     <string name="settings_data_saver_mode_subtitle">Lower image resolutions, cellular cap, disable auto-downloads</string>
     <string name="settings_verbose_logging">Verbose Network Logging</string>
-    <string name="settings_verbose_logging_on">Logs request headers (restart to apply)</string>
+    <string name="settings_verbose_logging_on">Logs HTTP request headers</string>
     <string name="settings_verbose_logging_off">Standard logging</string>
     <string name="settings_background_sync">Background Sync</string>
     <string name="settings_background_sync_on">Periodically refresh favourites / played / progress from server</string>
@@ -1111,4 +1111,22 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Exports redacted diagnostics, crash report, and recent logs</string>
+    <string name="settings_verbose_logging_link_on">On — tap to manage in Network diagnostics</string>
+    <string name="settings_verbose_logging_link_off">Off — tap to enable HTTP header logging</string>
+    <string name="settings_app_logs_title">View App Logs</string>
+    <string name="settings_app_logs_subtitle">Inspect, filter, and copy recent app logs</string>
+    <string name="settings_app_logs_search_placeholder">Search logs…</string>
+    <string name="settings_app_logs_filter_all">All</string>
+    <string name="settings_app_logs_filter_warn">Warn+</string>
+    <string name="settings_app_logs_filter_error">Error</string>
+    <string name="settings_app_logs_copy">Copy Logs</string>
+    <string name="settings_app_logs_open_folder">Open Logs Folder</string>
+    <string name="settings_app_logs_clear">Clear</string>
+    <string name="settings_app_logs_clear_title">Clear app logs?</string>
+    <string name="settings_app_logs_clear_confirm">This removes the local rotating log files. Crash reports are kept.</string>
+    <string name="settings_app_logs_empty">No app logs yet</string>
+    <string name="settings_app_logs_empty_description">Warnings, errors, and enabled network logs will appear here.</string>
+    <string name="settings_app_logs_refresh">Refresh Logs</string>
+    <string name="settings_app_logs_export_failed">Couldn't export logs. Please try again.</string>
 </resources>

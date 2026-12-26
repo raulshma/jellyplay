@@ -359,6 +359,7 @@ class ThemeTokenRatchetTest {
         "shared/feature/player-video/src/commonMain/kotlin/com/raulshma/jellyplay/feature/player/video/components/TrickplayOverlay.kt" to 2,
         "shared/feature/player-video/src/commonMain/kotlin/com/raulshma/jellyplay/feature/player/video/components/TvControllableSeekBar.kt" to 1,
         "shared/feature/player-video/src/commonMain/kotlin/com/raulshma/jellyplay/feature/player/video/components/VideoStatsOverlay.kt" to 3,
+        "shared/feature/settings/src/commonMain/kotlin/com/raulshma/jellyplay/feature/settings/AppLogsScreen.kt" to 1,
         "shared/feature/settings/src/commonMain/kotlin/com/raulshma/jellyplay/feature/settings/SeerrSettingsScreen.kt" to 1,
         "shared/feature/settings/src/commonMain/kotlin/com/raulshma/jellyplay/feature/settings/SettingsPickers.kt" to 2,
     )

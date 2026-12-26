@@ -68,6 +68,7 @@ fun desktopSettingsPlatformModule(
     dataDir: Path,
     configDir: Path,
     imageCache: DesktopImageCacheOps,
+    logsDir: Path = dataDir.resolve("logs"),
 ): Module {
     // Same subtree literals as the owning definitions: DesktopDownload
     // StorageLayout resolves every download under `<dataDir>/downloads`
@@ -89,7 +90,7 @@ fun desktopSettingsPlatformModule(
         }
         single<StorageMountsProvider> { DesktopStorageMountsProvider() }
         single<AppMetaProvider> { DesktopAppMetaProvider() }
-        single<LogCollector> { DesktopLogCollector() }
+        single<LogCollector> { DesktopLogCollector(logsDir.toFile()) }
         single<AboutLibrariesJsonSource> { DesktopAboutLibrariesJsonSource() }
         single<AutoDownloadSync> {
             val scheduler = get<AutoDownloadScheduler>()

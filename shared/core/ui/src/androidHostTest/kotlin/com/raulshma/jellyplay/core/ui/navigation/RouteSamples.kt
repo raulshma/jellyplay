@@ -171,6 +171,7 @@ internal val allRouteSamples: List<Route> = listOf(
     Route.PhotoAlbum("parent-1", "Photos"),
     Route.PhotoViewer("item-1", "parent-1"),
     Route.About,
+    Route.AppLogs,
     Route.WhatsNew,
     Route.Licenses,
     Route.WatchProgressHeatmap,

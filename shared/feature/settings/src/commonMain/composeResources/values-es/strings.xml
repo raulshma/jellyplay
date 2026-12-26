@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">Modo Ahorro de Datos</string>
     <string name="settings_data_saver_mode_subtitle">Resoluciones de imagen más bajas, límite en móvil, desactivar auto-descargas</string>
     <string name="settings_verbose_logging">Registro de red detallado</string>
-    <string name="settings_verbose_logging_on">Registra cabeceres de petición (reiniciar para aplicar)</string>
+    <string name="settings_verbose_logging_on">Registra cabeceras HTTP de petición</string>
     <string name="settings_verbose_logging_off">Registro estándar</string>
     <string name="settings_background_sync">Sincronización en segundo plano</string>
     <string name="settings_background_sync_on">Actualizar periódicamente favoritos / vistos / progreso desde el servidor</string>
@@ -1590,4 +1590,22 @@
         <item quantity="one">%1$d carpeta</item>
         <item quantity="other">%1$d carpetas</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Exporta diagnósticos censurados, informe de fallos y registros recientes</string>
+    <string name="settings_verbose_logging_link_on">Activado — toca para gestionar en Diagnóstico de red</string>
+    <string name="settings_verbose_logging_link_off">Desactivado — toca para activar el registro de cabeceras HTTP</string>
+    <string name="settings_app_logs_title">Ver registros de la app</string>
+    <string name="settings_app_logs_subtitle">Inspecciona, filtra y copia los registros recientes</string>
+    <string name="settings_app_logs_search_placeholder">Buscar registros…</string>
+    <string name="settings_app_logs_filter_all">Todos</string>
+    <string name="settings_app_logs_filter_warn">Aviso+</string>
+    <string name="settings_app_logs_filter_error">Error</string>
+    <string name="settings_app_logs_copy">Copiar registros</string>
+    <string name="settings_app_logs_open_folder">Abrir carpeta de registros</string>
+    <string name="settings_app_logs_clear">Limpiar</string>
+    <string name="settings_app_logs_clear_title">¿Limpiar registros de la app?</string>
+    <string name="settings_app_logs_clear_confirm">Esto elimina los archivos locales rotativos de registro. Los informes de fallos se conservan.</string>
+    <string name="settings_app_logs_empty">Aún no hay registros</string>
+    <string name="settings_app_logs_empty_description">Aquí aparecerán advertencias, errores y registros de red habilitados.</string>
+    <string name="settings_app_logs_refresh">Actualizar registros</string>
+    <string name="settings_app_logs_export_failed">No se pudieron exportar los registros. Inténtalo de nuevo.</string>
 </resources>

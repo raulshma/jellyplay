@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">Modo Poupança de dados</string>
     <string name="settings_data_saver_mode_subtitle">Resoluções de imagem mais baixas, limite móvel, desativar descarregas automáticas</string>
     <string name="settings_verbose_logging">Registo de rede detalhado</string>
-    <string name="settings_verbose_logging_on">Regista os cabeçalhos dos pedidos (reiniciar para aplicar)</string>
+    <string name="settings_verbose_logging_on">Regista os cabeçalhos dos pedidos HTTP</string>
     <string name="settings_verbose_logging_off">Registo padrão</string>
     <string name="settings_background_sync">Sincronização em segundo plano</string>
     <string name="settings_background_sync_on">Atualizar periodicamente favoritos / vistos / progresso do servidor</string>
@@ -1591,4 +1591,22 @@
         <item quantity="one">%1$d pasta</item>
         <item quantity="other">%1$d pastas</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Exporta diagnósticos protegidos, relatório de falhas e registos recentes</string>
+    <string name="settings_verbose_logging_link_on">Ativo — toque para gerir em Diagnóstico de rede</string>
+    <string name="settings_verbose_logging_link_off">Desativo — toque para ativar o registo de cabeçalhos HTTP</string>
+    <string name="settings_app_logs_title">Ver registos da app</string>
+    <string name="settings_app_logs_subtitle">Inspecionar, filtrar e copiar registos recentes</string>
+    <string name="settings_app_logs_search_placeholder">Pesquisar registos…</string>
+    <string name="settings_app_logs_filter_all">Todos</string>
+    <string name="settings_app_logs_filter_warn">Aviso+</string>
+    <string name="settings_app_logs_filter_error">Erro</string>
+    <string name="settings_app_logs_copy">Copiar registos</string>
+    <string name="settings_app_logs_open_folder">Abrir pasta de registos</string>
+    <string name="settings_app_logs_clear">Limpar</string>
+    <string name="settings_app_logs_clear_title">Limpar registos da app?</string>
+    <string name="settings_app_logs_clear_confirm">Isto remove os ficheiros locais rotativos de registo. Os relatórios de falhas são mantidos.</string>
+    <string name="settings_app_logs_empty">Ainda não há registos</string>
+    <string name="settings_app_logs_empty_description">Avisos, erros e registos de rede ativados aparecerão aqui.</string>
+    <string name="settings_app_logs_refresh">Atualizar registos</string>
+    <string name="settings_app_logs_export_failed">Não foi possível exportar os registos. Tente novamente.</string>
 </resources>

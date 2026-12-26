@@ -71,6 +71,7 @@ class HomeSurfaceTest {
             emptyOffline,
         )
         assertTrue(surface is HomeSurface.HardError)
+        assertEquals("boom", (surface as HomeSurface.HardError).detail)
     }
 
     @Test

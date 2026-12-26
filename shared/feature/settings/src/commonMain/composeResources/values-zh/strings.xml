@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">流量节省模式</string>
     <string name="settings_data_saver_mode_subtitle">降低图像分辨率、移动上限、禁用自动下载</string>
     <string name="settings_verbose_logging">详细网络日志</string>
-    <string name="settings_verbose_logging_on">记录请求头（重启后生效）</string>
+    <string name="settings_verbose_logging_on">记录 HTTP 请求头</string>
     <string name="settings_verbose_logging_off">标准日志</string>
     <string name="settings_background_sync">后台同步</string>
     <string name="settings_background_sync_on">定期从服务器刷新收藏 / 已看 / 进度</string>
@@ -1590,4 +1590,22 @@
         <item quantity="one">%1$d 个文件夹</item>
         <item quantity="other">%1$d 个文件夹</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">导出已脱敏的诊断信息、崩溃报告和近期日志</string>
+    <string name="settings_verbose_logging_link_on">已开启 — 点击前往网络诊断管理</string>
+    <string name="settings_verbose_logging_link_off">已关闭 — 点击启用 HTTP 请求头日志</string>
+    <string name="settings_app_logs_title">查看应用日志</string>
+    <string name="settings_app_logs_subtitle">查看、筛选并复制近期应用日志</string>
+    <string name="settings_app_logs_search_placeholder">搜索日志…</string>
+    <string name="settings_app_logs_filter_all">全部</string>
+    <string name="settings_app_logs_filter_warn">警告+</string>
+    <string name="settings_app_logs_filter_error">错误</string>
+    <string name="settings_app_logs_copy">复制日志</string>
+    <string name="settings_app_logs_open_folder">打开日志文件夹</string>
+    <string name="settings_app_logs_clear">清除</string>
+    <string name="settings_app_logs_clear_title">清除应用日志？</string>
+    <string name="settings_app_logs_clear_confirm">这将删除本地滚动日志文件，崩溃报告会保留。</string>
+    <string name="settings_app_logs_empty">暂无应用日志</string>
+    <string name="settings_app_logs_empty_description">警告、错误及已启用的网络日志将显示在此处。</string>
+    <string name="settings_app_logs_refresh">刷新日志</string>
+    <string name="settings_app_logs_export_failed">无法导出日志，请重试。</string>
 </resources>

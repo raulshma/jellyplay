@@ -128,6 +128,7 @@ fun ErrorScreen(
     onRetry: (() -> Unit)? = null,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    detail: String? = null,
 ) {
     val isTv = LocalTvMode.current
     val focusRequester = remember { FocusRequester() }
@@ -163,6 +164,15 @@ fun ErrorScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
             )
+            if (!detail.isNullOrBlank() && detail != message) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
             if (onRetry != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)

@@ -1019,6 +1019,7 @@ private fun HomeSurfaceContent(
         is HomeSurface.HardError -> {
             ErrorScreen(
                 message = stringResource(Res.string.home_error_load_content),
+                detail = s.detail,
                 onRetry = { viewModel.onEvent(HomeUiEvent.Refresh) },
                 modifier = Modifier.padding(horizontal = contentPad),
             )

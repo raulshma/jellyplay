@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">Mode Économie de données</string>
     <string name="settings_data_saver_mode_subtitle">Résolutions d'image plus basses, plafond cellulaire, désactiver les téléchargements auto</string>
     <string name="settings_verbose_logging">Journalisation réseau verbeuse</string>
-    <string name="settings_verbose_logging_on">Journalise les en-têtes de requête (redémarrer pour appliquer)</string>
+    <string name="settings_verbose_logging_on">Journalise les en-têtes de requête HTTP</string>
     <string name="settings_verbose_logging_off">Journalisation standard</string>
     <string name="settings_background_sync">Synchronisation en arrière-plan</string>
     <string name="settings_background_sync_on">Rafraîchir périodiquement favoris / vus / progression depuis le serveur</string>
@@ -1590,4 +1590,22 @@
         <item quantity="one">%1$d dossier</item>
         <item quantity="other">%1$d dossiers</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Exporte diagnostics expurgés, rapport de plantage et journaux récents</string>
+    <string name="settings_verbose_logging_link_on">Activé — toucher pour gérer dans Diagnostics réseau</string>
+    <string name="settings_verbose_logging_link_off">Désactivé — toucher pour activer la journalisation des en-têtes HTTP</string>
+    <string name="settings_app_logs_title">Afficher les journaux</string>
+    <string name="settings_app_logs_subtitle">Consulter, filtrer et copier les journaux récents</string>
+    <string name="settings_app_logs_search_placeholder">Rechercher dans les journaux…</string>
+    <string name="settings_app_logs_filter_all">Tout</string>
+    <string name="settings_app_logs_filter_warn">Avert.+</string>
+    <string name="settings_app_logs_filter_error">Erreur</string>
+    <string name="settings_app_logs_copy">Copier les journaux</string>
+    <string name="settings_app_logs_open_folder">Ouvrir le dossier des journaux</string>
+    <string name="settings_app_logs_clear">Effacer</string>
+    <string name="settings_app_logs_clear_title">Effacer les journaux ?</string>
+    <string name="settings_app_logs_clear_confirm">Cela supprime les fichiers journaux rotatifs locaux. Les rapports de plantage sont conservés.</string>
+    <string name="settings_app_logs_empty">Aucun journal pour le moment</string>
+    <string name="settings_app_logs_empty_description">Les avertissements, erreurs et journaux réseau activés apparaîtront ici.</string>
+    <string name="settings_app_logs_refresh">Actualiser les journaux</string>
+    <string name="settings_app_logs_export_failed">Impossible d'exporter les journaux. Veuillez réessayer.</string>
 </resources>

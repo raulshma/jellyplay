@@ -15,6 +15,9 @@ import com.raulshma.jellyplay.core.data.image.jellyPlayImageLoader
 // Aliased: this file already binds `Log` to android.util.Log for the perf
 // mark below; SharedLog is core:data's gated facade.
 import com.raulshma.jellyplay.core.data.log.Log as SharedLog
+import com.raulshma.jellyplay.core.data.log.RotatingFileLogSink
+import com.raulshma.jellyplay.core.model.log.AppLogLevel
+import com.raulshma.jellyplay.core.model.log.AppLogRegistry
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
@@ -107,6 +110,21 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
     }
 
     override fun onCreate() {
+        // Install the persistent rotating file logger and uncaught-exception
+        // handler before anything else can log or crash.
+        val logsDir = java.io.File(filesDir, "logs")
+        AppLogRegistry.install(RotatingFileLogSink(logsDir))
+        AndroidCrashHandler(logsDir).install()
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val versionName = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName
+        }.getOrNull() ?: "unknown"
+        AppLogRegistry.record(
+            AppLogLevel.INFO,
+            TAG,
+            "Starting JellyPlay $versionName (${if (isDebuggable) "Debug" else "Release"}, Android ${android.os.Build.VERSION.RELEASE} API ${android.os.Build.VERSION.SDK_INT})",
+        )
         // Gate the shared Log facade before anything can log: debuggable
         // builds (studio runs) keep verbose d/i output, release defaults to
         // WARN so d/i stop at the facade. R8 additionally strips d/i call
@@ -114,9 +132,7 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
         // runtime seam for the non-minified debuggable release ones. This
         // module has buildConfig = false — no BuildConfig class — so runtime
         // debuggability is the source of truth.
-        SharedLog.setVerboseLoggingEnabled(
-            (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
-        )
+        SharedLog.setVerboseLoggingEnabled(isDebuggable)
         // fdroid theme fonts must be installed BEFORE the first composition:
         // ThemeFontRegistry is volatile install-once and the family getters
         // read the override at composition time — anything composed before

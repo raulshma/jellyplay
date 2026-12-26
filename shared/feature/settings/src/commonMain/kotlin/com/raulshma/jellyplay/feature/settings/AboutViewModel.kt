@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.settings
 
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
+import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,8 @@ class AboutViewModel(
     private val serverAdminActions: ServerAdminActions,
     private val authRepository: AuthRepository,
     private val experimentalStore: ExperimentalStore,
+    private val networkOfflineStore: NetworkOfflineStore? = null,
+    private val advancedSettings: AdvancedSettingsGate? = null,
 ) : JellyPlayViewModel() {
 
     val appVersion: String by lazy {
@@ -51,6 +54,9 @@ class AboutViewModel(
     var updateDismissPeriod by composeState(UpdateDismissPeriod.DEFAULT)
         private set
 
+    var verboseNetworkLogging by composeState(false)
+        private set
+
     init {
         loadServerInfo()
         launch {
@@ -59,6 +65,32 @@ class AboutViewModel(
                 selfUpdateDownloadEnabled = prefs.selfUpdateDownloadEnabled
                 updateDismissPeriod = prefs.updateDismissPeriod
             }
+        }
+        networkOfflineStore?.let { store ->
+            launch {
+                store.networkOffline.collect { prefs ->
+                    verboseNetworkLogging = prefs.verboseNetworkLogging
+                }
+            }
+        }
+    }
+
+    /** Auto-arms power-user mode and waits for persistence before invoking [onReady]. */
+    fun openVerboseNetworkLogging(onReady: () -> Unit) {
+        val gate = advancedSettings
+        if (gate == null) {
+            onReady()
+            return
+        }
+        launch {
+            try {
+                gate.setShowAdvancedSettings(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Still navigate so the user reaches Storage settings.
+            }
+            onReady()
         }
     }
 
@@ -84,7 +116,13 @@ class AboutViewModel(
             isCollectingLogs = true
             try {
                 val uri = withContext(settingsIoDispatcher) {
-                    logCollector.collectLogs(appVersion, buildType, serverAddress)
+                    logCollector.collectLogsWithMetadata(
+                        appVersion = appVersion,
+                        buildType = buildType,
+                        serverAddress = serverAddress,
+                        serverVersion = serverVersion,
+                        verboseNetworkLogging = verboseNetworkLogging,
+                    )
                 }
                 onResult(uri)
             } catch (e: CancellationException) {

@@ -425,7 +425,7 @@
     <string name="settings_data_saver_mode">データセーバーモード</string>
     <string name="settings_data_saver_mode_subtitle">画像解像度を下げ、モバイル上限、自動ダウンロードを無効化</string>
     <string name="settings_verbose_logging">詳細ネットワークログ</string>
-    <string name="settings_verbose_logging_on">リクエストヘッダーを記録（適用には再起動）</string>
+    <string name="settings_verbose_logging_on">HTTPリクエストヘッダーを記録</string>
     <string name="settings_verbose_logging_off">標準ログ</string>
     <string name="settings_background_sync">バックグラウンド同期</string>
     <string name="settings_background_sync_on">サーバーからお気に入り/視聴済み/進行状況を定期的に更新</string>
@@ -1588,4 +1588,22 @@
         <item quantity="one">%1$d個のフォルダ</item>
         <item quantity="other">%1$d個のフォルダ</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">機密情報をマスクした診断情報、クラッシュレポート、最近のログを出力します</string>
+    <string name="settings_verbose_logging_link_on">オン — タップしてネットワーク診断で管理</string>
+    <string name="settings_verbose_logging_link_off">オフ — タップしてHTTPヘッダーログを有効化</string>
+    <string name="settings_app_logs_title">アプリログを表示</string>
+    <string name="settings_app_logs_subtitle">最近のアプリログの確認・フィルタ・コピー</string>
+    <string name="settings_app_logs_search_placeholder">ログを検索…</string>
+    <string name="settings_app_logs_filter_all">すべて</string>
+    <string name="settings_app_logs_filter_warn">警告+</string>
+    <string name="settings_app_logs_filter_error">エラー</string>
+    <string name="settings_app_logs_copy">ログをコピー</string>
+    <string name="settings_app_logs_open_folder">ログフォルダーを開く</string>
+    <string name="settings_app_logs_clear">消去</string>
+    <string name="settings_app_logs_clear_title">アプリログを消去しますか？</string>
+    <string name="settings_app_logs_clear_confirm">ローカルのローテーションログファイルを削除します。クラッシュレポートは保持されます。</string>
+    <string name="settings_app_logs_empty">アプリログはまだありません</string>
+    <string name="settings_app_logs_empty_description">警告、エラー、および有効にしたネットワークログがここに表示されます。</string>
+    <string name="settings_app_logs_refresh">ログを更新</string>
+    <string name="settings_app_logs_export_failed">ログをエクスポートできませんでした。もう一度お試しください。</string>
 </resources>

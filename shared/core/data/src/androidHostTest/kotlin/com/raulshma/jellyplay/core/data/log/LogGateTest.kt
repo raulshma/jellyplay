@@ -1,6 +1,9 @@
 package com.raulshma.jellyplay.core.data.log
 
 import android.util.Log as AndroidLog
+import com.raulshma.jellyplay.core.model.log.AppLogLevel
+import com.raulshma.jellyplay.core.model.log.AppLogRegistry
+import com.raulshma.jellyplay.core.model.log.AppLogSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +48,7 @@ class LogGateTest {
     @After
     fun restoreReleaseDefault() {
         Log.setVerboseLoggingEnabled(false)
+        AppLogRegistry.reset()
         ShadowLog.reset()
     }
 
@@ -93,5 +97,33 @@ class LogGateTest {
         val logged = ShadowLog.getLogsForTag(TAG)
         assertEquals(5, logged.size)
         assertTrue(logged.all { it.type >= AndroidLog.WARN })
+    }
+
+    @Test
+    fun appLogRegistryForwardsOnlyCallsPassingTheGate() {
+        val recorded = mutableListOf<Pair<AppLogLevel, String>>()
+        AppLogRegistry.install(object : AppLogSink {
+            override fun record(level: AppLogLevel, tag: String, message: String, throwable: Throwable?) {
+                recorded.add(level to message)
+            }
+        })
+
+        Log.d(TAG, "suppressed-d")
+        Log.i(TAG, "suppressed-i")
+        Log.w(TAG, "kept-w")
+        Log.e(TAG, "kept-e")
+        assertEquals(
+            listOf(AppLogLevel.WARN to "kept-w", AppLogLevel.ERROR to "kept-e"),
+            recorded,
+        )
+
+        recorded.clear()
+        Log.setVerboseLoggingEnabled(true)
+        Log.d(TAG, "kept-d")
+        Log.i(TAG, "kept-i")
+        assertEquals(
+            listOf(AppLogLevel.DEBUG to "kept-d", AppLogLevel.INFO to "kept-i"),
+            recorded,
+        )
     }
 }

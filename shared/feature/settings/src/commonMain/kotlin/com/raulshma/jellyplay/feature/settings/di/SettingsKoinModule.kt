@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.settings.di
 
 import com.raulshma.jellyplay.feature.settings.AboutViewModel
+import com.raulshma.jellyplay.feature.settings.AppLogsViewModel
 import com.raulshma.jellyplay.feature.settings.AdvancedSettingsGate
 import com.raulshma.jellyplay.feature.settings.AppearanceSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.MediaTagSettingsViewModel
@@ -256,7 +257,29 @@ val settingsModule: Module = module {
 
     viewModelOf(::SubtitleProviderSettingsViewModel)
 
-    viewModelOf(::AboutViewModel)
+    viewModel {
+        AboutViewModel(
+            appMetaProvider = get(),
+            logCollector = get(),
+            serverAdminActions = get(),
+            authRepository = get(),
+            experimentalStore = get(),
+            networkOfflineStore = getOrNull(),
+            advancedSettings = getOrNull(),
+        )
+    }
+
+    // Hand-written, not viewModelOf: trailing ioDispatcher/maxTailLines
+    // defaults have no Koin bindings.
+    viewModel {
+        AppLogsViewModel(
+            logCollector = get(),
+            appMetaProvider = get(),
+            authRepository = get(),
+            serverAdminActions = getOrNull(),
+            networkOfflineStore = getOrNull(),
+        )
+    }
 
     viewModelOf(::LicensesViewModel)
 

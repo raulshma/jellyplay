@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">Daten Sparmodus</string>
     <string name="settings_data_saver_mode_subtitle">Niedrigere Bildauflösungen, Mobilfunk-Begrenzung, Auto-Downloads deaktivieren</string>
     <string name="settings_verbose_logging">Ausführliche Netzwerkprotokollierung</string>
-    <string name="settings_verbose_logging_on">Protokolliert Anfrage-Header (Neustart zum Anwenden)</string>
+    <string name="settings_verbose_logging_on">Protokolliert HTTP-Anfrage-Header</string>
     <string name="settings_verbose_logging_off">Standardprotokollierung</string>
     <string name="settings_background_sync">Hintergrundsynchronisierung</string>
     <string name="settings_background_sync_on">Regelmäßig Favoriten / Gesehene / Fortschritt vom Server aktualisieren</string>
@@ -1589,4 +1589,22 @@
         <item quantity="one">%1$d Ordner</item>
         <item quantity="other">%1$d Ordner</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Exportiert geschwärzte Diagnosedaten, Absturzbericht und aktuelle Protokolle</string>
+    <string name="settings_verbose_logging_link_on">Ein — tippen zum Verwalten in der Netzwerkdiagnose</string>
+    <string name="settings_verbose_logging_link_off">Aus — tippen zum Aktivieren der HTTP-Header-Protokollierung</string>
+    <string name="settings_app_logs_title">App-Protokolle anzeigen</string>
+    <string name="settings_app_logs_subtitle">Aktuelle App-Protokolle prüfen, filtern und kopieren</string>
+    <string name="settings_app_logs_search_placeholder">Protokolle durchsuchen…</string>
+    <string name="settings_app_logs_filter_all">Alle</string>
+    <string name="settings_app_logs_filter_warn">Warn+</string>
+    <string name="settings_app_logs_filter_error">Fehler</string>
+    <string name="settings_app_logs_copy">Protokolle kopieren</string>
+    <string name="settings_app_logs_open_folder">Protokollordner öffnen</string>
+    <string name="settings_app_logs_clear">Löschen</string>
+    <string name="settings_app_logs_clear_title">App-Protokolle löschen?</string>
+    <string name="settings_app_logs_clear_confirm">Dadurch werden die lokalen rotierenden Protokolldateien entfernt. Absturzberichte bleiben erhalten.</string>
+    <string name="settings_app_logs_empty">Noch keine App-Protokolle</string>
+    <string name="settings_app_logs_empty_description">Warnungen, Fehler und aktivierte Netzwerkprotokolle erscheinen hier.</string>
+    <string name="settings_app_logs_refresh">Protokolle aktualisieren</string>
+    <string name="settings_app_logs_export_failed">Protokolle konnten nicht exportiert werden. Bitte erneut versuchen.</string>
 </resources>

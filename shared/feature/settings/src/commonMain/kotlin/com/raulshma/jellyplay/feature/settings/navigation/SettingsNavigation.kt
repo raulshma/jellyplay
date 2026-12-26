@@ -523,10 +523,22 @@ fun EntryProviderScope<NavKey>.settingsSection(
             onBack = { navigator.goBack() },
             onLicensesClick = { navigator.navigate(Route.Licenses) },
             onCheckForUpdates = onCheckForUpdates,
+            onViewAppLogs = { navigator.navigate(Route.AppLogs) },
+            onOpenVerboseNetworkLogging = {
+                navigator.navigate(
+                    Route.StorageSettings(highlightSettingId = com.raulshma.jellyplay.feature.settings.StorageRows.VerboseLogging.id),
+                )
+            },
             // False on fdroid: the update rows (auto-check / auto-download
             // toggles, manual check, dismiss period) are hidden — updates come
             // from the F-Droid client there.
             selfUpdateSupported = selfUpdateSupported,
+        )
+    }
+
+    entry<Route.AppLogs> {
+        com.raulshma.jellyplay.feature.settings.AppLogsScreen(
+            onBack = { navigator.goBack() },
         )
     }
 

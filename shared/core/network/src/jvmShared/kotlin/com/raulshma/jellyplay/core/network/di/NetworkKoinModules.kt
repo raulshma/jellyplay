@@ -4,6 +4,9 @@ import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.model.CACHE_SIZE_DISABLED
+import com.raulshma.jellyplay.core.model.log.AppLogLevel
+import com.raulshma.jellyplay.core.model.log.AppLogRegistry
+import com.raulshma.jellyplay.core.model.log.LogRedactor
 import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
@@ -427,13 +430,6 @@ private fun List<SeerrSearchItem>.backfillMediaType(mediaType: String): List<See
         if (item.mediaType.isBlank()) item.copy(mediaType = mediaType) else item
     }
 
-// Hoisted so the pattern compiles once at class load rather than on each
-// OkHttp client construction (low impact since the provider is a singleton,
-// but removes an unnecessary per-cold-start Regex allocation).
-private val TOKEN_PARAM_PATTERN = Regex(
-    "(?i)(\\?|&)(api_key|apikey|token|x-emby-token|accesstoken)=[^&\\s]+",
-)
-
 // Derived-client timeout constants. Hoisted as named constants so a
 // tune of the base preset (or these derived values) only has to touch
 // one place — the streaming/download clients previously re-declared
@@ -505,25 +501,14 @@ internal fun baseOkHttpClient(
     val cacheMb = initialConfig.maxCacheSizeMb
     val initialTimeout = initialConfig.networkTimeoutPreset
 
-    // Custom logger that strips Jellyfin access tokens from log lines.
-    // OkHttp's HttpLoggingInterceptor has redactHeader(...) but no
-    // equivalent for query params in 5.x, and the SDK embeds the access
-    // token as ?ApiKey=... (legacy servers: ?api_key=...) on
-    // stream/image/subtitle/WebSocket URLs.
-    // The logger replaces the query string of any URL line containing a
-    // token-bearing param with "[redacted]" so verbose network logging
-    // can never leak credentials to logcat.
-    val tokenParamPattern = TOKEN_PARAM_PATTERN
+    // Custom logger that strips Jellyfin access tokens and credentials via the
+    // shared LogRedactor before forwarding to both the persistent app log sink
+    // (when installed) and OkHttp's platform logger. OkHttp's
+    // HttpLoggingInterceptor has redactHeader(...) but no equivalent for query
+    // params in 5.x, and the SDK embeds tokens on stream/image/subtitle URLs.
     val loggingInterceptor = HttpLoggingInterceptor { message ->
-        val safe = if (tokenParamPattern.containsMatchIn(message)) {
-            tokenParamPattern.replace(message) { mr ->
-                val sep = mr.value.first()
-                val key = mr.value.drop(1).substringBefore("=")
-                "$sep$key=[redacted]"
-            }
-        } else {
-            message
-        }
+        val safe = LogRedactor.redactLine(message)
+        AppLogRegistry.record(AppLogLevel.INFO, "OkHttp", safe)
         HttpLoggingInterceptor.Logger.DEFAULT.log(safe)
     }.apply {
         level = HttpLoggingInterceptor.Level.HEADERS

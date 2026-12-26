@@ -8,6 +8,8 @@ import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.model.normalizeServerAddress
+import com.raulshma.jellyplay.core.model.log.AppLogLevel
+import com.raulshma.jellyplay.core.model.log.AppLogRegistry
 import com.raulshma.jellyplay.core.network.NetworkLog
 import com.raulshma.jellyplay.core.network.RetryPolicy
 import com.raulshma.jellyplay.core.network.auth.AuthSessionCore
@@ -137,6 +139,11 @@ class AuthApiClientImpl(
                         // the wrong identity. The follow-up login republishes a
                         // real pair.
                         sessionCore.adoptServer(info)
+                        AppLogRegistry.record(
+                            AppLogLevel.INFO,
+                            "Auth",
+                            "Connected to $normalizedAddress (${info.name})",
+                        )
                         info
                     } catch (e: Exception) {
                         NetworkLog.e("JellyfinApi", "connectToServer failed for $normalizedAddress", e)

@@ -427,7 +427,7 @@
     <string name="settings_data_saver_mode">Modalità Risparmio dati</string>
     <string name="settings_data_saver_mode_subtitle">Risoluzioni immagine più basse, limite cellulare, disattiva download automatici</string>
     <string name="settings_verbose_logging">Registrazione di rete dettagliata</string>
-    <string name="settings_verbose_logging_on">Registra le intestazioni delle richieste (riavvia per applicare)</string>
+    <string name="settings_verbose_logging_on">Registra le intestazioni delle richieste HTTP</string>
     <string name="settings_verbose_logging_off">Registrazione standard</string>
     <string name="settings_background_sync">Sincronizzazione in background</string>
     <string name="settings_background_sync_on">Aggiorna periodicamente preferiti / visti / avanzamento dal server</string>
@@ -1592,4 +1592,22 @@
         <item quantity="one">%1$d cartella</item>
         <item quantity="other">%1$d cartelle</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">Esporta diagnostica oscurata, report di arresto anomalo e log recenti</string>
+    <string name="settings_verbose_logging_link_on">Attivo — tocca per gestire in Diagnostica di rete</string>
+    <string name="settings_verbose_logging_link_off">Disattivo — tocca per attivare la registrazione degli header HTTP</string>
+    <string name="settings_app_logs_title">Visualizza log dell'app</string>
+    <string name="settings_app_logs_subtitle">Esamina, filtra e copia i log recenti dell'app</string>
+    <string name="settings_app_logs_search_placeholder">Cerca nei log…</string>
+    <string name="settings_app_logs_filter_all">Tutti</string>
+    <string name="settings_app_logs_filter_warn">Avvisi+</string>
+    <string name="settings_app_logs_filter_error">Errori</string>
+    <string name="settings_app_logs_copy">Copia log</string>
+    <string name="settings_app_logs_open_folder">Apri cartella log</string>
+    <string name="settings_app_logs_clear">Cancella</string>
+    <string name="settings_app_logs_clear_title">Cancellare i log dell'app?</string>
+    <string name="settings_app_logs_clear_confirm">Rimuove i file di log rotanti locali. I report di arresto anomalo vengono conservati.</string>
+    <string name="settings_app_logs_empty">Nessun log dell'app</string>
+    <string name="settings_app_logs_empty_description">Avvisi, errori e log di rete abilitati appariranno qui.</string>
+    <string name="settings_app_logs_refresh">Aggiorna log</string>
+    <string name="settings_app_logs_export_failed">Impossibile esportare i log. Riprova.</string>
 </resources>

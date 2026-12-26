@@ -425,7 +425,7 @@
     <string name="settings_data_saver_mode">데이터 절약 모드</string>
     <string name="settings_data_saver_mode_subtitle">이미지 해상도 낮추기, 셀룰러 한도, 자동 다운로드 비활성화</string>
     <string name="settings_verbose_logging">상세 네트워크 로깅</string>
-    <string name="settings_verbose_logging_on">요청 헤더 로깅(적용하려면 재시작)</string>
+    <string name="settings_verbose_logging_on">HTTP 요청 헤더 로깅</string>
     <string name="settings_verbose_logging_off">표준 로깅</string>
     <string name="settings_background_sync">백그라운드 동기화</string>
     <string name="settings_background_sync_on">서버에서 즐겨찾기/시청함/진행률을 주기적으로 새로고침</string>
@@ -1588,4 +1588,22 @@
         <item quantity="one">%1$d개 폴더</item>
         <item quantity="other">%1$d개 폴더</item>
     </plurals>
+    <string name="settings_send_app_logs_subtitle">민감 정보를 가린 진단 정보, 충돌 보고서 및 최근 로그를 내보냅니다</string>
+    <string name="settings_verbose_logging_link_on">켜짐 — 탭하여 네트워크 진단에서 관리</string>
+    <string name="settings_verbose_logging_link_off">꺼짐 — 탭하여 HTTP 헤더 로깅 활성화</string>
+    <string name="settings_app_logs_title">앱 로그 보기</string>
+    <string name="settings_app_logs_subtitle">최근 앱 로그 확인, 필터링 및 복사</string>
+    <string name="settings_app_logs_search_placeholder">로그 검색…</string>
+    <string name="settings_app_logs_filter_all">전체</string>
+    <string name="settings_app_logs_filter_warn">경고+</string>
+    <string name="settings_app_logs_filter_error">오류</string>
+    <string name="settings_app_logs_copy">로그 복사</string>
+    <string name="settings_app_logs_open_folder">로그 폴더 열기</string>
+    <string name="settings_app_logs_clear">지우기</string>
+    <string name="settings_app_logs_clear_title">앱 로그를 지울까요?</string>
+    <string name="settings_app_logs_clear_confirm">로컬 순환 로그 파일을 삭제합니다. 충돌 보고서는 유지됩니다.</string>
+    <string name="settings_app_logs_empty">아직 앱 로그가 없습니다</string>
+    <string name="settings_app_logs_empty_description">경고, 오류 및 활성화된 네트워크 로그가 여기에 표시됩니다.</string>
+    <string name="settings_app_logs_refresh">로그 새로고침</string>
+    <string name="settings_app_logs_export_failed">로그를 내보내지 못했습니다. 다시 시도하세요.</string>
 </resources>

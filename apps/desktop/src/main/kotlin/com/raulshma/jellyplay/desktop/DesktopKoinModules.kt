@@ -85,6 +85,7 @@ internal fun desktopKoinModules(paths: DesktopPaths): List<Module> = listOf(
         dataDir = paths.dataDirNio,
         configDir = paths.configDirNio,
         imageCache = desktopCoilImageCacheOps(),
+        logsDir = paths.logsDirNio,
     ),
     desktopDetailsPlatformModule(paths.dataDirNio),
     desktopAuthPlatformModule,

@@ -70,6 +70,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.ui.logs.LogLineRole
+import com.raulshma.jellyplay.core.ui.logs.LogLineSpan
+import com.raulshma.jellyplay.core.ui.logs.parseLogLineSpans
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
@@ -739,10 +742,11 @@ private fun ActivityEntryItem(entry: ActivityLogEntry, isNew: Boolean = false) {
  */
 private fun annotatedLogLine(spans: List<LogLineSpan>): AnnotatedString = buildAnnotatedString {
     spans.forEach { span ->
-        if (span.role == null) {
+        val role = span.role
+        if (role == null) {
             append(span.text)
         } else {
-            val color = when (span.role) {
+            val color = when (role) {
                 LogLineRole.ERROR -> StatusColors.error
                 LogLineRole.WARNING -> StatusColors.warning
                 LogLineRole.INFO -> StatusColors.info

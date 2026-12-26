@@ -2349,6 +2349,7 @@ class SettingsCatalogScreenContractTest {
         Route.SeerrSettings::class to "SeerrSettingsScreen (inline body) — migrate onto the shell",
         Route.JellyPlaySync::class to "JellyPlaySyncScreen (bespoke body) — migrate onto the shell",
         Route.About::class to "AboutScreen (bespoke body) — migrate onto the shell",
+        Route.AppLogs::class to "AppLogsScreen (bespoke read-only log viewer)",
         Route.ExperimentalSettings::class to "ExperimentalSettingsScreen (the spec-direct hold-out, inline body)",
         Route.ArrSettings::class to "ArrSettingsScreen (bespoke body) — migrate onto the shell",
         Route.MediaTagSettings::class to "MediaTagSettingsScreen (inline body) — migrate onto the shell",

@@ -35,6 +35,11 @@ internal interface PlatformIntents {
 
     /** Opens the system's notification settings for this app. */
     fun openSystemNotificationSettings()
+
+    /**
+     * Opens the directory holding persistent app log files (Desktop only).
+     */
+    fun openLogsFolder(dirPath: String) {}
 }
 
 /** Composition-scoped [PlatformIntents] pick for the current platform. */
