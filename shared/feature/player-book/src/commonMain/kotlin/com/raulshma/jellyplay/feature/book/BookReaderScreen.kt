@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
+import com.raulshma.jellyplay.core.datastore.reader.ReadingDirection
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookSource
@@ -139,7 +140,8 @@ fun BookReaderScreen(
     DisposableEffect(sessionHandoff) {
         onDispose { sessionHandoff.clear() }
     }
-    var seamlessAdvancingTo by remember { mutableStateOf<String?>(null) }
+    var seamlessAdvance by remember { mutableStateOf<BookSource?>(null) }
+    var retainedChapter by remember { mutableStateOf<RetainedChapter?>(null) }
 
     // In-screen chapter chaining advances WITHOUT pushing a new Route.BookReader,
     // so Back from any chained chapter returns straight to the prior route.
@@ -166,15 +168,18 @@ fun BookReaderScreen(
         }
     }
 
-    val onSeamlessAdvance: (BookSource, PreloadedNextChapter?) -> Unit = remember(viewModel, onAdvanceChapter, sessionHandoff) {
-        { nextSource, preloaded ->
-            if (preloaded != null) {
-                sessionHandoff.offer(preloaded)
-                seamlessAdvancingTo = nextSource.bookKey
-                // Start cleanly at page 0 so continuous scroll never teleports to a
-                // previously saved mid-chapter position on the next chapter.
+    val onSeamlessAdvance: (BookSource, SeamlessHandoff) -> Unit =
+        remember(viewModel, sessionHandoff) {
+            { nextSource, handoff ->
+                sessionHandoff.offer(handoff)
+                // Keep `activeSource` on the outgoing chapter until the incoming
+                // chapter is Ready so its controller and decoded strip stay mounted
+                // (no Loading black flash). The exact scroll position rides the handoff.
+                seamlessAdvance = nextSource
+                // Always start a seamlessly promoted chapter at page 0: resuming a
+                // previously saved position would teleport to the end of a chapter
+                // the user had already finished.
                 viewModel.reportNow(final = false)
-                activeSource = nextSource
                 when (nextSource) {
                     is BookSource.LocalChapter -> viewModel.load(
                         itemId = LocalBookKeys.forChapter(nextSource.chapterId),
@@ -189,12 +194,8 @@ fun BookReaderScreen(
                         localChapterId = null,
                     )
                 }
-            } else {
-                seamlessAdvancingTo = null
-                onAdvanceChapter(nextSource)
             }
         }
-    }
 
     val koin = remember { runCatching { KoinPlatform.getKoin() }.getOrNull() }
     val sessionOpener = remember(koin) { koin?.getOrNull<ComicSessionOpener>() }
@@ -342,6 +343,7 @@ fun BookReaderScreen(
         ) {
             null
         } else {
+            val handoff = sessionHandoff.takeFor(activeSource)
             ComicReaderController(
                 source = activeSource,
                 format = comicFormat,
@@ -353,7 +355,8 @@ fun BookReaderScreen(
                 localLibraryRepository = localLibraryRepository,
                 detailFeed = detailFeed,
                 userDataWriteOperations = userDataWriteOperations,
-                initialPreloaded = sessionHandoff.takeFor(activeSource),
+                initialPreloaded = handoff?.preloaded,
+                scrollContinuity = handoff?.continuity,
             )
         }
     }
@@ -361,20 +364,40 @@ fun BookReaderScreen(
         onDispose { comicController?.close() }
     }
 
-    LaunchedEffect(uiState, seamlessAdvancingTo) {
+    SideEffect {
+        val ready = uiState as? BookReaderUiState.Ready
+        val controller = comicController
+        val readyBookKey = (ready?.content as? ReadyContent.Paged)?.bookKey
+        // Only retain matched (state, controller) pairs — retaining a
+        // mismatched pair would re-create the lag-frame hazard it prevents.
+        if (ready != null && controller != null && !readyBookKey.isNullOrBlank() &&
+            controller.sourceBookKey == readyBookKey && retainedChapter?.state !== ready
+        ) {
+            retainedChapter = RetainedChapter(state = ready, controller = controller)
+        }
+    }
+
+    val pendingSeamless = seamlessAdvance
+    LaunchedEffect(uiState, pendingSeamless) {
         when (val state = uiState) {
             is BookReaderUiState.Ready -> {
                 val readyBookKey = (state.content as? ReadyContent.Paged)?.bookKey
-                if (seamlessAdvancingTo != null && (readyBookKey.isNullOrBlank() || readyBookKey == seamlessAdvancingTo)) {
-                    seamlessAdvancingTo = null
-                } else if (!readyBookKey.isNullOrBlank() && readyBookKey != activeSource.bookKey) {
+                val pending = pendingSeamless
+                if (pending != null &&
+                    (readyBookKey.isNullOrBlank() || readyBookKey == pending.bookKey)
+                ) {
+                    activeSource = pending
+                    seamlessAdvance = null
+                    // A non-paged Ready never creates a comic controller to
+                    // consume the handoff; clear it here so the latch cannot strand.
+                    if (state.content !is ReadyContent.Paged) sessionHandoff.clear()
+                } else if (!readyBookKey.isNullOrBlank() && pending == null && readyBookKey != activeSource.bookKey) {
                     sessionHandoff.clear()
-                    seamlessAdvancingTo = null
                 }
             }
             is BookReaderUiState.Error -> {
                 sessionHandoff.clear()
-                seamlessAdvancingTo = null
+                seamlessAdvance = null
             }
             else -> Unit
         }
@@ -383,44 +406,106 @@ fun BookReaderScreen(
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val state = uiState) {
             BookReaderUiState.Idle -> LoadingVeil(BookReaderUiState.Loading())
-            is BookReaderUiState.Loading -> if (seamlessAdvancingTo == null) LoadingVeil(state)
-            is BookReaderUiState.Error -> ErrorVeil(state, onBack)
-            is BookReaderUiState.Ready -> when (val content = state.content) {
-                is ReadyContent.Paged -> {
-                    val activeController = comicController
-                    if (activeController != null && content.format.isComic) {
-                        key(activeSource.bookKey) {
-                            ComicReaderContent(
-                                state = state,
-                                content = content,
-                                viewModel = viewModel,
-                                onBack = onBack,
-                                comicController = activeController,
-                                onAdvanceChapter = onAdvanceChapter,
-                                onSeamlessAdvance = onSeamlessAdvance,
-                                onUserActivity = onReaderUserActivity,
-                            )
-                        }
-                    } else {
-                        PagedReaderContent(
-                            state = state,
-                            content = content,
-                            direction = direction,
-                            viewModel = viewModel,
-                            onBack = onBack,
-                            onUserActivity = onReaderUserActivity,
-                        )
-                    }
+            is BookReaderUiState.Loading -> {
+                val retained = retainedChapter?.takeIf { pendingSeamless != null }
+                if (retained != null) {
+                    RenderReadyChapter(
+                        state = retained.state,
+                        activeController = retained.controller,
+                        chapterSource = activeSource,
+                        viewModel = viewModel,
+                        direction = direction,
+                        onBack = onBack,
+                        onAdvanceChapter = onAdvanceChapter,
+                        onSeamlessAdvance = onSeamlessAdvance,
+                        onUserActivity = onReaderUserActivity,
+                        isRetained = true,
+                    )
+                } else {
+                    LoadingVeil(state)
                 }
-                is ReadyContent.Reflowable -> ReflowableReaderContent(
+            }
+            is BookReaderUiState.Error -> ErrorVeil(state, onBack)
+            is BookReaderUiState.Ready -> {
+                // Seamless lag frame: the new chapter's Ready can compose one frame
+                // before `activeSource` (and thus its controller) catches up. Never
+                // render the new content with the outgoing controller/list state —
+                // keep the retained chapter mounted until the switch lands.
+                val readyBookKey = (state.content as? ReadyContent.Paged)?.bookKey
+                val mismatchedController = comicController != null &&
+                    !readyBookKey.isNullOrBlank() &&
+                    comicController.sourceBookKey != readyBookKey
+                val retained = retainedChapter?.takeIf { mismatchedController && pendingSeamless != null }
+                RenderReadyChapter(
+                    state = retained?.state ?: state,
+                    activeController = retained?.controller ?: comicController,
+                    chapterSource = activeSource,
+                    viewModel = viewModel,
+                    direction = direction,
+                    onBack = onBack,
+                    onAdvanceChapter = onAdvanceChapter,
+                    onSeamlessAdvance = onSeamlessAdvance,
+                    onUserActivity = onReaderUserActivity,
+                    isRetained = retained != null,
+                )
+            }
+        }
+    }
+}
+
+/** Last matched (Ready, controller) pair kept mounted across a seamless switch lag. */
+private data class RetainedChapter(
+    val state: BookReaderUiState.Ready,
+    val controller: ComicReaderController?,
+)
+
+@Composable
+private fun RenderReadyChapter(
+    state: BookReaderUiState.Ready,
+    activeController: ComicReaderController?,
+    chapterSource: BookSource,
+    viewModel: BookReaderViewModel,
+    direction: ReadingDirection,
+    onBack: () -> Unit,
+    onAdvanceChapter: (BookSource) -> Unit,
+    onSeamlessAdvance: (BookSource, SeamlessHandoff) -> Unit,
+    onUserActivity: () -> Unit,
+    isRetained: Boolean = false,
+) {
+    when (val content = state.content) {
+        is ReadyContent.Paged -> {
+            if (activeController != null && content.format.isComic) {
+                key(chapterSource.bookKey) {
+                    ComicReaderContent(
+                        state = state,
+                        content = content,
+                        viewModel = viewModel,
+                        onBack = onBack,
+                        comicController = activeController,
+                        onAdvanceChapter = onAdvanceChapter,
+                        onSeamlessAdvance = onSeamlessAdvance,
+                        onUserActivity = onUserActivity,
+                        isRetained = isRetained,
+                    )
+                }
+            } else {
+                PagedReaderContent(
                     state = state,
                     content = content,
                     direction = direction,
                     viewModel = viewModel,
                     onBack = onBack,
+                    onUserActivity = onUserActivity,
                 )
             }
         }
+        is ReadyContent.Reflowable -> ReflowableReaderContent(
+            state = state,
+            content = content,
+            direction = direction,
+            viewModel = viewModel,
+            onBack = onBack,
+        )
     }
 }
 

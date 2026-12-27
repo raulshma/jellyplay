@@ -5,9 +5,18 @@ import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 
 class ComicTileLoaderTest {
@@ -19,6 +28,7 @@ class ComicTileLoaderTest {
         data class RegionCall(val pageIndex: Int, val rect: PageSrcRect, val sampleSize: Int)
 
         val regionCalls = mutableListOf<RegionCall>()
+        var gate: CompletableDeferred<Unit>? = null
         var argbCalls = 0
         var closed = false
 
@@ -26,6 +36,7 @@ class ComicTileLoaderTest {
 
         override suspend fun decodeRegion(pageIndex: Int, srcRect: PageSrcRect, sampleSize: Int): ImageBitmap? {
             regionCalls.add(RegionCall(pageIndex, srcRect, sampleSize))
+            gate?.await()
             return ImageBitmap((srcRect.width / sampleSize).coerceAtLeast(1), (srcRect.height / sampleSize).coerceAtLeast(1))
         }
 
@@ -430,5 +441,82 @@ class ComicTileLoaderTest {
         assertNull(loader.peekPageBitmap(b, 1, targetWidthPx = 1000, metrics = m))
         val loadedPage = assertNotNull(loader.loadPageBitmap(b, 1, targetWidthPx = 1000, metrics = m))
         assertTrue(loader.peekPageBitmap(b, 1, targetWidthPx = 1000, metrics = m) === loadedPage)
+    }
+
+    @Test
+    fun `submitWebtoonTile deduplicates overlapping viewport requests and emits ready events`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        try {
+            val events = mutableListOf<ComicTileKey>()
+            val collector = launch(Dispatchers.Unconfined) {
+                loader.tileReadyEvents.take(2).toList(events)
+            }
+            val span = TileSpan(0, 100, 1100, 1)
+            // Overlapping host/lookahead/prefetch requests for the same slice
+            // must share one decode and produce one ready event.
+            repeat(5) {
+                loader.submitWebtoonTile(scope, b, pageIndex = 0, span = span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000)
+            }
+            loader.submitWebtoonTile(scope, b, pageIndex = 1, span = span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000)
+            collector.join()
+
+            assertEquals(2, decoder.regionCalls.size)
+            assertEquals(2, events.size)
+            assertEquals(0, events[0].pageIndex)
+            assertEquals(1, events[1].pageIndex)
+            assertNotNull(loader.peekWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000))
+            assertNotNull(loader.peekWebtoonTile(b, 1, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000))
+            Unit
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `cancelling the decode owner does not cancel shared waiters`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val gate = CompletableDeferred<Unit>()
+        val decoder = FakeDecoder().apply { this.gate = gate }
+        val loader = ComicTileLoader(cache, null, ioDispatcher = Dispatchers.Unconfined)
+        val b = backend(decoder = decoder)
+        val span = TileSpan(0, 0, 1000, 1)
+
+        val owner = async(Dispatchers.Unconfined) {
+            loader.loadWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000)
+        }
+        val waiter = async(Dispatchers.Unconfined) {
+            loader.loadWebtoonTile(b, 0, span, cropLeftPx = 0, cropWidthPx = 1000, targetWidthPx = 1000)
+        }
+        // The owner coroutine (e.g. a superseded neighbor prefetch) dies while
+        // the shared decode is gated; the waiter must still receive the tile
+        // from the single underlying decode.
+        owner.cancel()
+        gate.complete(Unit)
+
+        assertNotNull(waiter.await(), "waiter must survive owner cancellation")
+        assertEquals(1, decoder.regionCalls.size)
+        Unit
+    }
+
+    @Test
+    fun `visible priority permit is granted ahead of queued margin decodes`() = runBlocking {
+        val pool = DecodePermitPool(permits = 1)
+        pool.acquire(priority = ComicTileLoader.PRIORITY_MARGIN)
+        val margin = async(Dispatchers.Unconfined) { pool.acquire(ComicTileLoader.PRIORITY_MARGIN) }
+        val visible = async(Dispatchers.Unconfined) { pool.acquire(ComicTileLoader.PRIORITY_VISIBLE) }
+
+        pool.release()
+
+        assertTrue(visible.isCompleted, "visible tier must win the freed permit")
+        assertFalse(margin.isCompleted, "margin tier must keep waiting")
+        pool.release()
+        visible.await()
+        margin.await()
+        pool.release()
+        Unit
     }
 }

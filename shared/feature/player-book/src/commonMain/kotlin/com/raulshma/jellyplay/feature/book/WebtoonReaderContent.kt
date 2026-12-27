@@ -34,6 +34,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,24 +53,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PhotoOff
-import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.datastore.reader.ReaderStore
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
 import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.time.Clock
 
 private const val WEBTOON_MIN_SCALE = 0.5f
@@ -81,6 +82,7 @@ private const val WEBTOON_ZOOM_SETTLE_MS = 300L
 private const val WEBTOON_COLUMN_MAX_WIDTH_DP = 840
 private const val WEBTOON_ACTIVITY_THROTTLE_MS = 10_000L
 private const val WEBTOON_MIN_PREFETCH_MARGIN_PX = 512
+private const val WEBTOON_PROMOTE_SETTLE_MS = 90L
 
 /** Throttle gate for strip scroll/pan activity pings (pure — pinned by unit tests). */
 internal fun webtoonActivityThrottleAllows(
@@ -92,6 +94,11 @@ internal fun webtoonActivityThrottleAllows(
 /** Non-UI timestamp holder: throttling never triggers recomposition. */
 private class WebtoonActivityThrottle {
     var lastReportMs: Long = -1L
+}
+
+/** Non-UI holder for the last issued border-crop scan batch. */
+private class CropRequestGate {
+    var last: List<Int> = emptyList()
 }
 
 /** Clamps horizontal strip translation to half the overflow of a [scale]× scaled strip of [containerWidthPx]. */
@@ -149,14 +156,133 @@ internal fun visibleWebtoonTileRange(
     return if (first < 0) IntRange.EMPTY else first..last
 }
 
+/** One on-screen webtoon page's measured window and tile geometry. */
+internal data class WebtoonPageWindow(
+    val pageIndex: Int,
+    val targetSession: ComicRenderSession,
+    val metrics: LocalPageMetrics?,
+    val cropRect: BorderCropRect,
+    val spans: List<TileSpan>,
+    val tileAspects: List<Float>,
+    val isCurrentChapter: Boolean,
+    val visibleRange: IntRange,
+    val expandedRange: IntRange,
+)
+
+/** Exact cache key for this window's slice at [index], or null when bounds are invalid. */
+internal fun WebtoonPageWindow.tileKeyAt(
+    index: Int,
+    controller: ComicReaderController,
+    targetWidthPx: Int,
+    cropApplied: Boolean,
+): ComicTileKey? = controller.webtoonTileKey(
+    pageIndex = pageIndex,
+    span = spans[index],
+    cropLeftPx = cropRect.left,
+    cropWidthPx = cropRect.width,
+    targetWidthPx = targetWidthPx,
+    cropApplied = cropApplied,
+    targetSession = targetSession,
+)
+
+/** Page index encoded in a current-chapter strip item key (`webtoon_page_<index>`), else null. */
+internal fun webtoonPageIndexFromKey(key: Any?): Int? =
+    (key as? String)
+        ?.takeIf { it.startsWith("webtoon_page_") }
+        ?.substringAfterLast('_')
+        ?.toIntOrNull()
+
+/**
+ * Current strip page from visible item keys. Key-based (not index arithmetic) so
+ * the previous-chapter banner inserting/removing at the head can never shift the
+ * reported page mid-scroll; [fallbackPage] (index math) applies pre-measure only.
+ */
+internal fun webtoonCurrentPage(
+    visibleKeys: List<Any?>,
+    fallbackPage: Int,
+    maxPage: Int,
+): Int {
+    val fromKeys = visibleKeys.firstOrNull { webtoonPageIndexFromKey(it) != null }
+        ?.let { webtoonPageIndexFromKey(it) }
+    return (fromKeys ?: fallbackPage).coerceIn(0, maxPage.coerceAtLeast(0))
+}
+
+/** Visible current-chapter page indexes parsed from item keys, in layout order. */
+internal fun webtoonVisiblePages(visibleKeys: List<Any?>): List<Int> =
+    visibleKeys.mapNotNull { webtoonPageIndexFromKey(it) }
+
+/** Item key for a current-chapter strip page. */
+internal fun webtoonPageKey(pageIndex: Int): String = "webtoon_page_$pageIndex"
+
+/** Item key for an inline next-chapter strip page. */
+internal fun webtoonNextPageKey(bookKey: String, pageIndex: Int): String =
+    "webtoon_next_page_${bookKey}_$pageIndex"
+
+/** Page index encoded in an inline next-chapter item key, else null. */
+internal fun webtoonNextPageIndexFromKey(key: Any?): Int? =
+    (key as? String)
+        ?.takeIf { it.startsWith("webtoon_next_page_") }
+        ?.substringAfterLast('_')
+        ?.toIntOrNull()
+
+/** One visible strip item's placement, for pure promotion-trigger folds. */
+internal data class WebtoonItemPlacement(val key: String, val offsetPx: Int, val sizePx: Int)
+
+/**
+ * Seamless-promotion trigger: the first inline next-chapter page that owns the
+ * top of the viewport (its top is at/above the viewport start and it extends
+ * into the viewport). A page merely peeking in at the bottom does not trigger —
+ * promotion then lands exactly where the user already is, with no forward yank.
+ */
+internal fun seamlessNextTriggerPosition(
+    visible: List<WebtoonItemPlacement>,
+    viewportStartOffset: Int,
+): WebtoonScrollContinuity? {
+    val topNext = visible.firstOrNull { item ->
+        webtoonNextPageIndexFromKey(item.key) != null &&
+            item.offsetPx <= viewportStartOffset &&
+            item.offsetPx + item.sizePx > viewportStartOffset
+    } ?: return null
+    val pageIndex = webtoonNextPageIndexFromKey(topNext.key) ?: return null
+    return WebtoonScrollContinuity(pageIndex, (viewportStartOffset - topNext.offsetPx).coerceAtLeast(0))
+}
+
+private fun LazyListState.nextTriggerPosition(): WebtoonScrollContinuity? {
+    val info = layoutInfo
+    return seamlessNextTriggerPosition(
+        visible = info.visibleItemsInfo.map { WebtoonItemPlacement(it.key.toString(), it.offset, it.size) },
+        viewportStartOffset = info.viewportStartOffset,
+    )
+}
+
+/** Decode order for the hoisted host: every visible slice first, then lookahead slices in scroll order. */
+internal fun webtoonDecodeOrder(
+    windows: List<WebtoonPageWindow>,
+): List<Pair<WebtoonPageWindow, Int>> = buildList {
+    for (window in windows) {
+        for (index in window.visibleRange) add(window to index)
+    }
+    for (window in windows) {
+        for (index in window.expandedRange) {
+            if (index !in window.visibleRange) add(window to index)
+        }
+    }
+}
+
 /**
  * Vertical comic/manhwa strip (ADR-0027 Phase 3, CBZ/CBR only). Container-level
  * pinch/double-tap zoom sits AROUND the [LazyColumn] (never on chrome or the
  * transition card); single-finger vertical drags pass through unimpeded while
  * horizontal drags pan only when zoomed past 1×. Page heights reserve from
  * [LocalPageMetrics] (cropped when `autoCropBorders` is on) so tile decode never
- * shifts layout mid-scroll, and pages report via `derivedStateOf { firstVisibleItemIndex }`
- * minus the previous-chapter banner header offset.
+ * shifts layout mid-scroll.
+ *
+ * Mihon-style performance: ONE host-level observer drives tile requests,
+ * viewport protection and border-crop scans (no per-item effects in the
+ * scrolling container). Tile decodes live on the screen-lifetime controller
+ * scope with in-flight dedup, so fast flings never cancel decodes or blank the
+ * viewport; items are pure views over the shared cache. Seamless chapter
+ * promotion carries the exact `(page, offset)` viewport position forward.
  */
 @Composable
 internal fun WebtoonReaderContent(
@@ -174,7 +300,8 @@ internal fun WebtoonReaderContent(
     sheets: ReaderSheetStack,
     onUserActivity: () -> Unit = {},
     nextChapter: PreloadedNextChapter? = null,
-    onSeamlessAdvance: (BookSource, PreloadedNextChapter?) -> Unit,
+    onSeamlessAdvance: (BookSource, SeamlessHandoff) -> Unit,
+    isRetained: Boolean = false,
 ) {
     val maxPage = (content.pageCount - 1).coerceAtLeast(0)
     val previousLink = comicSequence.previous
@@ -184,10 +311,12 @@ internal fun WebtoonReaderContent(
     // Honor showChapterTransition: when OFF, liveNext streams directly below the
     // last page with no interstitial card; when ON, show the card between chapters.
     val showTransitionCard = comicProfile.showChapterTransition && nextLink != null
-    val nextChapterStartIndex = headerCount + content.pageCount + (if (showTransitionCard) 1 else 0)
 
+    val continuity = comicController.scrollContinuity
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (content.currentPage.coerceIn(0, maxPage) + headerCount),
+        initialFirstVisibleItemIndex = continuity?.pageIndex?.coerceIn(0, maxPage)?.plus(headerCount)
+            ?: (content.currentPage.coerceIn(0, maxPage) + headerCount),
+        initialFirstVisibleItemScrollOffset = continuity?.scrollOffsetPx?.coerceAtLeast(0) ?: 0,
     )
     val scope = rememberCoroutineScope()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
@@ -196,34 +325,30 @@ internal fun WebtoonReaderContent(
     val sessionReady = session != null
     val bookmarked = remember(bookmarks, state) { viewModel.hasBookmarkAtCurrentPosition() }
 
-    val visibleTileKeysByPage = remember(comicController) { mutableMapOf<String, Set<ComicTileKey>>() }
-    val publishProtectedKeys: () -> Unit = remember(comicController) {
-        {
-            val merged = HashSet<ComicTileKey>()
-            for (set in visibleTileKeysByPage.values) merged.addAll(set)
-            comicController.setProtectedTileKeys(merged)
-        }
-    }
-    val updateVisibleKeys: (String, Set<ComicTileKey>) -> Unit = remember(comicController) {
-        { pageKey, keys ->
-            if (keys.isEmpty()) {
-                visibleTileKeysByPage.remove(pageKey)
+    // Per-page tile-ready version bumps; reading a single key in WebtoonPageItem
+    // invalidates only that page rather than recomposing the whole strip.
+    val tileVersionByPage = remember(comicController) { mutableStateMapOf<String, Int>() }
+    val latestSession by rememberUpdatedState(session)
+    val latestLiveNext by rememberUpdatedState(liveNext)
+    val latestPageCount by rememberUpdatedState(content.pageCount)
+    LaunchedEffect(comicController) {
+        comicController.tileReadyEvents.collect { key ->
+            val currentBookKey = latestSession?.bookKey
+            val currentPageKey = if (currentBookKey != null && key.bookKey == currentBookKey && key.pageIndex < latestPageCount) {
+                webtoonPageKey(key.pageIndex)
             } else {
-                visibleTileKeysByPage[pageKey] = keys
+                null
             }
-            publishProtectedKeys()
+            val next = latestLiveNext
+            val nextPageKey = if (next != null && key.bookKey == next.session.bookKey && key.pageIndex < next.session.pageCount) {
+                webtoonNextPageKey(next.link.source.bookKey, key.pageIndex)
+            } else {
+                null
+            }
+            listOfNotNull(currentPageKey, nextPageKey).forEach { pageKey ->
+                tileVersionByPage[pageKey] = (tileVersionByPage[pageKey] ?: 0) + 1
+            }
         }
-    }
-    // Hoisted pruning of off-screen protected keys (avoids per-item DisposableEffect
-    // inside LazyColumn per CODING_STANDARDS.md).
-    LaunchedEffect(listState, comicController) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapTo(HashSet<Any>()) { it.key } }
-            .distinctUntilChanged()
-            .collect { activeKeys ->
-                if (visibleTileKeysByPage.keys.retainAll(activeKeys)) {
-                    publishProtectedKeys()
-                }
-            }
     }
 
     val isTv = LocalTvMode.current
@@ -236,7 +361,11 @@ internal fun WebtoonReaderContent(
 
     val currentPage by remember(headerCount, content.pageCount) {
         derivedStateOf {
-            (listState.firstVisibleItemIndex - headerCount).coerceIn(0, maxPage)
+            webtoonCurrentPage(
+                visibleKeys = listState.layoutInfo.visibleItemsInfo.map { it.key },
+                fallbackPage = listState.firstVisibleItemIndex - headerCount,
+                maxPage = maxPage,
+            )
         }
     }
 
@@ -244,33 +373,56 @@ internal fun WebtoonReaderContent(
         snapshotFlow { currentPage }
             .distinctUntilChanged()
             .collect { page ->
-                viewModel.onPageChanged(page)
-                comicController.onPageChanged(page, content.pageCount)
+                // Retained (lag-frame) rendering must not report its pages into
+                // the incoming chapter's shared ViewModel/controller.
+                if (!isRetained) {
+                    viewModel.onPageChanged(page)
+                    comicController.onPageChanged(page, content.pageCount)
+                }
             }
     }
 
     // Single advance/handoff helper shared by inline auto-advance and the transition card.
     val latestOnSeamlessAdvance by rememberUpdatedState(onSeamlessAdvance)
-    val advanceToChapter: (ChapterLink) -> Unit = remember(comicController) {
-        { link ->
+    val advanceToChapter: (ChapterLink, WebtoonScrollContinuity?) -> Unit = remember(comicController) {
+        { link, scroll ->
             comicController.onChapterTransitionConfirmed()
-            val handoff = comicController.takePreloadedNextChapter(link.source)
-            latestOnSeamlessAdvance(link.source, handoff)
+            val preloaded = comicController.takePreloadedNextChapter(link.source)
+            latestOnSeamlessAdvance(
+                link.source,
+                SeamlessHandoff(
+                    targetBookKey = link.source.bookKey,
+                    preloaded = preloaded,
+                    continuity = scroll,
+                ),
+            )
         }
     }
 
-    // Seamless Mihon-style continuous continuation: once the user scrolls past the
-    // transition divider (or directly past the last page when disabled) into page 0
-    // of the live preloaded next chapter, promote it using the warm open session.
+    // Seamless Mihon-style continuation: the moment a page of the live preloaded
+    // next chapter owns the top of the viewport, promote it with the exact page
+    // and pixel offset so the new chapter's LazyColumn opens at the same spot.
     var autoAdvancedKey by remember(content.bookKey) { mutableStateOf<String?>(null) }
-    LaunchedEffect(listState, liveNext, nextChapterStartIndex, content.bookKey) {
+    LaunchedEffect(listState, liveNext, content.bookKey) {
         val next = liveNext ?: return@LaunchedEffect
-        snapshotFlow { listState.firstVisibleItemIndex }
+        var pendingJob: Job? = null
+        snapshotFlow { listState.nextTriggerPosition() }
             .distinctUntilChanged()
-            .collect { firstVisible ->
-                if (firstVisible >= nextChapterStartIndex && autoAdvancedKey != next.link.source.bookKey) {
-                    autoAdvancedKey = next.link.source.bookKey
-                    advanceToChapter(next.link)
+            .collect { position ->
+                if (position != null && autoAdvancedKey != next.link.source.bookKey) {
+                    // Debounce until scroll settles, then recompute at fire time:
+                    // momentum during the retained-chapter load lag must not
+                    // strand the landing offset behind the user's finger.
+                    pendingJob?.cancel()
+                    pendingJob = launch {
+                        while (autoAdvancedKey != next.link.source.bookKey) {
+                            delay(WEBTOON_PROMOTE_SETTLE_MS)
+                            if (listState.isScrollInProgress) continue
+                            val latest = listState.nextTriggerPosition() ?: break
+                            autoAdvancedKey = next.link.source.bookKey
+                            advanceToChapter(next.link, latest)
+                        }
+                    }
                 }
             }
     }
@@ -295,12 +447,43 @@ internal fun WebtoonReaderContent(
         }
     }
 
+    var promotionPending by remember(comicController) {
+        mutableStateOf(comicController.scrollContinuity != null)
+    }
     LaunchedEffect(listState, content.currentPage, headerCount, content.pageCount) {
+        // A seamlessly promoted chapter opens at its carried (page, offset), not
+        // at the VM's jumpPage=0 baseline; wait for the VM page to catch up before
+        // allowing the resume-alignment effect to move the list.
+        if (promotionPending) {
+            if (content.currentPage == currentPage) {
+                promotionPending = false
+            } else {
+                // Re-anchor while awaiting catch-up: the previous-chapter banner
+                // inserting at the head shifts item indexes, and LazyList index
+                // anchoring alone does not guarantee the landing spot survives.
+                val continuity = comicController.scrollContinuity
+                if (continuity != null) {
+                    val expectedIndex = continuity.pageIndex.coerceIn(0, maxPage) + headerCount
+                    if (listState.firstVisibleItemIndex != expectedIndex) {
+                        listState.scrollToItem(
+                            expectedIndex,
+                            continuity.scrollOffsetPx.coerceAtLeast(0),
+                        )
+                    }
+                }
+                return@LaunchedEffect
+            }
+        }
         val targetPage = content.currentPage.coerceIn(0, maxPage)
-        val firstVisiblePage = (listState.firstVisibleItemIndex - headerCount).coerceIn(0, maxPage)
+        // Key-based visible window: index arithmetic goes stale for a frame while
+        // the previous-chapter banner inserts at the head (sequence resolves async).
+        val visiblePages = webtoonVisiblePages(listState.layoutInfo.visibleItemsInfo.map { it.key })
+        val firstVisiblePage = visiblePages.firstOrNull()
+            ?: (listState.firstVisibleItemIndex - headerCount).coerceIn(0, maxPage)
         val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
             ?: listState.firstVisibleItemIndex
-        val lastVisiblePage = (lastVisibleIndex - headerCount).coerceIn(0, maxPage)
+        val lastVisiblePage = visiblePages.lastOrNull()
+            ?: (lastVisibleIndex - headerCount).coerceIn(0, maxPage)
         if (!listState.isScrollInProgress && (targetPage < firstVisiblePage || targetPage > lastVisiblePage)) {
             listState.scrollToItem(targetPage + headerCount)
         }
@@ -358,7 +541,8 @@ internal fun WebtoonReaderContent(
     ) {
         val columnFraction = webtoonColumnWidthFraction(comicProfile.webtoonSidePaddingPct)
         val surfaceWidthPx = constraints.maxWidth.coerceAtLeast(1)
-        val targetWidthPx = (surfaceWidthPx * columnFraction).toInt().coerceAtLeast(320)
+        val cappedSurfaceWidthPx = min(surfaceWidthPx, with(LocalDensity.current) { WEBTOON_COLUMN_MAX_WIDTH_DP.dp.roundToPx() })
+        val targetWidthPx = (cappedSurfaceWidthPx * columnFraction).toInt().coerceAtLeast(320)
 
         LaunchedEffect(targetWidthPx, comicController) {
             comicController.setPreloadTargetWidth(targetWidthPx)
@@ -366,8 +550,6 @@ internal fun WebtoonReaderContent(
 
         // Prefetch neighbor pages continuously as currentPage advances (short coalesce,
         // never gated on scroll stop so rapid scrolling stays ahead of the viewport).
-        // Keyed on currentPage + whether metrics exist for the current neighborhood so
-        // unrelated background batches/crops never cancel an in-flight prefetch.
         val hasCurrentMetrics = comicMetrics[currentPage] != null
         LaunchedEffect(currentPage, targetWidthPx, sessionReady, content.pageCount, hasCurrentMetrics) {
             if (!sessionReady || content.pageCount <= 0 || !hasCurrentMetrics) return@LaunchedEffect
@@ -378,6 +560,145 @@ internal fun WebtoonReaderContent(
                 targetWidthPx = targetWidthPx,
                 webtoon = true,
             )
+        }
+
+        val cropRequestGate = remember(comicController) { CropRequestGate() }
+        // Tile geometry depends only on (cropRect, targetWidthPx), never on
+        // scroll position — cache it across the per-frame window rebuilds.
+        val windowGeometryCache = remember(comicController) {
+            mutableMapOf<Pair<BorderCropRect, Int>, Pair<List<TileSpan>, List<Float>>>()
+        }
+        // Hoisted host observation (Mihon WebtoonLayoutManager/WebtoonPageTracker
+        // equivalent): one collector computes the visible + lookahead slice window
+        // across ALL on-screen pages, submits visible slices ahead of margin
+        // slices to the screen-lifetime loader, and protects visible tiles from
+        // memory-trim eviction. Never cancels in-flight decodes on scroll.
+        LaunchedEffect(
+            listState,
+            comicController,
+            session,
+            liveNext,
+            comicMetrics,
+            comicProfile.autoCropBorders,
+            targetWidthPx,
+            content.pageCount,
+        ) {
+            snapshotFlow {
+                val info = listState.layoutInfo
+                val viewportH = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(0)
+                val marginPx = maxOf(WEBTOON_MIN_PREFETCH_MARGIN_PX, viewportH * 3 / 2)
+                val windows = buildList<WebtoonPageWindow> {
+                    for (item in info.visibleItemsInfo) {
+                        if (item.contentType != "webtoon_page") continue
+                        val nextPageIndex = webtoonNextPageIndexFromKey(item.key)
+                        val pageIndex = nextPageIndex ?: webtoonPageIndexFromKey(item.key) ?: continue
+                        val isNext = nextPageIndex != null
+                        val targetSession = if (isNext) liveNext?.session else session
+                        val metrics = if (isNext) liveNext?.metrics?.get(pageIndex) else comicMetrics[pageIndex]
+                        if (targetSession == null) continue
+                        val cropRect = cropRectFor(metrics, comicProfile.autoCropBorders) ?: continue
+                        val (spans, tileAspects) = windowGeometryCache.getOrPut(cropRect to targetWidthPx) {
+                            val computedSpans = tileSpansFor(cropRect, targetWidthPx)
+                            computedSpans to tileAspectsFor(cropRect, computedSpans)
+                        }
+                        val localTop = (info.viewportStartOffset - item.offset).coerceAtLeast(0)
+                        val localBottom = (info.viewportEndOffset - item.offset).coerceAtMost(item.size)
+                        if (localBottom <= localTop) continue
+                        add(
+                            WebtoonPageWindow(
+                                pageIndex = pageIndex,
+                                targetSession = targetSession,
+                                metrics = metrics,
+                                cropRect = cropRect,
+                                spans = spans,
+                                tileAspects = tileAspects,
+                                isCurrentChapter = !isNext,
+                                visibleRange = visibleWebtoonTileRange(tileAspects, targetWidthPx, localTop, localBottom, 0),
+                                expandedRange = visibleWebtoonTileRange(tileAspects, targetWidthPx, localTop, localBottom, marginPx),
+                            ),
+                        )
+                    }
+                }
+                windows
+            }
+                .distinctUntilChanged()
+                .collect { windows ->
+                    val protected = HashSet<ComicTileKey>()
+                    for (window in windows) {
+                        for (index in window.visibleRange) {
+                            window.tileKeyAt(
+                                index,
+                                comicController,
+                                targetWidthPx,
+                                comicProfile.autoCropBorders,
+                            )?.let(protected::add)
+                        }
+                    }
+                    comicController.setProtectedTileKeys(protected)
+
+                    val cropRequest = windows.asSequence()
+                        .filter { it.isCurrentChapter && comicProfile.autoCropBorders && it.metrics?.cropLeft == null }
+                        .map { it.pageIndex }
+                        .distinct()
+                        .toList()
+                    if (cropRequest.isEmpty()) {
+                        // Scans settled (crops landed or pages left the window):
+                        // re-arm so a failed scan retries on window re-entry.
+                        cropRequestGate.last = emptyList()
+                    } else if (cropRequest != cropRequestGate.last) {
+                        cropRequestGate.last = cropRequest
+                        comicController.requestBorderCrops(cropRequest)
+                    }
+
+                    for ((window, index) in webtoonDecodeOrder(windows)) {
+                        val span = window.spans[index]
+                        val warm = comicController.peekWebtoonTile(
+                            pageIndex = window.pageIndex,
+                            span = span,
+                            cropLeftPx = window.cropRect.left,
+                            cropWidthPx = window.cropRect.width,
+                            targetWidthPx = targetWidthPx,
+                            cropApplied = comicProfile.autoCropBorders,
+                            targetSession = window.targetSession,
+                        )
+                        if (warm == null) {
+                            comicController.submitWebtoonTile(
+                                pageIndex = window.pageIndex,
+                                span = span,
+                                cropLeftPx = window.cropRect.left,
+                                cropWidthPx = window.cropRect.width,
+                                targetWidthPx = targetWidthPx,
+                                cropApplied = comicProfile.autoCropBorders,
+                                targetSession = window.targetSession,
+                                priority = if (index in window.visibleRange) {
+                                    ComicTileLoader.PRIORITY_VISIBLE
+                                } else {
+                                    ComicTileLoader.PRIORITY_MARGIN
+                                },
+                            )
+                        }
+                    }
+                    // Pages without tile geometry (e.g. non-region formats) decode
+                    // through the same deduped screen-lifetime fallback queue.
+                    for (window in windows) {
+                        if (window.spans.isNotEmpty() || window.metrics == null) continue
+                        if (comicController.peekPageBitmap(
+                                pageIndex = window.pageIndex,
+                                targetWidthPx = targetWidthPx,
+                                metrics = window.metrics,
+                                targetSession = window.targetSession,
+                            ) == null
+                        ) {
+                            comicController.submitPageBitmap(
+                                pageIndex = window.pageIndex,
+                                targetWidthPx = targetWidthPx,
+                                metrics = window.metrics,
+                                targetSession = window.targetSession,
+                                priority = ComicTileLoader.PRIORITY_VISIBLE,
+                            )
+                        }
+                    }
+                }
         }
 
         WebtoonZoomContainer(
@@ -404,27 +725,24 @@ internal fun WebtoonReaderContent(
 
                 items(
                     count = content.pageCount,
-                    key = { page -> "webtoon_page_$page" },
+                    key = { page -> webtoonPageKey(page) },
                     contentType = { "webtoon_page" },
                 ) { pageIndex ->
-                    val pageKey = "webtoon_page_$pageIndex"
+                    val pageKey = webtoonPageKey(pageIndex)
                     WebtoonColumnFrame(
                         sidePaddingPct = comicProfile.webtoonSidePaddingPct,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         WebtoonPageItem(
                             pageIndex = pageIndex,
-                            pageKey = pageKey,
                             targetSession = session,
                             metrics = comicMetrics[pageIndex],
                             metricsProbeComplete = metricsProbeComplete,
                             autoCropBorders = comicProfile.autoCropBorders,
                             targetWidthPx = targetWidthPx,
                             colorFilter = colorFilter,
-                            listState = listState,
                             comicController = comicController,
-                            onRequestBorderCrop = { comicController.requestBorderCrops(listOf(pageIndex)) },
-                            onVisibleKeysChanged = updateVisibleKeys,
+                            tileVersion = tileVersionByPage[pageKey] ?: 0,
                         )
                     }
                 }
@@ -435,7 +753,7 @@ internal fun WebtoonReaderContent(
                         ChapterTransitionCard(
                             finishedTitle = comicSequence.current?.title ?: state.title,
                             nextTitle = transitionNext.title,
-                            onContinue = { advanceToChapter(transitionNext) },
+                            onContinue = { advanceToChapter(transitionNext, WebtoonScrollContinuity(0, 0)) },
                             modifier = Modifier.padding(16.dp),
                             nextChapterLabel = transitionNext.chapterLabel,
                             preloadState = comicPreloadState,
@@ -446,27 +764,24 @@ internal fun WebtoonReaderContent(
                 if (liveNext != null) {
                     items(
                         count = liveNext.session.pageCount,
-                        key = { page -> "webtoon_next_page_${liveNext.link.source.bookKey}_$page" },
+                        key = { page -> webtoonNextPageKey(liveNext.link.source.bookKey, page) },
                         contentType = { "webtoon_page" },
                     ) { pageIndex ->
-                        val nextPageKey = "webtoon_next_page_${liveNext.link.source.bookKey}_$pageIndex"
+                        val nextPageKey = webtoonNextPageKey(liveNext.link.source.bookKey, pageIndex)
                         WebtoonColumnFrame(
                             sidePaddingPct = comicProfile.webtoonSidePaddingPct,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             WebtoonPageItem(
                                 pageIndex = pageIndex,
-                                pageKey = nextPageKey,
                                 targetSession = liveNext.session,
                                 metrics = liveNext.metrics[pageIndex],
                                 metricsProbeComplete = comicPreloadState == ChapterPreloadState.READY,
                                 autoCropBorders = comicProfile.autoCropBorders,
                                 targetWidthPx = targetWidthPx,
                                 colorFilter = colorFilter,
-                                listState = listState,
                                 comicController = comicController,
-                                onRequestBorderCrop = {},
-                                onVisibleKeysChanged = updateVisibleKeys,
+                                tileVersion = tileVersionByPage[nextPageKey] ?: 0,
                             )
                         }
                     }
@@ -654,61 +969,53 @@ private data class WebtoonPageVisual(
     val failed: Boolean = false,
 )
 
+private fun cropRectFor(metrics: LocalPageMetrics?, autoCropBorders: Boolean): BorderCropRect? =
+    metrics?.let { m ->
+        if (autoCropBorders) m.effectiveCropRect() else BorderCropRect(0, 0, m.widthPx, m.heightPx)
+    }?.takeIf { it.isValid }
+
+private fun tileSpansFor(cropRect: BorderCropRect, targetWidthPx: Int): List<TileSpan> =
+    WebtoonTileMath.tileSpans(cropRect.top, cropRect.width, cropRect.height, targetWidthPx)
+
+private fun tileAspectsFor(cropRect: BorderCropRect, spans: List<TileSpan>): List<Float> =
+    if (spans.isNotEmpty()) {
+        spans.map { span -> cropRect.width.toFloat() / span.srcHeightPx.coerceAtLeast(1).toFloat() }
+    } else {
+        emptyList()
+    }
+
 /**
- * One webtoon strip page: exact aspect-ratio placeholder boxes from [metrics]
- * (cropped bounds when [autoCropBorders] and cached crop rect exist) filled
- * progressively by vertical tile spans so layout never jumps. Waits out active
- * flings before decoding high-res tiles and falls back to a single bounded page
- * bitmap when spans are unavailable or a tile fails. Color matrix applies to
- * page bitmaps only.
+ * Pure view over the shared tile cache: every tile-ready bump re-peeks the
+ * page's slices synchronously, so warm pages draw on the first frame with no
+ * blank dark flash while fast scrolling or crossing chapter boundaries.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WebtoonPageItem(
     pageIndex: Int,
-    pageKey: String,
     targetSession: ComicRenderSession?,
     metrics: LocalPageMetrics?,
     metricsProbeComplete: Boolean,
     autoCropBorders: Boolean,
     targetWidthPx: Int,
     colorFilter: ColorFilter?,
-    listState: LazyListState,
     comicController: ComicReaderController,
-    onRequestBorderCrop: () -> Unit,
-    onVisibleKeysChanged: (String, Set<ComicTileKey>) -> Unit,
+    tileVersion: Int,
 ) {
-    val sessionReady = targetSession != null
-    val cropRect = remember(metrics, autoCropBorders) {
-        metrics?.let { m ->
-            if (autoCropBorders) m.effectiveCropRect() else BorderCropRect(0, 0, m.widthPx, m.heightPx)
-        }?.takeIf { it.isValid }
-    }
+    val cropRect = cropRectFor(metrics, autoCropBorders)
     val spans = remember(cropRect, targetWidthPx) {
-        cropRect?.let { c ->
-            WebtoonTileMath.tileSpans(c.top, c.width, c.height, targetWidthPx)
-        }.orEmpty()
+        cropRect?.let { tileSpansFor(it, targetWidthPx) }.orEmpty()
+    }
+    val tileAspects = remember(cropRect, spans) {
+        cropRect?.let { tileAspectsFor(it, spans) }.orEmpty()
     }
     val initialAspect = cropRect?.let { c ->
         if (c.height > 0) c.width.toFloat() / c.height.toFloat() else DEFAULT_PAGE_ASPECT
     } ?: metrics?.let { m ->
         if (m.heightPx > 0 && m.widthPx > 0) m.widthPx.toFloat() / m.heightPx.toFloat() else DEFAULT_PAGE_ASPECT
     } ?: DEFAULT_PAGE_ASPECT
-    val tileAspects = remember(cropRect, spans) {
-        if (cropRect != null && spans.isNotEmpty()) {
-            spans.map { span ->
-                cropRect.width.toFloat() / span.srcHeightPx.coerceAtLeast(1).toFloat()
-            }
-        } else {
-            emptyList()
-        }
-    }
-    val latestOnVisibleKeysChanged by rememberUpdatedState(onVisibleKeysChanged)
 
-    // Seed synchronously from the in-memory tile cache so warm pages/slices
-    // draw on frame 1 with zero blank dark flash when scrolling back into view
-    // or switching layouts/gaps.
-    val initialVisual = remember(
+    val visual = remember(
         pageIndex,
         targetSession,
         cropRect,
@@ -717,9 +1024,10 @@ private fun WebtoonPageItem(
         autoCropBorders,
         tileAspects,
         initialAspect,
+        tileVersion,
     ) {
         if (tileAspects.isNotEmpty() && cropRect != null && targetSession != null) {
-            val warmTiles = spans.map { span ->
+            val tiles = spans.map { span ->
                 comicController.peekWebtoonTile(
                     pageIndex = pageIndex,
                     span = span,
@@ -732,8 +1040,8 @@ private fun WebtoonPageItem(
             }
             WebtoonPageVisual(
                 tileAspects = tileAspects,
-                tileBitmaps = warmTiles,
-                loading = warmTiles.none { it != null },
+                tileBitmaps = tiles,
+                loading = tiles.none { it != null },
             )
         } else {
             val warmFull = if (targetSession != null && metrics != null) {
@@ -750,215 +1058,14 @@ private fun WebtoonPageItem(
                 fullBitmap = warmFull,
                 fullAspect = fallbackAspect(warmFull, initialAspect),
                 loading = warmFull == null,
+                failed = metrics == null && metricsProbeComplete,
             )
         }
-    }
-    // Remember across layout/crop updates on the same (pageIndex, session) so
-    // an incoming border-crop update never flashes already-rendered panels black
-    // while cropped tiles decode.
-    var visual by remember(pageIndex, targetSession) {
-        mutableStateOf(initialVisual)
-    }
-    var pageWidthPx by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(pageIndex, autoCropBorders, metrics?.cropLeft, sessionReady) {
-        if (sessionReady && autoCropBorders && metrics != null && metrics.cropLeft == null) {
-            onRequestBorderCrop()
-        }
-    }
-
-    LaunchedEffect(
-        pageIndex,
-        pageKey,
-        targetSession,
-        cropRect,
-        spans,
-        targetWidthPx,
-        autoCropBorders,
-        initialAspect,
-        metricsProbeComplete,
-    ) {
-        val hadRenderedContent = visual.fullBitmap != null || visual.tileBitmaps.any { it != null }
-        val newHasWarmContent = initialVisual.fullBitmap != null || initialVisual.tileBitmaps.any { it != null }
-        if (!hadRenderedContent || newHasWarmContent) {
-            visual = initialVisual
-        }
-        val activeSession = targetSession ?: return@LaunchedEffect
-
-        if (cropRect == null || spans.isEmpty()) {
-            // While page metrics have not arrived yet, stay in loading state
-            // rather than flashing a broken-image icon; once probing finishes,
-            // an omitted unreadable header transitions to PhotoOff.
-            if (metrics == null) {
-                latestOnVisibleKeysChanged(pageKey, emptySet())
-                visual = WebtoonPageVisual(
-                    fullAspect = initialAspect,
-                    loading = !metricsProbeComplete,
-                    failed = metricsProbeComplete,
-                )
-                return@LaunchedEffect
-            }
-            latestOnVisibleKeysChanged(pageKey, emptySet())
-            val full = initialVisual.fullBitmap ?: runCatchingRethrowingCancellation {
-                comicController.loadPageBitmap(
-                    pageIndex = pageIndex,
-                    targetWidthPx = targetWidthPx,
-                    metrics = metrics,
-                    targetSession = activeSession,
-                )
-            }.getOrNull()
-            visual = WebtoonPageVisual(
-                fullBitmap = full,
-                fullAspect = fallbackAspect(full, initialAspect),
-                loading = false,
-                failed = full == null,
-            )
-            return@LaunchedEffect
-        }
-
-        // Collect BOTH the immediately visible window (decoded first) and the
-        // expanded lookahead margin (1.5 viewports ahead/behind, mirroring
-        // Mihon's WebtoonLayoutManager extraLayoutSpace). Never gate on scroll
-        // stop so cached and fast-decoded tiles appear immediately while scrolling.
-        snapshotFlow {
-            val info = listState.layoutInfo
-            val pageItem = info.visibleItemsInfo.firstOrNull { it.key == pageKey }
-            val effectiveWidth = if (pageWidthPx > 0) pageWidthPx else targetWidthPx
-            if (pageItem == null || effectiveWidth <= 0) {
-                IntRange.EMPTY to IntRange.EMPTY
-            } else {
-                val localTop = (info.viewportStartOffset - pageItem.offset).coerceAtLeast(0)
-                val localBottom = (info.viewportEndOffset - pageItem.offset).coerceAtMost(pageItem.size)
-                if (localBottom <= localTop) {
-                    IntRange.EMPTY to IntRange.EMPTY
-                } else {
-                    val viewportH = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(0)
-                    val marginPx = maxOf(WEBTOON_MIN_PREFETCH_MARGIN_PX, viewportH * 3 / 2)
-                    val visible = visibleWebtoonTileRange(tileAspects, effectiveWidth, localTop, localBottom, 0)
-                    val expanded = visibleWebtoonTileRange(tileAspects, effectiveWidth, localTop, localBottom, marginPx)
-                    visible to expanded
-                }
-            }
-        }
-            .distinctUntilChanged()
-            .collectLatest { (visibleRange, expandedRange) ->
-                val layoutMatches = visual.tileAspects == tileAspects
-                if (!layoutMatches && visual.fullBitmap == null && visual.tileAspects.isNotEmpty() && visual.tileBitmaps.none { it != null }) {
-                    visual = initialVisual
-                }
-                if (visual.tileAspects.isEmpty() && !layoutMatches && visual.fullBitmap != null && visual.failed.not()) {
-                    // Sticky fallback after a failed tile decode when layout keys didn't change.
-                    latestOnVisibleKeysChanged(pageKey, emptySet())
-                    return@collectLatest
-                }
-                val protected = HashSet<ComicTileKey>()
-                for (index in visibleRange) {
-                    comicController.webtoonTileKey(
-                        pageIndex = pageIndex,
-                        span = spans[index],
-                        cropLeftPx = cropRect.left,
-                        cropWidthPx = cropRect.width,
-                        targetWidthPx = targetWidthPx,
-                        cropApplied = autoCropBorders,
-                        targetSession = activeSession,
-                    )?.let(protected::add)
-                }
-                latestOnVisibleKeysChanged(pageKey, protected)
-
-                if (expandedRange.isEmpty()) {
-                    if (layoutMatches && visual.tileBitmaps.any { it != null }) {
-                        visual = visual.copy(tileBitmaps = List(spans.size) { null })
-                    }
-                    return@collectLatest
-                }
-
-                // Retain tiles from the current layout when matching, and seed any
-                // already-warm tiles from the shared LRU cache synchronously.
-                val current = visual
-                val bitmaps = MutableList(spans.size) { index ->
-                    if (index !in expandedRange) {
-                        null
-                    } else {
-                        (if (layoutMatches) current.tileBitmaps.getOrNull(index) else null)
-                            ?: comicController.peekWebtoonTile(
-                                pageIndex = pageIndex,
-                                span = spans[index],
-                                cropLeftPx = cropRect.left,
-                                cropWidthPx = cropRect.width,
-                                targetWidthPx = targetWidthPx,
-                                cropApplied = autoCropBorders,
-                                targetSession = activeSession,
-                            )
-                    }
-                }
-                if (layoutMatches && bitmaps != current.tileBitmaps) {
-                    visual = current.copy(tileBitmaps = bitmaps.toList(), loading = bitmaps.none { it != null })
-                }
-
-                // Prioritize slices intersecting the viewport before margin lookahead.
-                val decodeOrder = buildList(expandedRange.last - expandedRange.first + 1) {
-                    for (i in visibleRange) if (i in expandedRange) add(i)
-                    for (i in expandedRange) if (i !in visibleRange) add(i)
-                }
-                var failed = false
-                for (index in decodeOrder) {
-                    coroutineContext.ensureActive()
-                    if (bitmaps[index] != null) continue
-                    val tile = runCatchingRethrowingCancellation {
-                        comicController.loadWebtoonTile(
-                            pageIndex = pageIndex,
-                            span = spans[index],
-                            cropLeftPx = cropRect.left,
-                            cropWidthPx = cropRect.width,
-                            targetWidthPx = targetWidthPx,
-                            cropApplied = autoCropBorders,
-                            targetSession = activeSession,
-                        )
-                    }.getOrNull()
-                    if (tile == null) {
-                        failed = true
-                        break
-                    }
-                    bitmaps[index] = tile
-                    // Atomically swap onto the new tile layout once the first new tile lands
-                    // so auto-crop updates never flash blank dark.
-                    visual = WebtoonPageVisual(
-                        tileAspects = tileAspects,
-                        tileBitmaps = bitmaps.toList(),
-                        loading = false,
-                    )
-                }
-                if (failed) {
-                    latestOnVisibleKeysChanged(pageKey, emptySet())
-                    val fallback = runCatchingRethrowingCancellation {
-                        comicController.loadPageBitmap(
-                            pageIndex = pageIndex,
-                            targetWidthPx = targetWidthPx,
-                            metrics = metrics,
-                            targetSession = activeSession,
-                        )
-                    }.getOrNull()
-                    visual = WebtoonPageVisual(
-                        fullBitmap = fallback,
-                        fullAspect = fallbackAspect(fallback, initialAspect),
-                        loading = false,
-                        failed = fallback == null,
-                    )
-                } else if (!layoutMatches || visual.loading) {
-                    visual = WebtoonPageVisual(
-                        tileAspects = tileAspects,
-                        tileBitmaps = bitmaps.toList(),
-                        loading = false,
-                    )
-                }
-            }
     }
 
     val full = visual.fullBitmap
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onSizeChanged { size -> pageWidthPx = size.width.coerceAtLeast(1) },
+        modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         when {

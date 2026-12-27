@@ -27,6 +27,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -52,25 +53,42 @@ internal data class PreloadedNextChapter(
     val metrics: Map<Int, LocalPageMetrics>,
 )
 
+/** Exact viewport position inside the promoted chapter so seamless advance keeps pixel continuity. */
+internal data class WebtoonScrollContinuity(
+    val pageIndex: Int,
+    val scrollOffsetPx: Int,
+)
+
+/**
+ * Single-shot seamless handoff: warm session, metrics and exact scroll
+ * position, addressed to [targetBookKey] so a controller recreated for any
+ * other chapter can never consume (or misapply) it.
+ */
+internal data class SeamlessHandoff(
+    val targetBookKey: String,
+    val preloaded: PreloadedNextChapter? = null,
+    val continuity: WebtoonScrollContinuity? = null,
+)
+
 /** Single-shot in-memory handoff so seamless chapter advance reuses the open session and metrics. */
 internal class ComicSessionHandoff(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val lock = Any()
-    private var pending: PreloadedNextChapter? = null
+    private var pending: SeamlessHandoff? = null
 
-    fun offer(chapter: PreloadedNextChapter) {
+    fun offer(handoff: SeamlessHandoff) {
         val stale = synchronized(lock) {
-            val prev = pending?.takeIf { it.session !== chapter.session }
-            pending = chapter
+            val prev = pending?.preloaded?.takeIf { it.session !== handoff.preloaded?.session }
+            pending = handoff
             prev
         }
         if (stale != null) closeAsync(stale.session)
     }
 
-    fun takeFor(source: BookSource): PreloadedNextChapter? = synchronized(lock) {
+    fun takeFor(source: BookSource): SeamlessHandoff? = synchronized(lock) {
         val current = pending ?: return@synchronized null
-        if (current.link.source.bookKey == source.bookKey) {
+        if (current.targetBookKey == source.bookKey) {
             pending = null
             current
         } else {
@@ -80,7 +98,7 @@ internal class ComicSessionHandoff(
 
     fun clear() {
         val stale = synchronized(lock) {
-            val current = pending
+            val current = pending?.preloaded
             pending = null
             current
         }
@@ -211,6 +229,7 @@ internal class ComicReaderController(
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val initialPreloaded: PreloadedNextChapter? = null,
+    val scrollContinuity: WebtoonScrollContinuity? = null,
 ) {
     private val controllerJob = SupervisorJob()
     private val controllerScope = CoroutineScope(controllerJob + dispatcher)
@@ -219,6 +238,9 @@ internal class ComicReaderController(
         metricsRepository = metricsRepository,
         ioDispatcher = ioDispatcher,
     )
+
+    /** Book key of the chapter this controller was created for (the host's mismatched-frame guard). */
+    val sourceBookKey: String get() = source.bookKey
 
     private val _profile = MutableStateFlow(currentProfile(seriesKey = null, hint = null, aspect = false))
     val profile: StateFlow<EffectiveComicProfile> = _profile.asStateFlow()
@@ -240,6 +262,8 @@ internal class ComicReaderController(
 
     private val _nextChapter = MutableStateFlow<PreloadedNextChapter?>(null)
     val nextChapter: StateFlow<PreloadedNextChapter?> = _nextChapter.asStateFlow()
+
+    val tileReadyEvents: SharedFlow<ComicTileKey> get() = tileLoader.tileReadyEvents
 
     private val _metricsProbeComplete = MutableStateFlow(false)
     val metricsProbeComplete: StateFlow<Boolean> = _metricsProbeComplete.asStateFlow()
@@ -546,6 +570,53 @@ internal class ComicReaderController(
             cropWidthPx = cropWidthPx,
             targetWidthPx = targetWidthPx,
             cropApplied = cropApplied,
+        )
+    }
+
+    /** Screen-lifetime, deduped Webtoon tile decode — never cancelled by scroll or item disposal. */
+    fun submitWebtoonTile(
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean,
+        targetSession: ComicRenderSession? = _session.value,
+        priority: Int = ComicTileLoader.PRIORITY_MARGIN,
+    ) {
+        val backend = targetSession ?: return
+        if (closed) return
+        tileLoader.submitWebtoonTile(
+            scope = controllerScope,
+            backend = backend,
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = cropLeftPx,
+            cropWidthPx = cropWidthPx,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+            priority = priority,
+        )
+    }
+
+    /** Screen-lifetime, deduped fallback page decode for pages without tile spans. */
+    fun submitPageBitmap(
+        pageIndex: Int,
+        targetWidthPx: Int,
+        metrics: LocalPageMetrics? = _metrics.value[pageIndex],
+        targetSession: ComicRenderSession? = _session.value,
+        priority: Int = ComicTileLoader.PRIORITY_MARGIN,
+    ) {
+        val backend = targetSession ?: return
+        if (closed) return
+        tileLoader.submitPageBitmap(
+            scope = controllerScope,
+            backend = backend,
+            pageIndex = pageIndex,
+            targetWidthPx = targetWidthPx,
+            metrics = metrics,
+            autoCropBorders = _profile.value.autoCropBorders,
+            priority = priority,
         )
     }
 

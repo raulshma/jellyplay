@@ -118,6 +118,25 @@ class ComicReaderControllerTest {
     }
 
     @Test
+    fun `seamless handoff preserves scroll continuity even without a preloaded session`() {
+        val handoff = ComicSessionHandoff()
+        val continuity = WebtoonScrollContinuity(pageIndex = 2, scrollOffsetPx = 384)
+        val next = BookSource.LocalChapter("next")
+        handoff.offer(
+            SeamlessHandoff(
+                targetBookKey = next.bookKey,
+                preloaded = null,
+                continuity = continuity,
+            ),
+        )
+        // A controller recreated for any other chapter must not consume it.
+        assertEquals(null, handoff.takeFor(BookSource.LocalChapter("current")))
+        val taken = handoff.takeFor(next)
+        assertEquals(continuity, taken?.continuity)
+        assertEquals(null, handoff.takeFor(next))
+    }
+
+    @Test
     fun `webtoon mode keeps preloaded next chapter live and handoff skips reopening`() = runTest {
         val currentSource = BookSource.LocalChapter("c1")
         val nextSource = BookSource.LocalChapter("c2")

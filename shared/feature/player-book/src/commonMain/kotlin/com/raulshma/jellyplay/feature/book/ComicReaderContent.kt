@@ -23,8 +23,9 @@ internal fun ComicReaderContent(
     onBack: () -> Unit,
     comicController: ComicReaderController,
     onAdvanceChapter: (BookSource) -> Unit,
-    onSeamlessAdvance: (BookSource, PreloadedNextChapter?) -> Unit,
+    onSeamlessAdvance: (BookSource, SeamlessHandoff) -> Unit,
     onUserActivity: () -> Unit = {},
+    isRetained: Boolean = false,
 ) {
     val profile by comicController.profile.collectAsStateWithLifecycle()
     val metrics by comicController.metrics.collectAsStateWithLifecycle()
@@ -55,6 +56,7 @@ internal fun ComicReaderContent(
             onSeamlessAdvance = onSeamlessAdvance,
             sheets = sheets,
             onUserActivity = onUserActivity,
+            isRetained = isRetained,
         )
     } else {
         PagedReaderContent(

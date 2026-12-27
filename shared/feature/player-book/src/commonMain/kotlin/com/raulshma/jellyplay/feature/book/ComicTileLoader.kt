@@ -4,15 +4,76 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+
+/**
+ * Bounded decode-permit pool with priority-aware granting (lower value wins,
+ * FIFO within a tier). Replaces a plain FIFO semaphore so tiles that just
+ * entered the viewport overtake stale lookahead/prefetch decodes queued from
+ * an earlier scroll position during fast flings.
+ */
+internal class DecodePermitPool(private val permits: Int) {
+    private val mutex = Mutex()
+    private var available = permits.coerceAtLeast(1)
+    private class Waiter(val priority: Int, val granted: CompletableDeferred<Unit>)
+    private val waiters = mutableListOf<Waiter>()
+
+    suspend fun acquire(priority: Int) {
+        val ticket = mutex.withLock {
+            if (available > 0) {
+                available--
+                null
+            } else {
+                Waiter(priority, CompletableDeferred<Unit>()).also { waiters += it }
+            }
+        } ?: return
+        try {
+            ticket.granted.await()
+        } catch (ce: CancellationException) {
+            withContext(NonCancellable) {
+                if (ticket.granted.isCompleted) release() else mutex.withLock { waiters.remove(ticket) }
+            }
+            throw ce
+        }
+    }
+
+    suspend fun release() {
+        mutex.withLock {
+            val next = waiters.minByOrNull { it.priority }
+            if (next != null) {
+                waiters.remove(next)
+                next.granted.complete(Unit)
+            } else {
+                available++
+            }
+        }
+    }
+
+    suspend fun <T> withPermit(priority: Int, block: suspend () -> T): T {
+        acquire(priority)
+        try {
+            return block()
+        } finally {
+            release()
+        }
+    }
+}
 
 /**
  * Coordinates the byte-budgeted tile cache, cached/probed page metrics,
@@ -30,8 +91,26 @@ internal class ComicTileLoader(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val cropScanMutex = Mutex()
+    private val decodePermits = DecodePermitPool(MAX_CONCURRENT_DECODES)
+
+    // Owner decodes run here, detached from every caller scope: cancelling a
+    // waiter (scroll, prefetch supersession, controller teardown at chapter
+    // promotion) must never kill a decode another surface shares, and inline
+    // next-chapter decodes must survive promotion via the shared tile cache.
+    // Never cancelled — loaders are session-scoped and idle scopes are inert.
+    private val decodeScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val prefetchLock = Any()
     private var prefetchJob: Job? = null
+
+    private val inFlightLock = Any()
+    private val inFlightTiles = HashMap<ComicTileKey, CompletableDeferred<ImageBitmap?>>()
+    private val _tileReadyEvents = MutableSharedFlow<ComicTileKey>(
+        extraBufferCapacity = 256,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Emits every decoded tile/page key so the hoisted Webtoon host can refresh visible slices. */
+    val tileReadyEvents: SharedFlow<ComicTileKey> get() = _tileReadyEvents
 
     suspend fun cachedMetrics(bookKey: String, fingerprint: String): Map<Int, LocalPageMetrics> {
         val repo = metricsRepository ?: return emptyMap()
@@ -121,9 +200,95 @@ internal class ComicTileLoader(
         cropWidthPx: Int,
         targetWidthPx: Int,
         cropApplied: Boolean = false,
+        priority: Int = PRIORITY_MARGIN,
     ): ImageBitmap? {
         val crop = BorderCropRect(cropLeftPx, span.srcTopPx, cropLeftPx + cropWidthPx, span.srcBottomPx)
-        return loadTileForPage(backend, pageIndex, span, crop, targetWidthPx, cropApplied)
+        return loadTileForPage(backend, pageIndex, span, crop, targetWidthPx, cropApplied, priority)
+    }
+
+    /**
+     * Schedules a Webtoon tile decode on a screen-lifetime [scope] without
+     * exposing a suspend job to the composing item. In-flight dedup means
+     * visible-window, lookahead and neighbor-prefetch requests share one
+     * decode, and scrolling never cancels a decode already underway (matching
+     * Mihon's off-viewport binding strategy).
+     */
+    fun submitWebtoonTile(
+        scope: CoroutineScope,
+        backend: ComicPageBackend,
+        pageIndex: Int,
+        span: TileSpan,
+        cropLeftPx: Int,
+        cropWidthPx: Int,
+        targetWidthPx: Int,
+        cropApplied: Boolean = false,
+        priority: Int = PRIORITY_MARGIN,
+    ) {
+        val key = webtoonTileKey(
+            bookKey = backend.bookKey,
+            fingerprint = backend.fingerprint,
+            pageIndex = pageIndex,
+            span = span,
+            cropLeftPx = cropLeftPx,
+            cropWidthPx = cropWidthPx,
+            targetWidthPx = targetWidthPx,
+            cropApplied = cropApplied,
+        ) ?: return
+        submitShared(key, scope) {
+            loadWebtoonTile(
+                backend = backend,
+                pageIndex = pageIndex,
+                span = span,
+                cropLeftPx = cropLeftPx,
+                cropWidthPx = cropWidthPx,
+                targetWidthPx = targetWidthPx,
+                cropApplied = cropApplied,
+                priority = priority,
+            )
+        }
+    }
+
+    /** Screen-lifetime counterpart of [loadPageBitmap] for non-tile fallback pages. */
+    fun submitPageBitmap(
+        scope: CoroutineScope,
+        backend: ComicPageBackend,
+        pageIndex: Int,
+        targetWidthPx: Int,
+        metrics: LocalPageMetrics? = null,
+        autoCropBorders: Boolean = false,
+        priority: Int = PRIORITY_MARGIN,
+    ) {
+        val key = pageTileKey(
+            bookKey = backend.bookKey,
+            pageIndex = pageIndex,
+            targetWidthPx = targetWidthPx,
+            metrics = metrics,
+            autoCropBorders = autoCropBorders,
+            splitHalf = SplitHalf.FULL,
+            fingerprint = backend.fingerprint,
+        ) ?: return
+        submitShared(key, scope) {
+            loadPageBitmap(
+                backend = backend,
+                pageIndex = pageIndex,
+                targetWidthPx = targetWidthPx,
+                metrics = metrics,
+                autoCropBorders = autoCropBorders,
+                priority = priority,
+            )
+        }
+    }
+
+    /** Shared submit shape for tile/page decodes: skip warm or in-flight keys, else launch on [scope]. */
+    private fun submitShared(
+        key: ComicTileKey,
+        scope: CoroutineScope,
+        load: suspend () -> ImageBitmap?,
+    ) {
+        if (tileCache.get(key) != null || hasInFlight(key)) return
+        scope.launch {
+            runCatchingRethrowingCancellation { load() }.getOrNull()
+        }
     }
 
     /** Exact cache key for a Webtoon tile slice, or null when bounds are invalid. */
@@ -210,6 +375,7 @@ internal class ComicTileLoader(
         metrics: LocalPageMetrics? = null,
         autoCropBorders: Boolean = false,
         splitHalf: SplitHalf = SplitHalf.FULL,
+        priority: Int = PRIORITY_MARGIN,
     ): ImageBitmap? {
         if (pageIndex !in 0 until backend.pageCount) return null
         val key = pageTileKey(
@@ -221,19 +387,18 @@ internal class ComicTileLoader(
             splitHalf = splitHalf,
             fingerprint = backend.fingerprint,
         ) ?: return null
-        tileCache.get(key)?.let { return it }
-        val srcRect = PageSrcRect(
-            left = key.tileLeftPx,
-            top = key.tileTopPx,
-            right = key.tileLeftPx + key.tileWidthPx,
-            bottom = key.tileTopPx + key.tileHeightPx,
-        )
-        val sample = WebtoonTileMath.sampleSizeForRegion(srcRect.width, srcRect.height, targetWidthPx)
-        val bitmap = withContext(ioDispatcher) {
-            runCatchingRethrowingCancellation { backend.regionDecoder.decodeRegion(pageIndex, srcRect, sample) }.getOrNull()
-        } ?: return null
-        tileCache.put(key, bitmap)
-        return bitmap
+        return decodeShared(key, priority) {
+            val srcRect = PageSrcRect(
+                left = key.tileLeftPx,
+                top = key.tileTopPx,
+                right = key.tileLeftPx + key.tileWidthPx,
+                bottom = key.tileTopPx + key.tileHeightPx,
+            )
+            val sample = WebtoonTileMath.sampleSizeForRegion(srcRect.width, srcRect.height, targetWidthPx)
+            withContext(ioDispatcher) {
+                runCatchingRethrowingCancellation { backend.regionDecoder.decodeRegion(pageIndex, srcRect, sample) }.getOrNull()
+            }
+        }
     }
 
     /** Exact cache key for a paged tile, or null when no real metrics/dimensions exist yet. */
@@ -319,7 +484,15 @@ internal class ComicTileLoader(
                 val spans = WebtoonTileMath.tileSpans(crop.top, crop.width, crop.height, targetWidthPx)
                 for (span in spans.take(WEBTOON_VIEWPORT_TILES)) {
                     coroutineContext.ensureActive()
-                    loadTileForPage(backend, pageIndex, span, crop, targetWidthPx, cropApplied = autoCropBorders)
+                    loadTileForPage(
+                        backend,
+                        pageIndex,
+                        span,
+                        crop,
+                        targetWidthPx,
+                        cropApplied = autoCropBorders,
+                        priority = PRIORITY_PREFETCH,
+                    )
                 }
             } else {
                 loadPageBitmap(
@@ -328,6 +501,7 @@ internal class ComicTileLoader(
                     targetWidthPx = targetWidthPx,
                     metrics = metrics,
                     autoCropBorders = autoCropBorders,
+                    priority = PRIORITY_PREFETCH,
                 )
             }
         }
@@ -349,6 +523,7 @@ internal class ComicTileLoader(
         crop: BorderCropRect,
         targetWidthPx: Int,
         cropApplied: Boolean,
+        priority: Int = PRIORITY_MARGIN,
     ): ImageBitmap? {
         val srcRect = PageSrcRect(crop.left, span.srcTopPx, crop.left + crop.width, span.srcBottomPx)
         if (!srcRect.isValid) return null
@@ -362,25 +537,87 @@ internal class ComicTileLoader(
             targetWidthPx = targetWidthPx,
             cropApplied = cropApplied,
         ) ?: return null
+        return decodeShared(key, priority) {
+            val safeSample = WebtoonTileMath.safeSampleSizeForBounds(
+                srcWidthPx = srcRect.width,
+                srcHeightPx = srcRect.height,
+                requestedSampleSize = span.sampleSize,
+            )
+            withContext(ioDispatcher) {
+                runCatchingRethrowingCancellation {
+                    backend.regionDecoder.decodeRegion(pageIndex, srcRect, safeSample)
+                }.getOrNull()
+            }
+        }
+    }
+
+    private fun hasInFlight(key: ComicTileKey): Boolean = synchronized(inFlightLock) {
+        val load = inFlightTiles[key]
+        load != null && !load.isCompleted
+    }
+
+    /**
+     * One decode per [key] at a time; waiters share the winner's result without
+     * duplicating IO. The owner decode runs on the loader-owned [decodeScope],
+     * detached from every caller: cancelling a waiter (scroll, prefetch
+     * supersession, controller teardown at chapter promotion) never cancels a
+     * decode another surface is waiting on, and inline next-chapter decodes
+     * survive promotion through the shared tile cache.
+     */
+    private suspend fun decodeShared(
+        key: ComicTileKey,
+        priority: Int,
+        decode: suspend () -> ImageBitmap?,
+    ): ImageBitmap? {
         tileCache.get(key)?.let { return it }
-        val safeSample = WebtoonTileMath.safeSampleSizeForBounds(
-            srcWidthPx = srcRect.width,
-            srcHeightPx = srcRect.height,
-            requestedSampleSize = span.sampleSize,
-        )
-        val bitmap = withContext(ioDispatcher) {
-            runCatchingRethrowingCancellation {
-                backend.regionDecoder.decodeRegion(pageIndex, srcRect, safeSample)
-            }.getOrNull()
-        } ?: return null
-        tileCache.put(key, bitmap)
-        return bitmap
+        val (isOwner, load) = synchronized(inFlightLock) {
+            val existing = inFlightTiles[key]
+            if (existing != null && !existing.isCompleted) {
+                false to existing
+            } else {
+                val created = CompletableDeferred<ImageBitmap?>()
+                inFlightTiles[key] = created
+                true to created
+            }
+        }
+        if (!isOwner) return load.await()
+        decodeScope.launch {
+            try {
+                val bitmap = decodePermits.withPermit(priority) { decode() }
+                if (bitmap != null) {
+                    tileCache.put(key, bitmap)
+                    _tileReadyEvents.tryEmit(key)
+                }
+                load.complete(bitmap)
+            } catch (ce: CancellationException) {
+                load.complete(null)
+                throw ce
+            } catch (t: Throwable) {
+                // Decode failures surface to every waiter as a missed tile; the
+                // host retries on the next window emission. Never strand waiters.
+                load.complete(null)
+            } finally {
+                synchronized(inFlightLock) {
+                    if (inFlightTiles[key] === load) inFlightTiles.remove(key)
+                }
+                if (!load.isCompleted) load.complete(null)
+            }
+        }
+        return load.await()
     }
 
     companion object {
         const val NEIGHBOR_SLOTS = 2
         const val WEBTOON_NEIGHBOR_SLOTS = 4
         const val WEBTOON_VIEWPORT_TILES = 4
+
+        /** Caps native region decodes during fast flings (Mihon's strip-decode serialization, relaxed for tiles). */
+        const val MAX_CONCURRENT_DECODES = 4
+
+        /** Decode tiers for [DecodePermitPool]: visible tiles first, then lookahead margin, then neighbor prefetch. */
+        const val PRIORITY_VISIBLE = 0
+        const val PRIORITY_MARGIN = 1
+        const val PRIORITY_PREFETCH = 2
 
         internal fun sourceRectFor(metrics: LocalPageMetrics, autoCropBorders: Boolean): PageSrcRect {
             if (!autoCropBorders) return fullRectOf(metrics)
