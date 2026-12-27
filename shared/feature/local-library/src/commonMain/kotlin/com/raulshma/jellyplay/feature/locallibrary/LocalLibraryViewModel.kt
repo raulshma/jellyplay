@@ -5,6 +5,8 @@ import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
 import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
+import com.raulshma.jellyplay.core.datastore.library.LibraryStore
+import com.raulshma.jellyplay.core.model.LocalLibraryViewPrefs
 import com.raulshma.jellyplay.core.model.ReadingDayKeys
 import com.raulshma.jellyplay.core.model.ReadingSession
 import com.raulshma.jellyplay.core.model.ReadingStreakPolicy
@@ -22,8 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class LocalLibraryViewModel(
@@ -34,9 +37,44 @@ class LocalLibraryViewModel(
     private val readingStatsRepository: ReadingStatsRepository? = null,
     private val todayDayKeyProvider: () -> Int = { ReadingDayKeys.keyFor(Clock.System.now().toEpochMilliseconds()) },
     dayTick: Flow<Int> = defaultLocalMidnightDayTickFlow(todayDayKeyProvider),
+    private val libraryStore: LibraryStore? = null,
 ) : JellyPlayViewModel() {
 
-    private val queryState = MutableStateFlow(LocalLibraryQuery())
+    /** Persisted browse prefs (sort/status/source/view/density/grouping); local truth when no store is wired (tests). */
+    private val prefsState = MutableStateFlow(LocalLibraryViewPrefs())
+
+    /** Session-only search text — deliberately not persisted with [prefsState]. */
+    private val searchState = MutableStateFlow("")
+
+    private val prefsWriteMutex = Mutex()
+
+    init {
+        libraryStore?.let { store ->
+            launch {
+                store.library.collect { prefsState.value = it.localLibraryViewPrefs }
+            }
+        }
+    }
+
+    private data class BrowseState(
+        val query: LocalLibraryQuery,
+        val viewMode: LocalLibraryViewMode,
+        val posterDensity: LocalPosterDensity,
+    )
+
+    private val browseFlow: Flow<BrowseState> = combine(prefsState, searchState) { prefs, search ->
+        BrowseState(
+            query = LocalLibraryQuery(
+                searchText = search,
+                statusFilter = LocalLibraryFilterPolicy.statusFromToken(prefs.statusToken),
+                sourceFilter = prefs.source,
+                sort = LocalLibraryFilterPolicy.sortFromToken(prefs.sortToken),
+                groupBySource = prefs.groupBySource,
+            ),
+            viewMode = LocalLibraryFilterPolicy.viewModeFromToken(prefs.viewModeToken),
+            posterDensity = LocalLibraryFilterPolicy.densityFromToken(prefs.posterDensityToken),
+        )
+    }
 
     private val readingBadgeFlow: Flow<ReadingStatsBadge?> =
         readingStatsRepository?.let { statsRepo ->
@@ -57,19 +95,36 @@ class LocalLibraryViewModel(
             repository.observeSeries(),
             repository.observeRoots(),
             scanner.scanState,
-            queryState,
+            browseFlow,
             readingBadgeFlow,
-        ) { allSeries, roots, scanState, query, badge ->
-            val effectiveQuery = query.copy(
+        ) { allSeries, roots, scanState, browse, badge ->
+            val effectiveQuery = browse.query.copy(
                 rootAddedAtMs = roots.associate { it.id to it.addedAtMs },
             )
+            val visibleSeries = LocalLibraryFilterPolicy.filterAndSortSeries(allSeries, effectiveQuery)
+            val continueItems = if (LocalLibraryFilterPolicy.continueReadingVisible(effectiveQuery)) {
+                LocalLibraryFilterPolicy.continueReadingItems(allSeries)
+            } else {
+                emptyList()
+            }
+            val gridSeries = LocalLibraryFilterPolicy.visibleWithoutContinue(visibleSeries, continueItems)
             LocalLibraryUiState(
                 series = allSeries,
-                visibleSeries = LocalLibraryFilterPolicy.filterAndSortSeries(allSeries, effectiveQuery),
-                continueReading = LocalLibraryFilterPolicy.continueReadingItems(allSeries),
+                visibleSeries = visibleSeries,
+                gridSeries = gridSeries,
+                continueReading = continueItems,
                 roots = roots,
                 sources = LocalLibraryFilterPolicy.availableSources(allSeries),
+                statusCounts = LocalLibraryFilterPolicy.statusCounts(allSeries, effectiveQuery),
+                sourceCounts = LocalLibraryFilterPolicy.sourceCounts(allSeries, effectiveQuery),
                 query = effectiveQuery,
+                viewMode = browse.viewMode,
+                posterDensity = browse.posterDensity,
+                sections = if (effectiveQuery.groupBySource) {
+                    LocalLibraryFilterPolicy.groupIntoSections(gridSeries)
+                } else {
+                    emptyList()
+                },
                 scanState = scanState,
                 readingStatsBadge = badge,
             )
@@ -77,19 +132,51 @@ class LocalLibraryViewModel(
     )
 
     fun setSearchQuery(text: String) {
-        queryState.update { it.copy(searchText = text) }
+        searchState.value = text
     }
 
     fun setStatusFilter(filter: LocalReadingStatusFilter) {
-        queryState.update { it.copy(statusFilter = filter) }
+        updatePrefs { it.copy(statusToken = filter.name) }
     }
 
     fun setSourceFilter(source: String?) {
-        queryState.update { it.copy(sourceFilter = source) }
+        updatePrefs { it.copy(source = source) }
     }
 
     fun setSort(sort: LocalLibrarySort) {
-        queryState.update { it.copy(sort = sort) }
+        updatePrefs { it.copy(sortToken = sort.name) }
+    }
+
+    /** One fold for every "Clear filters" surface (tag row, empty state). */
+    fun clearFilters() {
+        setSearchQuery("")
+        setStatusFilter(LocalReadingStatusFilter.ALL)
+        setSourceFilter(null)
+        setSort(LocalLibrarySort.TITLE)
+    }
+
+    fun setViewMode(viewMode: LocalLibraryViewMode) {
+        updatePrefs { it.copy(viewModeToken = viewMode.name) }
+    }
+
+    fun setPosterDensity(density: LocalPosterDensity) {
+        updatePrefs { it.copy(posterDensityToken = density.name) }
+    }
+
+    fun setGroupBySource(groupBySource: Boolean) {
+        updatePrefs { it.copy(groupBySource = groupBySource) }
+    }
+
+    /** Optimistic local update first, then the serialized persisted write. */
+    private fun updatePrefs(transform: (LocalLibraryViewPrefs) -> LocalLibraryViewPrefs) {
+        val updated = transform(prefsState.value)
+        prefsState.value = updated
+        val store = libraryStore ?: return
+        launch {
+            prefsWriteMutex.withLock {
+                runCatchingRethrowingCancellation { store.setLocalLibraryViewPrefs(updated) }
+            }
+        }
     }
 
     fun refresh() {

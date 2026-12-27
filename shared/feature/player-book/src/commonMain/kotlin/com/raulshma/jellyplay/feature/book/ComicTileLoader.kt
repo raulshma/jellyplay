@@ -211,7 +211,7 @@ internal class ComicTileLoader(
      * exposing a suspend job to the composing item. In-flight dedup means
      * visible-window, lookahead and neighbor-prefetch requests share one
      * decode, and scrolling never cancels a decode already underway (matching
-     * Mihon's off-viewport binding strategy).
+     * the off-viewport binding strategy).
      */
     fun submitWebtoonTile(
         scope: CoroutineScope,
@@ -611,7 +611,7 @@ internal class ComicTileLoader(
         const val WEBTOON_NEIGHBOR_SLOTS = 4
         const val WEBTOON_VIEWPORT_TILES = 4
 
-        /** Caps native region decodes during fast flings (Mihon's strip-decode serialization, relaxed for tiles). */
+        /** Caps native region decodes during fast flings (strip-decode serialization, relaxed for tiles). */
         const val MAX_CONCURRENT_DECODES = 4
 
         /** Decode tiers for [DecodePermitPool]: visible tiles first, then lookahead margin, then neighbor prefetch. */

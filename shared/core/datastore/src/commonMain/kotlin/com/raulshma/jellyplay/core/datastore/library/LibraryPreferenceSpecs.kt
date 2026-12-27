@@ -15,6 +15,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.LocalLibraryViewPrefs
 import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
@@ -42,6 +43,8 @@ private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(nu
 private var cachedCalendarConfig: ParsedCache<CalendarConfig> = ParsedCache(null, CalendarConfig())
 private var cachedMediaTagConfig: ParsedCache<MediaTagConfig> = ParsedCache(null, MediaTagConfig())
 private var cachedDtddTrackedTriggers: ParsedCache<List<String>> = ParsedCache(null, emptyList())
+private var cachedLocalLibraryViewPrefs: ParsedCache<LocalLibraryViewPrefs> =
+    ParsedCache(null, LocalLibraryViewPrefs())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -636,6 +639,34 @@ object LibraryPreferenceSpecs {
         ),
     )
 
+    /** The Local Library (offline SAF books) browse view state. */
+    private val localLibraryView: List<PreferenceSpec<*>> = listOf(
+        /*
+         * The local-library browse prefs as one JSON object: sort / status /
+         * source filter tokens plus view mode, poster density and source
+         * grouping. The feature module reconciles the tokens against its
+         * enums (unknown -> the defaults on [LocalLibraryViewPrefs]), so a
+         * feature-side enum rename degrades to defaults instead of stranding
+         * a stored value — the detail_section_order precedent.
+         */
+        PreferenceSpec.derived(
+            keyName = "local_library_view_prefs",
+            default = LocalLibraryViewPrefs(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedLocalLibraryViewPrefs,
+                    default = LocalLibraryViewPrefs(),
+                    parse = { PreferenceCodec.json.decodeFromString<LocalLibraryViewPrefs>(it) },
+                    cacheRef = { cachedLocalLibraryViewPrefs = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+    )
+
     /**
      * Every row this domain declares — the concatenation of the group lists
      * above, in [LibrarySlice] property order. Nothing re-lists the rows:
@@ -647,7 +678,8 @@ object LibraryPreferenceSpecs {
         viewAndOverrides +
             episodeToggles +
             displayKnobs +
-            detailToggles
+            detailToggles +
+            localLibraryView
 
     /**
      * Category reset participation, derived as the rows whose declared
@@ -805,6 +837,9 @@ object LibraryPreferenceSpecs {
     val MEDIA_TAG_CONFIG: PreferenceSpec<MediaTagConfig> get() = row("media_tag_config")
 
     val DTDD_TRACKED_TRIGGERS: PreferenceSpec<List<String>> get() = row("dtdd_tracked_triggers")
+
+    val LOCAL_LIBRARY_VIEW_PREFS: PreferenceSpec<LocalLibraryViewPrefs> get() =
+        row("local_library_view_prefs")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

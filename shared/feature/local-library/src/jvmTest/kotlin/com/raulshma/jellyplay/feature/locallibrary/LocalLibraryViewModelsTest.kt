@@ -6,7 +6,10 @@ import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalLibraryScanner
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.data.local.LocalScanState
+import com.raulshma.jellyplay.core.datastore.library.LibrarySlice
+import com.raulshma.jellyplay.core.datastore.library.LibraryStore
 import com.raulshma.jellyplay.core.model.LocalChapter
+import com.raulshma.jellyplay.core.model.LocalLibraryViewPrefs
 import com.raulshma.jellyplay.core.model.LocalEntryFormat
 import com.raulshma.jellyplay.core.model.LocalLibraryRoot
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
@@ -20,6 +23,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +120,63 @@ class LocalLibraryViewModelsTest {
     }
 
     @Test
+    fun libraryUiState_gridExcludesContinue_andContinueHidesWhenFiltered() = runTest(testDispatcher) {
+        seedBasicLibrary()
+        val vm = LocalLibraryViewModel(repository, scanner, coverCache, testDispatcher)
+        advance()
+
+        assertEquals(listOf("s-progress"), vm.uiState.value.continueReading.map { it.id })
+        assertEquals(listOf("s-unread", "s-done"), vm.uiState.value.gridSeries.map { it.id })
+        assertEquals(3, vm.uiState.value.statusCounts[LocalReadingStatusFilter.ALL])
+        assertEquals(1, vm.uiState.value.statusCounts[LocalReadingStatusFilter.UNREAD])
+        assertEquals(1, vm.uiState.value.statusCounts[LocalReadingStatusFilter.IN_PROGRESS])
+        assertEquals(1, vm.uiState.value.statusCounts[LocalReadingStatusFilter.COMPLETED])
+
+        vm.setSearchQuery("beta")
+        advance()
+        assertTrue(vm.uiState.value.continueReading.isEmpty())
+        assertEquals(listOf("s-progress"), vm.uiState.value.gridSeries.map { it.id })
+    }
+
+    @Test
+    fun persistedViewPrefs_seedUiState_andSettersWriteThrough() = runTest(testDispatcher) {
+        seedBasicLibrary()
+        val captured = slot<LocalLibraryViewPrefs>()
+        val prefsFlow = MutableStateFlow(
+            LibrarySlice(
+                localLibraryViewPrefs = LocalLibraryViewPrefs(
+                    sortToken = "RECENTLY_READ",
+                    viewModeToken = "LIST",
+                    posterDensityToken = "LARGE",
+                    groupBySource = true,
+                ),
+            ),
+        )
+        val store = mockk<LibraryStore> {
+            every { library } returns prefsFlow
+            coEvery { setLocalLibraryViewPrefs(capture(captured)) } just Runs
+        }
+        val vm = LocalLibraryViewModel(
+            repository = repository,
+            scanner = scanner,
+            coverCache = coverCache,
+            ioDispatcher = testDispatcher,
+            libraryStore = store,
+        )
+        advance()
+
+        assertEquals(LocalLibrarySort.RECENTLY_READ, vm.uiState.value.query.sort)
+        assertEquals(LocalLibraryViewMode.LIST, vm.uiState.value.viewMode)
+        assertEquals(LocalPosterDensity.LARGE, vm.uiState.value.posterDensity)
+        assertTrue(vm.uiState.value.query.groupBySource)
+
+        vm.setStatusFilter(LocalReadingStatusFilter.IN_PROGRESS)
+        advance()
+        assertEquals(LocalReadingStatusFilter.IN_PROGRESS, vm.uiState.value.query.statusFilter)
+        assertEquals("IN_PROGRESS", captured.captured.statusToken)
+    }
+
+    @Test
     fun libraryQuerySetters_updateFiltersSortAndSearch() = runTest(testDispatcher) {
         seedBasicLibrary()
         val vm = LocalLibraryViewModel(repository, scanner, coverCache, testDispatcher)
@@ -143,6 +204,29 @@ class LocalLibraryViewModelsTest {
 
         vm.setSort(LocalLibrarySort.TITLE)
         advance()
+        assertEquals(listOf("Alpha", "Beta", "Gamma"), vm.uiState.value.visibleSeries.map { it.title })
+    }
+
+    @Test
+    fun libraryClearFilters_resetsSearchStatusSourceAndSort() = runTest(testDispatcher) {
+        seedBasicLibrary()
+        val vm = LocalLibraryViewModel(repository, scanner, coverCache, testDispatcher)
+        advance()
+
+        vm.setSearchQuery("beta")
+        vm.setStatusFilter(LocalReadingStatusFilter.UNREAD)
+        vm.setSourceFilter("SourceB")
+        vm.setSort(LocalLibrarySort.UNREAD_COUNT)
+        advance()
+        assertTrue(vm.uiState.value.visibleSeries.isEmpty())
+
+        vm.clearFilters()
+        advance()
+        val query = vm.uiState.value.query
+        assertEquals("", query.searchText)
+        assertEquals(LocalReadingStatusFilter.ALL, query.statusFilter)
+        assertEquals(null, query.sourceFilter)
+        assertEquals(LocalLibrarySort.TITLE, query.sort)
         assertEquals(listOf("Alpha", "Beta", "Gamma"), vm.uiState.value.visibleSeries.map { it.title })
     }
 
@@ -360,15 +444,15 @@ class LocalLibraryViewModelsTest {
         val vm = LocalLibrarySettingsViewModel(repository, scanner, coverCache, metricsRepository, testDispatcher)
         advance()
 
-        vm.addOrRelinkRoot("content://tree/extra", "Extra", RootLayoutMode.MIHON_LOCAL)
+        vm.addOrRelinkRoot("content://tree/extra", "Extra", RootLayoutMode.LOCAL_BY_SERIES)
         advance()
         val added = repository.rootsFlow.value.first { it.treeUri == "content://tree/extra" }
-        assertEquals(RootLayoutMode.MIHON_LOCAL, added.layoutMode)
+        assertEquals(RootLayoutMode.LOCAL_BY_SERIES, added.layoutMode)
         coVerify(exactly = 1) { scanner.scanRoot(added.id) }
 
-        vm.updateLayoutMode("root-1", RootLayoutMode.MIHON_DOWNLOADS)
+        vm.updateLayoutMode("root-1", RootLayoutMode.DOWNLOADS_BY_SOURCE)
         advance()
-        assertEquals(RootLayoutMode.MIHON_DOWNLOADS, repository.getRoot("root-1")?.layoutMode)
+        assertEquals(RootLayoutMode.DOWNLOADS_BY_SOURCE, repository.getRoot("root-1")?.layoutMode)
         coVerify(exactly = 1) { scanner.scanRoot("root-1") }
     }
 

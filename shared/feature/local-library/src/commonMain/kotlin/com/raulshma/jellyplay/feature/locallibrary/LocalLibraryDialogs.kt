@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.feature.locallibrary
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -29,11 +31,17 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_choose_layout_title
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_folder_name_label
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_picker_label
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_relink
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_relink_title
 import org.jetbrains.compose.resources.stringResource
 
 internal data class LocalAddFolderCandidate(
     val treeUri: String,
     val displayName: String,
+    // Root being reconnected when this pick came from Relink; null for plain
+    // Add. Rides the dialog slot so a cancelled picker can't leak stale
+    // relink intent into the next Add dialog.
+    val relinkRootId: String? = null,
 )
 
 @Composable
@@ -41,15 +49,28 @@ internal fun LocalAddFolderDialog(
     candidate: LocalAddFolderCandidate,
     onDismiss: () -> Unit,
     onConfirm: (displayName: String, layoutMode: RootLayoutMode) -> Unit,
+    isRelink: Boolean = false,
 ) {
     var displayName by remember(candidate.treeUri) { mutableStateOf(candidate.displayName) }
     var selectedLayout by remember(candidate.treeUri) { mutableStateOf(RootLayoutMode.AUTO) }
 
     ImeAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.local_library_choose_layout_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (isRelink) {
+                        Res.string.local_library_relink_title
+                    } else {
+                        Res.string.local_library_choose_layout_title
+                    },
+                ),
+            )
+        },
         text = {
-            Column {
+            // Scrollable so short/landscape heights (plus keyboard) can't
+            // push the layout choices off-screen.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it },
@@ -95,13 +116,18 @@ internal fun LocalAddFolderDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val cleanName = displayName.trim().ifBlank { candidate.displayName }
                     onDismiss()
-                    onConfirm(cleanName, selectedLayout)
+                    onConfirm(displayName.trim(), selectedLayout)
                 },
-                enabled = displayName.trim().isNotEmpty() || candidate.displayName.isNotBlank(),
+                // No silent fallback: a blanked name disables confirm
+                // instead of resurrecting the picked folder name.
+                enabled = displayName.isNotBlank(),
             ) {
-                Text(stringResource(Res.string.local_library_add_folder))
+                Text(
+                    stringResource(
+                        if (isRelink) Res.string.local_library_relink else Res.string.local_library_add_folder,
+                    ),
+                )
             }
         },
         dismissButton = {

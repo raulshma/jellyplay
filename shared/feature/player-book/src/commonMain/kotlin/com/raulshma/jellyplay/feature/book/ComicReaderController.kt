@@ -193,7 +193,7 @@ internal fun shouldAutoMarkComicRead(
 
 /**
  * Next-chapter preload trigger rule: pref on, next chapter exists, once per next book,
- * and either >= 80% progress OR within the last 5 pages (Mihon's rule).
+ * and either >= 80% progress OR within the last 5 pages.
  */
 internal fun shouldPreloadNextChapter(
     profile: EffectiveComicProfile,

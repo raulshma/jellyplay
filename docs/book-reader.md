@@ -185,15 +185,15 @@ copying them.
   Android-only for now.
 - **Folder layout** — choose `Folder layout` before indexing (the dialog
   shows `Detected: …` when auto-detect recognises a layout):
-  - **Auto-detect** — detects Mihon downloads, Mihon local, or generic series
+  - **Auto-detect** — detects downloads-by-source, local series, or generic series
     folders automatically.
-  - **Mihon downloads** — `downloads/Source/Series/Chapter` files with source
+  - **Downloads by source** — `downloads/Source/Series/Chapter` files with source
     names (trailing `_hash` suffixes are stripped for display).
-  - **Mihon local** — `local/Series/Chapter` folders without source grouping.
+  - **Local series folders** — `local/Series/Chapter` folders without source grouping.
   - **Generic** — series folders containing CBZ, CBR, CB7, CBT, PDF, EPUB, or
     image files (raw image folders open directly with no packing).
   - Folders marked `_tmp` or `.nomedia` are skipped. Same-title series from
-    different Mihon sources stay separate: source appears as a badge and a
+    different download sources stay separate: source appears as a badge and a
     source filter, never an automatic merge.
 - **Where the tab lives** — the **Local Library** tab stays hidden until at
   least one folder is configured; add folders from **Settings → Local

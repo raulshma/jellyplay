@@ -277,7 +277,7 @@ internal fun webtoonDecodeOrder(
  * [LocalPageMetrics] (cropped when `autoCropBorders` is on) so tile decode never
  * shifts layout mid-scroll.
  *
- * Mihon-style performance: ONE host-level observer drives tile requests,
+ * ONE host-level observer drives tile requests,
  * viewport protection and border-crop scans (no per-item effects in the
  * scrolling container). Tile decodes live on the screen-lifetime controller
  * scope with in-flight dedup, so fast flings never cancel decodes or blank the
@@ -399,7 +399,7 @@ internal fun WebtoonReaderContent(
         }
     }
 
-    // Seamless Mihon-style continuation: the moment a page of the live preloaded
+    // Seamless continuation: the moment a page of the live preloaded
     // next chapter owns the top of the viewport, promote it with the exact page
     // and pixel offset so the new chapter's LazyColumn opens at the same spot.
     var autoAdvancedKey by remember(content.bookKey) { mutableStateOf<String?>(null) }
@@ -568,8 +568,7 @@ internal fun WebtoonReaderContent(
         val windowGeometryCache = remember(comicController) {
             mutableMapOf<Pair<BorderCropRect, Int>, Pair<List<TileSpan>, List<Float>>>()
         }
-        // Hoisted host observation (Mihon WebtoonLayoutManager/WebtoonPageTracker
-        // equivalent): one collector computes the visible + lookahead slice window
+        // Hoisted host observation: one collector computes the visible + lookahead slice window
         // across ALL on-screen pages, submits visible slices ahead of margin
         // slices to the screen-lifetime loader, and protects visible tiles from
         // memory-trim eviction. Never cancels in-flight decodes on scroll.

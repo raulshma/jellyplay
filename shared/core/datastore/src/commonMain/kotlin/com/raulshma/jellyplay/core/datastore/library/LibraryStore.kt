@@ -19,6 +19,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.LocalLibraryViewPrefs
 import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
@@ -146,6 +147,7 @@ class LibraryStore constructor(
         val CALENDAR_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.CALENDAR_CONFIG.keyName)
         val MEDIA_TAG_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.keyName)
         val DTDD_TRACKED_TRIGGERS = stringPreferencesKey(LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.keyName)
+        val LOCAL_LIBRARY_VIEW_PREFS = stringPreferencesKey(LibraryPreferenceSpecs.LOCAL_LIBRARY_VIEW_PREFS.keyName)
     }
 
     val library: StateFlow<LibrarySlice> =
@@ -225,6 +227,7 @@ class LibraryStore constructor(
         calendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.readFrom(prefs),
         mediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.readFrom(prefs),
         dtddTrackedTriggers = LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.readFrom(prefs),
+        localLibraryViewPrefs = LibraryPreferenceSpecs.LOCAL_LIBRARY_VIEW_PREFS.readFrom(prefs),
     )
 
     // ------------------------------------------------------------------
@@ -566,6 +569,10 @@ class LibraryStore constructor(
         dataStore.edit { LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(it, config) }
     }
 
+    suspend fun setLocalLibraryViewPrefs(prefs: LocalLibraryViewPrefs) {
+        dataStore.edit { LibraryPreferenceSpecs.LOCAL_LIBRARY_VIEW_PREFS.writeTo(it, prefs) }
+    }
+
     suspend fun setDtddTrackedTriggers(triggers: List<String>) {
         dataStore.edit { LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.writeTo(it, triggers) }
     }
@@ -676,6 +683,7 @@ class LibraryStore constructor(
             LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(prefs, slice.calendarConfig)
             LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(prefs, slice.mediaTagConfig)
             LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.writeTo(prefs, slice.dtddTrackedTriggers)
+            LibraryPreferenceSpecs.LOCAL_LIBRARY_VIEW_PREFS.writeTo(prefs, slice.localLibraryViewPrefs)
         }
     }
 }
@@ -852,4 +860,6 @@ data class LibrarySlice(
     val mediaTagConfig: MediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.default,
     /** Persisted DoesTheDogDie tracked trigger names. */
     val dtddTrackedTriggers: List<String> = LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.default,
+    /** Persisted Local Library browse view state (sort/filter tokens + view mode/density/grouping). */
+    val localLibraryViewPrefs: LocalLibraryViewPrefs = LibraryPreferenceSpecs.LOCAL_LIBRARY_VIEW_PREFS.default,
 )

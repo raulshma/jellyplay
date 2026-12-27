@@ -293,7 +293,7 @@ internal class AndroidPageRegionDecoder(
     }.getOrNull()
 
     companion object {
-        /** More than Mihon's ~4 bound holders: fast webtoon flings cross pages before tiles finish decoding. */
+        /** More than ~4 bound holders: fast webtoon flings cross pages before tiles finish decoding. */
         const val DEFAULT_MAX_CACHED_PAGES = 12
         private const val DEFAULT_MAX_EDGE_PX = WebtoonTileMath.MAX_BITMAP_EDGE_PX
         private val REGION_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")

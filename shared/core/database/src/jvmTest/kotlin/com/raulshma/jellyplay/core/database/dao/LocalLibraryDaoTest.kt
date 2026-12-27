@@ -138,11 +138,11 @@ class LocalLibraryDaoTest {
         assertEquals(20_000L, dao.getChapterById("c1")!!.positionTicks)
         assertEquals(777L, dao.getChapterById("c1")!!.lastReadAtMs)
 
-        dao.relinkRoot("r1", "Renamed Library", "MIHON_DOWNLOADS", "AVAILABLE")
+        dao.relinkRoot("r1", "Renamed Library", "DOWNLOADS_BY_SOURCE", "AVAILABLE")
         val relinked = dao.getRootById("r1")!!
         assertFalse(relinked.detached)
         assertEquals("Renamed Library", relinked.displayName)
-        assertEquals("MIHON_DOWNLOADS", relinked.layoutMode)
+        assertEquals("DOWNLOADS_BY_SOURCE", relinked.layoutMode)
         assertEquals("AVAILABLE", relinked.status)
         assertTrue(dao.observeHasConfiguredRoots().first())
         assertFalse(dao.getSeriesById("s1")!!.missing)

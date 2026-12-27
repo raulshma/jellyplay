@@ -1498,7 +1498,7 @@ class MigrationTest {
         assertTrue(dup.isFailure, "treeUri unique index must exist after migration")
         migrated.close()
 
-        // Full registered chain must also reach 67 and validate on open.
+        // Full registered chain must also reach 68 and validate on open.
         createDatabase(66) { db -> execSchema(db, 66) }
         val fullChainDb = openWithMigrations()
         fullChainDb.localLibraryDao().upsertRoot(
@@ -1506,7 +1506,7 @@ class MigrationTest {
                 id = "r-chain",
                 treeUri = "content://tree/chain",
                 displayName = "Chain",
-                layoutMode = "MIHON_DOWNLOADS",
+                layoutMode = "DOWNLOADS_BY_SOURCE",
                 status = "AVAILABLE",
                 addedAtMs = 10L,
             ),
@@ -1515,6 +1515,50 @@ class MigrationTest {
         assertEquals(listOf("r-chain"), roots.map { it.id })
         assertEquals(false, roots.first().detached)
         fullChainDb.close()
+    }
+
+    @Test
+    fun migrateV67_68_renamesLocalLibraryLayoutTokens() = runTest {
+        val helper = room3Helper("migrate-v67-68.db")
+        val v67 = helper.createDatabase(67)
+        // Legacy v67 tokens in both columns, plus untouched controls.
+        v67.execSQL(
+            "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, detectedLayout, status, addedAtMs) " +
+                "VALUES ('r1', 'content://tree/1', 'One', 'MIHON_DOWNLOADS', 'MIHON_DOWNLOADS', 'AVAILABLE', 1)"
+        )
+        v67.execSQL(
+            "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, detectedLayout, status, addedAtMs) " +
+                "VALUES ('r2', 'content://tree/2', 'Two', 'MIHON_LOCAL', NULL, 'AVAILABLE', 2)"
+        )
+        v67.execSQL(
+            "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, detectedLayout, status, addedAtMs) " +
+                "VALUES ('r3', 'content://tree/3', 'Three', 'AUTO', 'MIHON_LOCAL', 'AVAILABLE', 3)"
+        )
+        v67.execSQL(
+            "INSERT INTO local_library_roots (id, treeUri, displayName, layoutMode, detectedLayout, status, addedAtMs) " +
+                "VALUES ('r4', 'content://tree/4', 'Four', 'GENERIC', 'GENERIC', 'AVAILABLE', 4)"
+        )
+        v67.close()
+
+        val migrated = helper.runMigrationsAndValidate(68, listOf(MIGRATION_67_68))
+        val rows = mutableListOf<String>()
+        migrated.prepare(
+            "SELECT `id` || ':' || `layoutMode` || ':' || coalesce(`detectedLayout`, '-') " +
+                "FROM `local_library_roots` ORDER BY `id`"
+        ).use { c ->
+            while (c.step()) rows += c.getText(0)
+        }
+        migrated.close()
+
+        assertEquals(
+            listOf(
+                "r1:DOWNLOADS_BY_SOURCE:DOWNLOADS_BY_SOURCE",
+                "r2:LOCAL_BY_SERIES:-",
+                "r3:AUTO:LOCAL_BY_SERIES",
+                "r4:GENERIC:GENERIC",
+            ),
+            rows,
+        )
     }
 
     @Test
