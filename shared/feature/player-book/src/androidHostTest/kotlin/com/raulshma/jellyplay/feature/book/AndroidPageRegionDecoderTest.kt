@@ -112,7 +112,7 @@ class AndroidPageRegionDecoderTest {
     }
 
     @Test
-    fun `decoder LRU evicts at max 4 pages and caches negative decoder results`() = runBlocking {
+    fun `decoder LRU evicts at the configured page cap and caches negative decoder results`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val png = encodePng(600, 900)
         val corruptPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3, 4)
@@ -121,7 +121,7 @@ class AndroidPageRegionDecoderTest {
         val doc = ComicArchiveDocument.open(file.absolutePath.toPath())
             ?: error("archive should open")
         try {
-            val decoder = AndroidPageRegionDecoder(doc.pageSource, Dispatchers.IO)
+            val decoder = AndroidPageRegionDecoder(doc.pageSource, Dispatchers.IO, maxCachedPages = 4)
             val rect = PageSrcRect(0, 0, 300, 450)
             for (page in 0 until 4) {
                 decoder.decodeRegion(page, rect, 1)

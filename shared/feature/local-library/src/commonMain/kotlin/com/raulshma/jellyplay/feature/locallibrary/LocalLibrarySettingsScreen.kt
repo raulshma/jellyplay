@@ -25,10 +25,15 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.core.designsystem.theme.primaryButtonColors
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupCardColors
@@ -43,14 +49,18 @@ import com.raulshma.jellyplay.core.model.LocalLibraryRoot
 import com.raulshma.jellyplay.core.model.LocalRootStatus
 import com.raulshma.jellyplay.core.model.RootLayoutMode
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.data.local.LocalScanState
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.Res
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_add_folder
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_cache_section
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_cache_size
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_cancel
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_clear_caches
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_clear_caches_message
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_detected_layout_label
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_folder_permission_denied
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_folders_empty
@@ -61,10 +71,12 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_relink
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_delete_progress
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_delete_progress_desc
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_dialog_title
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_disk_note
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_keep_history
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_remove_keep_history_desc
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_retry
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_settings_title
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_picker_label
 import org.jetbrains.compose.resources.stringResource
@@ -78,17 +90,29 @@ fun LocalLibrarySettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var addFolderCandidate by remember { mutableStateOf<LocalAddFolderCandidate?>(null) }
     var folderAccessDenied by remember { mutableStateOf(false) }
+    var relinkRootId by remember { mutableStateOf<String?>(null) }
+    var showClearCachesConfirm by remember { mutableStateOf(false) }
 
     val picker = rememberLocalFolderPicker(
         onFolderPicked = { treeUri, displayName ->
             folderAccessDenied = false
-            addFolderCandidate = LocalAddFolderCandidate(treeUri, displayName)
+            addFolderCandidate = LocalAddFolderCandidate(
+                treeUri = treeUri,
+                displayName = displayName,
+                relinkRootId = relinkRootId,
+            )
+            relinkRootId = null
         },
         onPermissionError = { folderAccessDenied = true },
     )
 
-    val nowMs = remember(state.scanState, state.roots) {
-        kotlin.time.Clock.System.now().toEpochMilliseconds()
+    // "Indexed … ago" stays honest while the screen sits open.
+    var nowMs by remember { mutableLongStateOf(kotlin.time.Clock.System.now().toEpochMilliseconds()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        }
     }
 
     JellyPlayScreenScaffold(
@@ -99,17 +123,30 @@ fun LocalLibrarySettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 12.dp,
+                end = 16.dp,
+                bottom = floatingNavClearanceDp + 12.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "scan_banner", contentType = "banner") {
-                LocalScanStateBanner(scanState = state.scanState)
+                LocalScanStateBanner(
+                    scanState = state.scanState,
+                    onRetry = { viewModel.reindexAll() },
+                )
             }
 
             item(key = "add_folder", contentType = "add_folder") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { picker.launch() },
+                        onClick = {
+                            // Plain Add never inherits a stale relink intent
+                            // left by a cancelled picker.
+                            relinkRootId = null
+                            picker.launch()
+                        },
                         enabled = picker.isSupported,
                         colors = primaryButtonColors(),
                     ) {
@@ -129,13 +166,21 @@ fun LocalLibrarySettingsScreen(
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
-                    if (folderAccessDenied) {
-                        Text(
-                            text = stringResource(Res.string.local_library_folder_permission_denied),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                    if (folderAccessDenied && picker.isSupported) {
+                        Row(
                             modifier = Modifier.padding(top = 6.dp),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.local_library_folder_permission_denied),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { picker.launch() }) {
+                                Text(stringResource(Res.string.local_library_retry))
+                            }
+                        }
                     }
                 }
             }
@@ -161,11 +206,18 @@ fun LocalLibrarySettingsScreen(
 
             if (state.roots.isEmpty()) {
                 item(key = "folders_empty", contentType = "empty") {
-                    Text(
-                        text = stringResource(Res.string.local_library_folders_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(Res.string.local_library_folders_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (picker.isSupported) {
+                            TextButton(onClick = { picker.launch() }) {
+                                Text(stringResource(Res.string.local_library_add_folder))
+                            }
+                        }
+                    }
                 }
             } else {
                 items(
@@ -176,10 +228,14 @@ fun LocalLibrarySettingsScreen(
                     LocalRootCard(
                         root = root,
                         nowMs = nowMs,
+                        scanState = state.scanState,
                         pickerSupported = picker.isSupported,
                         onChangeLayout = { mode -> viewModel.updateLayoutMode(root.id, mode) },
                         onReindex = { viewModel.reindexRoot(root.id) },
-                        onRelink = { picker.launch(root.treeUri) },
+                        onRelink = {
+                            relinkRootId = root.id
+                            picker.launch(root.treeUri)
+                        },
                         onRemove = { viewModel.requestRemoveRoot(root) },
                     )
                 }
@@ -206,7 +262,7 @@ fun LocalLibrarySettingsScreen(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         OutlinedButton(
-                            onClick = { viewModel.clearCaches() },
+                            onClick = { showClearCachesConfirm = true },
                             modifier = Modifier.padding(top = 8.dp),
                         ) {
                             Text(stringResource(Res.string.local_library_clear_caches))
@@ -220,9 +276,33 @@ fun LocalLibrarySettingsScreen(
     addFolderCandidate?.let { candidate ->
         LocalAddFolderDialog(
             candidate = candidate,
+            isRelink = candidate.relinkRootId != null,
             onDismiss = { addFolderCandidate = null },
             onConfirm = { displayName, layoutMode ->
                 viewModel.addOrRelinkRoot(candidate.treeUri, displayName, layoutMode)
+            },
+        )
+    }
+
+    if (showClearCachesConfirm) {
+        ImeAlertDialog(
+            onDismissRequest = { showClearCachesConfirm = false },
+            title = { Text(stringResource(Res.string.local_library_clear_caches)) },
+            text = { Text(stringResource(Res.string.local_library_clear_caches_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearCachesConfirm = false
+                        viewModel.clearCaches()
+                    },
+                ) {
+                    Text(stringResource(Res.string.local_library_clear_caches))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCachesConfirm = false }) {
+                    Text(stringResource(Res.string.local_library_cancel))
+                }
             },
         )
     }
@@ -240,6 +320,7 @@ fun LocalLibrarySettingsScreen(
 private fun LocalRootCard(
     root: LocalLibraryRoot,
     nowMs: Long,
+    scanState: LocalScanState,
     pickerSupported: Boolean,
     onChangeLayout: (RootLayoutMode) -> Unit,
     onReindex: () -> Unit,
@@ -277,13 +358,8 @@ private fun LocalRootCard(
                 modifier = Modifier.padding(top = 4.dp),
             )
 
-            Text(
-                text = layoutModeDescription(root.layoutMode),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-
+            // Per-mode explanations live in the layout menu's supporting
+            // text instead of repeating the same generic sentence per card.
             val detectedLayout = root.detectedLayout
             if (root.layoutMode == RootLayoutMode.AUTO && detectedLayout != null) {
                 Text(
@@ -312,6 +388,12 @@ private fun LocalRootCard(
                 Box {
                     OutlinedButton(onClick = { layoutMenuExpanded = true }) {
                         Text(layoutModeLabel(root.layoutMode))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Tabler.Outline.ChevronDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                     DropdownMenu(
                         expanded = layoutMenuExpanded,
@@ -319,7 +401,22 @@ private fun LocalRootCard(
                     ) {
                         RootLayoutMode.entries.forEach { mode ->
                             DropdownMenuItem(
-                                text = { Text(layoutModeLabel(mode)) },
+                                text = {
+                                    Column {
+                                        Text(layoutModeLabel(mode))
+                                        Text(
+                                            text = layoutModeDescription(mode),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    LocalMenuCheckIcon(selected = root.layoutMode == mode)
+                                },
+                                modifier = Modifier.semantics {
+                                    selected = root.layoutMode == mode
+                                },
                                 onClick = {
                                     layoutMenuExpanded = false
                                     onChangeLayout(mode)
@@ -344,8 +441,35 @@ private fun LocalRootCard(
                         Text(stringResource(Res.string.local_library_relink))
                     }
                 }
+                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = onRemove) {
-                    Text(stringResource(Res.string.local_library_remove))
+                    Text(
+                        text = stringResource(Res.string.local_library_remove),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            // Local feedback for this root's own scan (the screen-top
+            // banner alone left the tapped card looking inert).
+            val scanningThisRoot = scanState as? LocalScanState.Scanning
+            if (scanningThisRoot != null && scanningThisRoot.rootId == root.id) {
+                if (scanningThisRoot.totalSeries > 0) {
+                    JellyPlayLinearProgressIndicator(
+                        progress = {
+                            scanningThisRoot.processedSeries.toFloat() /
+                                scanningThisRoot.totalSeries.toFloat()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                } else {
+                    JellyPlayLinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
                 }
             }
         }
@@ -414,6 +538,11 @@ private fun LocalRemoveRootDialog(
                         Text(
                             text = stringResource(Res.string.local_library_remove_delete_progress),
                             style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(Res.string.local_library_remove_delete_progress_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

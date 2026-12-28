@@ -462,6 +462,8 @@ class AndroidSafArchiveOpener(
 
     private fun localFileOrNull(uriString: String): File? {
         if (uriString.isBlank() || uriString.startsWith("content://", ignoreCase = true)) return null
+        // Absolute paths can contain URI delimiters or a drive letter. Keep their exact spelling.
+        File(uriString).takeIf { it.isAbsolute }?.let { return it }
         val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
         return when (uri.scheme?.lowercase()) {
             null, "", "file" -> uri.path?.let { path -> File(path) } ?: File(uriString).takeIf { it.path.isNotBlank() }

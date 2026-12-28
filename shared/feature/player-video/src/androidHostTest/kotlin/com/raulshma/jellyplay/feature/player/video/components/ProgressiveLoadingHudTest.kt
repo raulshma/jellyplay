@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.raulshma.jellyplay.core.model.PlayMethod
+import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.player.video.LoadPhase
 import org.junit.Rule
@@ -47,6 +49,31 @@ class ProgressiveLoadingHudTest {
 
         composeTestRule.onNodeWithText("Test media").assertIsDisplayed()
         composeTestRule.onNodeWithText("Preparing stream", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun preparingEngineFontsShowsFirstUseCopy() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalTvMode provides false) {
+                MaterialTheme {
+                    ProgressiveLoadingHud(
+                        loadPhase = LoadPhase.Loading.InitializingEngine(
+                            startedAtMs = 0L,
+                            playerType = PlayerType.LIBVLC,
+                            playMethod = PlayMethod.DIRECT_PLAY,
+                            streamUrl = "http://localhost/video",
+                            isPreparingResources = true,
+                        ),
+                        title = "Test media",
+                        visible = true,
+                        onCancel = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Preparing LibVLC fonts for first use", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
     }
 }

@@ -21,8 +21,11 @@ internal actual fun createPageRegionDecoder(
 ): PageRegionDecoder = AndroidPageRegionDecoder(source, ioDispatcher)
 
 /**
- * Android [PageRegionDecoder]: small access-order LRU (default 4 pages) of
- * compressed entry bytes + open [BitmapRegionDecoder] instances. Negative
+ * Android [PageRegionDecoder]: access-order LRU (default 12 pages) of
+ * compressed entry bytes + open [BitmapRegionDecoder] instances. Entries hold
+ * no decoded bitmaps, so the bound stays in single-digit MB for typical strip
+ * JPEGs while spanning a fling window plus the preloaded next chapter without
+ * recreating decoders. Negative
  * decoder results (GIF/BMP or unsupported codec — `newInstance` returns null)
  * are cached too, so tiles never re-create decoders for non-region formats and
  * fall straight back to a bounded full decode cropped to the tile rect.
@@ -290,7 +293,8 @@ internal class AndroidPageRegionDecoder(
     }.getOrNull()
 
     companion object {
-        const val DEFAULT_MAX_CACHED_PAGES = 4
+        /** More than ~4 bound holders: fast webtoon flings cross pages before tiles finish decoding. */
+        const val DEFAULT_MAX_CACHED_PAGES = 12
         private const val DEFAULT_MAX_EDGE_PX = WebtoonTileMath.MAX_BITMAP_EDGE_PX
         private val REGION_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 

@@ -26,6 +26,7 @@ import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_bookmark_page
+import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_scope_chapter
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_bookmark_percent
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_bookmarks
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_bookmarks_empty
@@ -108,7 +109,8 @@ private fun BookmarkLocationText(bookmark: ReaderBookmark) {
     // localization is local.
     val label = when (val decoded = ReaderBookmarkCodec.decode(bookmark)) {
         is ReaderBookmarkCodec.DecodedPosition.Paged ->
-            stringResource(Res.string.book_reader_bookmark_page, decoded.page + 1)
+            if (ReaderBookmarkCodec.isChapter(bookmark)) stringResource(Res.string.book_reader_scope_chapter)
+            else stringResource(Res.string.book_reader_bookmark_page, decoded.page + 1)
         is ReaderBookmarkCodec.DecodedPosition.Reflowable ->
             stringResource(Res.string.book_reader_bookmark_percent, decoded.percent)
     }

@@ -14,6 +14,7 @@ val localLibraryModule: Module = module {
             scanner = get(),
             coverCache = getOrNull(),
             readingStatsRepository = getOrNull(),
+            libraryStore = getOrNull(),
         )
     }
     viewModel {

@@ -1,41 +1,41 @@
-JellyPlay is a polished client for your own Jellyfin media server. Browse and play your movies, shows, music, photos, books and comics on your phone, with a TV-optimized app and desktop builds available too. Your media stays on hardware you control: JellyPlay only talks to the Jellyfin server you sign in to.
+JellyPlay is a Jellyfin client for Android phones and tablets. Stream movies and shows, listen to music, browse photos, watch live TV and read books and comics. Download media for offline playback or open a local folder of books and comics.
 
 REQUIREMENTS
 
-You need your own Jellyfin server (version 10.9 or newer) with media already in its library. JellyPlay is a client only — it streams from your Jellyfin server, it does not host media. Multiple servers and multiple accounts per server are supported.
+To stream, connect to a Jellyfin server (version 10.9 or newer) with media in its library. You can add multiple servers and use multiple accounts on each.
 
 FEATURES
 
-- Movies and shows with rich metadata, watch-state sync and subtitle support, including styled ASS/SSA subtitles
-- Three swappable playback engines (mpv, VLC, ffmpeg) for tricky codecs and formats
+- Movies and shows with watch history, styled ASS/SSA subtitles and a choice of ExoPlayer, mpv or LibVLC
 - Music with album art and synced lyrics
-- Photos, live TV, books and comics (CBZ)
-- Offline downloads for playback without a network
-- Syncplay-style co-watching and multi-server support
-- Dynamic color themes that follow your server's artwork
+- Comics with page and continuous scrolling modes, plus EPUB and PDF books
+- SyncPlay for watching together
+- Dynamic color themes based on your library artwork
 
-OPTIONAL NETWORK SERVICES
+NETWORK ACTIVITY
 
-JellyPlay works entirely against your own server. The following third-party services are contacted only when you use the matching feature; none are required:
+JellyPlay connects to the Jellyfin servers you add. Discovery can send broadcasts and SSDP multicast on your local network to find servers and DLNA/UPnP playback devices. Cleartext HTTP is allowed for local servers. Use HTTPS for servers reachable over the internet.
 
-- TMDB (api.themoviedb.org — free API): movie/show artwork and info enrichment, plus YouTube trailer links. Used when browsing or enriching library items. JellyPlay ships a hardcoded community TMDB API key (the same key other open-source Jellyfin clients use).
-- LRCLIB (lrclib.net): synced lyrics lookup for music. Used when you open lyrics.
-- Wyzie (sub.wyzie.io): subtitle file search. Used from the subtitle search screen.
-- OpenSubtitles (api.opensubtitles.com): subtitle search and download. Ships the same registered consumer API key the official Jellyfin OpenSubtitles plugin uses; you sign in with your own opensubtitles.com account.
-- GitHub (api.github.com/repos/raulshma/jellyplay/releases): read-only "What's New" release notes feed. No analytics, no crash reporting, no advertising SDKs.
-- Your own infrastructure: the Jellyfin server(s) you configure, plus optional Jellyseerr/Overseerr and Radarr/Sonarr hosts you configure with your own API keys.
-- UnifiedPush notifications are delivered by whichever distributor app you have installed (for example ntfy); no endpoint is hardcoded.
-- DLNA/UPnP renderers are discovered on your local network via SSDP multicast when you use "play on device".
+Two options in Settings → Security → Privacy and external services are off by default on each device.
 
-NETWORK NOTE
+- External metadata allows JellyPlay to send media IDs and searches to api.themoviedb.org using a built-in API key when you browse details or search. It can also load artwork from image.tmdb.org and trailer thumbnails from img.youtube.com.
+- Automatic lyrics lets JellyPlay send the artist, track title and available duration to lrclib.net if the cache and Jellyfin have no lyrics. This can happen when a track starts or the queue advances, even with lyrics hidden. A manual lyrics search sends your query to LRCLIB independently of this setting.
 
-Cleartext HTTP is permitted so JellyPlay can talk to self-hosted Jellyfin servers over plain HTTP on your local network. If your server is reachable from the internet, use HTTPS.
+Other connections depend on what you do.
 
-DIFFERENCES VS THE PLAY/GITHUB BUILDS
+- Opening the What's New archive fetches release notes from api.github.com. The F-Droid build uses cached notes at startup and has no self-updater.
+- Playing a YouTube trailer in the app loads YouTube in an Android WebView. You can also open the link in an external player or browser.
+- Running the connection speed test in playback settings downloads sample data from speed.cloudflare.com.
+- External subtitle searches can send media IDs or search terms to Wyzie (sub.wyzie.io) or OpenSubtitles (api.opensubtitles.com). OpenSubtitles uses a built-in consumer key and your own account.
+- JellyPlay contacts the Seerr, Radarr and Sonarr servers you configure. UnifiedPush notifications use the distributor app you install.
 
-The F-Droid build is the same app minus the proprietary conveniences: no Google Cast, no in-app self-updater (updates come from F-Droid), Google's downloadable fonts replaced by bundled OFL-licensed fonts, and RAR comic archives are not read (CBZ is unaffected). The read-only "What's New" feed is kept.
+JellyPlay has no analytics, automatic crash reporting or advertising SDKs.
+
+F-DROID BUILD
+
+F-Droid delivers updates. This build bundles OFL-licensed fonts, supports DLNA casting and reads CBZ comics. Google Cast and RAR comic archives are unavailable.
 
 LICENSE
 
-JellyPlay is free software under the GNU GPL v3 (GPL-3.0-only).
-Source code: https://github.com/raulshma/jellyplay
+GNU GPL v3 (GPL-3.0-only)
+Source code at https://github.com/raulshma/jellyplay

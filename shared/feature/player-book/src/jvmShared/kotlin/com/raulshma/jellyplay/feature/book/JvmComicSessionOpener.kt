@@ -140,7 +140,7 @@ internal class JvmComicRenderSession(
     private val metricsRepository: LocalPageMetricsRepository,
     private val ioDispatcher: CoroutineDispatcher,
     boundsDecoder: ImageBoundsDecoder = platformImageBoundsDecoder(),
-) : ComicRenderSession {
+) : ComicRenderSession, OriginalPageSource {
 
     private val pageSource: PageSource get() = document.pageSource
     private val closed = AtomicBoolean(false)
@@ -156,6 +156,27 @@ internal class JvmComicRenderSession(
 
     override suspend fun probeMetrics(onBatch: (List<LocalPageMetrics>) -> Unit): List<LocalPageMetrics> =
         prober.probeAll(bookKey, fingerprint, pageSource, onBatch = onBatch)
+
+    override suspend fun originalPage(index: Int): ComicImage? = withContext(ioDispatcher) {
+        if (closed.get() || index !in 0 until pageCount) return@withContext null
+        val type = when (val ext = pageSource.pageEntryNames[index].substringAfterLast('.').lowercase()) {
+            "jpeg", "jpg" -> "jpg"
+            "webp", "gif", "png", "bmp", "avif", "jxl" -> ext
+            else -> return@withContext null
+        }
+        val stream = pageSource.openEntryStream(index) ?: return@withContext null
+        stream.use {
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val read = it.read(buffer)
+                if (read < 0) break
+                if (output.size() + read > 32 * 1024 * 1024) return@withContext null
+                output.write(buffer, 0, read)
+            }
+            if (output.size() == 0) null else ComicImage(output.toByteArray(), type)
+        }
+    }
 
     override suspend fun readComicInfo(): ComicInfo? = withContext(ioDispatcher) {
         val xml = runCatchingRethrowingCancellation { pageSource.readComicInfoXml() }.getOrNull()

@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.DetailDensity
 import com.raulshma.jellyplay.core.model.DetailStaggerStyle
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.LocalLibraryViewPrefs
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +72,22 @@ class LibraryStoreTest {
         assertEquals(true, slice.trailerPreviewOnFocus)
         assertEquals(true, slice.showPromotedActionsLandscape)
         assertEquals(true, slice.showDownloadProgress)
+    }
+
+    @Test
+    fun `setLocalLibraryViewPrefs round-trips`() = runTest {
+        val prefs = LocalLibraryViewPrefs(
+            sortToken = "RECENTLY_READ",
+            statusToken = "IN_PROGRESS",
+            source = "MangaPlus",
+            viewModeToken = "LIST",
+            posterDensityToken = "LARGE",
+            groupBySource = true,
+        )
+        store.setLocalLibraryViewPrefs(prefs)
+        assertEquals(prefs, store.library.first().localLibraryViewPrefs)
+        store.setLocalLibraryViewPrefs(LocalLibraryViewPrefs())
+        assertEquals(LocalLibraryViewPrefs(), store.library.first().localLibraryViewPrefs)
     }
 
     @Test

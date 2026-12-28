@@ -48,23 +48,23 @@ class LocalLibraryModelsTest {
     }
 
     @Test
-    fun `stripMihonHash strips hash but keeps numeric suffixes`() {
+    fun `stripSourceHash strips hash but keeps numeric suffixes`() {
         val p = LocalChapterNameParser
-        assertEquals("Vol.02 Ch.0014", p.stripMihonHash("Vol.02 Ch.0014_a1b2c3"))
-        assertEquals("Chapter 12", p.stripMihonHash("Chapter 12_ABCDEF"))
-        assertEquals("Chapter 12_01", p.stripMihonHash("Chapter 12_01"))
-        assertEquals("Series_000123", p.stripMihonHash("Series_000123"))
-        assertEquals("Series_12345", p.stripMihonHash("Series_12345"))
-        assertEquals("Plain Title", p.stripMihonHash("Plain Title"))
+        assertEquals("Vol.02 Ch.0014", p.stripSourceHash("Vol.02 Ch.0014_a1b2c3"))
+        assertEquals("Chapter 12", p.stripSourceHash("Chapter 12_ABCDEF"))
+        assertEquals("Chapter 12_01", p.stripSourceHash("Chapter 12_01"))
+        assertEquals("Series_000123", p.stripSourceHash("Series_000123"))
+        assertEquals("Series_12345", p.stripSourceHash("Series_12345"))
+        assertEquals("Plain Title", p.stripSourceHash("Plain Title"))
     }
 
     @Test
     fun `parseChapterMetadata handles decimals hashes and ComicInfo precedence`() {
         val p = LocalChapterNameParser
-        val mihon = p.parseChapterMetadata("Vol.02 Ch.0014_a1b2c3.cbz", stripHash = true, comicInfo = null)
-        assertEquals("Vol.02 Ch.0014", mihon.displayTitle)
-        assertEquals(2.0, mihon.volumeNumber)
-        assertEquals(14.0, mihon.chapterNumber)
+        val sourceGrouped = p.parseChapterMetadata("Vol.02 Ch.0014_a1b2c3.cbz", stripHash = true, comicInfo = null)
+        assertEquals("Vol.02 Ch.0014", sourceGrouped.displayTitle)
+        assertEquals(2.0, sourceGrouped.volumeNumber)
+        assertEquals(14.0, sourceGrouped.chapterNumber)
 
         val decimal = p.parseChapterMetadata("Series Ch.12.5.cbz", stripHash = false, comicInfo = null)
         assertEquals(12.5, decimal.chapterNumber)

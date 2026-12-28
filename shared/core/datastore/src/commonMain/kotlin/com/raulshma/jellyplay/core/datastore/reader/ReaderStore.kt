@@ -204,6 +204,7 @@ class ReaderStore constructor(
         val READER_SPEECH_PITCH = intPreferencesKey(ReaderPreferenceSpecs.READER_SPEECH_PITCH.keyName)
         val READER_READING_SPEED_WPM = intPreferencesKey(ReaderPreferenceSpecs.READER_READING_SPEED_WPM.keyName)
         val READER_AUTO_SCROLL_SPEED_PX = intPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.keyName)
+        val READER_COMIC_OPTIONS = stringPreferencesKey(ReaderPreferenceSpecs.READER_COMIC_OPTIONS.keyName)
         val READER_COMIC_MODE = stringPreferencesKey(ReaderPreferenceSpecs.READER_COMIC_MODE.keyName)
         val READER_AUTO_SPREAD = stringPreferencesKey(ReaderPreferenceSpecs.READER_AUTO_SPREAD.keyName)
         val READER_COVER_OFFSET = booleanPreferencesKey(ReaderPreferenceSpecs.READER_COVER_OFFSET.keyName)
@@ -318,6 +319,7 @@ class ReaderStore constructor(
             .coerceIn(MIN_READING_SPEED_WPM, MAX_READING_SPEED_WPM),
         autoScrollSpeedPxPerSec = ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.readFrom(prefs)
             .coerceIn(MIN_AUTO_SCROLL_SPEED_PX_PER_SEC, MAX_AUTO_SCROLL_SPEED_PX_PER_SEC),
+        comicOptions = ReaderPreferenceSpecs.READER_COMIC_OPTIONS.readFrom(prefs),
         comicMode = ReaderPreferenceSpecs.READER_COMIC_MODE.readFrom(prefs),
         autoSpread = ReaderPreferenceSpecs.READER_AUTO_SPREAD.readFrom(prefs),
         coverOffset = ReaderPreferenceSpecs.READER_COVER_OFFSET.readStored(prefs),
@@ -566,6 +568,12 @@ class ReaderStore constructor(
     // Comic / manga / webtoon knobs (ADR-0027 D11–D14)
     // -----------------------------------------------------------------
 
+    suspend fun setComicOptions(options: ComicOptions) {
+        dataStore.edit {
+            ReaderPreferenceSpecs.READER_COMIC_OPTIONS.writeTo(it, options)
+        }
+    }
+
     suspend fun setComicMode(mode: ComicReadingMode) {
         dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_COMIC_MODE.writeTo(prefs, mode) }
     }
@@ -586,8 +594,22 @@ class ReaderStore constructor(
         dataStore.edit { prefs -> prefs[Keys.READER_SPLIT_WIDE_PAGES] = enabled }
     }
 
+    private fun preserveStripSettings(prefs: androidx.datastore.preferences.core.MutablePreferences) {
+        val spec = ReaderPreferenceSpecs.READER_COMIC_OPTIONS
+        val current = spec.readFrom(prefs)
+        val separate = current.separateStripSettings(
+            ReaderPreferenceSpecs.READER_AUTO_CROP_BORDERS.readStored(prefs),
+            ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.readFrom(prefs),
+            ReaderPreferenceSpecs.READER_INVERT_TAP_ZONES.readStored(prefs),
+        )
+        if (separate != current) spec.writeTo(prefs, separate)
+    }
+
     suspend fun setAutoCropBorders(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[Keys.READER_AUTO_CROP_BORDERS] = enabled }
+        dataStore.edit { prefs ->
+            preserveStripSettings(prefs)
+            prefs[Keys.READER_AUTO_CROP_BORDERS] = enabled
+        }
     }
 
     suspend fun setReaderBackground(background: ReaderBackground) {
@@ -609,11 +631,17 @@ class ReaderStore constructor(
     }
 
     suspend fun setTapZonePreset(preset: TapZonePreset) {
-        dataStore.edit { prefs -> ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.writeTo(prefs, preset) }
+        dataStore.edit { prefs ->
+            preserveStripSettings(prefs)
+            ReaderPreferenceSpecs.READER_TAP_ZONE_PRESET.writeTo(prefs, preset)
+        }
     }
 
     suspend fun setInvertTapZones(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[Keys.READER_INVERT_TAP_ZONES] = enabled }
+        dataStore.edit { prefs ->
+            preserveStripSettings(prefs)
+            prefs[Keys.READER_INVERT_TAP_ZONES] = enabled
+        }
     }
 
     suspend fun setPanToTurnPage(enabled: Boolean) {
@@ -752,6 +780,7 @@ data class ReaderSlice(
     val speechPitch: Int = ReaderPreferenceSpecs.READER_SPEECH_PITCH.default,
     val readingSpeedWpm: Int = ReaderPreferenceSpecs.READER_READING_SPEED_WPM.default,
     val autoScrollSpeedPxPerSec: Int = ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.default,
+    val comicOptions: ComicOptions = ReaderPreferenceSpecs.READER_COMIC_OPTIONS.default,
     val comicMode: ComicReadingMode = ReaderPreferenceSpecs.READER_COMIC_MODE.default,
     val autoSpread: AutoSpreadMode = ReaderPreferenceSpecs.READER_AUTO_SPREAD.default,
     val coverOffset: Boolean = ReaderPreferenceSpecs.READER_COVER_OFFSET.default,

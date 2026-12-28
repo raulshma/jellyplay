@@ -351,6 +351,7 @@ class PlayerSessionManagerTest {
         }
         val factory = io.mockk.mockk<com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory> {
             engines.forEach { (type, engine) -> coEvery { create(type) } returns engine }
+            every { isPreparingResources } returns MutableStateFlow(false)
         }
 
         return PlayerSessionManager(
@@ -573,6 +574,7 @@ class PlayerSessionManagerTest {
         }
         val factory = io.mockk.mockk<com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory> {
             coEvery { create(playerType) } returns engine
+            every { isPreparingResources } returns MutableStateFlow(false)
         }
         val identity = mockk<com.raulshma.jellyplay.core.data.playback.PlaybackIdentity>(relaxed = true)
         every { identity.clientTls() } returns clientTls
@@ -717,6 +719,7 @@ class PlayerSessionManagerTest {
         }
         val factory = io.mockk.mockk<com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory> {
             coEvery { create(PlayerType.MPV) } returns engine
+            every { isPreparingResources } returns MutableStateFlow(false)
         }
         val lowResolver = testVideoPerformanceResolver(
             tier = com.raulshma.jellyplay.core.model.DevicePerformanceTier.LOW,

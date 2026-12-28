@@ -197,7 +197,7 @@ class LocalLibraryScannerTest {
     // ── tests ────────────────────────────────────────────────────────────
 
     @Test
-    fun `mihon downloads layout separates sources strips hashes and sorts chapters naturally`() = runTest {
+    fun `downloads by source layout separates sources strips hashes and sorts chapters naturally`() = runTest {
         val rootUri = "tree:downloads"
         val root = addRoot(rootUri, "downloads", RootLayoutMode.AUTO)
         val sourceA = dir(rootUri, "WebtoonSourceA")
@@ -215,7 +215,7 @@ class LocalLibraryScannerTest {
 
         scanner().scanRoot(root.id)
 
-        assertEquals(RootLayoutMode.MIHON_DOWNLOADS, repo.getRoot(root.id)?.detectedLayout)
+        assertEquals(RootLayoutMode.DOWNLOADS_BY_SOURCE, repo.getRoot(root.id)?.detectedLayout)
         val allSeries = repo.observeSeries().first().filter { !it.missing }
         assertEquals(2, allSeries.size)
         val a = allSeries.first { it.sourceName == "WebtoonSourceA" }
@@ -239,7 +239,7 @@ class LocalLibraryScannerTest {
     }
 
     @Test
-    fun `mihon local uses series root ComicInfo and cover file and groups standalone books`() = runTest {
+    fun `local series layout uses series root ComicInfo and cover file and groups standalone books`() = runTest {
         val rootUri = "tree:local"
         val root = addRoot(rootUri, "local", RootLayoutMode.AUTO)
         val manga = dir(rootUri, "My Manga")
@@ -262,7 +262,7 @@ class LocalLibraryScannerTest {
         val s = scanner()
         s.scanRoot(root.id)
 
-        assertEquals(RootLayoutMode.MIHON_LOCAL, repo.getRoot(root.id)?.detectedLayout)
+        assertEquals(RootLayoutMode.LOCAL_BY_SERIES, repo.getRoot(root.id)?.detectedLayout)
         val mangaSeries = seriesRows.values.first { it.title == "Root Series Title" }
         assertEquals("A. Writer", mangaSeries.authors)
         assertEquals("Action", mangaSeries.genres)
@@ -289,8 +289,8 @@ class LocalLibraryScannerTest {
 
     @Test
     fun `chapter 0 ComicInfo supplies fallback series metadata and cover bytes`() = runTest {
-        val rootUri = "tree:mihon-local-fallback"
-        val root = addRoot(rootUri, "comics", RootLayoutMode.MIHON_LOCAL)
+        val rootUri = "tree:local-series-fallback"
+        val root = addRoot(rootUri, "comics", RootLayoutMode.LOCAL_BY_SERIES)
         val folder = dir(rootUri, "Folder Name")
         val ch1 = file(folder, "ch1.cbz")
         val ch2 = file(folder, "ch2.cbz")
@@ -322,7 +322,7 @@ class LocalLibraryScannerTest {
     @Test
     fun `blank chapter 0 ComicInfo does not shadow later chapter series metadata`() = runTest {
         val rootUri = "tree:blank-ch0-ci"
-        val root = addRoot(rootUri, "comics", RootLayoutMode.MIHON_LOCAL)
+        val root = addRoot(rootUri, "comics", RootLayoutMode.LOCAL_BY_SERIES)
         val folder = dir(rootUri, "Folder Name")
         val ch1 = file(folder, "ch1.cbz")
         val ch2 = file(folder, "ch2.cbz")
@@ -343,7 +343,7 @@ class LocalLibraryScannerTest {
     @Test
     fun `incremental chapter 0 without ComicInfo falls through to later chapter metadata`() = runTest {
         val rootUri = "tree:incremental-later-ci"
-        val root = addRoot(rootUri, "comics", RootLayoutMode.MIHON_LOCAL)
+        val root = addRoot(rootUri, "comics", RootLayoutMode.LOCAL_BY_SERIES)
         val folder = dir(rootUri, "Folder Name")
         val ch1 = file(folder, "ch1.cbz", size = 1_000L, mtime = 100L)
         val ch2 = file(folder, "ch2.cbz", size = 1_000L, mtime = 100L)
@@ -572,9 +572,14 @@ class LocalLibraryScannerTest {
         assertEquals(key, seriesRows[series.id]?.coverCacheKey)
         assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
 
+        seriesRows[series.id] = series.copy(coverFingerprint = "selected:chapter:4")
+        s.scanRoot(root.id)
+        assertTrue(storedCovers.isEmpty(), "rescan should preserve a user-selected cover")
+        assertEquals("selected:chapter:4", seriesRows[series.id]?.coverFingerprint)
+
         coverCache.storedKeys.remove(key)
         assertEquals(key, seriesRows[series.id]?.coverCacheKey, "eviction must leave Room cover key populated")
-        assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
+        assertEquals("selected:chapter:4", seriesRows[series.id]?.coverFingerprint)
 
         s.scanRoot(root.id)
         assertEquals(1, storedCovers.size, "evicted cover file with unchanged fingerprint must re-extract")

@@ -31,7 +31,7 @@ internal enum class ChapterPreloadState {
 }
 
 /**
- * Mihon-style interstitial between chapters: finished chapter → next chapter,
+ * Seamless interstitial between chapters: finished chapter → next chapter,
  * next-chapter preload indicator, and an explicit Continue affordance (swipe
  * or scroll-through in the host pager/list also advances via [onContinue]).
  */

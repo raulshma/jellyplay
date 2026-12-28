@@ -6,10 +6,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.ChevronDown
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.chipContentColor
@@ -29,6 +32,8 @@ fun GlassFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    showTrailingChevron: Boolean = false,
 ) {
     val appearance = LocalThemeAppearance.current
     val selectionTick = rememberSelectionTickHaptic()
@@ -43,9 +48,10 @@ fun GlassFilterChip(
 
     ExpressiveChipContainer(
         onClick = { selectionTick(); onClick() },
-        modifier = modifier,
+        modifier = modifier.semantics { this.selected = selected },
         containerColor = bgColor,
         forceActive = selected,
+        enabled = enabled,
     ) {
         if (selected) {
             Icon(
@@ -61,5 +67,13 @@ fun GlassFilterChip(
             color = textColor,
             fontWeight = if (selected && appearance.chips.emphasizeSelectedWithBold) FontWeight.Bold else FontWeight.Normal,
         )
+        if (showTrailingChevron) {
+            Icon(
+                imageVector = Tabler.Outline.ChevronDown,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = textColor,
+            )
+        }
     }
 }

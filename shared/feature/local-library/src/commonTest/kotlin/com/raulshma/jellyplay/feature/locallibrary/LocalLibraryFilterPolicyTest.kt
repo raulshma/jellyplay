@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.model.LocalSeries
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -367,5 +368,152 @@ class LocalLibraryFilterPolicyTest {
         assertEquals("1.5", LocalLibraryFilterPolicy.continueChapterLabel(chapter("c15", chapterNumber = 1.5)))
         assertEquals(null, LocalLibraryFilterPolicy.continueChapterLabel(chapter("cn", chapterNumber = null)))
         assertEquals(null, LocalLibraryFilterPolicy.continueChapterLabel(null))
+    }
+
+    @Test
+    fun statusCounts_scopedToSearchAndSource_ignoresStatus_missingOnlyInAll() {
+        val items = listOf(
+            series("a", title = "Alpha", sourceName = "MangaPlus", chapterCount = 4, unreadCount = 4),
+            series("b", title = "Beta", sourceName = "MangaPlus", chapterCount = 4, unreadCount = 2),
+            series("c", title = "Gamma", sourceName = "MangaPlus", chapterCount = 4, unreadCount = 0),
+            series("d", title = "Delta", sourceName = "MangaPlus", chapterCount = 4, unreadCount = 4, missing = true),
+            series("e", title = "Alpha Webtoon", sourceName = "Webtoon", chapterCount = 4, unreadCount = 4),
+        )
+        val counts = LocalLibraryFilterPolicy.statusCounts(
+            items,
+            LocalLibraryQuery(sourceFilter = "MangaPlus", statusFilter = LocalReadingStatusFilter.UNREAD),
+        )
+        assertEquals(4, counts[LocalReadingStatusFilter.ALL])
+        assertEquals(1, counts[LocalReadingStatusFilter.UNREAD])
+        assertEquals(1, counts[LocalReadingStatusFilter.IN_PROGRESS])
+        assertEquals(1, counts[LocalReadingStatusFilter.COMPLETED])
+
+        val searched = LocalLibraryFilterPolicy.statusCounts(
+            items,
+            LocalLibraryQuery(searchText = "alpha", sourceFilter = "MangaPlus"),
+        )
+        assertEquals(1, searched[LocalReadingStatusFilter.ALL])
+        assertEquals(1, searched[LocalReadingStatusFilter.UNREAD])
+        assertEquals(0, searched[LocalReadingStatusFilter.IN_PROGRESS])
+        assertEquals(0, searched[LocalReadingStatusFilter.COMPLETED])
+    }
+
+    @Test
+    fun sourceCounts_scopedToSearchAndStatus_ignoresSource_excludesMissing() {
+        val items = listOf(
+            series("a", sourceName = "MangaPlus", chapterCount = 4, unreadCount = 4),
+            series("b", sourceName = "mangaplus", chapterCount = 4, unreadCount = 0),
+            series("c", sourceName = "Webtoon", chapterCount = 4, unreadCount = 4),
+            series("d", sourceName = "Webtoon", chapterCount = 4, unreadCount = 4, missing = true),
+            series("e", sourceName = null, chapterCount = 4, unreadCount = 4),
+        )
+        val counts = LocalLibraryFilterPolicy.sourceCounts(
+            items,
+            LocalLibraryQuery(statusFilter = LocalReadingStatusFilter.UNREAD, sourceFilter = "Webtoon"),
+        )
+        assertEquals(
+            listOf(LocalSourceCount("MangaPlus", 1), LocalSourceCount("Webtoon", 1)),
+            counts,
+        )
+    }
+
+    @Test
+    fun continueReadingVisible_requiresUnfilteredQuery() {
+        assertTrue(LocalLibraryFilterPolicy.continueReadingVisible(LocalLibraryQuery()))
+        assertTrue(
+            LocalLibraryFilterPolicy.continueReadingVisible(
+                LocalLibraryQuery(sort = LocalLibrarySort.UNREAD_COUNT),
+            ),
+        )
+        assertTrue(
+            !LocalLibraryFilterPolicy.continueReadingVisible(LocalLibraryQuery(searchText = "x")),
+        )
+        assertTrue(
+            !LocalLibraryFilterPolicy.continueReadingVisible(
+                LocalLibraryQuery(statusFilter = LocalReadingStatusFilter.IN_PROGRESS),
+            ),
+        )
+        assertTrue(
+            !LocalLibraryFilterPolicy.continueReadingVisible(LocalLibraryQuery(sourceFilter = "Webtoon")),
+        )
+    }
+
+    @Test
+    fun visibleWithoutContinue_excludesRailItemsPreservingOrder() {
+        val items = listOf(series("a"), series("b"), series("c"))
+        assertEquals(
+            listOf("a", "c"),
+            LocalLibraryFilterPolicy.visibleWithoutContinue(items, listOf(items[1])).map { it.id },
+        )
+        assertEquals(items, LocalLibraryFilterPolicy.visibleWithoutContinue(items, emptyList()))
+    }
+
+    @Test
+    fun groupBySource_sortsSourceFirstThenSort_andSectionsGroupConsecutiveRuns() {
+        val items = listOf(
+            series("w1", title = "Alpha", sourceName = "Webtoon"),
+            series("m2", title = "Zeta", sourceName = "MangaPlus"),
+            series("m1", title = "Beta", sourceName = "mangaplus"),
+            series("n1", title = "Mid", sourceName = null),
+        )
+        val sorted = LocalLibraryFilterPolicy.filterAndSortSeries(
+            items,
+            LocalLibraryQuery(sort = LocalLibrarySort.TITLE, groupBySource = true),
+        )
+        assertEquals(listOf("m1", "m2", "w1", "n1"), sorted.map { it.id })
+
+        val sections = LocalLibraryFilterPolicy.groupIntoSections(sorted)
+        assertEquals(listOf("mangaplus", "Webtoon", null), sections.map { it.sourceName })
+        assertEquals(listOf("m1", "m2"), sections[0].series.map { it.id })
+        assertEquals(listOf("w1"), sections[1].series.map { it.id })
+        assertEquals(listOf("n1"), sections[2].series.map { it.id })
+        assertTrue(LocalLibraryFilterPolicy.groupIntoSections(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun readableResumeChapter_returnsNextUnread_skipsMissing_andFallsBackWhenAllRead() {
+        val s = series("s1", unreadCount = 2, chapterCount = 3, lastReadAtMs = 1L, lastReadChapterId = "c1")
+        val ch1 = chapter("c1", sortOrder = 1, isRead = true)
+        val ch2Missing = chapter("c2", sortOrder = 2, missing = true)
+        val ch3 = chapter("c3", sortOrder = 3)
+        // Input in display (reversed) order: narrative order is sortOrder asc.
+        assertEquals(
+            "c3",
+            LocalLibraryFilterPolicy.readableResumeChapter(s, listOf(ch3, ch2Missing, ch1))?.id,
+        )
+
+        val allRead = series("s1", unreadCount = 0, chapterCount = 2, lastReadAtMs = 1L, lastReadChapterId = "c2")
+        val a1 = chapter("c1", sortOrder = 1, isRead = true)
+        val a2 = chapter("c2", sortOrder = 2, isRead = true)
+        assertEquals("c1", LocalLibraryFilterPolicy.readableResumeChapter(allRead, listOf(a2, a1))?.id)
+
+        assertNull(LocalLibraryFilterPolicy.readableResumeChapter(s, listOf(ch2Missing)))
+        assertNull(LocalLibraryFilterPolicy.readableResumeChapter(s, emptyList()))
+    }
+
+    @Test
+    fun tokenReconcile_unknownOrNullTokensFallBackToDefaults() {
+        assertEquals(LocalLibrarySort.TITLE, LocalLibraryFilterPolicy.sortFromToken(null))
+        assertEquals(LocalLibrarySort.TITLE, LocalLibraryFilterPolicy.sortFromToken("NOPE"))
+        assertEquals(LocalLibrarySort.RECENTLY_READ, LocalLibraryFilterPolicy.sortFromToken("RECENTLY_READ"))
+        assertEquals(LocalReadingStatusFilter.ALL, LocalLibraryFilterPolicy.statusFromToken(""))
+        assertEquals(
+            LocalReadingStatusFilter.IN_PROGRESS,
+            LocalLibraryFilterPolicy.statusFromToken("IN_PROGRESS"),
+        )
+        assertEquals(LocalLibraryViewMode.GRID, LocalLibraryFilterPolicy.viewModeFromToken("MASONRY"))
+        assertEquals(LocalLibraryViewMode.LIST, LocalLibraryFilterPolicy.viewModeFromToken("LIST"))
+        assertEquals(LocalPosterDensity.MEDIUM, LocalLibraryFilterPolicy.densityFromToken(null))
+        assertEquals(LocalPosterDensity.LARGE, LocalLibraryFilterPolicy.densityFromToken("LARGE"))
+    }
+
+    @Test
+    fun isJumpTargetLaidOut_requiresLayoutPastTargetRow() {
+        // Empty/short layouts must not wake the jump: scrollToItem would
+        // clamp and strand the resume position.
+        assertFalse(LocalLibraryFilterPolicy.isJumpTargetLaidOut(0, 0))
+        assertFalse(LocalLibraryFilterPolicy.isJumpTargetLaidOut(5, 5))
+        assertTrue(LocalLibraryFilterPolicy.isJumpTargetLaidOut(6, 5))
+        assertTrue(LocalLibraryFilterPolicy.isJumpTargetLaidOut(1, 0))
     }
 }

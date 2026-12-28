@@ -11,6 +11,38 @@ import kotlin.test.assertTrue
 
 class SplitWidePagesPolicyTest {
 
+    @Test
+    fun chapterCardsNeverBecomeSourcePages() {
+        val slots = buildPageSlots(
+            2, mapOf(0 to page(0, 1500, 700)), ReadingLayout.SINGLE,
+            coverOffset = false, splitWidePages = true, direction = ReadingDirection.RTL,
+        )
+        val pager = ChapterPager(slots.size, previous = true, next = true, showCards = true)
+        assertEquals(7, pager.size)
+        assertEquals(ChapterPager.Position.OPEN_PREVIOUS, pager.position(0))
+        assertEquals(ChapterPager.Position.PREVIOUS_CARD, pager.position(1))
+        assertEquals(ChapterPager.Position.NEXT_CARD, pager.position(5))
+        assertEquals(ChapterPager.Position.OPEN_NEXT, pager.position(6))
+        val readable = (0 until pager.size).filter { pager.position(it) == ChapterPager.Position.PAGE }
+        assertEquals(listOf(0, 0, 1), readable.map { firstPageOfSlot(slots, pager.slotIndex(it)) })
+        assertEquals(2, pager.pagerIndex(slotIndexForPage(slots, 0)))
+        assertEquals(4, pager.pagerIndex(slotIndexForPage(slots, 1)))
+    }
+
+    @Test
+    fun unavailableChaptersHaveNoHandoffAndHiddenCardsTakeOneSwipe() {
+        val standalone = ChapterPager(1, previous = false, next = false, showCards = true)
+        assertEquals(1, standalone.size)
+        assertEquals(ChapterPager.Position.PAGE, standalone.position(0))
+        val first = ChapterPager(2, previous = false, next = true, showCards = false)
+        assertEquals(0, first.pagerIndex(0))
+        assertEquals(ChapterPager.Position.OPEN_NEXT, first.position(2))
+        val last = ChapterPager(2, previous = true, next = false, showCards = false)
+        assertEquals(ChapterPager.Position.OPEN_PREVIOUS, last.position(0))
+        assertEquals(1, last.pagerIndex(0))
+        assertEquals(ChapterPager.Position.PAGE, last.position(last.size - 1))
+    }
+
     private fun page(
         index: Int,
         w: Int = 1000,

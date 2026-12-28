@@ -427,11 +427,23 @@ internal fun PlayerInitializingOverlay(
     val diagnostics = viewModel.sessionSlices.diagnostics
     val loadPhase = diagnostics?.loadPhase?.collectAsStateWithLifecycle()?.value
         ?: LoadPhase.Loading.Preparing()
+    val isPreparingResources =
+        (loadPhase as? LoadPhase.Loading.InitializingEngine)?.isPreparingResources == true
+    var showResourcePrep by remember { mutableStateOf(false) }
+    // Debounce so a warm font-cache check (~0.3 s) never flashes the HUD.
+    LaunchedEffect(isPreparingResources) {
+        if (isPreparingResources) {
+            kotlinx.coroutines.delay(500L)
+            showResourcePrep = true
+        } else {
+            showResourcePrep = false
+        }
+    }
     ProgressiveLoadingHud(
         loadPhase = loadPhase,
         title = uiState.title,
         subtitle = uiState.subtitle,
-        visible = uiState.uiPrefs.playbackDiagnostics,
+        visible = uiState.uiPrefs.playbackDiagnostics || showResourcePrep,
         onCancel = onCancel,
     )
 }

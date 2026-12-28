@@ -50,6 +50,7 @@ fun ExpressiveChipContainer(
     modifier: Modifier = Modifier,
     containerColor: Color,
     forceActive: Boolean = false,
+    enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -87,6 +88,7 @@ fun ExpressiveChipContainer(
                 val scale = baseScale.value * focusState.scale
                 scaleX = scale
                 scaleY = scale
+                alpha = if (enabled) 1f else 0.38f
             }
             .clip(shape)
             .background(containerColor)
@@ -96,6 +98,7 @@ fun ExpressiveChipContainer(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 onClick = onClick,
             )
             .padding(contentPadding),

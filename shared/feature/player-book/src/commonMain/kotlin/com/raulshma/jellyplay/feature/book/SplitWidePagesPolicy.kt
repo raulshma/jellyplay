@@ -60,6 +60,7 @@ internal fun buildPageSlots(
     coverOffset: Boolean,
     splitWidePages: Boolean,
     direction: ReadingDirection,
+    reverseSplit: Boolean = false,
 ): List<List<VirtualPageSlot>> {
     if (pageCount <= 0) return emptyList()
     val wide = BooleanArray(pageCount) { index ->
@@ -76,8 +77,8 @@ internal fun buildPageSlots(
         val slots = ArrayList<List<VirtualPageSlot>>(pageCount)
         for (p in 0 until pageCount) {
             if (splitWidePages && wide[p]) {
-                val firstHalf = if (direction == ReadingDirection.RTL) SplitHalf.RIGHT else SplitHalf.LEFT
-                val secondHalf = if (direction == ReadingDirection.RTL) SplitHalf.LEFT else SplitHalf.RIGHT
+                val firstHalf = if ((direction == ReadingDirection.RTL) != reverseSplit) SplitHalf.RIGHT else SplitHalf.LEFT
+                val secondHalf = if ((direction == ReadingDirection.RTL) != reverseSplit) SplitHalf.LEFT else SplitHalf.RIGHT
                 slots.add(listOf(VirtualPageSlot(p, firstHalf)))
                 slots.add(listOf(VirtualPageSlot(p, secondHalf)))
             } else {
@@ -151,4 +152,32 @@ internal fun effectiveLayout(
     AutoSpreadMode.OFF -> userLayout
     AutoSpreadMode.ALWAYS -> ReadingLayout.DOUBLE
     AutoSpreadMode.LANDSCAPE_ONLY -> if (isLandscape || isExpanded) ReadingLayout.DOUBLE else ReadingLayout.SINGLE
+}
+
+
+/** Chapter controls occupy pager positions, but never have a source page or progress value. */
+internal data class ChapterPager(
+    val pageSlots: Int,
+    val previous: Boolean,
+    val next: Boolean,
+    val showCards: Boolean,
+) {
+    enum class Position { OPEN_PREVIOUS, PREVIOUS_CARD, PAGE, NEXT_CARD, OPEN_NEXT }
+
+    private val depth = if (showCards) 2 else 1
+    private val first = if (previous) depth else 0
+    private val end = first + pageSlots
+    val size = end + if (next) depth else 0
+
+    fun pagerIndex(slot: Int): Int = first + slot
+    fun slotIndex(index: Int): Int = index - first
+
+    fun position(index: Int): Position {
+        require(index in 0 until size)
+        return when {
+            index in first until end -> Position.PAGE
+            index < first -> if (index == 0) Position.OPEN_PREVIOUS else Position.PREVIOUS_CARD
+            else -> if (index == size - 1) Position.OPEN_NEXT else Position.NEXT_CARD
+        }
+    }
 }

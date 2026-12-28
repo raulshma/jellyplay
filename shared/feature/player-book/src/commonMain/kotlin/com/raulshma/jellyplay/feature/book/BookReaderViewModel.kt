@@ -964,13 +964,19 @@ class BookReaderViewModel(
      * Bookmark the current position, or remove the bookmark already sitting
      * there (toggle semantics — one control, no separate delete in the
      * chrome). The row's encoding is [ReaderBookmarkCodec.encode]'s one rule:
-     * paged rows are page ticks with a null CFI and empty label, reflowable
+     * paged rows are page ticks with a null CFI. A whole local chapter gets a
+     * named start anchor distinct from a first-page bookmark. Reflowable
      * rows are the relocation percent plus the exact CFI + chapter label.
      */
-    fun toggleBookmarkAtCurrentPosition() {
+    fun toggleBookmarkAtCurrentPosition(wholeChapter: Boolean = false) {
         val itemId = loadedItemId ?: return
         val ready = _uiState.value as? BookReaderUiState.Ready ?: return
-        val existing = bookmarkAtCurrentPosition()
+        val location = if (wholeChapter) {
+            val content = ready.content as? ReadyContent.Paged ?: return
+            if (!LocalBookKeys.isLocal(itemId) || !content.format.isComic || content.bookKey != itemId) return
+            ReaderBookmarkCodec.Location.Chapter(ready.title.ifBlank { itemId })
+        } else currentBookmarkLocation(ready)
+        val existing = bookmarks.value.firstOrNull { it.itemId == itemId && ReaderBookmarkCodec.matches(it, location) }
         scope.launch {
             runCatchingRethrowingCancellation {
                 if (existing != null) {
@@ -982,7 +988,7 @@ class BookReaderViewModel(
                         bookmarksSyncRepository.pushBookmarkDeleted(itemId, existing.positionTicks)
                     }
                 } else {
-                    val draft = ReaderBookmarkCodec.encode(currentBookmarkLocation(ready))
+                    val draft = ReaderBookmarkCodec.encode(location)
                     annotationsRepository.addBookmark(
                         itemId = itemId,
                         positionTicks = draft.positionTicks,

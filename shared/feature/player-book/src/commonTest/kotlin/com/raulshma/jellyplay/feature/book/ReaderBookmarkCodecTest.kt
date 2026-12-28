@@ -30,6 +30,22 @@ class ReaderBookmarkCodecTest {
     // ------------------------------------------------------------------
 
     @Test
+    fun `local chapter and first page bookmarks can coexist across title changes`() {
+        val chapter = ReaderBookmarkCodec.Location.Chapter("Volume 2")
+        val draft = ReaderBookmarkCodec.encode(chapter)
+        val id = com.raulshma.jellyplay.core.model.LocalBookKeys.forChapter("id")
+        val mark = row(draft.positionTicks, draft.cfi, draft.chapterLabel).copy(itemId = id)
+        val first = mark.copy(chapterLabel = "")
+        val page = ReaderBookmarkCodec.Location.Paged(0)
+        assertTrue(ReaderBookmarkCodec.matches(mark, chapter.copy(title = "New title")))
+        assertFalse(ReaderBookmarkCodec.matches(mark, page))
+        assertTrue(ReaderBookmarkCodec.matches(first, page))
+        assertFalse(ReaderBookmarkCodec.matches(first, chapter))
+        assertFalse(ReaderBookmarkCodec.isChapter(mark.copy(itemId = "remote")))
+        assertEquals(0, ReaderBookmarkCodec.pagerJumpPage(mark))
+    }
+
+    @Test
     fun `paged encode writes page ticks with a null cfi and empty label`() {
         val draft = ReaderBookmarkCodec.encode(ReaderBookmarkCodec.Location.Paged(page = 4))
 

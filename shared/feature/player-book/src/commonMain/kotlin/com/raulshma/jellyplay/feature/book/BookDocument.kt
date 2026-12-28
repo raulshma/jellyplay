@@ -8,20 +8,9 @@ import kotlin.math.roundToInt
 import okio.Path
 
 /**
- * How a paged page is rasterized against the reader surface. A per-session
- * VIEW toggle (settings sheet state, deliberately NOT persisted): sensible
- * default is width-fill.
+ * Raster policy shared by the PDF session and persistent comic profiles.
  */
-enum class ReaderFitMode {
-    /** Fill the surface width — the classic reading default (v1 behavior). */
-    FIT_WIDTH,
-
-    /** Whole page visible: the smaller of the width-fit and height-fit scales. */
-    FIT_PAGE,
-
-    /** Native page pixels — raster-capped at [MAX_PAGE_RASTER_SCALE] × surface width. */
-    ORIGINAL,
-}
+typealias ReaderFitMode = com.raulshma.jellyplay.core.datastore.reader.ComicFit
 
 /**
  * Zoom re-raster ceiling: a settled zoom up to 3× re-renders the page at
@@ -54,7 +43,13 @@ internal fun computeRenderWidth(
     val sw = surfaceW.coerceAtLeast(1).toFloat()
     val sh = surfaceH.coerceAtLeast(1).toFloat()
     return when (fitMode) {
-        ReaderFitMode.FIT_WIDTH -> sw.roundToInt()
+        ReaderFitMode.FIT_WIDTH, ReaderFitMode.STRETCH -> sw.roundToInt()
+        ReaderFitMode.FIT_HEIGHT -> if (pageH > 0 && pageW > 0) {
+            (sh * pageW / pageH).roundToInt().coerceIn(1, (sw * MAX_PAGE_RASTER_SCALE).roundToInt())
+        } else sw.roundToInt()
+        ReaderFitMode.SMART -> if (pageH > 0 && pageW > 0) {
+            minOf(pageW, sw, sh * pageW / pageH).roundToInt().coerceAtLeast(1)
+        } else sw.roundToInt()
         ReaderFitMode.FIT_PAGE ->
             if (pageW <= 0f || pageH <= 0f) {
                 sw.roundToInt()

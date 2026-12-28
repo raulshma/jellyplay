@@ -51,8 +51,8 @@ sealed interface BookSource {
 @Serializable
 enum class RootLayoutMode {
     AUTO,
-    MIHON_DOWNLOADS,
-    MIHON_LOCAL,
+    DOWNLOADS_BY_SOURCE,
+    LOCAL_BY_SERIES,
     GENERIC,
 }
 
@@ -113,6 +113,26 @@ enum class ReadingSourceKind {
     LOCAL,
     JELLYFIN,
 }
+
+/**
+ * The persisted Local Library browse preferences (sort / status / source
+ * filter, view mode, poster density, source grouping). Every field but
+ * [groupBySource] is an enum-name token reconciled by the feature module
+ * (unknown tokens fall back to the defaults below — the
+ * `detail_section_order` precedent), so this install-local view state never
+ * needs a schema migration when the feature's enums evolve. Search text is
+ * deliberately not persisted (session-only).
+ */
+@Immutable
+@Serializable
+data class LocalLibraryViewPrefs(
+    val sortToken: String = "TITLE",
+    val statusToken: String = "ALL",
+    val source: String? = null,
+    val viewModeToken: String = "GRID",
+    val posterDensityToken: String = "MEDIUM",
+    val groupBySource: Boolean = false,
+)
 
 @Immutable
 data class LocalLibraryRoot(
@@ -268,4 +288,11 @@ fun stableLocalId(vararg parts: String): String {
         }
     }
     return out.concatToString()
+}
+
+/** Distinguishes a reader-selected page from a scanner-derived cover. */
+object SelectedCoverFingerprint {
+    private const val PREFIX = "selected:"
+    fun forPage(fingerprint: String, index: Int): String = "$PREFIX$fingerprint:$index"
+    fun matches(value: String?): Boolean = value?.startsWith(PREFIX) == true
 }

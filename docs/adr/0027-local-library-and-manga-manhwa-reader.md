@@ -1,4 +1,4 @@
-# ADR-0027: Local Library (Mihon-Compatible) & Manga/Manhwa Reader
+# ADR-0027: Local Library & Manga/Manhwa Reader
 
 - **Status:** Accepted (implemented — 5-round `/grill-me` session confirmed 2026-12-23; all 5 phases landed — see [Implementation record (current state)](#implementation-record-current-state))
 - **Date:** 2026-12-23
@@ -21,7 +21,7 @@ Baseline inspected at `JELLY_PLAY_DATABASE_VERSION = 66` ([JellyPlayDatabase.kt]
 ## Scope contract & non-goals
 
 **In scope (5 phases, CBZ-first):**
-1. Local, read-only, Mihon-compatible and generic-folder book/manga/manhwa library usable offline and signed out.
+1. Local, read-only book/manga/manhwa library in downloads-by-source, local-series, and generic-folder layouts, usable offline and signed out.
 2. Best-in-class manga (paged) and manhwa (seamless vertical strip / webtoon) reading experience, optimized for Android smartphones and tablets while keeping `commonMain`/`jvmShared` KMP contracts clean.
 3. Raw image folders plus `CB7` and `CBT` archive support with F-Droid-clean dependencies.
 4. PDF vertical scroll / night mode / margin crop, EPUB image zoom / footnotes / custom fonts, and cross-source reading statistics & streaks.
@@ -40,13 +40,13 @@ Baseline inspected at `JELLY_PLAY_DATABASE_VERSION = 66` ([JellyPlayDatabase.kt]
 | Term | Definition |
 | --- | --- |
 | **Local Library Root** | A persisted read-only Android SAF `OpenDocumentTree` URI with a user-selected (or auto-detected) **Root Layout Mode**. Device-global across Jellyfin sign-out and server switches. |
-| **Root Layout Mode** | `AUTO`, `MIHON_DOWNLOADS`, `MIHON_LOCAL`, or `GENERIC`. Controls folder depth rules, `_tmp` / `.nomedia` filtering, Source extraction, and `_hash` cleanup. |
-| **Local Series** | A grouped collection of **Local Chapters** (one manga/comic/book folder, or a standalone book parent bucket in generic folders). Unique per `(rootId, relativeSeriesPath)` — same-title series under different Mihon sources remain distinct series. |
+| **Root Layout Mode** | `AUTO`, `DOWNLOADS_BY_SOURCE`, `LOCAL_BY_SERIES`, or `GENERIC`. Controls folder depth rules, `_tmp` / `.nomedia` filtering, Source extraction, and `_hash` cleanup. |
+| **Local Series** | A grouped collection of **Local Chapters** (one manga/comic/book folder, or a standalone book parent bucket in generic folders). Unique per `(rootId, relativeSeriesPath)` — same-title series under different download sources remain distinct series. |
 | **Local Chapter** | A single readable archive (`cbz`/`cbr`/`cb7`/`cbt`), raw image folder, `pdf`, or `epub` indexed under a Local Series. |
 | **BookSource** | Sealed reader entry identity: `Jellyfin(itemId)` or `LocalChapter(chapterId)`. Maps to a canonical `bookKey` string (`itemId` vs `local:<chapterId>`) for marks, TOC cache, and stats. |
 | **Series Reader Profile** | Per-series reader settings (reading mode, layout, cover offset, fit, border crop, color filter, tap-zone preset, webtoon width/gap, zoom lock) shared by all chapters in that series unless overridden per chapter. |
 | **Reading Mode** | `PAGED_LTR`, `PAGED_RTL`, `WEBTOON` (gapless continuous vertical strip), or `WEBTOON_GAPS` (vertical strip with configurable gap). |
-| **Chapter Transition** | Mihon-style interstitial card at the boundary of Chapter N that preloads Chapter N+1 and advances on scroll/tap past the end. |
+| **Chapter Transition** | Seamless interstitial card at the boundary of Chapter N that preloads Chapter N+1 and advances on scroll/tap past the end. |
 | **Reading Session** | Active foreground reading interval in `BookReaderScreen` (paused on background or 2 minutes idle) recorded for both local and Jellyfin books. |
 
 ## Settled decisions (D1–D16)
@@ -55,15 +55,15 @@ Baseline inspected at `JELLY_PLAY_DATABASE_VERSION = 66` ([JellyPlayDatabase.kt]
 2. **D2 — Dedicated device-global Room tables + `local:<id>` namespace:** Local library state lives in dedicated Room tables (`local_library_roots`, `local_series`, `local_chapters`, metrics/cover caches, `reading_sessions`) rather than overloading `offline_media` or Jellyfin `UserData`. Reader marks (`book_bookmarks`, `book_annotations`), `book_toc_cache`, and reader prefs reuse existing string-keyed seams via the `local:<chapterId>` namespace. State is device-global: signing out or switching Jellyfin servers never hides or wipes local folders or progress.
 3. **D3 — Read-only SAF + zero-copy `SeekableByteChannel`:** Access external folders exclusively via SAF `OpenDocumentTree` with persisted URI permissions. Open CBZ (and seekable CBT/CB7 where applicable) zero-copy via `ContentResolver.openFileDescriptor(uri, "r")` → `FileChannel` (`SeekableByteChannel`) backed by Apache Commons Compress (`apache-2.0`) and `org.tukaani:xz` (`0BSD`). Fall back to an app-cache temp copy only when a SAF provider returns a non-seekable fd (e.g., cloud storage providers).
 4. **D4 — Sequential/solid archive extraction cache:** Zero-copy random access applies to CBZ and raw image folders. Sequential/solid `CBT` and `CB7` archives extract active chapter entries into a bounded LRU disk cache in app cache dir (default **512 MB** max, evicting least-recently-used chapters) rather than re-decompressing from offset 0 per page.
-5. **D5 — Explicit per-root layout modes + Mihon rules without cross-source merging:** Support `AUTO`, `MIHON_DOWNLOADS` (`downloads/<Source>/<Series>/<Chapter>_hash.cbz` or raw image folder), `MIHON_LOCAL` (`local/<Series>/<Chapter>.cbz` or raw image folder, `cover.*`, `ComicInfo.xml`), and `GENERIC` (nested folders for CBZ/CBR/CB7/CBT/PDF/EPUB). Skip `_tmp` and `.nomedia`. Show Source as a badge/filter; never auto-merge identically titled series across different Mihon sources.
-6. **D6 — Chapter naming, numbering, and default sort:** In `MIHON_DOWNLOADS` (and `AUTO` when matched), strip trailing `_hash` suffixes for display. Determine sort order using `ComicInfo.xml` `<Volume>`/`<Number>` → regex fallback supporting decimals (`12.5`) → digit-aware natural filename sort. Default chapter order is **ascending** (oldest first) with a per-series toggle to descending.
+5. **D5 — Explicit per-root layout modes + source-grouped/local rules without cross-source merging:** Support `AUTO`, `DOWNLOADS_BY_SOURCE` (`downloads/<Source>/<Series>/<Chapter>_hash.cbz` or raw image folder), `LOCAL_BY_SERIES` (`local/<Series>/<Chapter>.cbz` or raw image folder, `cover.*`, `ComicInfo.xml`), and `GENERIC` (nested folders for CBZ/CBR/CB7/CBT/PDF/EPUB). Skip `_tmp` and `.nomedia`. Show Source as a badge/filter; never auto-merge identically titled series across different download sources.
+6. **D6 — Chapter naming, numbering, and default sort:** In `DOWNLOADS_BY_SOURCE` (and `AUTO` when matched), strip trailing `_hash` suffixes for display. Determine sort order using `ComicInfo.xml` `<Volume>`/`<Number>` → regex fallback supporting decimals (`12.5`) → digit-aware natural filename sort. Default chapter order is **ascending** (oldest first) with a per-series toggle to descending.
 7. **D7 — Incremental scan, unavailable roots, and safe removal:** Re-index incrementally on app launch/resume and on pull-to-refresh using a `size + lastModified` fingerprint. Never wipe history when a SAF root is revoked or SD card unmounted: mark it *Unavailable / Re-link*. Removing a root in Settings prompts with two choices: *"Remove folder (keep reading history)"* (default) vs *"Also delete progress & bookmarks"* (disk files are never touched).
 8. **D8 — Cover & metrics caching in app cache only:** Series covers prefer `cover.*` in the series folder and fall back to page 0 of the first chapter, stored as downsampled thumbnails in app cache. Per-chapter page dimensions and border-crop rects are cached in an evictable Room table so reopening a chapter has zero layout jump and zero re-scan.
 9. **D9 — Conditional Local Library tab + signed-out entry:** Hide the Local Library top-level tab until at least one root is configured (added via **Settings → Local Library** or the *"Browse local files"* entry on `SignedOutAuthHost`). The signed-out path works with zero Jellyfin server accounts; signing in exposes the exact same device-global library. Jellyfin Home remains Jellyfin-only; **Continue Reading** sits at the top of Local Library.
-10. **D10 — Pure Compose Webtoon engine with whole-strip zoom & region tiling:** Implement vertical strip reading in pure Compose `LazyColumn` (gapless zero-spacing items) wrapped in a container-level zoom/pan transform (Mihon `WebtoonFrame` behavior — zoom persists seamlessly across panel boundaries) + disable-zoom-out lock. Combine header-only dimension probing (exact placeholder heights, zero jump), vertical `BitmapRegionDecoder` tiling (viewport-width tiles, fixing the 4000 px blur and preventing OOM / `GL_MAX_TEXTURE_SIZE` hits on 20,000 px+ strips), fallback full decode for animated/non-region-decodable formats, and a byte-budgeted LRU tile cache + neighbor prefetch.
+10. **D10 — Pure Compose Webtoon engine with whole-strip zoom & region tiling:** Implement vertical strip reading in pure Compose `LazyColumn` (gapless zero-spacing items) wrapped in a container-level zoom/pan transform (whole-strip `WebtoonFrame` behavior — zoom persists seamlessly across panel boundaries) + disable-zoom-out lock. Combine header-only dimension probing (exact placeholder heights, zero jump), vertical `BitmapRegionDecoder` tiling (viewport-width tiles, fixing the 4000 px blur and preventing OOM / `GL_MAX_TEXTURE_SIZE` hits on 20,000 px+ strips), fallback full decode for animated/non-region-decodable formats, and a byte-budgeted LRU tile cache + neighbor prefetch.
 11. **D11 — GPU color filters & background image processing:** Apply grayscale, invert, sepia, warmth/contrast, AMOLED pure-black background, and custom dim via Compose GPU `ColorFilter` / overlay layers so static page bitmaps remain `Bitmap.Config.HARDWARE`. Compute white/black border auto-crop bounding boxes on `Dispatchers.Default` and cache them per chapter. Auto-split wide double-page scans on portrait phones, while keeping them full-width spanning both halves in tablet double-page spreads.
 12. **D12 — Scoped reader inheritance + auto-detection:** Settings resolve strictly in order: `Per-chapter override → Series Reader Profile → Metadata/aspect heuristic → Global default`. Auto-detection reads `ComicInfo.xml` (`<Manga>YesAndRightToLeft</Manga>` → `PAGED_RTL`, `<Web>Yes</Web>` → `WEBTOON`) and falls back to average page aspect ratio (`height / width > 2.0` → `WEBTOON`) when no explicit user override exists.
-13. **D13 — Chapter chaining across local and Jellyfin 12+ series:** Use a Mihon-style **Chapter Transition** interstitial (scroll/tap past end of Chapter N → Chapter N+1) with background preloading of the next chapter. Local series resolve siblings from `local_chapters`. Jellyfin books chain siblings when the server exposes a shared Series/`parentId` (Jellyfin 12+); flat/standalone Jellyfin books disable auto-transition cleanly without filename guessing.
+13. **D13 — Chapter chaining across local and Jellyfin 12+ series:** Use a seamless **Chapter Transition** interstitial (scroll/tap past end of Chapter N → Chapter N+1) with background preloading of the next chapter. Local series resolve siblings from `local_chapters`. Jellyfin books chain siblings when the server exposes a shared Series/`parentId` (Jellyfin 12+); flat/standalone Jellyfin books disable auto-transition cleanly without filename guessing.
 14. **D14 — Tablet/foldable & phone ergonomics:** Auto-spread on tablets/foldables (`Single` in portrait → `Double` in landscape), cover-offset toggle (shift spreads by 1), optional center gutter shadow, webtoon max-width / side-padding centering slider on large screens, centered/bounded floating reader pill chrome on `WindowSizeClass.Expanded`, two-pane Local Library / Series detail on `Expanded`, tap-zone presets (L-shaped, Edge, Kindle, Left-handed, Disabled) + invert + pan-to-turn-page while zoomed, configurable auto-mark-read on last page, volume/keyboard/stylus bindings, orientation lock (Portrait/Landscape/Free), and keep-screen-on.
 15. **D15 — Install-local scope (no plugin sync yet):** Local library progress, series profiles, and reading stats stay install-local. `local:*` IDs must never enter Jellyfin progress outbox or companion-plugin profile sync namespaces.
 16. **D16 — Cross-source Reading Stats + PDF & EPUB upgrades:** Track active foreground reading sessions (paused on background or 2 min idle), pages/chapters finished, and daily streaks for **both** local and Jellyfin books in one local Room table. Surface a Reading Stats entry card in Local Library **and** expose the full stats view (styled after `shared/feature/insights`) from Insights even when zero local folders are configured. Upgrade PDF with continuous vertical scroll, dark/invert/tint night mode, and margin crop; upgrade EPUB with tap-to-zoom illustrations, footnote popup sheets, and custom user `.ttf`/`.otf` fonts.
@@ -76,7 +76,7 @@ Baseline inspected at `JELLY_PLAY_DATABASE_VERSION = 66` ([JellyPlayDatabase.kt]
 
 ```text
 :shared:core:model         ← BookSource, BookFormat (+ CB7/CBT), LocalLibrary models, ComicInfo, ReadingMode enums (if shared across modules)
-:shared:core:database      ← Room v67+ entities, DAOs, migrations
+:shared:core:database      ← Room v68+ entities, DAOs, migrations
 :shared:core:datastore     ← ReaderPreferenceSpecs extensions (series/chapter maps, new knobs)
 :shared:core:data          ← LocalLibraryRepository, LocalLibraryScanner seam, ReadingStatsRepository, BookSourceKey helper
 :shared:core:ui            ← Route.LocalLibrary, Route.LocalSeriesDetail, Route.LocalLibrarySettings, Route.ReadingStats, extended Route.BookReader
@@ -94,9 +94,9 @@ Baseline inspected at `JELLY_PLAY_DATABASE_VERSION = 66` ([JellyPlayDatabase.kt]
 - **Signed-out host contract:** Add `"Browse local files"` on `SignedOutAuthHost`'s `ServerList` route, pushing `Route.LocalLibrary` (plus `Route.LocalSeriesDetail`, `Route.LocalLibrarySettings`, `Route.BookReader`, `Route.ReadingStats`) onto the signed-out `NavDisplay` via a shared `localLibrarySection` + `bookReaderSection` builder (registered once per host; `RouteSectionTotalityTest` stays green in `appSections`). Back from `Route.LocalLibrary` returns to `ServerList`; signing in swaps to the authenticated shell with the exact same Room-backed library.
 - **ViewModel ownership guard:** `BookReaderViewModelOwnershipTest` caps `BookReaderViewModel` at `≤ 45` public+internal members. All new reader behavior (region tiling, border crop, chapter chaining, input presets, reading-session tracking, stats reporting, PDF/EPUB additions) lives in extracted collaborators wired through constructor hooks/lambdas — never inline on the VM.
 
-### 2. Room schema specification (next schema version: `67`)
+### 2. Room schema specification (schema versions: `67`, then `68`)
 
-Bump `JELLY_PLAY_DATABASE_VERSION` from `66` to `67` with a contiguous `Migration(66, 67)` registered in `allMigrations` (pinned by `allMigrations_coversContiguousRange`), exporting `67.json`.
+Bump `JELLY_PLAY_DATABASE_VERSION` from `66` to `67` with a contiguous `Migration(66, 67)` registered in `allMigrations` (pinned by `allMigrations_coversContiguousRange`), exporting `67.json`. Version `68` (`Migration67To68`) is a value-only rename of the persisted layout tokens to `DOWNLOADS_BY_SOURCE` / `LOCAL_BY_SERIES`; the schema shape is unchanged.
 
 #### `local_library_roots`
 | Column | Type | Notes |
@@ -104,7 +104,7 @@ Bump `JELLY_PLAY_DATABASE_VERSION` from `66` to `67` with a contiguous `Migratio
 | `id` | `TEXT PK` | Stable UUID |
 | `treeUri` | `TEXT NOT NULL UNIQUE` | Persisted SAF tree URI string |
 | `displayName` | `TEXT NOT NULL` | User-editable label (defaults to folder display name) |
-| `layoutMode` | `TEXT NOT NULL` | `AUTO` / `MIHON_DOWNLOADS` / `MIHON_LOCAL` / `GENERIC` |
+| `layoutMode` | `TEXT NOT NULL` | `AUTO` / `DOWNLOADS_BY_SOURCE` / `LOCAL_BY_SERIES` / `GENERIC` |
 | `detectedLayout` | `TEXT NULL` | Last resolved layout when `layoutMode = AUTO` |
 | `status` | `TEXT NOT NULL` | `AVAILABLE` / `UNAVAILABLE` / `PERMISSION_REVOKED` |
 | `detached` | `INTEGER NOT NULL DEFAULT 0` | `1` when user chose *"Remove folder (keep reading history)"* |
@@ -117,7 +117,7 @@ Bump `JELLY_PLAY_DATABASE_VERSION` from `66` to `67` with a contiguous `Migratio
 | `id` | `TEXT PK` | Stable hash of `(rootId, relativePath)` — preserved across re-links if root is re-attached to the same relative layout |
 | `rootId` | `TEXT NOT NULL` | FK-logical link to `local_library_roots.id` (no CASCADE so history-preserving remove works cleanly) |
 | `relativePath` | `TEXT NOT NULL` | Normalized POSIX path under root |
-| `sourceName` | `TEXT NULL` | Mihon source dir name (e.g. `MangaDex`) for `MIHON_DOWNLOADS` |
+| `sourceName` | `TEXT NULL` | Download source dir name (e.g. `MangaDex`) for `DOWNLOADS_BY_SOURCE` |
 | `title` | `TEXT NOT NULL` | `ComicInfo.xml` `<Series>` / `<Title>` else folder name |
 | `summary` | `TEXT NULL` | From `ComicInfo.xml` |
 | `authors` | `TEXT NULL` | JSON/comma-joined `<Writer>`, `<Penciller>`, `<Inker>`, `<Colorist>` |
@@ -199,7 +199,7 @@ Indices: `(localDayKey)`, `(bookKey)`, `(startedAtMs)`.
 - **Option A (default — *"Remove folder (keep reading history)"*):** Set `local_library_roots.detached = 1`, `status = 'UNAVAILABLE'`, and `missing = 1` on child `local_series` / `local_chapters`. Retain all progress, `book_bookmarks`, `book_annotations`, `reading_sessions`, and `Series Reader Profile` entries. If the user later re-adds the same `treeUri`, re-attach (`detached = 0`, match rows by `relativePath`) and restore history seamlessly.
 - **Option B (*"Also delete progress & bookmarks"*):** In one transaction, delete child `local_chapters`, `local_series`, `local_library_roots`, and matching `book_bookmarks` / `book_annotations` / `book_toc_cache` / `local_page_metrics_cache` rows for `bookKey = 'local:' || chapterId`, plus clear matching keys from `ReaderStore` maps and thumbnail files. (`reading_sessions` retain their `titleSnapshot` for historical streak accuracy, unless future UX explicitly offers wiping stats.) Neither option ever touches disk files.
 
-### 3. Archive I/O, SAF access & Mihon scanner specification
+### 3. Archive I/O, SAF access & scanner specification
 
 #### 3.1 New dependencies (F-Droid clean, verify licenses at Gradle integration)
 - `org.apache.commons:commons-compress` (Apache-2.0):
@@ -225,21 +225,21 @@ Indices: `(localDayKey)`, `(bookKey)`, `(startedAtMs)`.
 
 #### 3.3 Scanner & layout rules (`LocalLibraryScanner`)
 1. **Enumerate via `DocumentsContract.buildChildDocumentsUriUsingTree`** (avoid slow per-file `DocumentFile.fromTreeUri().listFiles()` wrappers — direct `ContentResolver.query` projection for `DOCUMENT_ID`, `DISPLAY_NAME`, `MIME_TYPE`, `SIZE`, `LAST_MODIFIED` is 10–50× faster on Android SAF with thousands of chapters).
-2. **Global skips:** Ignore dotfiles (`.nomedia`, `.DS_Store`), entries ending with `_tmp` (incomplete Mihon downloads), and unsupported extensions (`mobi`, `azw`, `azw3`, `txt`, etc.).
+2. **Global skips:** Ignore dotfiles (`.nomedia`, `.DS_Store`), entries ending with `_tmp` (incomplete downloads), and unsupported extensions (`mobi`, `azw`, `azw3`, `txt`, etc.).
 3. **Layout resolution when `layoutMode = AUTO`:**
-   - Root folder named `downloads` (case-insensitive) OR contains ≥ 2-level `<Source>/<Series>/<Chapter>` where chapters carry `_<hex/alnum>` suffixes or raw image dirs → `MIHON_DOWNLOADS`.
-   - Root folder named `local` (case-insensitive) OR contains `<Series>/<Chapter>` with `cover.*` / `ComicInfo.xml` → `MIHON_LOCAL`.
+   - Root folder named `downloads` (case-insensitive) OR contains ≥ 2-level `<Source>/<Series>/<Chapter>` where chapters carry `_<hex/alnum>` suffixes or raw image dirs → `DOWNLOADS_BY_SOURCE`.
+   - Root folder named `local` (case-insensitive) OR contains `<Series>/<Chapter>` with `cover.*` / `ComicInfo.xml` → `LOCAL_BY_SERIES`.
    - Otherwise → `GENERIC`.
 4. **Hierarchy rules:**
-   - **`MIHON_LOCAL`:** Depth 1 = Series folder (skip standalone files at depth 1 only if unsupported; otherwise group standalone books under an implicit single-book series matching filename). Depth 2 = chapter archives (`cbz`/`cbr`/`cb7`/`cbt`/`pdf`/`epub`) or raw image folder (a directory containing ≥ 1 image entry and no nested chapter archives). Read `cover.(jpg|jpeg|png|webp)` and `ComicInfo.xml` at series root.
-   - **`MIHON_DOWNLOADS`:** Depth 1 = `sourceName` folder. Depth 2 = Series folder (unique key includes `sourceName` path so two sources never merge). Depth 3 = chapter archives or raw image folders. Ignore `_tmp` siblings.
+   - **`LOCAL_BY_SERIES`:** Depth 1 = Series folder (skip standalone files at depth 1 only if unsupported; otherwise group standalone books under an implicit single-book series matching filename). Depth 2 = chapter archives (`cbz`/`cbr`/`cb7`/`cbt`/`pdf`/`epub`) or raw image folder (a directory containing ≥ 1 image entry and no nested chapter archives). Read `cover.(jpg|jpeg|png|webp)` and `ComicInfo.xml` at series root.
+   - **`DOWNLOADS_BY_SOURCE`:** Depth 1 = `sourceName` folder. Depth 2 = Series folder (unique key includes `sourceName` path so two sources never merge). Depth 3 = chapter archives or raw image folders. Ignore `_tmp` siblings.
    - **`GENERIC`:** Walk nested directories; any directory containing readable archives/books (or raw image leaves) becomes a Series (preserving nested volume path in `volumeNumber`/title context when a folder holds sub-volume dirs).
 5. **Incremental fingerprinting:** Compare `(sizeBytes, lastModifiedMs)` against existing `local_chapters` row. Skip archive open, `ComicInfo.xml` parse, and cover extraction for unchanged rows. After scanning a root, mark unseen rows `missing = 1` (never delete automatically; only explicit root-delete option B deletes).
 6. **`ComicInfo.xml` parser (`jvmShared`, pure `XmlPullParser`/SAX with XXE disabled):**
    - Extract: `Title`, `Series`, `Summary`, `Writer`, `Penciller`, `Inker`, `Colorist`, `Genre`, `Tags`, `Volume`, `Number`, `Count`, `Manga`, `Web`, `Year`, `Month`, `Day`, `LanguageISO`, `Notes`.
    - Precedence: series-root `ComicInfo.xml` supplies series metadata; embedded `ComicInfo.xml` in the first chapter supplies fallback series metadata when no root file exists; each chapter's embedded `ComicInfo.xml` supplies chapter `<Title>`, `<Volume>`, `<Number>`.
 7. **Display title & chapter number parsing (pure, `commonTest`-pinned):**
-   - In `MIHON_DOWNLOADS` mode, strip trailing `_[a-zA-Z0-9]{6,}$` (before extension) when it looks like a Mihon URL hash (never strip ordinary numeric suffixes like `_01`).
+   - In `DOWNLOADS_BY_SOURCE` mode, strip trailing `_[a-zA-Z0-9]{6,}$` (before extension) when it looks like a source-download hash (never strip ordinary numeric suffixes like `_01`).
    - Parse `<Volume>` / `<Number>` from `ComicInfo.xml` first, then regex (`(?:vol\.?|v)\s*(\d+(?:\.\d+)?)` and `(?:ch\.?|chapter|ep\.?|c|#)\s*(\d+(?:\.\d+)?)`, falling back to trailing standalone decimal/number), then `ComicArchiveDocument.naturalCompare`.
 8. **Cover thumbnail pipeline:**
    - Check series-root `cover.(jpg|jpeg|png|webp)` first; if absent, extract page 0 of the lowest-ordered chapter archive/folder.
@@ -296,7 +296,7 @@ Extend `ReaderPreferenceSpecs` (respecting `ReaderSpecDerivationTest` — one ro
 #### 5.3 Webtoon / Manhwa renderer (`WebtoonReaderContent.kt`)
 - Pure Compose `LazyColumn` with `Arrangement.spacedBy(gapDp)` (`0.dp` in `WEBTOON`, user-configured in `WEBTOON_GAPS`), stable `key = { it }`, and centered horizontal padding (`webtoonSidePaddingPct` / max readable width clamp on `WindowSizeClass.Expanded` tablets).
 - **Exact placeholder height:** Each page item reserves `aspectRatio(widthPx / heightPx)` immediately from `local_page_metrics_cache` (neutral fallback ratio until probed), eliminating scroll jump on decode.
-- **Container-level whole-strip zoom (`WebtoonZoomContainer`):** Wraps the entire `LazyColumn` in a gesture/transform box (`graphicsLayer` scale + horizontal pan + vertical pass-through when at edge / 1×), mirroring Mihon's `WebtoonFrame`:
+- **Container-level whole-strip zoom (`WebtoonZoomContainer`):** Wraps the entire `LazyColumn` in a gesture/transform box (`graphicsLayer` scale + horizontal pan + vertical pass-through when at edge / 1×), mirroring whole-strip `WebtoonFrame` behavior:
   - Pinching zooms the whole strip smoothly across panel boundaries.
   - Double-tap toggles `1× ↔ 2×` (animated under M3 motion scheme).
   - `webtoonDisableZoomOut = true` clamps minimum scale to `1.0f`.
@@ -338,10 +338,10 @@ Extend `ReaderPreferenceSpecs` (respecting `ReaderSpecDerivationTest` — one ro
 - **Top-level tab visibility:** Shell observes `LocalLibraryRepository.hasConfiguredRoots(): Flow<Boolean>`. Tab appears **only** when `true`.
 - **Signed-out entry:** `SignedOutAuthHost` renders a *"Browse local files"* action button on `ServerList` that navigates to `Route.LocalLibrary` without requiring authentication.
 - **Main screen (`LocalLibraryScreen`):**
-  - Empty state (only reachable from Settings or signed-out entry): clear onboarding card with *"Add folder"* + short visual diagram of Mihon `local/` and `downloads/` layouts.
+  - Empty state (only reachable from Settings or signed-out entry): clear onboarding card with *"Add folder"* + short visual diagram of the `local/` and `downloads/` layouts.
   - **Continue Reading** horizontal shelf at top (most recently read incomplete chapters).
   - **Reading Stats** summary card (total time, current streak, chapters read → opens `Route.ReadingStats`).
-  - Filter & control bar: search input, reading status chips (`All` / `Unread` / `In Progress` / `Completed`), `Source` filter chip (shown when ≥ 1 Mihon download source exists), sort menu (`Title`, `Recently Read`, `Recently Added`, `Unread Count`).
+  - Filter & control bar: search input, reading status chips (`All` / `Unread` / `In Progress` / `Completed`), `Source` filter chip (shown when ≥ 1 download source exists), sort menu (`Title`, `Recently Read`, `Recently Added`, `Unread Count`).
   - Responsive poster grid (`Compact` 2–3 cols, `Medium` 4 cols, `Expanded` 5+ cols) with Source badge, unread chapter count pill, and *Unavailable* indicator when root is missing.
   - Pull-to-refresh triggers incremental scan; subtle non-blocking progress banner during background indexing.
 - **Series Detail (`LocalSeriesDetailScreen`):**
@@ -409,7 +409,7 @@ Per `AGENTS.md`, run at most two heavy Gradle lanes together, include every `:sh
 | Reuse `offline_media` for local SAF files | Mixes Jellyfin downloads with external user files; risks orphan-cleanup deletion and server-sync collisions. |
 | `MANAGE_EXTERNAL_STORAGE` for raw `File` access | Restricted on Google Play Store for media readers; intrusive permission compared to read-only SAF `OpenDocumentTree` + `SeekableByteChannel`. |
 | Copy every CBZ into app cache on open | Duplicates multi-hundred-MB archives on disk and slows chapter open vs zero-copy `ZipFile(SeekableByteChannel)`. |
-| Auto-merge same-title series across Mihon sources | Collides duplicate/conflicting chapter numbers and different scanlation groups. |
+| Auto-merge same-title series across download sources | Collides duplicate/conflicting chapter numbers and different scanlation groups. |
 | `AndroidView` + `WebtoonRecyclerView` + `SubsamplingScaleImageView` + `tachiyomiorg/image-decoder` | Adds heavy C++/NDK maintenance and fractures JellyPlay's KMP Compose architecture; pure Compose `LazyColumn` + whole-strip zoom + `BitmapRegionDecoder` + GPU `ColorFilter` achieves seamless reading without NDK deps. |
 | `me.saket.telephoto` per-item zoom inside `LazyColumn` | Zooms per panel instead of seamlessly zooming the whole continuous vertical strip across panel boundaries. |
 | WebView-based Webtoon strip renderer | Poor memory control and decode jank on huge CBZs; fights Compose chrome, gestures, and KMP portability. |
@@ -435,9 +435,10 @@ Decision numbers cite "Settled decisions (D1–D16)" above.
   version and the byte-identical settings catalog with comic/PDF keys).
   Two-axis review High/Medium closeout fixes landed in `55b76aedb`
   (local commit on `dev/v0.12.1`).
-- **Room schema:** `JELLY_PLAY_DATABASE_VERSION = 67` (migration `66 → 67`
+- **Room schema:** `JELLY_PLAY_DATABASE_VERSION = 68` (migration `66 → 67`
   adds `local_library_roots`, `local_series`, `local_chapters`,
-  `local_page_metrics_cache`, `reading_sessions`; contiguous migration chain
+  `local_page_metrics_cache`, `reading_sessions`; `67 → 68` renames the
+  persisted layout tokens value-only; contiguous migration chain
   pinned by `allMigrations_coversContiguousRange`). The `v66` mention in
   *Context (verified baseline)* is the pre-implementation baseline.
 - **Verification after review fixes:** touched-module lanes green headless
@@ -626,7 +627,7 @@ class of failure shows.
   the `autoDetected` tier from the series-root `ComicInfo.xml` as the scanner
   recorded it on the series row (`comicInfoManga`/`comicInfoWeb`); the opened
   chapter's embedded file names a mode only when the root doesn't. Only the
-  embedded file was read before, so the Mihon-local convention (root
+  embedded file was read before, so the local-series convention (root
   `ComicInfo.xml`, bare archives) never produced a hint.
 - **PDF paged ↔ scroll bodies share one `ReaderSheetStack`** (hoisted above
   the body branch in `PagedReaderContent`): a View mode change made inside
