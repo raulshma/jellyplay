@@ -133,4 +133,6 @@
     <string name="local_library_clear_caches_message">Cached covers and extracted pages will be cleared. They\'ll be rebuilt as you browse.</string>
     <string name="local_library_remove_delete_progress_desc">Reading progress and bookmarks for this folder\'s series will be permanently deleted.</string>
     <string name="local_library_relink_title">Reconnect folder</string>
+    <string name="local_library_reading_mode_vertical">Vertical pages</string>
+    <string name="local_library_reading_mode_gaps">Webtoon with page gaps</string>
 </resources>

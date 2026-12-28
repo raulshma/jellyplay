@@ -444,6 +444,27 @@ class ComicTileLoaderTest {
     }
 
     @Test
+    fun `strip queue caches both halves independently across repeated viewport updates`() = runBlocking {
+        val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
+        val decoder = FakeDecoder()
+        val loader = ComicTileLoader(cache, null, ioDispatcher = Dispatchers.Unconfined)
+        val backend = backend(decoder = decoder)
+        val page = metrics(0, 2000, 1000)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        try {
+            repeat(2) {
+                for (half in listOf(SplitHalf.RIGHT, SplitHalf.LEFT)) {
+                    loader.submitPageBitmap(scope, backend, 0, 1000, page, splitHalf = half)
+                    assertNotNull(loader.peekPageBitmap(backend, 0, 1000, page, splitHalf = half))
+                }
+            }
+            assertEquals(listOf(PageSrcRect(1000, 0, 2000, 1000), PageSrcRect(0, 0, 1000, 1000)), decoder.regionCalls.map { it.rect })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `submitWebtoonTile deduplicates overlapping viewport requests and emits ready events`() = runBlocking {
         val cache = ByteBudgetedTileCache<ComicTileKey, ImageBitmap>(64L * 1024 * 1024) { it.width * it.height * 4L }
         val decoder = FakeDecoder()

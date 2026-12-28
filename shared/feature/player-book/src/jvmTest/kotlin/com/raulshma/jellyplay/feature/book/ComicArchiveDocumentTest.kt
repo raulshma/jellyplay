@@ -1,6 +1,10 @@
 package com.raulshma.jellyplay.feature.book
 
+import io.mockk.mockk
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlin.test.assertContentEquals
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
@@ -24,6 +28,23 @@ class ComicArchiveDocumentTest {
             }
         }
         return file
+    }
+
+    @Test
+    fun originalPageUsesReadingOrderAndKeepsEncodedBytes() = runTest {
+        val first = byteArrayOf(1, 2, 3)
+        val file = buildArchive(listOf("10.png" to byteArrayOf(4), "2.JPEG" to first))
+        val document = assertNotNull(ComicArchiveDocument.open(file.absolutePath.toPath()))
+        val session = JvmComicRenderSession(document, "test", "v1", mockk(), Dispatchers.IO)
+        try {
+            val image = assertNotNull(session.originalPage(0))
+            assertEquals("image/jpeg", image.mime)
+            assertContentEquals(first, image.bytes)
+            assertNull(session.originalPage(2))
+        } finally {
+            session.close()
+        }
+        assertNull(session.originalPage(0))
     }
 
     @Test

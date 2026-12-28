@@ -106,6 +106,8 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_inherit
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_ltr
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_vertical
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_gaps
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manhwa_webtoon
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manga_rtl
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reindex
@@ -625,21 +627,20 @@ private fun LocalSeriesHeaderContent(
                     selected = readingModeProfile?.mode == null,
                     onClick = { onSetReadingMode(null) },
                 )
-                GlassFilterChip(
-                    label = stringResource(Res.string.local_library_reading_mode_manga_rtl),
-                    selected = readingModeProfile?.mode == ComicReadingMode.PAGED_RTL,
-                    onClick = { onSetReadingMode(ComicReadingMode.PAGED_RTL) },
-                )
-                GlassFilterChip(
-                    label = stringResource(Res.string.local_library_reading_mode_manhwa_webtoon),
-                    selected = readingModeProfile?.mode == ComicReadingMode.WEBTOON,
-                    onClick = { onSetReadingMode(ComicReadingMode.WEBTOON) },
-                )
-                GlassFilterChip(
-                    label = stringResource(Res.string.local_library_reading_mode_ltr),
-                    selected = readingModeProfile?.mode == ComicReadingMode.PAGED_LTR,
-                    onClick = { onSetReadingMode(ComicReadingMode.PAGED_LTR) },
-                )
+                ComicReadingMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        ComicReadingMode.PAGED_RTL -> Res.string.local_library_reading_mode_manga_rtl
+                        ComicReadingMode.PAGED_LTR -> Res.string.local_library_reading_mode_ltr
+                        ComicReadingMode.PAGED_VERTICAL -> Res.string.local_library_reading_mode_vertical
+                        ComicReadingMode.WEBTOON -> Res.string.local_library_reading_mode_manhwa_webtoon
+                        ComicReadingMode.WEBTOON_GAPS -> Res.string.local_library_reading_mode_gaps
+                    }
+                    GlassFilterChip(
+                        label = stringResource(label),
+                        selected = readingModeProfile?.mode == mode,
+                        onClick = { onSetReadingMode(mode) },
+                    )
+                }
             }
         }
     }

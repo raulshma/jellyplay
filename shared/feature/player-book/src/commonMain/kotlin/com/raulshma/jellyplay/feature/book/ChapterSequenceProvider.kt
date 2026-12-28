@@ -21,7 +21,10 @@ internal data class ChapterSequence(
     val current: ChapterLink?,
     val previous: ChapterLink?,
     val next: ChapterLink?,
-)
+    val localChapters: List<LocalChapter> = emptyList(),
+) {
+    fun neighbor(forward: Boolean): ChapterLink? = if (forward) next else previous
+}
 
 internal val EMPTY_CHAPTER_SEQUENCE = ChapterSequence(current = null, previous = null, next = null)
 
@@ -62,17 +65,38 @@ internal class LocalChapterSequenceProvider(
 
         return ChapterSequence(
             current = current,
+            localChapters = ordered,
             previous = ordered.getOrNull(index - 1)?.toChapterLink(),
             next = ordered.getOrNull(index + 1)?.toChapterLink(),
         )
     }
-
-    private fun LocalChapter.toChapterLink(sourceOverride: BookSource? = null): ChapterLink = ChapterLink(
-        source = sourceOverride ?: BookSource.LocalChapter(id),
-        title = displayTitle,
-        chapterLabel = localChapterLabel(this),
-    )
 }
+
+internal fun ChapterSequence.filtered(skipRead: Boolean, skipDuplicates: Boolean): ChapterSequence {
+    if (!skipRead && !skipDuplicates) return this
+    val id = (current?.source as? BookSource.LocalChapter)?.chapterId ?: return this
+    val index = localChapters.indexOfFirst { it.id == id }
+    if (index < 0) return this
+    val here = localChapters[index]
+    fun neighbor(indices: IntProgression): ChapterLink? {
+        for (i in indices) {
+            val candidate = localChapters[i]
+            if (skipRead && candidate.isRead) continue
+            if (skipDuplicates && here.chapterNumber != null &&
+                candidate.chapterNumber == here.chapterNumber && here.volumeNumber == candidate.volumeNumber
+            ) continue
+            return candidate.toChapterLink()
+        }
+        return null
+    }
+    return copy(previous = neighbor(index - 1 downTo 0), next = neighbor(index + 1 until localChapters.size))
+}
+
+private fun LocalChapter.toChapterLink(sourceOverride: BookSource? = null): ChapterLink = ChapterLink(
+    source = sourceOverride ?: BookSource.LocalChapter(id),
+    title = displayTitle,
+    chapterLabel = localChapterLabel(this),
+)
 
 /**
  * Jellyfin 12+ book-series sibling chain via shared `parentId`. Flat or

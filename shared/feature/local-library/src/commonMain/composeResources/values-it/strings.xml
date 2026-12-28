@@ -133,4 +133,6 @@
     <string name="local_library_clear_caches_message">Le copertine e le pagine estratte in cache verranno cancellate. Verranno ricostruite mentre sfogli.</string>
     <string name="local_library_remove_delete_progress_desc">I progressi di lettura e i segnalibri delle serie di questa cartella verranno eliminati definitivamente.</string>
     <string name="local_library_relink_title">Riconnetti cartella</string>
+    <string name="local_library_reading_mode_vertical">Pagine verticali</string>
+    <string name="local_library_reading_mode_gaps">Webtoon con spaziatura tra le pagine</string>
 </resources>

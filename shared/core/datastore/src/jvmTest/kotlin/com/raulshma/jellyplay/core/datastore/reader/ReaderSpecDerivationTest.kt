@@ -83,6 +83,7 @@ class ReaderSpecDerivationTest {
         "reader_preload_next_chapter" to Boolean::class,
         "reader_per_book_appearance" to String::class,
         "reader_last_cfis" to String::class,
+        "reader_comic_options" to String::class,
         "reader_series_profiles" to String::class,
         "reader_chapter_overrides" to String::class,
     )
@@ -224,6 +225,7 @@ class ReaderSpecDerivationTest {
                 "reader_auto_mark_read_threshold_pct",
                 "reader_show_chapter_transition",
                 "reader_preload_next_chapter",
+                "reader_comic_options",
                 "reader_per_book_appearance",
                 "reader_last_cfis",
                 "reader_series_profiles",
@@ -269,6 +271,7 @@ class ReaderSpecDerivationTest {
         assertEquals(ReaderPreferenceSpecs.READER_SPEECH_PITCH.default, slice.speechPitch)
         assertEquals(ReaderPreferenceSpecs.READER_READING_SPEED_WPM.default, slice.readingSpeedWpm)
         assertEquals(ReaderPreferenceSpecs.READER_AUTO_SCROLL_SPEED_PX.default, slice.autoScrollSpeedPxPerSec)
+        assertEquals(ReaderPreferenceSpecs.READER_COMIC_OPTIONS.default, slice.comicOptions)
         assertEquals(ReaderPreferenceSpecs.READER_COMIC_MODE.default, slice.comicMode)
         assertEquals(ReaderPreferenceSpecs.READER_AUTO_SPREAD.default, slice.autoSpread)
         assertEquals(ReaderPreferenceSpecs.READER_COVER_OFFSET.default, slice.coverOffset)
@@ -295,13 +298,13 @@ class ReaderSpecDerivationTest {
         assertEquals(ReaderPreferenceSpecs.READER_LAST_CFIS.default, slice.lastCfis)
         assertEquals(ReaderPreferenceSpecs.READER_SERIES_PROFILES.default, slice.seriesProfiles)
         assertEquals(ReaderPreferenceSpecs.READER_CHAPTER_OVERRIDES.default, slice.chapterOverrides)
-        // Totality: the 46 pinned properties are ALL the slice's fields. A
+        // Totality: the 47 pinned properties are ALL the slice's fields. A
         // field added without a spec-default pin above (and without bumping
         // this count) fails here. Statics (the @Serializable Companion,
         // Compose's $stable) don't count.
         val instanceFields = ReaderSlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(46, instanceFields)
+        assertEquals(47, instanceFields)
     }
 
     @Test

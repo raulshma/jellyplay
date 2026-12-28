@@ -25,12 +25,23 @@ internal object TapZonePolicy {
         invertTapZones: Boolean,
         sheetOpen: Boolean = false,
         selectionActive: Boolean = false,
+        mirrorX: Boolean = false,
+        mirrorY: Boolean = false,
     ): ReaderNavDecision {
         if (sheetOpen || selectionActive || width <= 0f || height <= 0f) return ReaderNavDecision.IGNORE
-        val nx = (x / width).coerceIn(0f, 1f)
-        val ny = (y / height).coerceIn(0f, 1f)
+        val nx = (x / width).coerceIn(0f, 1f).let { if (mirrorX) 1f - it else it }
+        val ny = (y / height).coerceIn(0f, 1f).let { if (mirrorY) 1f - it else it }
 
         val physicalZone: EpubTapZone? = when (preset) {
+            TapZonePreset.SIDES, TapZonePreset.FRAME, TapZonePreset.CORNER, TapZonePreset.BOOK -> when {
+                preset == TapZonePreset.FRAME && ny < 1f / 3 -> EpubTapZone.LEFT
+                preset == TapZonePreset.FRAME && ny > 2f / 3 -> EpubTapZone.RIGHT
+                preset == TapZonePreset.BOOK && ny < 1f / 3 -> EpubTapZone.CENTER
+                nx < 1f / 3 -> EpubTapZone.LEFT
+                nx > 2f / 3 || preset == TapZonePreset.BOOK -> EpubTapZone.RIGHT
+                preset == TapZonePreset.CORNER && ny > 2f / 3 -> EpubTapZone.RIGHT
+                else -> EpubTapZone.CENTER
+            }
             TapZonePreset.L_SHAPED -> lShapedZone(nx, ny)
             TapZonePreset.LEFT_HANDED -> lShapedZone(1f - nx, ny)
             TapZonePreset.EDGE -> when {

@@ -132,4 +132,6 @@
     <string name="local_library_clear_caches_message">缓存的封面和已提取的页面将被清除，并会在您浏览时重新生成。</string>
     <string name="local_library_remove_delete_progress_desc">此文件夹中系列的阅读进度和书签将被永久删除。</string>
     <string name="local_library_relink_title">重新连接文件夹</string>
+    <string name="local_library_reading_mode_vertical">纵向翻页</string>
+    <string name="local_library_reading_mode_gaps">条漫（带页面间距）</string>
 </resources>

@@ -572,9 +572,14 @@ class LocalLibraryScannerTest {
         assertEquals(key, seriesRows[series.id]?.coverCacheKey)
         assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
 
+        seriesRows[series.id] = series.copy(coverFingerprint = "selected:chapter:4")
+        s.scanRoot(root.id)
+        assertTrue(storedCovers.isEmpty(), "rescan should preserve a user-selected cover")
+        assertEquals("selected:chapter:4", seriesRows[series.id]?.coverFingerprint)
+
         coverCache.storedKeys.remove(key)
         assertEquals(key, seriesRows[series.id]?.coverCacheKey, "eviction must leave Room cover key populated")
-        assertEquals("cover:5000:77", seriesRows[series.id]?.coverFingerprint)
+        assertEquals("selected:chapter:4", seriesRows[series.id]?.coverFingerprint)
 
         s.scanRoot(root.id)
         assertEquals(1, storedCovers.size, "evicted cover file with unchanged fingerprint must re-extract")

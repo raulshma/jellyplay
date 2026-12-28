@@ -17,6 +17,8 @@ internal interface ReaderWindowOps {
     /** Restore the system bars + clear keep-screen-on on reader exit (Android); no-op on desktop. */
     fun exit() {}
 
+    fun applyDisplay(fullscreen: Boolean, brightness: Int) {}
+
     /** Apply orientation lock + keep-screen-on preferences (Android); no-op on desktop. */
     fun applyPreferences(orientationLock: OrientationLock, keepScreenOn: Boolean) {}
 }

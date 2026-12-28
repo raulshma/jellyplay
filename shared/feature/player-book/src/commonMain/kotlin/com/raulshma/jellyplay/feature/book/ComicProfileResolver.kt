@@ -1,9 +1,11 @@
 package com.raulshma.jellyplay.feature.book
 
+import com.raulshma.jellyplay.core.datastore.reader.ComicOptions
 import com.raulshma.jellyplay.core.datastore.reader.AutoSpreadMode
 import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
 import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
 import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
+import com.raulshma.jellyplay.core.datastore.reader.PageRail
 import com.raulshma.jellyplay.core.datastore.reader.ReaderBackground
 import com.raulshma.jellyplay.core.datastore.reader.ReaderSlice
 import com.raulshma.jellyplay.core.datastore.reader.ReaderStore
@@ -51,6 +53,7 @@ internal data class EffectiveComicProfile(
     val preloadNextChapter: Boolean,
     val brightnessPct: Int,
     val animatedPageTurns: Boolean,
+    val options: ComicOptions = ComicOptions(),
 ) {
     val isWebtoon: Boolean
         get() = mode == ComicReadingMode.WEBTOON || mode == ComicReadingMode.WEBTOON_GAPS
@@ -59,10 +62,17 @@ internal data class EffectiveComicProfile(
         get() = when (mode) {
             ComicReadingMode.PAGED_RTL -> ReadingDirection.RTL
             ComicReadingMode.PAGED_LTR,
+            ComicReadingMode.PAGED_VERTICAL,
             ComicReadingMode.WEBTOON,
             ComicReadingMode.WEBTOON_GAPS,
             -> ReadingDirection.LTR
         }
+
+    val rail get() = options.rails[mode] ?: PageRail.OFF
+    val mirrorX get() = if (isWebtoon) options.stripMirrorX else options.mirrorX
+    val mirrorY get() = if (isWebtoon) options.stripMirrorY else options.mirrorY
+    val rotation get() = if (isWebtoon) options.stripRotation else options.rotateWide
+    val reverseSplit get() = if (isWebtoon) options.stripReverse else options.reverseSplit
 
     val effectiveWebtoonGapDp: Int
         get() = if (mode == ComicReadingMode.WEBTOON_GAPS) webtoonGapDp else 0
@@ -114,7 +124,23 @@ internal fun resolveEffectiveComicProfile(
         ?: aspectMode
         ?: global.comicMode
 
+    val strip = resolvedMode == ComicReadingMode.WEBTOON || resolvedMode == ComicReadingMode.WEBTOON_GAPS
+    val defaults = global.comicOptions
+    val options = defaults.copy(
+        fit = chapterOverride?.fit ?: seriesProfile?.fit ?: defaults.fit,
+        zoomStart = chapterOverride?.zoomStart ?: seriesProfile?.zoomStart ?: defaults.zoomStart,
+        reverseSplit = chapterOverride?.reverseSplit ?: seriesProfile?.reverseSplit ?: defaults.reverseSplit,
+        rotateWide = chapterOverride?.rotateWide ?: seriesProfile?.rotateWide ?: defaults.rotateWide,
+        stripSplit = chapterOverride?.stripSplit ?: seriesProfile?.stripSplit ?: defaults.stripSplit,
+        stripReverse = chapterOverride?.stripReverse ?: seriesProfile?.stripReverse ?: defaults.stripReverse,
+        stripRotation = chapterOverride?.stripRotation ?: seriesProfile?.stripRotation ?: defaults.stripRotation,
+        mirrorX = chapterOverride?.mirrorX ?: seriesProfile?.mirrorX ?: defaults.mirrorX,
+        mirrorY = chapterOverride?.mirrorY ?: seriesProfile?.mirrorY ?: defaults.mirrorY,
+        stripMirrorX = chapterOverride?.stripMirrorX ?: seriesProfile?.stripMirrorX ?: defaults.stripMirrorX,
+        stripMirrorY = chapterOverride?.stripMirrorY ?: seriesProfile?.stripMirrorY ?: defaults.stripMirrorY,
+    )
     return EffectiveComicProfile(
+        options = options,
         mode = resolvedMode,
         layout = chapterOverride?.layout
             ?: seriesProfile?.layout
@@ -122,12 +148,14 @@ internal fun resolveEffectiveComicProfile(
             ?: ReadingLayout.SINGLE,
         autoSpread = chapterOverride?.autoSpread ?: seriesProfile?.autoSpread ?: global.autoSpread,
         coverOffset = chapterOverride?.coverOffset ?: seriesProfile?.coverOffset ?: global.coverOffset,
-        splitWidePages = chapterOverride?.splitWidePages
+        splitWidePages = if (strip) options.stripSplit else chapterOverride?.splitWidePages
             ?: seriesProfile?.splitWidePages
             ?: global.splitWidePages,
-        autoCropBorders = chapterOverride?.autoCropBorders
-            ?: seriesProfile?.autoCropBorders
-            ?: global.autoCropBorders,
+        autoCropBorders = if (strip) {
+            chapterOverride?.stripCrop ?: seriesProfile?.stripCrop ?: defaults.stripCrop ?: global.autoCropBorders
+        } else {
+            chapterOverride?.autoCropBorders ?: seriesProfile?.autoCropBorders ?: global.autoCropBorders
+        },
         gutterShadow = chapterOverride?.gutterShadow ?: seriesProfile?.gutterShadow ?: global.gutterShadow,
         background = chapterOverride?.background ?: seriesProfile?.background ?: global.readerBackground,
         colorFilterPreset = chapterOverride?.colorFilterPreset
@@ -141,10 +169,16 @@ internal fun resolveEffectiveComicProfile(
             ?: seriesProfile?.colorFilterContrast
             ?: global.colorFilterContrast)
             .coerceIn(ReaderStore.MIN_COLOR_CONTRAST, ReaderStore.MAX_COLOR_CONTRAST),
-        tapZonePreset = chapterOverride?.tapZonePreset ?: seriesProfile?.tapZonePreset ?: global.tapZonePreset,
-        invertTapZones = chapterOverride?.invertTapZones
-            ?: seriesProfile?.invertTapZones
-            ?: global.invertTapZones,
+        tapZonePreset = if (strip) {
+            chapterOverride?.stripZones ?: seriesProfile?.stripZones ?: defaults.stripZones ?: global.tapZonePreset
+        } else {
+            chapterOverride?.tapZonePreset ?: seriesProfile?.tapZonePreset ?: global.tapZonePreset
+        },
+        invertTapZones = if (strip) {
+            chapterOverride?.stripInvert ?: seriesProfile?.stripInvert ?: defaults.stripInvert ?: global.invertTapZones
+        } else {
+            chapterOverride?.invertTapZones ?: seriesProfile?.invertTapZones ?: global.invertTapZones
+        },
         webtoonSidePaddingPct = (chapterOverride?.webtoonSidePaddingPct
             ?: seriesProfile?.webtoonSidePaddingPct
             ?: global.webtoonSidePaddingPct)
@@ -157,7 +191,7 @@ internal fun resolveEffectiveComicProfile(
         autoMarkRead = chapterOverride?.autoMarkRead ?: seriesProfile?.autoMarkRead ?: global.autoMarkRead,
         panToTurnPage = global.panToTurnPage,
         volumeKeyPaging = global.volumeKeyPaging,
-        orientationLock = global.orientationLock,
+        orientationLock = chapterOverride?.orientation ?: seriesProfile?.orientation ?: global.orientationLock,
         keepScreenOn = global.keepScreenOn,
         autoMarkReadThresholdPct = global.autoMarkReadThresholdPct.coerceIn(
             ReaderStore.MIN_AUTO_MARK_READ_THRESHOLD_PCT,

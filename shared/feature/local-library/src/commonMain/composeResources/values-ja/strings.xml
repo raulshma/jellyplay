@@ -132,4 +132,6 @@
     <string name="local_library_clear_caches_message">キャッシュされた表紙と抽出ページが消去されます。閲覧するたびに再作成されます。</string>
     <string name="local_library_remove_delete_progress_desc">このフォルダのシリーズの読書進捗とブックマークは完全に削除されます。</string>
     <string name="local_library_relink_title">フォルダを再接続</string>
+    <string name="local_library_reading_mode_vertical">縦めくり</string>
+    <string name="local_library_reading_mode_gaps">ウェブトゥーン（ページ間余白あり）</string>
 </resources>

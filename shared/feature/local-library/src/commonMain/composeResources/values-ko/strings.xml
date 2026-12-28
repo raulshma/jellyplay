@@ -132,4 +132,6 @@
     <string name="local_library_clear_caches_message">캐시된 표지와 추출된 페이지가 삭제됩니다. 탐색하는 동안 다시 만들어집니다.</string>
     <string name="local_library_remove_delete_progress_desc">이 폴더의 시리즈에 대한 읽기 진행률과 북마크가 영구적으로 삭제됩니다.</string>
     <string name="local_library_relink_title">폴더 다시 연결</string>
+    <string name="local_library_reading_mode_vertical">세로 페이지</string>
+    <string name="local_library_reading_mode_gaps">웹툰 (페이지 간격 있음)</string>
 </resources>

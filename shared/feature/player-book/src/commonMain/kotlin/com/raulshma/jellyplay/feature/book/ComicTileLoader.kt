@@ -257,6 +257,7 @@ internal class ComicTileLoader(
         metrics: LocalPageMetrics? = null,
         autoCropBorders: Boolean = false,
         priority: Int = PRIORITY_MARGIN,
+        splitHalf: SplitHalf = SplitHalf.FULL,
     ) {
         val key = pageTileKey(
             bookKey = backend.bookKey,
@@ -264,7 +265,7 @@ internal class ComicTileLoader(
             targetWidthPx = targetWidthPx,
             metrics = metrics,
             autoCropBorders = autoCropBorders,
-            splitHalf = SplitHalf.FULL,
+            splitHalf = splitHalf,
             fingerprint = backend.fingerprint,
         ) ?: return
         submitShared(key, scope) {
@@ -274,6 +275,7 @@ internal class ComicTileLoader(
                 targetWidthPx = targetWidthPx,
                 metrics = metrics,
                 autoCropBorders = autoCropBorders,
+                splitHalf = splitHalf,
                 priority = priority,
             )
         }

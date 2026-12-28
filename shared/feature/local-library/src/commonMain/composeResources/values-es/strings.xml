@@ -133,4 +133,6 @@
     <string name="local_library_clear_caches_message">Se borrarán las portadas y páginas extraídas en caché. Se reconstruirán a medida que explores.</string>
     <string name="local_library_remove_delete_progress_desc">El progreso de lectura y los marcadores de las series de esta carpeta se eliminarán permanentemente.</string>
     <string name="local_library_relink_title">Reconectar carpeta</string>
+    <string name="local_library_reading_mode_vertical">Páginas verticales</string>
+    <string name="local_library_reading_mode_gaps">Webtoon con espacios entre páginas</string>
 </resources>

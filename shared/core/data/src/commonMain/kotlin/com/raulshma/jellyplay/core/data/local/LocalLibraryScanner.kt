@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.local
 
 import com.raulshma.jellyplay.core.concurrency.mapConcurrentCatching
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.model.SelectedCoverFingerprint
 import com.raulshma.jellyplay.core.model.ComicInfo
 import com.raulshma.jellyplay.core.model.EpochMillisSource
 import com.raulshma.jellyplay.core.model.LocalChapter
@@ -374,7 +375,7 @@ class LocalLibraryScanner(
         val prefetchedBytes = firstDraft?.firstPageBytes
         if (existingS != null) {
             val existingKey = existingS.coverCacheKey
-            if (existingKey != null && existingS.coverFingerprint == sourceFp) {
+            if (existingKey != null && (existingS.coverFingerprint == sourceFp || SelectedCoverFingerprint.matches(existingS.coverFingerprint))) {
                 val cache = coverCache
                 if (cache == null || cache.coverExists(existingKey)) return null
             }

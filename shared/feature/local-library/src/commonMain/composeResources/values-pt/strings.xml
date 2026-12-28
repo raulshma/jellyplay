@@ -133,4 +133,6 @@
     <string name="local_library_clear_caches_message">As capas e páginas extraídas em cache serão apagadas. Serão reconstruídas à medida que navega.</string>
     <string name="local_library_remove_delete_progress_desc">O progresso de leitura e os marcadores das séries desta pasta serão eliminados permanentemente.</string>
     <string name="local_library_relink_title">Reconectar pasta</string>
+    <string name="local_library_reading_mode_vertical">Páginas verticais</string>
+    <string name="local_library_reading_mode_gaps">Webtoon com espaçamento entre páginas</string>
 </resources>

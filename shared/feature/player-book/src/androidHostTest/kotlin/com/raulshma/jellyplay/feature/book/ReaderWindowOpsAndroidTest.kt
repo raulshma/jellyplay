@@ -43,6 +43,26 @@ class ReaderWindowOpsAndroidTest {
     }
 
     @Test
+    fun fixedOrientationsAndBrightnessAreReversible() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val initial = activity.window.attributes.screenBrightness
+        val ops = AndroidReaderWindowOps(activity, activity.window.decorView)
+        ops.applyPreferences(OrientationLock.LOCKED_PORTRAIT, false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+        ops.applyPreferences(OrientationLock.LOCKED_LANDSCAPE, false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)
+        ops.applyPreferences(OrientationLock.REVERSE_PORTRAIT, false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT, activity.requestedOrientation)
+        ops.applyDisplay(false, 32)
+        assertEquals(0.32f, activity.window.attributes.screenBrightness)
+        ops.applyDisplay(true, 0)
+        assertEquals(initial, activity.window.attributes.screenBrightness)
+        ops.applyDisplay(true, 95)
+        ops.exit()
+        assertEquals(initial, activity.window.attributes.screenBrightness)
+    }
+
+    @Test
     fun `null activity window ops are safe no-ops`() {
         val ops = AndroidReaderWindowOps(null, View(Robolectric.buildActivity(Activity::class.java).get()))
         ops.applyPreferences(OrientationLock.LANDSCAPE, keepScreenOn = true)

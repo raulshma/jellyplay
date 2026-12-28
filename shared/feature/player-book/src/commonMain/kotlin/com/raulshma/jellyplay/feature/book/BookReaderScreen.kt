@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Book
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.data.local.ReadingStatsRepository
@@ -120,9 +121,6 @@ fun BookReaderScreen(
         }
     }
 
-    LaunchedEffect(prefs.global.orientationLock, prefs.global.keepScreenOn) {
-        windowOps.applyPreferences(prefs.global.orientationLock, prefs.global.keepScreenOn)
-    }
 
     // The reader is a full-screen player-class route: the shell's global back
     // handler is skipped while it is open (JellyPlayApp's isFullScreenRoute
@@ -202,6 +200,7 @@ fun BookReaderScreen(
     val tileCacheRegistry = remember(koin) { koin?.getOrNull<ComicTileCacheRegistry>() }
     val sequenceProvider = remember(koin) { koin?.getOrNull<ChapterSequenceProvider>() }
     val metricsRepository = remember(koin) { koin?.getOrNull<LocalPageMetricsRepository>() }
+    val coverCache = remember(koin) { koin?.getOrNull<LocalCoverCache>() }
     val localLibraryRepository = remember(koin) { koin?.getOrNull<LocalLibraryRepository>() }
     val detailFeed = remember(koin) { koin?.getOrNull<DetailFeed>() }
     val userDataWriteOperations = remember(koin) { koin?.getOrNull<UserDataWriteOperations>() }
@@ -355,10 +354,36 @@ fun BookReaderScreen(
                 localLibraryRepository = localLibraryRepository,
                 detailFeed = detailFeed,
                 userDataWriteOperations = userDataWriteOperations,
+                coverCache = coverCache,
                 initialPreloaded = handoff?.preloaded,
                 scrollContinuity = handoff?.continuity,
             )
         }
+    }
+    val comicSheets = remember(itemId, localChapterId) { ReaderSheetStack() }
+    // Observe pauses here even when no chapter renderer is mounted during a handoff.
+    DisposableEffect(lifecycleOwner, comicSheets) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) comicSheets.autoTurning = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(readyState != null, comicFormat, uiState is BookReaderUiState.Error) {
+        if (uiState is BookReaderUiState.Error || (readyState != null && comicFormat == null)) {
+            comicSheets.autoTurning = false
+        }
+    }
+    val comicProfile = comicController?.profile?.collectAsStateWithLifecycle()?.value
+    val orientation = comicProfile?.orientationLock ?: prefs.global.orientationLock
+    val fullscreen = comicProfile?.options?.fullscreen ?: true
+    val brightness = comicProfile?.options?.screenBrightness ?: 0
+    val keepScreenOn = prefs.global.keepScreenOn || comicSheets.autoTurning
+    LaunchedEffect(windowOps, orientation, keepScreenOn) {
+        windowOps.applyPreferences(orientation, keepScreenOn)
+    }
+    LaunchedEffect(windowOps, fullscreen, brightness) {
+        windowOps.applyDisplay(fullscreen, brightness)
     }
     DisposableEffect(comicController) {
         onDispose { comicController?.close() }
@@ -413,6 +438,7 @@ fun BookReaderScreen(
                         state = retained.state,
                         activeController = retained.controller,
                         chapterSource = activeSource,
+                        comicSheets = comicSheets,
                         viewModel = viewModel,
                         direction = direction,
                         onBack = onBack,
@@ -440,6 +466,7 @@ fun BookReaderScreen(
                     state = retained?.state ?: state,
                     activeController = retained?.controller ?: comicController,
                     chapterSource = activeSource,
+                    comicSheets = comicSheets,
                     viewModel = viewModel,
                     direction = direction,
                     onBack = onBack,
@@ -464,6 +491,7 @@ private fun RenderReadyChapter(
     state: BookReaderUiState.Ready,
     activeController: ComicReaderController?,
     chapterSource: BookSource,
+    comicSheets: ReaderSheetStack,
     viewModel: BookReaderViewModel,
     direction: ReadingDirection,
     onBack: () -> Unit,
@@ -482,6 +510,7 @@ private fun RenderReadyChapter(
                         viewModel = viewModel,
                         onBack = onBack,
                         comicController = activeController,
+                        sheets = comicSheets,
                         onAdvanceChapter = onAdvanceChapter,
                         onSeamlessAdvance = onSeamlessAdvance,
                         onUserActivity = onUserActivity,

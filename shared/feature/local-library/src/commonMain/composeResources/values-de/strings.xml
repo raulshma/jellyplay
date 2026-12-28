@@ -133,4 +133,6 @@
     <string name="local_library_clear_caches_message">Zwischengespeicherte Cover und extrahierte Seiten werden gelöscht. Sie werden beim Stöbern neu erstellt.</string>
     <string name="local_library_remove_delete_progress_desc">Lesefortschritt und Lesezeichen für die Serien dieses Ordners werden endgültig gelöscht.</string>
     <string name="local_library_relink_title">Ordner erneut verbinden</string>
+    <string name="local_library_reading_mode_vertical">Vertikale Seiten</string>
+    <string name="local_library_reading_mode_gaps">Webtoon mit Seitenabständen</string>
 </resources>

@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.book
 
 import com.raulshma.jellyplay.core.data.repository.ReaderBookmark
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
+import com.raulshma.jellyplay.core.model.LocalBookKeys
 import kotlin.math.roundToInt
 
 /**
@@ -27,6 +28,11 @@ internal object ReaderBookmarkCodec {
 
         /** Paged: the pager's 0-based page index. */
         data class Paged(val page: Int) : Location
+
+        /** A local comic chapter is a labelled anchor at its start, independent of page marks. */
+        data class Chapter(val title: String) : Location {
+            init { require(title.isNotBlank()) }
+        }
 
         /**
          * Reflowable: the relocation percent, the page-start CFI (null until
@@ -60,6 +66,11 @@ internal object ReaderBookmarkCodec {
      * (null/blank until the host reported them).
      */
     fun encode(location: Location): Draft = when (location) {
+        is Location.Chapter -> Draft(
+            positionTicks = BookProgressPolicy.pageToTicks(0),
+            cfi = null,
+            chapterLabel = location.title,
+        )
         is Location.Paged -> Draft(
             positionTicks = BookProgressPolicy.pageToTicks(location.page),
             cfi = null,
@@ -80,14 +91,23 @@ internal object ReaderBookmarkCodec {
      * caller's predicate; this is position-only.
      */
     fun matches(bookmark: ReaderBookmark, location: Location): Boolean = when (location) {
+        is Location.Chapter -> isChapter(bookmark)
         is Location.Paged ->
-            bookmark.cfi == null && bookmark.positionTicks == BookProgressPolicy.pageToTicks(location.page)
+            bookmark.cfi == null && !isChapter(bookmark) &&
+                bookmark.positionTicks == BookProgressPolicy.pageToTicks(location.page)
         is Location.Reflowable -> when {
             bookmark.cfi != null -> bookmark.cfi == location.cfi
             // Null-CFI rows can only match by encoded percent.
             else -> bookmark.positionTicks == BookProgressPolicy.percentToTicks(location.percent)
         }
     }
+
+    fun hasChapter(bookmarks: List<ReaderBookmark>, bookKey: String): Boolean =
+        bookmarks.any { it.itemId == bookKey && isChapter(it) }
+
+    fun isChapter(bookmark: ReaderBookmark): Boolean =
+        LocalBookKeys.isLocal(bookmark.itemId) && bookmark.cfi == null &&
+            bookmark.positionTicks == BookProgressPolicy.pageToTicks(0) && bookmark.chapterLabel.isNotBlank()
 
     /** Structural decode of a stored row's position (see [DecodedPosition]). */
     fun decode(bookmark: ReaderBookmark): DecodedPosition = when (bookmark.cfi) {
