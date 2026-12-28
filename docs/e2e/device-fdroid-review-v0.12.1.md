@@ -32,6 +32,23 @@ reproduce the reviewer's exact movie or device decoder.
    segments under `/stable/videos/` and Android reported an AVC decoder.
    This verifies playback with server transcoding allowed. See
    `basics.png`, `start.png` and `proxy.log`.
+4. **LibVLC direct play passed with a long first start.** On the first
+   play after installation, the picture stayed black during startup.
+   Android allocated the MPEG-4 decoder about 34 seconds after loading
+   LibVLC. Video started without a retry or an error dialog. The clock
+   in the test pattern advanced from 29.625 to 31.500 seconds between
+   captures. A warm replay and a replay after force-stopping and reopening
+   the app both showed video in about 1–2 seconds. All three plays used
+   the direct stream under `/stable/Videos/`. See `vlc.png`, `vlc3.png`,
+   `sub-now1.png`, `sub-now2.png`, `r3_02.png` and `c3_02.png`.
+
+The first-start delay remains an issue. The interval from library load to
+decoder allocation is distinct from the player's buffer timeout. Profile
+first-run initialization separately before changing that timeout. This pass
+did not reproduce the emulator's playback error or exercise its retry path.
+
+We removed the temporary beta install, proxy, ADB reverse mapping and test
+server after the pass. The existing stable and debug installs were preserved.
 
 Screenshots and the request-path log are temporary evidence under
 `/tmp/jp-0121-check/`. The log omits query strings and request headers.
