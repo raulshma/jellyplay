@@ -29,6 +29,7 @@ import com.raulshma.jellyplay.feature.player.video.VideoPlayerViewModel
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.MediaRepositoryCacheInvalidation
 import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
+import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
@@ -121,6 +122,7 @@ fun androidPlayerVideoModule(context: Context): Module = module {
             streamingOkHttpClient = get(NetworkQualifiers.streamingHttpClient),
             fontProvider = get(),
             videoStreamCache = get(),
+            applicationScope = get(DatastoreQualifiers.applicationScope),
         )
     }
     single<PlayerEngineFactory> { get<AndroidPlayerEngineFactory>() }

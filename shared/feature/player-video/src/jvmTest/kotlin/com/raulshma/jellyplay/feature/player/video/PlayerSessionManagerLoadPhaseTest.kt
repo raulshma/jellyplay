@@ -117,6 +117,7 @@ class PlayerSessionManagerLoadPhaseTest {
 
         engineFactory = mockk {
             coEvery { create(any()) } returns sessionEngine
+            every { isPreparingResources } returns MutableStateFlow(false)
         }
 
         return PlayerSessionManager(

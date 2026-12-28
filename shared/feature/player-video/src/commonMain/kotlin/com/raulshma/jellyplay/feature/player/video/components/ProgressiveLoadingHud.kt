@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_fetching_metadata
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_initializing_engine
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_preparing
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_preparing_engine_fonts
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_priming_buffer
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_resolving_stream
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_load_stage_resolving_stream_slow
@@ -131,11 +132,14 @@ fun ProgressiveLoadingHud(
                         stringResource(Res.string.player_video_load_stage_resolving_stream)
                     }
                 }
-                is LoadPhase.Loading.InitializingEngine ->
-                    stringResource(
-                        Res.string.player_video_load_stage_initializing_engine,
-                        loadPhase.playerType.displayName,
-                    )
+                is LoadPhase.Loading.InitializingEngine -> {
+                    val stageRes = if (loadPhase.isPreparingResources) {
+                        Res.string.player_video_load_stage_preparing_engine_fonts
+                    } else {
+                        Res.string.player_video_load_stage_initializing_engine
+                    }
+                    stringResource(stageRes, loadPhase.playerType.displayName)
+                }
                 is LoadPhase.Loading.PrimingBuffer ->
                     stringResource(Res.string.player_video_load_stage_priming_buffer)
                 is LoadPhase.Failed ->

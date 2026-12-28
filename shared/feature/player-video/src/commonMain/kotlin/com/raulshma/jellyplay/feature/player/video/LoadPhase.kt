@@ -65,6 +65,7 @@ sealed interface LoadPhase {
             val playerType: PlayerType,
             val playMethod: PlayMethod,
             val streamUrl: String,
+            val isPreparingResources: Boolean = false,
         ) : Loading {
             override val stageName: String get() = "InitializingEngine"
         }

@@ -480,6 +480,7 @@
     <string name="player_video_load_stage_resolving_stream">스트림 확인 중…</string>
     <string name="player_video_load_stage_resolving_stream_slow">스트림 확인 중(서버가 미디어 분석 중)…</string>
     <string name="player_video_load_stage_initializing_engine">%1$s 초기화 중…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">첫 사용을 위해 %1$s 글꼴을 준비하는 중…</string>
     <string name="player_video_load_stage_priming_buffer">초기 재생 버퍼링 중…</string>
     <string name="player_video_load_stage_failed">재생 실패: %1$s</string>
     <string name="player_video_load_stage_connecting">연결 중…</string>

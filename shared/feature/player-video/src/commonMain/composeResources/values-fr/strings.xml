@@ -482,6 +482,7 @@
     <string name="player_video_load_stage_resolving_stream">Résolution du flux…</string>
     <string name="player_video_load_stage_resolving_stream_slow">Résolution du flux (le serveur analyse le média)…</string>
     <string name="player_video_load_stage_initializing_engine">Initialisation de %1$s…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">Préparation des polices %1$s pour la première utilisation…</string>
     <string name="player_video_load_stage_priming_buffer">Mise en mémoire tampon du démarrage de la lecture…</string>
     <string name="player_video_load_stage_failed">Échec de la lecture : %1$s</string>
     <string name="player_video_load_stage_connecting">Connexion…</string>

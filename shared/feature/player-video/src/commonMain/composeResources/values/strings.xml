@@ -521,6 +521,7 @@
     <string name="player_video_load_stage_resolving_stream">Resolving stream…</string>
     <string name="player_video_load_stage_resolving_stream_slow">Resolving stream (server analyzing media)…</string>
     <string name="player_video_load_stage_initializing_engine">Initializing %1$s…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">Preparing %1$s fonts for first use…</string>
     <string name="player_video_load_stage_priming_buffer">Buffering initial playback…</string>
     <string name="player_video_load_stage_failed">Playback failed: %1$s</string>
     <string name="player_video_load_stage_connecting">Connecting…</string>

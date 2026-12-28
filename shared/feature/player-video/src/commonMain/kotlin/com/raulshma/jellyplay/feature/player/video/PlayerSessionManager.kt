@@ -1502,8 +1502,24 @@ internal class PlayerSessionManager(
         } finally {
             _engine.value = null
         }
-        return playerEngineFactory.create(playerType).also { created ->
-            _engine.value = created
+        val resourcePrepJob = scope.launch {
+            playerEngineFactory.isPreparingResources.collect { preparing ->
+                _sessionState.update { state ->
+                    val phase = state.loadPhase
+                    if (phase is LoadPhase.Loading.InitializingEngine && phase.isPreparingResources != preparing) {
+                        state.copy(loadPhase = phase.copy(isPreparingResources = preparing))
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
+        return try {
+            playerEngineFactory.create(playerType).also { created ->
+                _engine.value = created
+            }
+        } finally {
+            resourcePrepJob.cancel()
         }
     }
 

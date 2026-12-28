@@ -480,6 +480,7 @@
     <string name="player_video_load_stage_resolving_stream">正在解析视频流…</string>
     <string name="player_video_load_stage_resolving_stream_slow">正在解析视频流（服务器正在分析媒体）…</string>
     <string name="player_video_load_stage_initializing_engine">正在初始化 %1$s…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">正在为首次使用准备 %1$s 字体…</string>
     <string name="player_video_load_stage_priming_buffer">正在缓冲以开始播放…</string>
     <string name="player_video_load_stage_failed">播放失败：%1$s</string>
     <string name="player_video_load_stage_connecting">正在连接…</string>

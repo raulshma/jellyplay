@@ -481,6 +481,7 @@
     <string name="player_video_load_stage_resolving_stream">Stream wird aufgelöst …</string>
     <string name="player_video_load_stage_resolving_stream_slow">Stream wird aufgelöst (Server analysiert das Medium) …</string>
     <string name="player_video_load_stage_initializing_engine">%1$s wird initialisiert …</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">Schriftarten für %1$s werden erstmalig vorbereitet …</string>
     <string name="player_video_load_stage_priming_buffer">Erste Wiedergabe wird gepuffert …</string>
     <string name="player_video_load_stage_failed">Wiedergabe fehlgeschlagen: %1$s</string>
     <string name="player_video_load_stage_connecting">Verbindung wird hergestellt …</string>

@@ -1,6 +1,10 @@
 package com.raulshma.jellyplay.feature.player.video.engine
 
 import com.raulshma.jellyplay.core.model.PlayerType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+private val NO_RESOURCE_PREPARATION: StateFlow<Boolean> = MutableStateFlow(false)
 
 /**
  * Maps a [PlayerType] to a concrete [MediaEngine] (seam): the member
@@ -21,4 +25,13 @@ interface PlayerEngineFactory {
      * UI.
      */
     suspend fun create(playerType: PlayerType): MediaEngine
+
+    /**
+     * True while a one-time engine precondition (such as LibVLC's cold
+     * fontconfig cache scan) is actively running. Callers waiting inside
+     * [create] can observe this alongside [LoadPhase.Loading.InitializingEngine]
+     * so long first-use work is surfaced instead of presenting a blank screen.
+     */
+    val isPreparingResources: StateFlow<Boolean>
+        get() = NO_RESOURCE_PREPARATION
 }

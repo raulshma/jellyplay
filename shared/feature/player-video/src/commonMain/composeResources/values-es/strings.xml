@@ -481,6 +481,7 @@
     <string name="player_video_load_stage_resolving_stream">Resolviendo la transmisión…</string>
     <string name="player_video_load_stage_resolving_stream_slow">Resolviendo la transmisión (el servidor está analizando el medio)…</string>
     <string name="player_video_load_stage_initializing_engine">Inicializando %1$s…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">Preparando las fuentes de %1$s para el primer uso…</string>
     <string name="player_video_load_stage_priming_buffer">Almacenando el búfer inicial…</string>
     <string name="player_video_load_stage_failed">Error de reproducción: %1$s</string>
     <string name="player_video_load_stage_connecting">Conectando…</string>

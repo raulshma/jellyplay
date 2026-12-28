@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.model.log.AppLogLevel
 import com.raulshma.jellyplay.core.model.log.AppLogRegistry
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
+import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.model.ImageCache
 import com.raulshma.jellyplay.core.notification.di.NotificationWorkerFactory
@@ -28,7 +29,10 @@ import com.raulshma.jellyplay.deeplink.AndroidDeepLinkComponentController
 import com.raulshma.jellyplay.distribution.DistributionPlatform
 import com.raulshma.jellyplay.di.androidKoinModules
 import com.raulshma.jellyplay.feature.book.ComicTileCacheRegistry
+import com.raulshma.jellyplay.feature.player.video.engine.AndroidPlayerEngineFactory
 import com.raulshma.jellyplay.startup.AppStartupPrewarms
+import com.raulshma.jellyplay.startup.observeVlcFontWarmup
+import kotlinx.coroutines.flow.map
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
 import com.raulshma.jellyplay.widget.AppWidgetWorkerFactory
@@ -76,6 +80,8 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
     // NetworkOfflineStore above.
     private val appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore by lazyFromKoin()
     private val securityStore: SecurityStore by lazyFromKoin()
+    private val playbackStore: PlaybackStore by lazyFromKoin()
+    private val playerEngineFactory: AndroidPlayerEngineFactory by lazyFromKoin()
     private val deepLinkComponentController: AndroidDeepLinkComponentController by lazyFromKoin()
     // The cold-start prewarm choreography — critical DataStore/cache prewarms,
     // the 2 s-deferred audio/widget and background-scheduler groups, download
@@ -178,6 +184,12 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
         // rationale lives there.
         appStartupPrewarms.start()
         deepLinkComponentController.observe(securityStore.security, applicationScope)
+        observeVlcFontWarmup(
+            preferredPlayer = playbackStore.playback.map { it.preferredPlayer },
+            scope = applicationScope,
+            warm = { playerEngineFactory.warmVlcFonts() },
+            nowMs = SystemClock::elapsedRealtime,
+        )
     }
 
     private val imageClient by lazy {

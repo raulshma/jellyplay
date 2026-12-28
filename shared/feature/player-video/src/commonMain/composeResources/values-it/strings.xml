@@ -482,6 +482,7 @@
     <string name="player_video_load_stage_resolving_stream">Risoluzione dello stream…</string>
     <string name="player_video_load_stage_resolving_stream_slow">Risoluzione dello stream (il server sta analizzando il media)…</string>
     <string name="player_video_load_stage_initializing_engine">Inizializzazione di %1$s…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">Preparazione dei caratteri di %1$s per il primo utilizzo…</string>
     <string name="player_video_load_stage_priming_buffer">Buffering della riproduzione iniziale…</string>
     <string name="player_video_load_stage_failed">Riproduzione non riuscita: %1$s</string>
     <string name="player_video_load_stage_connecting">Connessione…</string>

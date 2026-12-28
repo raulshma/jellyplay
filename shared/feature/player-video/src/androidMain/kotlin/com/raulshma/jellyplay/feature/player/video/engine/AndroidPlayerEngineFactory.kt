@@ -1,14 +1,15 @@
 package com.raulshma.jellyplay.feature.player.video.engine
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.feature.player.video.subtitle.AndroidFontProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
 import org.videolan.libvlc.LibVLC
 
@@ -36,6 +37,9 @@ class AndroidPlayerEngineFactory(
     // the Koin factory injects the real singleton (it passes every constructor
     // parameter, so the default only applies to Kotlin callers that omit it).
     private val videoStreamCache: VideoStreamCache? = null,
+    // Application-lifetime scope so an in-flight LibVLC font cache scan
+    // survives if the caller cancels the Play attempt that triggered it.
+    private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : PlayerEngineFactory {
 
     @Volatile
@@ -71,26 +75,33 @@ class AndroidPlayerEngineFactory(
         }
     }
 
-    private val fontCacheMutex = Mutex()
-    private var fontCacheReady = false
-
-    // Cold fontconfig scans can exceed the entire playback startup deadline.
-    // Prepare on first VLC selection, before the timed media load begins.
-    private suspend fun prepareVlcFonts() = fontCacheMutex.withLock {
-        if (fontCacheReady) return@withLock
-        fontCacheReady = withContext(Dispatchers.IO) {
+    // Cold fontconfig scans can exceed 30 s on devices with large system CJK
+    // font collections. A single-flight app-scoped preparer lets startup and
+    // settings selection warm the cache ahead of playback without risking a
+    // double scan or losing progress if a Play attempt is cancelled.
+    private val vlcFontCachePreparer = VlcFontCachePreparer(
+        scope = applicationScope,
+        dispatcher = Dispatchers.IO,
+        buildCache = {
             val vlc = LibVLC(context.applicationContext)
             try {
                 vlc.buildFontCache().also {
                     if (!it) Log.w("PlayerEngineFactory", "VLC font cache preparation failed")
                 }
-            } catch (e: RuntimeException) {
-                Log.w("PlayerEngineFactory", "VLC font cache unavailable", e)
-                false
             } finally {
                 vlc.release()
             }
-        }
+        },
+        nowMs = SystemClock::elapsedRealtime,
+        onLog = { message -> Log.i("PlayerEngineFactory", message) },
+    )
+
+    override val isPreparingResources: StateFlow<Boolean>
+        get() = vlcFontCachePreparer.isPreparing
+
+    /** Starts LibVLC's one-time font cache scan in the background if needed. */
+    fun warmVlcFonts() {
+        vlcFontCachePreparer.warm()
     }
 
     override suspend fun create(playerType: PlayerType): MediaEngine {
@@ -98,7 +109,7 @@ class AndroidPlayerEngineFactory(
             PlayerType.EXO_PLAYER -> ExoPlayerEngine(context, streamingOkHttpClient, getSharedBandwidthMeter(), fontProvider, videoStreamCache)
             PlayerType.MPV -> MpvPlayerEngine(context, fontProvider)
             PlayerType.LIBVLC -> {
-                prepareVlcFonts()
+                vlcFontCachePreparer.awaitReady()
                 LibVlcPlayerEngine(context, fontProvider)
             }
             // External playback is launched in a third-party app; progress is

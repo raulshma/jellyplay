@@ -480,6 +480,7 @@
     <string name="player_video_load_stage_resolving_stream">ストリームを解決しています…</string>
     <string name="player_video_load_stage_resolving_stream_slow">ストリームを解決しています（サーバーがメディアを解析中）…</string>
     <string name="player_video_load_stage_initializing_engine">%1$s を初期化しています…</string>
+    <string name="player_video_load_stage_preparing_engine_fonts">初回起動のため %1$s のフォントを準備しています…</string>
     <string name="player_video_load_stage_priming_buffer">再生の初期バッファリング中…</string>
     <string name="player_video_load_stage_failed">再生に失敗しました: %1$s</string>
     <string name="player_video_load_stage_connecting">接続しています…</string>
