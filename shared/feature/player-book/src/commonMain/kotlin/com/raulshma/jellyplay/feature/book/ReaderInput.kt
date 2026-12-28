@@ -3,11 +3,15 @@ package com.raulshma.jellyplay.feature.book
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -71,9 +75,9 @@ internal fun readerNavDecision(
  * ReaderInputTest; wired only when the volumeKeyPaging preference is on
  * (Android hardware; a harmless no-op where no volume keys exist).
  */
-internal fun volumeKeyPagingAction(key: Key): ReaderNavDecision? = when (key) {
-    Key.VolumeDown -> ReaderNavDecision.FORWARD
-    Key.VolumeUp -> ReaderNavDecision.BACKWARD
+internal fun volumeKeyPagingAction(key: Key, inverted: Boolean = false): ReaderNavDecision? = when (key) {
+    Key.VolumeDown -> if (inverted) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+    Key.VolumeUp -> if (inverted) ReaderNavDecision.FORWARD else ReaderNavDecision.BACKWARD
     else -> null
 }
 
@@ -94,14 +98,18 @@ internal fun readerKeyAction(
     direction: ReadingDirection,
     volumeKeyPaging: Boolean,
     isTv: Boolean = false,
+    invertVolume: Boolean = false,
+    vertical: Boolean = false,
 ): ReaderNavDecision? {
     if (volumeKeyPaging) {
-        volumeKeyPagingAction(key)?.let { return it }
+        volumeKeyPagingAction(key, invertVolume)?.let { return it }
     }
     return when (key) {
         // Arrows follow the reading direction; PageUp/PageDown stay physical.
         Key.DirectionLeft -> if (direction.isForwardFromLeft()) ReaderNavDecision.FORWARD else ReaderNavDecision.BACKWARD
         Key.DirectionRight -> if (direction.isForwardFromLeft()) ReaderNavDecision.BACKWARD else ReaderNavDecision.FORWARD
+        Key.DirectionUp -> if (vertical) ReaderNavDecision.BACKWARD else null
+        Key.DirectionDown -> if (vertical) ReaderNavDecision.FORWARD else null
         Key.PageUp, Key.MediaRewind -> ReaderNavDecision.BACKWARD
         Key.PageDown, Key.MediaFastForward -> ReaderNavDecision.FORWARD
         // Space pages forward in reading order; Shift+Space steps back.
@@ -121,13 +129,15 @@ internal fun handleKeyEvent(
     onBack: () -> Unit,
     volumeKeyPaging: Boolean = false,
     isTv: Boolean = false,
+    invertVolume: Boolean = false,
+    vertical: Boolean = false,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     if (event.key == Key.Escape) {
         onBack()
         return true
     }
-    val action = readerKeyAction(event.key, event.isShiftPressed, direction, volumeKeyPaging, isTv) ?: return false
+    val action = readerKeyAction(event.key, event.isShiftPressed, direction, volumeKeyPaging, isTv, invertVolume, vertical) ?: return false
     action.dispatch(onForward, onBackward, {})
     return true
 }
@@ -201,6 +211,8 @@ internal fun readerTapAction(
     preset: TapZonePreset?,
     direction: ReadingDirection,
     invertTapZones: Boolean = false,
+    mirrorX: Boolean = false,
+    mirrorY: Boolean = false,
 ): ReaderNavDecision {
     if (preset != null) {
         return TapZonePolicy.resolveTapZoneAction(
@@ -211,6 +223,8 @@ internal fun readerTapAction(
             preset = preset,
             direction = direction,
             invertTapZones = invertTapZones,
+            mirrorX = mirrorX,
+            mirrorY = mirrorY,
         )
     }
     val base = readerNavDecision(tapZoneFor(x.toDouble(), width.toDouble()), direction)
@@ -231,6 +245,7 @@ internal fun readerTapAction(
  * wait the double-tap timeout — that is the cost of both gestures living on
  * the same surface; the paged reader is the only caller that passes one.
  */
+@Composable
 internal fun Modifier.readerTapZones(
     direction: ReadingDirection,
     onForward: () -> Unit,
@@ -239,21 +254,27 @@ internal fun Modifier.readerTapZones(
     onDoubleTap: (() -> Unit)? = null,
     preset: TapZonePreset? = null,
     invertTapZones: Boolean = false,
-): Modifier = pointerInput(direction, preset, invertTapZones) {
-    detectTapGestures(
-        onTap = { offset ->
-            readerTapAction(
-                x = offset.x,
-                y = offset.y,
-                width = size.width.toFloat(),
-                height = size.height.toFloat(),
-                preset = preset,
-                direction = direction,
-                invertTapZones = invertTapZones,
-            ).dispatch(onForward, onBackward, onToggleControls)
-        },
-        onDoubleTap = onDoubleTap?.let { handler -> { _ -> handler() } },
-    )
+    mirrorX: Boolean = false,
+    mirrorY: Boolean = false,
+    onLongPress: ((Offset) -> Unit)? = null,
+): Modifier {
+    val forward by rememberUpdatedState(onForward)
+    val backward by rememberUpdatedState(onBackward)
+    val toggle by rememberUpdatedState(onToggleControls)
+    val zoom by rememberUpdatedState(onDoubleTap)
+    val longPress by rememberUpdatedState(onLongPress)
+    return pointerInput(direction, preset, invertTapZones, mirrorX, mirrorY, onDoubleTap != null, onLongPress != null) {
+        detectTapGestures(
+            onTap = { offset ->
+                readerTapAction(
+                    offset.x, offset.y, size.width.toFloat(), size.height.toFloat(),
+                    preset, direction, invertTapZones, mirrorX, mirrorY,
+                ).dispatch(forward, backward, toggle)
+            },
+            onDoubleTap = if (onDoubleTap == null) null else { _ -> zoom?.invoke() },
+            onLongPress = if (onLongPress == null) null else { point -> longPress?.invoke(point) },
+        )
+    }
 }
 
 private fun ReaderNavDecision.dispatch(
@@ -288,26 +309,49 @@ internal fun Modifier.readerInput(
     onDoubleTap: (() -> Unit)? = null,
     preset: TapZonePreset? = null,
     invertTapZones: Boolean = false,
+    comic: EffectiveComicProfile? = null,
+    onChapterKey: ((Boolean) -> Unit)? = null,
+    onManualKey: () -> Unit = {},
+    onLongPress: ((Offset) -> Unit)? = null,
     isTv: Boolean = LocalTvMode.current,
-): Modifier = focusable()
-    .onPreviewKeyEvent { event ->
+): Modifier = onPreviewKeyEvent { event ->
+        if (comic != null && event.type == KeyEventType.KeyDown) {
+            when (event.key) {
+                Key.N, Key.P -> if (onChapterKey != null) {
+                    onManualKey()
+                    onChapterKey(event.key == Key.N)
+                    return@onPreviewKeyEvent true
+                }
+                Key.DirectionLeft, Key.DirectionRight -> if (event.isCtrlPressed) {
+                    onManualKey()
+                    if (event.key == Key.DirectionRight) onForward() else onBackward()
+                    return@onPreviewKeyEvent true
+                }
+            }
+        }
         handleKeyEvent(
             event = event,
             direction = direction,
-            onForward = onForward,
-            onBackward = onBackward,
+            onForward = { onManualKey(); onForward() },
+            onBackward = { onManualKey(); onBackward() },
             onBack = onBack,
             volumeKeyPaging = volumeKeyPaging,
             isTv = isTv,
+            invertVolume = comic?.options?.invertVolume == true,
+            vertical = !isTv && comic != null && (comic.isWebtoon || comic.mode == com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode.PAGED_VERTICAL),
         )
     }
-    .chromeToggleKey(onToggleControls, isTv = isTv)
+    .chromeToggleKey({ onManualKey(); onToggleControls() }, isTv = isTv)
+    .focusable()
     .readerTapZones(
         direction = direction,
         onForward = onForward,
         onBackward = onBackward,
         onToggleControls = onToggleControls,
         onDoubleTap = onDoubleTap,
+        onLongPress = onLongPress,
+        mirrorX = comic?.mirrorX == true,
+        mirrorY = comic?.mirrorY == true,
         preset = preset,
         invertTapZones = invertTapZones,
     )

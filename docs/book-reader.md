@@ -185,15 +185,15 @@ copying them.
   Android-only for now.
 - **Folder layout** — choose `Folder layout` before indexing (the dialog
   shows `Detected: …` when auto-detect recognises a layout):
-  - **Auto-detect** — detects Mihon downloads, Mihon local, or generic series
+  - **Auto-detect** — detects downloads grouped by source, series folders, or generic
     folders automatically.
-  - **Mihon downloads** — `downloads/Source/Series/Chapter` files with source
+  - **Downloads by source** — `downloads/Source/Series/Chapter` files with source
     names (trailing `_hash` suffixes are stripped for display).
-  - **Mihon local** — `local/Series/Chapter` folders without source grouping.
+  - **Series folders** — `local/Series/Chapter` folders without source grouping.
   - **Generic** — series folders containing CBZ, CBR, CB7, CBT, PDF, EPUB, or
     image files (raw image folders open directly with no packing).
   - Folders marked `_tmp` or `.nomedia` are skipped. Same-title series from
-    different Mihon sources stay separate: source appears as a badge and a
+    different sources stay separate: source appears as a badge and a
     source filter, never an automatic merge.
 - **Where the tab lives** — the **Local Library** tab stays hidden until at
   least one folder is configured; add folders from **Settings → Local
@@ -236,6 +236,7 @@ and tuned for paged manga as well as long vertical webtoon strips.
 - **Reading modes** — choose under **Comic mode**:
   - **Left to right** — paged LTR (comics).
   - **Right to left** — paged RTL (manga).
+  - **Vertical pages** — swipe up or down to turn one page at a time.
   - **Webtoon** — seamless vertical strip with zero spacing between pages
     (`Webtoon` mode always uses 0 px gap).
   - **Webtoon with page gaps** — vertical strip with adjustable **Page spacing**
@@ -251,6 +252,30 @@ and tuned for paged manga as well as long vertical webtoon strips.
   on a narrower scope wins over the broader scope (chapter override → series
   profile → metadata/aspect hint for mode → global default). **This series**
   changes follow the chapter into the next chapter of that series.
+  **Clear overrides** restores inherited settings for the selected scope.
+  Device controls such as screen brightness and auto-scroll speed apply across comics.
+- **Page fit** — fit the page, width, or height, keep its native dimensions,
+  stretch to fill the screen, or fit without enlarging small originals.
+  Choose the starting edge for oversized pages. With **Pan before turning
+  pages**, navigation moves through the image before advancing.
+- **Page actions** — long-press a page or open the action menu from the
+  bottom controls. Save or copy the original image, share it on Android,
+  or reveal a temporary copy on desktop. On Android, choose a local series
+  cover from a page. A rescan preserves that cover while its cached file
+  exists. Clearing the cover cache restores automatic selection on rescan.
+  The reader never writes into the source folder.
+- **Hands-free reading** — choose an interval of 1 to 30 seconds and tap
+  **Start auto-scroll**. In paged mode the interval controls page turns.
+  In strip mode it sets how long one screen of continuous motion takes.
+  Touch the reader to stop. Opening a sheet, leaving the
+  foreground, or reaching the end of the series also stops automatic turns.
+- **On this device** — show a page counter, an opening mode or tap-zone
+  guide, or a vertical page slider. Choose a slider edge separately for
+  each mode. The tap guide appears automatically on first use. Adjust the
+  strip width, let double pages extend under camera cutouts, or keep the
+  current image resolution when zooming to reduce decoding work.
+  Optional refresh flashes support black, white, or white followed by black.
+  Adjust the flash duration and the number of page changes between flashes.
 - **Spreads, wide pages & cropping** — in paged modes, **Page spread** offers
   **Single page**, **Double page**, and **Auto landscape** (single in
   portrait, double in landscape on tablets/foldables), plus **Cover offset**
@@ -263,8 +288,8 @@ and tuned for paged manga as well as long vertical webtoon strips.
   `Auto`) and **Color filter** (`None`, `Grayscale`, `Sepia`, `Invert`,
   `Custom` with **Warmth** and **Contrast** sliders) are applied on the GPU,
   so pages keep full quality without re-encoding bitmaps. **Screen
-  orientation** (`Free` / `Portrait` / `Landscape`) and **Keep screen on**
-  are in the same sheet.
+  orientation** offers sensor, fixed and reverse portrait choices.
+  Combine grayscale and inversion with a tint, opacity, and blend mode.
 - **Webtoon ergonomics** — pinch to zoom the whole continuous strip (panels
   zoom together across boundaries, not per item), drag to pan,
   **Side padding** centers and bounds strip width on wide screens, and
@@ -274,11 +299,20 @@ and tuned for paged manga as well as long vertical webtoon strips.
   (swipe while zoomed turns pages), plus **Volume keys**, **Animated page
   turns**, and stylus barrel-button / wheel-scroll paging. Zoomed pages keep
   their detail because tiles decode at the resolution you view them (see
-  *Paged zoom & fit* above).
-- **Chapter chaining & transitions** — turn past the end of a chapter (or
-  tap the end-of-chapter card) for the **Chapter transition card** interstitial:
-  **Continue** advances to the next chapter and marks the finished chapter
-  read when auto-mark is on. **Chapter transition card** and **Preload next
+  *Paged zoom & fit* above). Pager and strip modes have separate tap layouts,
+  mirror settings, wide-page splitting, rotation, and cropping. For paged
+  reading, pick separate transition effects for single and double pages.
+  **Skip read chapters** and **Skip duplicate chapters** apply to local
+  chapter navigation. Duplicates share a volume and chapter number.
+  **Bookmark chapter** adds a named link to the chapter start in the bookmarks
+  sheet. It stays separate from a bookmark on the first page.
+  Use **N** and **P** to switch chapters with a keyboard. **Ctrl+Right**
+  and **Ctrl+Left** move forward and back regardless of reading direction.
+- **Chapter chaining & transitions** — swipe past either end of a paged
+  chapter to reach the adjacent chapter. With **Chapter transition card**
+  enabled, swipe once more or tap the button to confirm. Advancing marks
+  the finished chapter read when auto-mark is on. Going back leaves its
+  read status unchanged. **Chapter transition card** and **Preload next
   chapter** switches control the card and background preloading (starts once
   you pass 80% of the chapter, at most once per next chapter). Local Library
   chapters chain within their local series; Jellyfin books chain when the

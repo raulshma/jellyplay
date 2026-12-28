@@ -81,6 +81,8 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_inherit
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_ltr
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_vertical
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_gaps
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manhwa_webtoon
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reading_mode_manga_rtl
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_reindex
@@ -445,24 +447,21 @@ private fun LocalSeriesHeaderContent(
                 colors = houseFilterChipColors(),
                 label = { Text(text = stringResource(Res.string.local_library_reading_mode_inherit)) },
             )
-            FilterChip(
-                selected = readingModeProfile?.mode == ComicReadingMode.PAGED_RTL,
-                onClick = { onSetReadingMode(ComicReadingMode.PAGED_RTL) },
-                colors = houseFilterChipColors(),
-                label = { Text(text = stringResource(Res.string.local_library_reading_mode_manga_rtl)) },
-            )
-            FilterChip(
-                selected = readingModeProfile?.mode == ComicReadingMode.WEBTOON,
-                onClick = { onSetReadingMode(ComicReadingMode.WEBTOON) },
-                colors = houseFilterChipColors(),
-                label = { Text(text = stringResource(Res.string.local_library_reading_mode_manhwa_webtoon)) },
-            )
-            FilterChip(
-                selected = readingModeProfile?.mode == ComicReadingMode.PAGED_LTR,
-                onClick = { onSetReadingMode(ComicReadingMode.PAGED_LTR) },
-                colors = houseFilterChipColors(),
-                label = { Text(text = stringResource(Res.string.local_library_reading_mode_ltr)) },
-            )
+            ComicReadingMode.entries.forEach { mode ->
+                val label = when (mode) {
+                    ComicReadingMode.PAGED_RTL -> Res.string.local_library_reading_mode_manga_rtl
+                    ComicReadingMode.PAGED_LTR -> Res.string.local_library_reading_mode_ltr
+                    ComicReadingMode.PAGED_VERTICAL -> Res.string.local_library_reading_mode_vertical
+                    ComicReadingMode.WEBTOON -> Res.string.local_library_reading_mode_manhwa_webtoon
+                    ComicReadingMode.WEBTOON_GAPS -> Res.string.local_library_reading_mode_gaps
+                }
+                FilterChip(
+                    selected = readingModeProfile?.mode == mode,
+                    onClick = { onSetReadingMode(mode) },
+                    colors = houseFilterChipColors(),
+                    label = { Text(text = stringResource(label)) },
+                )
+            }
         }
     }
 }

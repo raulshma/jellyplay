@@ -5,6 +5,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import com.raulshma.jellyplay.core.datastore.reader.WideRotation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -48,6 +53,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -101,12 +109,12 @@ internal fun clampWebtoonPanX(panX: Float, scale: Float, containerWidthPx: Int):
 }
 
 /** Column fraction of the viewport width after symmetric `webtoonSidePaddingPct` insets. */
-internal fun webtoonColumnWidthFraction(sidePaddingPct: Int): Float {
+internal fun webtoonColumnWidthFraction(sidePaddingPct: Int, widthPct: Int = 100): Float {
     val clamped = sidePaddingPct.coerceIn(
         ReaderStore.MIN_WEBTOON_SIDE_PADDING_PCT,
         ReaderStore.MAX_WEBTOON_SIDE_PADDING_PCT,
     )
-    return (1f - 2f * clamped / 100f).coerceIn(0.3f, 1f)
+    return (1f - 2f * clamped / 100f).coerceIn(0.3f, 1f) * (widthPct.coerceIn(1, 100) / 100f)
 }
 
 /** Neighbor pages to warm when [page] rests: lead next first, then previous, then two further ahead. */
@@ -234,13 +242,13 @@ internal fun WebtoonReaderContent(
         onTimeout = viewModel::toggleControls,
     )
 
-    val currentPage by remember(headerCount, content.pageCount) {
+    val currentPage by remember(listState, headerCount, content.pageCount) {
         derivedStateOf {
             (listState.firstVisibleItemIndex - headerCount).coerceIn(0, maxPage)
         }
     }
 
-    LaunchedEffect(listState, content.pageCount, comicController) {
+    LaunchedEffect(listState, headerCount, content.pageCount, comicController, nextLink?.source, comicProfile.preloadNextChapter) {
         snapshotFlow { currentPage }
             .distinctUntilChanged()
             .collect { page ->
@@ -249,29 +257,25 @@ internal fun WebtoonReaderContent(
             }
     }
 
-    // Single advance/handoff helper shared by inline auto-advance and the transition card.
+    // Taps, automatic motion and the first-visible-item observer may reach the same
+    // boundary in one frame. Transfer the warm session only once per destination.
     val latestOnSeamlessAdvance by rememberUpdatedState(onSeamlessAdvance)
+    var advancingTo by remember(content.bookKey) { mutableStateOf<String?>(null) }
     val advanceToChapter: (ChapterLink) -> Unit = remember(comicController) {
         { link ->
-            comicController.onChapterTransitionConfirmed()
-            val handoff = comicController.takePreloadedNextChapter(link.source)
-            latestOnSeamlessAdvance(link.source, handoff)
+            if (advancingTo != link.source.bookKey) {
+                advancingTo = link.source.bookKey
+                comicController.onChapterTransitionConfirmed()
+                val handoff = comicController.takePreloadedNextChapter(link.source)
+                latestOnSeamlessAdvance(link.source, handoff)
+            }
         }
     }
-
-    // Seamless Mihon-style continuous continuation: once the user scrolls past the
-    // transition divider (or directly past the last page when disabled) into page 0
-    // of the live preloaded next chapter, promote it using the warm open session.
-    var autoAdvancedKey by remember(content.bookKey) { mutableStateOf<String?>(null) }
-    LaunchedEffect(listState, liveNext, nextChapterStartIndex, content.bookKey) {
-        val next = liveNext ?: return@LaunchedEffect
+    LaunchedEffect(listState, nextLink, nextChapterStartIndex, content.bookKey) {
+        val next = nextLink ?: return@LaunchedEffect
         snapshotFlow { listState.firstVisibleItemIndex }
-            .distinctUntilChanged()
             .collect { firstVisible ->
-                if (firstVisible >= nextChapterStartIndex && autoAdvancedKey != next.link.source.bookKey) {
-                    autoAdvancedKey = next.link.source.bookKey
-                    advanceToChapter(next.link)
-                }
+                if (firstVisible >= nextChapterStartIndex) advanceToChapter(next)
             }
     }
 
@@ -309,17 +313,33 @@ internal fun WebtoonReaderContent(
     var doubleTapZoomToken by remember { mutableStateOf(0) }
     LaunchedEffect(currentPage) { doubleTapZoomToken = 0 }
 
-    val colorFilter = remember(
-        comicProfile.colorFilterPreset,
-        comicProfile.colorFilterWarmth,
-        comicProfile.colorFilterContrast,
-    ) {
-        ReaderColorFilterPolicy.colorMatrix(
-            comicProfile.colorFilterPreset,
-            comicProfile.colorFilterWarmth,
-            comicProfile.colorFilterContrast,
-        )?.let(ColorFilter::colorMatrix)
+    val options = comicProfile.options
+    var visibleScale by remember { mutableFloatStateOf(1f) }
+    val colorFilter = remember(comicProfile) { comicProfile.pageFilter() }
+    fun turn(forward: Boolean): Boolean {
+        val movable = if (forward) listState.canScrollForward else listState.canScrollBackward
+        if (!movable) {
+            if (forward && nextLink != null) advanceToChapter(nextLink)
+            else if (!forward && previousLink != null) onAdvanceChapter(previousLink.source)
+            else return false
+        } else {
+            val distance = listState.layoutInfo.viewportSize.height * if (forward) 0.9f else -0.9f
+            scope.launch {
+                if (comicProfile.animatedPageTurns) listState.animateScrollBy(distance) else listState.scrollBy(distance)
+            }
+        }
+        return true
     }
+    ComicAutoTurn(
+        sheets, options.intervalSeconds, state.showControls,
+        scroll = { fraction ->
+            val height = listState.layoutInfo.viewportSize.height
+            if (height > 0 && listState.canScrollForward) {
+                listState.dispatchRawDelta(height * fraction)
+            }
+            height == 0 || listState.canScrollForward
+        },
+    ) { turn(true) }
     val backgroundColor = readerBackgroundColor(comicProfile.background, MaterialTheme.colorScheme.background)
 
     BoxWithConstraints(
@@ -328,17 +348,19 @@ internal fun WebtoonReaderContent(
             .background(backgroundColor)
             .readerInput(
                 direction = comicProfile.direction,
-                onForward = {
-                    latestOnUserActivity()
-                    scope.launch {
-                        listState.animateScrollToItem(((currentPage + 1).coerceAtMost(maxPage)) + headerCount)
-                    }
+                onForward = { latestOnUserActivity(); turn(true) },
+                onBackward = { latestOnUserActivity(); turn(false) },
+                comic = comicProfile,
+                onManualKey = { sheets.autoTurning = false },
+                onChapterKey = { forward ->
+                    val link = comicSequence.neighbor(forward)
+                    if (link != null) onAdvanceChapter(link.source)
                 },
-                onBackward = {
-                    latestOnUserActivity()
-                    scope.launch {
-                        listState.animateScrollToItem(((currentPage - 1).coerceAtLeast(0)) + headerCount)
-                    }
+                onLongPress = if (!options.longPress) null else { point ->
+                    val layout = listState.layoutInfo
+                    val y = point.y / visibleScale
+                    val item = layout.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+                    sheets.pageActions = item?.index?.minus(headerCount)?.takeIf { it in 0..maxPage }
                 },
                 onBack = onBack,
                 onToggleControls = {
@@ -347,16 +369,13 @@ internal fun WebtoonReaderContent(
                     viewModel.toggleControls()
                 },
                 volumeKeyPaging = comicProfile.volumeKeyPaging,
-                onDoubleTap = {
-                    latestOnUserActivity()
-                    doubleTapZoomToken++
-                },
+                onDoubleTap = if (options.stripDoubleTap) ({ latestOnUserActivity(); doubleTapZoomToken++ }) else null,
                 preset = comicProfile.tapZonePreset,
                 invertTapZones = comicProfile.invertTapZones,
                 isTv = isTv,
             ),
     ) {
-        val columnFraction = webtoonColumnWidthFraction(comicProfile.webtoonSidePaddingPct)
+        val columnFraction = webtoonColumnWidthFraction(comicProfile.webtoonSidePaddingPct, options.stripWidth)
         val surfaceWidthPx = constraints.maxWidth.coerceAtLeast(1)
         val targetWidthPx = (surfaceWidthPx * columnFraction).toInt().coerceAtLeast(320)
 
@@ -383,7 +402,11 @@ internal fun WebtoonReaderContent(
         WebtoonZoomContainer(
             doubleTapZoomToken = doubleTapZoomToken,
             disableZoomOut = comicProfile.webtoonDisableZoomOut,
-            modifier = Modifier.fillMaxSize(),
+            zoomMillis = options.zoomMillis,
+            onScaleSettled = { visibleScale = it },
+            modifier = Modifier.fillMaxSize().comicTouch(sheets, options.hideDistance) {
+                if (state.showControls && !sheets.open) viewModel.toggleControls()
+            },
             onUserActivity = latestOnUserActivity,
         ) {
             LazyColumn(
@@ -409,10 +432,12 @@ internal fun WebtoonReaderContent(
                 ) { pageIndex ->
                     val pageKey = "webtoon_page_$pageIndex"
                     WebtoonColumnFrame(
+                        widthPct = options.stripWidth,
                         sidePaddingPct = comicProfile.webtoonSidePaddingPct,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         WebtoonPageItem(
+                            profile = comicProfile,
                             pageIndex = pageIndex,
                             pageKey = pageKey,
                             targetSession = session,
@@ -451,10 +476,12 @@ internal fun WebtoonReaderContent(
                     ) { pageIndex ->
                         val nextPageKey = "webtoon_next_page_${liveNext.link.source.bookKey}_$pageIndex"
                         WebtoonColumnFrame(
+                            widthPct = options.stripWidth,
                             sidePaddingPct = comicProfile.webtoonSidePaddingPct,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             WebtoonPageItem(
+                                profile = comicProfile,
                                 pageIndex = pageIndex,
                                 pageKey = nextPageKey,
                                 targetSession = liveNext.session,
@@ -471,11 +498,28 @@ internal fun WebtoonReaderContent(
                         }
                     }
                 }
+                // Give a cold chapter (or a very short warm preview) enough scroll
+                // range to reach the handoff even when the transition card is off.
+                if (nextLink != null) {
+                    item(key = "webtoon_next_boundary", contentType = "webtoon_boundary") {
+                        Box(
+                            Modifier.fillMaxWidth().fillParentMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.material3.TextButton(onClick = { advanceToChapter(nextLink) }) {
+                                androidx.compose.material3.Text(nextLink.title)
+                            }
+                        }
+                    }
+                }
             }
         }
 
         BrightnessDimOverlay(comicProfile.brightnessPct)
 
+        ComicOverlays(comicProfile, state.showControls, currentPage, content.pageCount, currentPage) { page ->
+            scope.launch { listState.scrollToItem(page + headerCount) }
+        }
         ReaderTopBar(
             state = state,
             bookmarked = bookmarked,
@@ -492,6 +536,13 @@ internal fun WebtoonReaderContent(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             WebtoonBottomBar(
+                comicActions = {
+                    ComicActions(
+                        sheets, currentPage, comicSequence, onAdvanceChapter,
+                        chapterMarked = ReaderBookmarkCodec.hasChapter(bookmarks, content.bookKey),
+                        toggleChapter = { viewModel.toggleBookmarkAtCurrentPosition(wholeChapter = true) },
+                    )
+                },
                 currentPage = currentPage,
                 pageCount = content.pageCount,
                 brightnessPct = comicProfile.brightnessPct,
@@ -513,6 +564,7 @@ internal fun WebtoonReaderContent(
 @Composable
 internal fun WebtoonColumnFrame(
     sidePaddingPct: Int,
+    widthPct: Int = 100,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -527,7 +579,7 @@ internal fun WebtoonColumnFrame(
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth(webtoonColumnWidthFraction(sidePaddingPct)),
+                modifier = Modifier.fillMaxWidth(webtoonColumnWidthFraction(sidePaddingPct, widthPct)),
             ) {
                 content()
             }
@@ -545,6 +597,7 @@ internal fun WebtoonColumnFrame(
 internal fun WebtoonZoomContainer(
     doubleTapZoomToken: Int,
     disableZoomOut: Boolean,
+    zoomMillis: Int = LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS,
     modifier: Modifier = Modifier,
     onScaleSettled: (Float) -> Unit = {},
     onUserActivity: () -> Unit = {},
@@ -581,7 +634,7 @@ internal fun WebtoonZoomContainer(
         val animatable = Animatable(scale)
         animatable.animateTo(
             target,
-            fadeTweenSpec(readerMotionScheme, LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS, FastOutSlowInEasing),
+            fadeTweenSpec(readerMotionScheme, zoomMillis, FastOutSlowInEasing),
         ) {
             scale = value.coerceIn(minScale, WEBTOON_MAX_SCALE)
             panX = if (value <= 1f) 0f else clampWebtoonPanX(panX, scale, containerWidthPx.intValue)
@@ -597,7 +650,15 @@ internal fun WebtoonZoomContainer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // The list must measure the portion visible through the zoomed layer.
+                // Otherwise its scroll range ends before the bottom of the last panel.
+                .layout { measurable, constraints ->
+                    val height = (constraints.maxHeight / scale).roundToInt().coerceAtLeast(1)
+                    val child = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(child.width, constraints.maxHeight) { child.place(0, 0) }
+                }
                 .graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 0f)
                     scaleX = scale
                     scaleY = scale
                     translationX = panX
@@ -665,6 +726,7 @@ private data class WebtoonPageVisual(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WebtoonPageItem(
+    profile: EffectiveComicProfile,
     pageIndex: Int,
     pageKey: String,
     targetSession: ComicRenderSession?,
@@ -684,7 +746,20 @@ private fun WebtoonPageItem(
             if (autoCropBorders) m.effectiveCropRect() else BorderCropRect(0, 0, m.widthPx, m.heightPx)
         }?.takeIf { it.isValid }
     }
-    val spans = remember(cropRect, targetWidthPx) {
+    val wide = cropRect != null && isWidePageDimensions(cropRect.width, cropRect.height) &&
+        (profile.splitWidePages || profile.rotation != WideRotation.OFF)
+    val halves = when {
+        !wide -> emptyList()
+        !profile.splitWidePages -> listOf(SplitHalf.FULL)
+        profile.reverseSplit -> listOf(SplitHalf.RIGHT, SplitHalf.LEFT)
+        else -> listOf(SplitHalf.LEFT, SplitHalf.RIGHT)
+    }
+    var wideImages by remember(pageKey, targetSession, halves, cropRect, targetWidthPx, autoCropBorders) {
+        mutableStateOf<List<ImageBitmap?>?>(null)
+    }
+    var retry by remember(pageKey) { mutableIntStateOf(0) }
+    val spans = remember(cropRect, targetWidthPx, wide) {
+        if (wide) return@remember emptyList()
         cropRect?.let { c ->
             WebtoonTileMath.tileSpans(c.top, c.width, c.height, targetWidthPx)
         }.orEmpty()
@@ -777,6 +852,8 @@ private fun WebtoonPageItem(
         autoCropBorders,
         initialAspect,
         metricsProbeComplete,
+        halves,
+        retry,
     ) {
         val hadRenderedContent = visual.fullBitmap != null || visual.tileBitmaps.any { it != null }
         val newHasWarmContent = initialVisual.fullBitmap != null || initialVisual.tileBitmaps.any { it != null }
@@ -785,6 +862,15 @@ private fun WebtoonPageItem(
         }
         val activeSession = targetSession ?: return@LaunchedEffect
 
+        if (wide && metrics != null) {
+            latestOnVisibleKeysChanged(pageKey, comicController.pageKeys(activeSession, pageIndex, metrics, targetWidthPx, halves))
+            wideImages = halves.map { half ->
+                runCatchingRethrowingCancellation {
+                    comicController.loadPageBitmap(pageIndex, targetWidthPx, half, metrics, activeSession)
+                }.getOrNull()
+            }
+            return@LaunchedEffect
+        }
         if (cropRect == null || spans.isEmpty()) {
             // While page metrics have not arrived yet, stay in loading state
             // rather than flashing a broken-image icon; once probing finishes,
@@ -817,8 +903,7 @@ private fun WebtoonPageItem(
         }
 
         // Collect BOTH the immediately visible window (decoded first) and the
-        // expanded lookahead margin (1.5 viewports ahead/behind, mirroring
-        // Mihon's WebtoonLayoutManager extraLayoutSpace). Never gate on scroll
+        // expanded lookahead margin (1.5 viewports ahead/behind). Never gate on scroll
         // stop so cached and fast-decoded tiles appear immediately while scrolling.
         snapshotFlow {
             val info = listState.layoutInfo
@@ -954,6 +1039,10 @@ private fun WebtoonPageItem(
             }
     }
 
+    if (wide && cropRect != null) {
+        WideStripPage(profile, cropRect, halves, wideImages, colorFilter) { retry++ }
+        return
+    }
     val full = visual.fullBitmap
     Box(
         modifier = Modifier
@@ -974,10 +1063,11 @@ private fun WebtoonPageItem(
                             if (tile != null) {
                                 Image(
                                     bitmap = tile,
+                                    filterQuality = if (profile.options.highQuality) androidx.compose.ui.graphics.FilterQuality.High else androidx.compose.ui.graphics.FilterQuality.Low,
                                     contentDescription = null,
                                     contentScale = ContentScale.FillBounds,
                                     colorFilter = colorFilter,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().comicTint(profile.options),
                                 )
                             }
                         }
@@ -992,12 +1082,14 @@ private fun WebtoonPageItem(
             }
             full != null -> Image(
                 bitmap = full,
+                filterQuality = if (profile.options.highQuality) androidx.compose.ui.graphics.FilterQuality.High else androidx.compose.ui.graphics.FilterQuality.Low,
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 colorFilter = colorFilter,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(visual.fullAspect.coerceAtLeast(0.05f)),
+                    .aspectRatio(visual.fullAspect.coerceAtLeast(0.05f))
+                    .comicTint(profile.options),
             )
             visual.failed -> Box(
                 modifier = Modifier
@@ -1009,7 +1101,7 @@ private fun WebtoonPageItem(
                     imageVector = Tabler.Outline.PhotoOff,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.4f),
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(48.dp).clickable { retry++ },
                 )
             }
             else -> Box(
@@ -1031,3 +1123,33 @@ private fun fallbackAspect(bitmap: ImageBitmap?, fallback: Float): Float =
     bitmap?.let { b ->
         if (b.height > 0 && b.width > 0) b.width.toFloat() / b.height.toFloat() else fallback
     } ?: fallback
+
+/** Keep one lazy item per source page so splitting never changes progress or chapter offsets. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WideStripPage(
+    profile: EffectiveComicProfile,
+    bounds: BorderCropRect,
+    halves: List<SplitHalf>,
+    images: List<ImageBitmap?>?,
+    filter: ColorFilter?,
+    retry: () -> Unit,
+) {
+    val rotation = if (profile.splitWidePages) WideRotation.OFF else profile.rotation
+    val aspect = if (rotation == WideRotation.OFF) bounds.width.toFloat() / halves.size / bounds.height
+        else bounds.height.toFloat() / bounds.width
+    Column(Modifier.fillMaxWidth()) {
+        halves.indices.forEach { index ->
+            Box(Modifier.fillMaxWidth().aspectRatio(aspect), contentAlignment = Alignment.Center) {
+                val image = images?.get(index)
+                when {
+                    image != null -> Canvas(Modifier.fillMaxSize().comicTint(profile.options)) {
+                        drawComicPage(image, rotation, filter, highQuality = profile.options.highQuality)
+                    }
+                    images == null -> LoadingIndicator()
+                    else -> Icon(Tabler.Outline.PhotoOff, null, Modifier.size(48.dp).clickable(onClick = retry))
+                }
+            }
+        }
+    }
+}

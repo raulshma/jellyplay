@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.local
 
 import com.raulshma.jellyplay.core.concurrency.mapConcurrentCatching
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.model.SelectedCoverFingerprint
 import com.raulshma.jellyplay.core.model.ComicInfo
 import com.raulshma.jellyplay.core.model.EpochMillisSource
 import com.raulshma.jellyplay.core.model.LocalChapter
@@ -144,7 +145,7 @@ class LocalLibraryScanner(
             detectLayout(root, rootChildren) { uri -> listVisible(uri).orEmpty() }
         }
         val detectedLayout = if (root.layoutMode == RootLayoutMode.AUTO) layout else null
-        val stripHash = layout == RootLayoutMode.MIHON_DOWNLOADS
+        val stripHash = layout == RootLayoutMode.SOURCE_DOWNLOADS
 
         val candidates = collectCandidates(root, layout, rootChildren) { uri -> listVisible(uri) }
         val existingSeries = repository.getExistingSeries(root.id)
@@ -374,7 +375,7 @@ class LocalLibraryScanner(
         val prefetchedBytes = firstDraft?.firstPageBytes
         if (existingS != null) {
             val existingKey = existingS.coverCacheKey
-            if (existingKey != null && existingS.coverFingerprint == sourceFp) {
+            if (existingKey != null && (existingS.coverFingerprint == sourceFp || SelectedCoverFingerprint.matches(existingS.coverFingerprint))) {
                 val cache = coverCache
                 if (cache == null || cache.coverExists(existingKey)) return null
             }
@@ -456,30 +457,30 @@ class LocalLibraryScanner(
         listDir: suspend (String) -> List<LocalTreeEntry>,
     ): RootLayoutMode {
         when {
-            root.displayName.equals("downloads", ignoreCase = true) -> return RootLayoutMode.MIHON_DOWNLOADS
-            root.displayName.equals("local", ignoreCase = true) -> return RootLayoutMode.MIHON_LOCAL
+            root.displayName.equals("downloads", ignoreCase = true) -> return RootLayoutMode.SOURCE_DOWNLOADS
+            root.displayName.equals("local", ignoreCase = true) -> return RootLayoutMode.SERIES_FOLDERS
         }
         val topDirs = rootChildren.filter { it.isDirectory }
 
-        // MIHON_DOWNLOADS content signal: `<Source>/<Series>/<Chapter_hash>` (or hash at depth 2).
+        // SOURCE_DOWNLOADS content signal: `<Source>/<Series>/<Chapter_hash>` (or hash at depth 2).
         for (d1 in topDirs.take(LAYOUT_PROBE_DIRS)) {
             val lvl2 = listDir(d1.documentUri)
-            if (lvl2.any { !it.isDirectory && hasMihonHashName(it.name) }) return RootLayoutMode.MIHON_DOWNLOADS
+            if (lvl2.any { !it.isDirectory && hasDownloadHashName(it.name) }) return RootLayoutMode.SOURCE_DOWNLOADS
             for (d2 in lvl2.filter { it.isDirectory }.take(LAYOUT_PROBE_SERIES)) {
                 val lvl3 = listDir(d2.documentUri)
-                if (lvl3.any { !it.isDirectory && hasMihonHashName(it.name) }) {
-                    return RootLayoutMode.MIHON_DOWNLOADS
+                if (lvl3.any { !it.isDirectory && hasDownloadHashName(it.name) }) {
+                    return RootLayoutMode.SOURCE_DOWNLOADS
                 }
             }
         }
 
-        // MIHON_LOCAL content signal: `<Series>/cover.*` or `<Series>/ComicInfo.xml`.
+        // SERIES_FOLDERS content signal: `<Series>/cover.*` or `<Series>/ComicInfo.xml`.
         for (d1 in topDirs.take(LAYOUT_PROBE_DIRS)) {
             val lvl2 = listDir(d1.documentUri)
             if (lvl2.any { isCoverFile(it) } ||
                 lvl2.any { !it.isDirectory && it.name.equals("ComicInfo.xml", ignoreCase = true) }
             ) {
-                return RootLayoutMode.MIHON_LOCAL
+                return RootLayoutMode.SERIES_FOLDERS
             }
         }
         return RootLayoutMode.GENERIC
@@ -498,7 +499,7 @@ class LocalLibraryScanner(
         }
 
         when (layout) {
-            RootLayoutMode.MIHON_DOWNLOADS -> {
+            RootLayoutMode.SOURCE_DOWNLOADS -> {
                 for (sourceDir in topDirs) {
                     val lvl2 = listDir(sourceDir.documentUri) ?: continue
                     for (seriesDir in lvl2.filter { it.isDirectory }) {
@@ -518,7 +519,7 @@ class LocalLibraryScanner(
                 }
             }
 
-            RootLayoutMode.MIHON_LOCAL -> {
+            RootLayoutMode.SERIES_FOLDERS -> {
                 for (seriesDir in topDirs) {
                     val children = listDir(seriesDir.documentUri) ?: continue
                     val units = buildUnits(children, listDir)
@@ -666,9 +667,9 @@ class LocalLibraryScanner(
         return name.substring(dot + 1).lowercase() in IMAGE_EXTENSIONS
     }
 
-    private fun hasMihonHashName(name: String): Boolean {
+    private fun hasDownloadHashName(name: String): Boolean {
         val base = stripExtension(name)
-        return LocalChapterNameParser.stripMihonHash(base) != base
+        return LocalChapterNameParser.stripDownloadHash(base) != base
     }
 
     private fun stripExtension(name: String): String {

@@ -215,8 +215,9 @@ internal fun interceptEpubFontRequest(url: String?, fontsDir: File): WebResource
         decoded.endsWith(".otf", ignoreCase = true) -> "font/otf"
         else -> return null
     }
-    val canonicalDir = runCatching { fontsDir.canonicalFile }.getOrNull() ?: return null
-    val canonicalFile = runCatching { File(canonicalDir, decoded).canonicalFile }.getOrNull()
+    val canonicalDir = runCatching { fontsDir.toPath().toRealPath().toFile() }.getOrNull() ?: return null
+    // File.canonicalFile can leave the final symbolic link unresolved on Windows.
+    val canonicalFile = runCatching { File(canonicalDir, decoded).toPath().toRealPath().toFile() }.getOrNull()
         ?: return null
     if (canonicalFile.parentFile != canonicalDir || !canonicalFile.isFile) return null
     val stream = runCatching { FileInputStream(canonicalFile) }.getOrNull() ?: return null

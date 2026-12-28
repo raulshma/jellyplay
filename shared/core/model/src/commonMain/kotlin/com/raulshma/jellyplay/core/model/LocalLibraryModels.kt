@@ -51,8 +51,8 @@ sealed interface BookSource {
 @Serializable
 enum class RootLayoutMode {
     AUTO,
-    MIHON_DOWNLOADS,
-    MIHON_LOCAL,
+    SOURCE_DOWNLOADS,
+    SERIES_FOLDERS,
     GENERIC,
 }
 
@@ -268,4 +268,11 @@ fun stableLocalId(vararg parts: String): String {
         }
     }
     return out.concatToString()
+}
+
+/** Distinguishes a reader-selected page from a scanner-derived cover. */
+object SelectedCoverFingerprint {
+    private const val PREFIX = "selected:"
+    fun forPage(fingerprint: String, index: Int): String = "$PREFIX$fingerprint:$index"
+    fun matches(value: String?): Boolean = value?.startsWith(PREFIX) == true
 }

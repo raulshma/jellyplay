@@ -3,10 +3,15 @@ package com.raulshma.jellyplay.feature.book
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.local.LocalCoverCache
 import com.raulshma.jellyplay.core.data.local.LocalLibraryRepository
 import com.raulshma.jellyplay.core.data.local.LocalPageMetricsRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
+import com.raulshma.jellyplay.core.datastore.reader.ComicFit
+import com.raulshma.jellyplay.core.datastore.reader.ComicOptions
+import com.raulshma.jellyplay.core.datastore.reader.WideRotation
+import com.raulshma.jellyplay.core.datastore.reader.ZoomStart
 import com.raulshma.jellyplay.core.datastore.reader.AutoSpreadMode
 import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
 import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
@@ -15,6 +20,7 @@ import com.raulshma.jellyplay.core.datastore.reader.ReaderBackground
 import com.raulshma.jellyplay.core.datastore.reader.ReadingLayout
 import com.raulshma.jellyplay.core.datastore.reader.SeriesReaderProfile
 import com.raulshma.jellyplay.core.datastore.reader.TapZonePreset
+import com.raulshma.jellyplay.core.model.SelectedCoverFingerprint
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookSource
 import com.raulshma.jellyplay.core.model.LocalPageMetrics
@@ -175,7 +181,7 @@ internal fun shouldAutoMarkComicRead(
 
 /**
  * Next-chapter preload trigger rule: pref on, next chapter exists, once per next book,
- * and either >= 80% progress OR within the last 5 pages (Mihon's rule).
+ * and either >= 80% progress OR within the last 5 pages.
  */
 internal fun shouldPreloadNextChapter(
     profile: EffectiveComicProfile,
@@ -211,6 +217,7 @@ internal class ComicReaderController(
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val initialPreloaded: PreloadedNextChapter? = null,
+    private val coverCache: LocalCoverCache? = null,
 ) {
     private val controllerJob = SupervisorJob()
     private val controllerScope = CoroutineScope(controllerJob + dispatcher)
@@ -226,6 +233,7 @@ internal class ComicReaderController(
     private val _metrics = MutableStateFlow<Map<Int, LocalPageMetrics>>(initialPreloaded?.metrics.orEmpty())
     val metrics: StateFlow<Map<Int, LocalPageMetrics>> = _metrics.asStateFlow()
 
+    private var unfilteredSequence = EMPTY_CHAPTER_SEQUENCE
     private val _sequence = MutableStateFlow(EMPTY_CHAPTER_SEQUENCE)
     val sequence: StateFlow<ChapterSequence> = _sequence.asStateFlow()
 
@@ -272,6 +280,7 @@ internal class ComicReaderController(
                 val wasWebtoon = prevWebtoon
                 prevWebtoon = resolved.isWebtoon
                 _profile.value = resolved
+                refreshSequence(resolved.options)
                 if (wasWebtoon != null && wasWebtoon != resolved.isWebtoon) {
                     // Clear stale protection set from the outgoing mode so off-screen
                     // entries can be trimmed freely.
@@ -295,9 +304,10 @@ internal class ComicReaderController(
             }
         }
         controllerScope.launch {
-            _sequence.value = runCatchingRethrowingCancellation {
+            unfilteredSequence = runCatchingRethrowingCancellation {
                 chapterSequenceProvider.resolve(source)
             }.getOrDefault(EMPTY_CHAPTER_SEQUENCE)
+            refreshSequence(_profile.value.options)
             // Short chapters (pagesRemaining <= 5 from page 0, i.e. 1..6 pages)
             // qualify for immediate next-chapter preload once sequence resolves.
             val currentSession = _session.value
@@ -312,6 +322,22 @@ internal class ComicReaderController(
         }
         controllerScope.launch { resolveSeriesKey() }
         controllerScope.launch { openSessionAndMetadata() }
+    }
+
+    private fun refreshSequence(options: ComicOptions) {
+        val next = unfilteredSequence.filtered(options.skipRead, options.skipDuplicates)
+        if (_sequence.value.next != next.next) {
+            preloadJob?.cancel()
+            synchronized(preloadedBookKeys) { preloadedBookKeys.clear() }
+            val stale = synchronized(sessionLock) {
+                val session = _nextChapter.value?.session
+                _nextChapter.value = null
+                session
+            }
+            if (stale != null) controllerScope.launch { closeSessionQuietly(stale) }
+            _preloadState.value = ChapterPreloadState.IDLE
+        }
+        _sequence.value = next
     }
 
     private fun currentProfile(
@@ -448,6 +474,28 @@ internal class ComicReaderController(
     // -----------------------------------------------------------------
     // Render + prefetch delegating surface (UI never touches session directly)
     // -----------------------------------------------------------------
+
+    val canSetCover: Boolean
+        get() = source is BookSource.LocalChapter && coverCache != null && localLibraryRepository != null && seriesKey.value != null
+
+    suspend fun pageAction(index: Int, title: String, action: PageAction, exporter: PageExporter): Boolean {
+        val active = _session.value ?: return false
+        val image = (active as? OriginalPageSource)?.originalPage(index) ?: return false
+        if (closed || _session.value !== active) return false
+        val key = seriesKey.value
+        if (action == PageAction.COVER) {
+            if (!canSetCover || key == null) return false
+            val fingerprint = SelectedCoverFingerprint.forPage(active.fingerprint, index)
+            val file = coverCache?.storeCover(key, fingerprint, image.bytes) ?: return false
+            checkNotNull(localLibraryRepository).updateSeriesCover(key, file, fingerprint)
+            return true
+        }
+        val folder = if (_profile.value.options.seriesFolders && source is BookSource.LocalChapter && key != null) {
+            localLibraryRepository?.getSeries(key)?.title?.let(::safePageName)
+        } else null
+        val name = "${safePageName(title)}-${index + 1}.${image.extension}"
+        return exporter.export(action, image, name, folder)
+    }
 
     fun peekPageBitmap(
         pageIndex: Int,
@@ -828,6 +876,18 @@ internal class ComicReaderController(
     // -----------------------------------------------------------------
 
     /** Replaces the set of on-screen comic tiles protected from memory-trim eviction. */
+    fun pageKeys(
+        session: ComicRenderSession,
+        page: Int,
+        metrics: LocalPageMetrics,
+        width: Int,
+        halves: List<SplitHalf>,
+    ): Set<ComicTileKey> = halves.mapNotNullTo(mutableSetOf()) { half ->
+        tileLoader.pageTileKey(
+            session.bookKey, page, width, metrics, _profile.value.autoCropBorders, half, session.fingerprint,
+        )
+    }
+
     fun setProtectedViewport(targets: List<VisibleComicTarget>) {
         synchronized(protectedViewportLock) {
             if (closed) return
@@ -896,6 +956,78 @@ internal class ComicReaderController(
                 preferences.setSeriesProfile(sKey, edit(current))
             }
         }
+    }
+
+    fun updateOptions(change: ComicOptions.() -> ComicOptions) {
+        preferences.setComicOptions(preferences.snapshot.value.global.comicOptions.change())
+    }
+
+    fun resetScope(scope: ProfileScope) {
+        when (scope) {
+            ProfileScope.CHAPTER -> preferences.setChapterOverride(source.bookKey, null)
+            ProfileScope.SERIES -> _seriesKey.value?.let { preferences.setSeriesProfile(it, null) }
+            ProfileScope.GLOBAL -> Unit
+        }
+    }
+
+    fun setOrientation(scope: ProfileScope, value: OrientationLock) {
+        updateScopedProfile(scope, { setOrientationLock(value) }) { it.copy(orientation = value) }
+    }
+
+    fun setFit(scope: ProfileScope, value: ComicFit) {
+        updateScopedProfile(scope, { updateOptions { copy(fit = value) } }) { it.copy(fit = value) }
+    }
+
+    fun setZoomStart(scope: ProfileScope, value: ZoomStart) {
+        updateScopedProfile(scope, { updateOptions { copy(zoomStart = value) } }) { it.copy(zoomStart = value) }
+    }
+
+    fun setReverseSplit(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(reverseSplit = value) } }) { it.copy(reverseSplit = value) }
+    }
+
+    fun setRotateWide(scope: ProfileScope, value: WideRotation) {
+        updateScopedProfile(scope, { updateOptions { copy(rotateWide = value) } }) { it.copy(rotateWide = value) }
+    }
+
+    fun setStripSplit(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripSplit = value) } }) { it.copy(stripSplit = value) }
+    }
+
+    fun setStripReverse(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripReverse = value) } }) { it.copy(stripReverse = value) }
+    }
+
+    fun setStripRotation(scope: ProfileScope, value: WideRotation) {
+        updateScopedProfile(scope, { updateOptions { copy(stripRotation = value) } }) { it.copy(stripRotation = value) }
+    }
+
+    fun setStripCrop(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripCrop = value) } }) { it.copy(stripCrop = value) }
+    }
+
+    fun setStripZones(scope: ProfileScope, value: TapZonePreset) {
+        updateScopedProfile(scope, { updateOptions { copy(stripZones = value) } }) { it.copy(stripZones = value) }
+    }
+
+    fun setStripInvert(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripInvert = value) } }) { it.copy(stripInvert = value) }
+    }
+
+    fun setMirrorX(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(mirrorX = value) } }) { it.copy(mirrorX = value) }
+    }
+
+    fun setMirrorY(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(mirrorY = value) } }) { it.copy(mirrorY = value) }
+    }
+
+    fun setStripMirrorX(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripMirrorX = value) } }) { it.copy(stripMirrorX = value) }
+    }
+
+    fun setStripMirrorY(scope: ProfileScope, value: Boolean) {
+        updateScopedProfile(scope, { updateOptions { copy(stripMirrorY = value) } }) { it.copy(stripMirrorY = value) }
     }
 
     fun setMode(scope: ProfileScope, mode: ComicReadingMode) {

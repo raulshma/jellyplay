@@ -46,6 +46,37 @@ class ReaderStoreTest {
         store.reader.first()
     }
 
+    @Test
+    fun pagerEditsPreserveLegacyStripDefaultsAndSparseInheritanceAfterReload() = runTest {
+        val old = store.read(dataStore.data.first())
+        store.setAutoCropBorders(!old.autoCropBorders)
+        store.setTapZonePreset(TapZonePreset.BOOK)
+        store.setInvertTapZones(!old.invertTapZones)
+        val sparse = SeriesReaderProfile().copy(autoCropBorders = true, tapZonePreset = TapZonePreset.FRAME)
+        store.setChapterReaderOverride("chapter", sparse)
+        val restored = store.read(dataStore.data.first())
+        assertEquals(old.autoCropBorders, restored.comicOptions.stripCrop)
+        assertEquals(old.tapZonePreset, restored.comicOptions.stripZones)
+        assertEquals(old.invertTapZones, restored.comicOptions.stripInvert)
+        assertEquals(sparse, restored.chapterOverrides["chapter"])
+    }
+
+    @Test
+    fun comicOptionsAreBoundedAndIndependentOfSparseOverrides() = runTest {
+        val options = ComicOptions(
+            zoomMillis = -1, flashInterval = 0, intervalSeconds = 60, stripSplit = true,
+            stripWidth = 250, rails = mapOf(ComicReadingMode.WEBTOON to PageRail.LEFT),
+        )
+        store.setComicOptions(options)
+        val override = SeriesReaderProfile(mode = ComicReadingMode.PAGED_VERTICAL, stripSplit = false)
+        store.setChapterReaderOverride("chapter", override)
+        val slice = store.read(dataStore.data.first())
+        assertEquals(options.copy(zoomMillis = 0, flashInterval = 1, intervalSeconds = 30, stripWidth = 100), slice.comicOptions)
+        assertEquals(override, slice.chapterOverrides["chapter"])
+        dataStore.edit { it[ReaderStore.Keys.READER_COMIC_OPTIONS] = "{" }
+        assertEquals(ComicOptions(), store.read(dataStore.data.first()).comicOptions)
+    }
+
     @AfterTest
     fun tearDown() = runTest {
         dataStore.edit { it.clear() }
@@ -428,6 +459,7 @@ class ReaderStoreTest {
                 "reader_auto_mark_read_threshold_pct",
                 "reader_show_chapter_transition",
                 "reader_preload_next_chapter",
+                "reader_comic_options",
                 "reader_per_book_appearance",
                 "reader_last_cfis",
                 "reader_series_profiles",

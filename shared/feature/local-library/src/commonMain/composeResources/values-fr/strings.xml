@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">Indexé il y a %1$d min</string>
     <string name="local_library_last_indexed_never">Pas encore indexé</string>
     <string name="local_library_layout_auto">Détection automatique</string>
-    <string name="local_library_layout_auto_desc">Détecte automatiquement les dossiers Mihon téléchargés, Mihon local ou de séries génériques.</string>
+    <string name="local_library_layout_auto_desc">Détecte automatiquement les dossiers de téléchargements, les dossiers locaux et les dossiers de séries génériques.</string>
     <string name="local_library_layout_generic">Générique</string>
     <string name="local_library_layout_generic_desc">Dossiers de séries contenant des fichiers CBZ, CBR, PDF, EPUB ou des images.</string>
-    <string name="local_library_layout_guide_title">Structures prises en charge : Mihon téléchargements (downloads/Source/Series/Chapter), Mihon local (local/Series/Chapter) ou dossiers de séries génériques.</string>
-    <string name="local_library_layout_mihon_downloads">Mihon téléchargements</string>
-    <string name="local_library_layout_mihon_downloads_desc">Fichiers sous downloads/Source/Series/Chapter avec noms de source.</string>
-    <string name="local_library_layout_mihon_local">Mihon local</string>
-    <string name="local_library_layout_mihon_local_desc">Dossiers sous local/Series/Chapter sans regroupement par source.</string>
+    <string name="local_library_layout_guide_title">Structures prises en charge : téléchargements (downloads/Source/Series/Chapter), local (local/Series/Chapter) ou dossiers de séries génériques.</string>
+    <string name="local_library_layout_source_downloads">Téléchargements</string>
+    <string name="local_library_layout_source_downloads_desc">Fichiers sous downloads/Source/Series/Chapter avec noms de source.</string>
+    <string name="local_library_layout_series_folders">Local</string>
+    <string name="local_library_layout_series_folders_desc">Dossiers sous local/Series/Chapter sans regroupement par source.</string>
     <string name="local_library_layout_picker_label">Structure du dossier</string>
     <string name="local_library_mark_all_read">Tout marquer comme lu</string>
     <string name="local_library_mark_all_unread">Tout marquer comme non lu</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">Chapitres : %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
+    <string name="local_library_reading_mode_vertical">Pages verticales</string>
+    <string name="local_library_reading_mode_gaps">Webtoon avec espacement entre les pages</string>
 </resources>

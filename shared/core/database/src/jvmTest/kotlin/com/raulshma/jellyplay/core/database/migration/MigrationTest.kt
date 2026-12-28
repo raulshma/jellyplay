@@ -1506,7 +1506,7 @@ class MigrationTest {
                 id = "r-chain",
                 treeUri = "content://tree/chain",
                 displayName = "Chain",
-                layoutMode = "MIHON_DOWNLOADS",
+                layoutMode = "SOURCE_DOWNLOADS",
                 status = "AVAILABLE",
                 addedAtMs = 10L,
             ),

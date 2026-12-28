@@ -26,6 +26,8 @@ import com.raulshma.jellyplay.feature.book.epub.EpubEvent
  * like the loose vars they replaced.
  */
 internal class ReaderSheetStack {
+    var pageActions by mutableStateOf<Int?>(null)
+    var autoTurning by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
     var showToc by mutableStateOf(false)
     var showBookmarks by mutableStateOf(false)
@@ -38,7 +40,7 @@ internal class ReaderSheetStack {
 
     /** Any sheet or dialog holding the screen. */
     val open: Boolean
-        get() = showSettings || showToc || showBookmarks || showAnnotations ||
+        get() = pageActions != null || showSettings || showToc || showBookmarks || showAnnotations ||
             showSearch || showSleepTimer || noteTarget != null ||
             lightboxImage != null || footnote != null
 }

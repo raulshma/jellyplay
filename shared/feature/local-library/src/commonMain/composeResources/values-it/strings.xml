@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">Indicizzato %1$d min fa</string>
     <string name="local_library_last_indexed_never">Non ancora indicizzato</string>
     <string name="local_library_layout_auto">Rileva automaticamente</string>
-    <string name="local_library_layout_auto_desc">Rileva automaticamente cartelle Mihon download, Mihon locale o cartelle di serie generiche.</string>
+    <string name="local_library_layout_auto_desc">Rileva automaticamente cartelle di download, cartelle locali o cartelle di serie generiche.</string>
     <string name="local_library_layout_generic">Generico</string>
     <string name="local_library_layout_generic_desc">Cartelle di serie contenenti file CBZ, CBR, PDF, EPUB o immagini.</string>
-    <string name="local_library_layout_guide_title">Strutture supportate: Mihon download (downloads/Source/Series/Chapter), Mihon locale (local/Series/Chapter) o cartelle di serie generiche.</string>
-    <string name="local_library_layout_mihon_downloads">Mihon download</string>
-    <string name="local_library_layout_mihon_downloads_desc">File in downloads/Source/Series/Chapter con nomi delle fonti.</string>
-    <string name="local_library_layout_mihon_local">Mihon locale</string>
-    <string name="local_library_layout_mihon_local_desc">Cartelle in local/Series/Chapter senza raggruppamento per fonte.</string>
+    <string name="local_library_layout_guide_title">Strutture supportate: download (downloads/Source/Series/Chapter), locale (local/Series/Chapter) o cartelle di serie generiche.</string>
+    <string name="local_library_layout_source_downloads">Download</string>
+    <string name="local_library_layout_source_downloads_desc">File in downloads/Source/Series/Chapter con nomi delle fonti.</string>
+    <string name="local_library_layout_series_folders">Locale</string>
+    <string name="local_library_layout_series_folders_desc">Cartelle in local/Series/Chapter senza raggruppamento per fonte.</string>
     <string name="local_library_layout_picker_label">Struttura cartella</string>
     <string name="local_library_mark_all_read">Segna tutto come letto</string>
     <string name="local_library_mark_all_unread">Segna tutto come non letto</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">Capitoli: %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
+    <string name="local_library_reading_mode_vertical">Pagine verticali</string>
+    <string name="local_library_reading_mode_gaps">Webtoon con spaziatura tra le pagine</string>
 </resources>

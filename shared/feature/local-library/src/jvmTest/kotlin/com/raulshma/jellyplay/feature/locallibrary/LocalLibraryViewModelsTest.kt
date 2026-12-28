@@ -360,15 +360,15 @@ class LocalLibraryViewModelsTest {
         val vm = LocalLibrarySettingsViewModel(repository, scanner, coverCache, metricsRepository, testDispatcher)
         advance()
 
-        vm.addOrRelinkRoot("content://tree/extra", "Extra", RootLayoutMode.MIHON_LOCAL)
+        vm.addOrRelinkRoot("content://tree/extra", "Extra", RootLayoutMode.SERIES_FOLDERS)
         advance()
         val added = repository.rootsFlow.value.first { it.treeUri == "content://tree/extra" }
-        assertEquals(RootLayoutMode.MIHON_LOCAL, added.layoutMode)
+        assertEquals(RootLayoutMode.SERIES_FOLDERS, added.layoutMode)
         coVerify(exactly = 1) { scanner.scanRoot(added.id) }
 
-        vm.updateLayoutMode("root-1", RootLayoutMode.MIHON_DOWNLOADS)
+        vm.updateLayoutMode("root-1", RootLayoutMode.SOURCE_DOWNLOADS)
         advance()
-        assertEquals(RootLayoutMode.MIHON_DOWNLOADS, repository.getRoot("root-1")?.layoutMode)
+        assertEquals(RootLayoutMode.SOURCE_DOWNLOADS, repository.getRoot("root-1")?.layoutMode)
         coVerify(exactly = 1) { scanner.scanRoot("root-1") }
     }
 

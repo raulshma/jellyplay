@@ -28,6 +28,18 @@ internal class AndroidReaderWindowOps(
 
     private var originalOrientation: Int? = null
 
+    private var originalBrightness: Float? = null
+
+    override fun applyDisplay(fullscreen: Boolean, brightness: Int) {
+        val window = activity?.window ?: return
+        val bars = WindowCompat.getInsetsController(window, view)
+        if (fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+        val params = window.attributes
+        if (originalBrightness == null) originalBrightness = params.screenBrightness
+        params.screenBrightness = if (brightness == 0) checkNotNull(originalBrightness) else brightness / 100f
+        window.attributes = params
+    }
+
     override fun enter() {
         val window = activity?.window ?: return
         // No setDecorFitsSystemWindows flip: the app is edge-to-edge
@@ -49,6 +61,9 @@ internal class AndroidReaderWindowOps(
         currentActivity.requestedOrientation = when (orientationLock) {
             OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            OrientationLock.LOCKED_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            OrientationLock.LOCKED_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            OrientationLock.REVERSE_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             OrientationLock.FREE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
         val window = currentActivity.window
@@ -62,6 +77,10 @@ internal class AndroidReaderWindowOps(
     override fun exit() {
         val window = activity?.window ?: return
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        originalBrightness?.let { saved ->
+            window.attributes = window.attributes.apply { screenBrightness = saved }
+            originalBrightness = null
+        }
         originalOrientation?.let { saved ->
             activity.requestedOrientation = saved
             originalOrientation = null

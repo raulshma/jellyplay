@@ -31,7 +31,7 @@ internal enum class ChapterPreloadState {
 }
 
 /**
- * Mihon-style interstitial between chapters: finished chapter → next chapter,
+ * Interstitial between chapters: finished chapter → next chapter,
  * next-chapter preload indicator, and an explicit Continue affordance (swipe
  * or scroll-through in the host pager/list also advances via [onContinue]).
  */
@@ -122,7 +122,7 @@ internal fun ChapterTransitionCard(
     }
 }
 
-/** Optional leading banner on Webtoon to step back into the previous chapter. */
+/** Leading control for returning to the previous chapter in paged and continuous modes. */
 @Composable
 internal fun PreviousChapterBanner(
     previousTitle: String,

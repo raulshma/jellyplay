@@ -326,8 +326,8 @@ private fun LocalLibraryRootEntity.toDomain() = LocalLibraryRoot(
     id = id,
     treeUri = treeUri,
     displayName = displayName,
-    layoutMode = RootLayoutMode.entries.firstOrNull { it.name == layoutMode } ?: RootLayoutMode.AUTO,
-    detectedLayout = detectedLayout?.let { raw -> RootLayoutMode.entries.firstOrNull { it.name == raw } },
+    layoutMode = storedLayout(layoutMode) ?: RootLayoutMode.AUTO,
+    detectedLayout = detectedLayout?.let(::storedLayout),
     status = LocalRootStatus.entries.firstOrNull { it.name == status } ?: LocalRootStatus.UNAVAILABLE,
     detached = detached,
     lastIndexedAtMs = lastIndexedAtMs,
@@ -424,3 +424,11 @@ private fun LocalChapter.toEntity() = LocalChapterEntity(
     readAtMs = readAtMs,
     missing = missing,
 )
+
+/** Previously saved layouts used a provider prefix. Preserve explicit choices across upgrades. */
+internal fun storedLayout(raw: String): RootLayoutMode? =
+    RootLayoutMode.entries.firstOrNull { it.name == raw } ?: when {
+        raw.endsWith("_DOWNLOADS") -> RootLayoutMode.SOURCE_DOWNLOADS
+        raw.endsWith("_LOCAL") -> RootLayoutMode.SERIES_FOLDERS
+        else -> null
+    }

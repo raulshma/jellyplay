@@ -252,9 +252,11 @@ internal fun PagedBottomBar(
     tocVisible: Boolean = false,
     onOpenToc: () -> Unit = {},
     modifier: Modifier = Modifier,
+    comicActions: (@Composable () -> Unit)? = null,
 ) {
     ReaderChromeBarSurface(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            comicActions?.invoke()
             BrightnessSliderRow(
                 brightnessPct = brightnessPct,
                 onBrightnessChange = onBrightnessChange,
@@ -303,9 +305,11 @@ internal fun WebtoonBottomBar(
     onBrightnessChange: (Int) -> Unit,
     onSeekPage: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    comicActions: (@Composable () -> Unit)? = null,
 ) {
     ReaderChromeBarSurface(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            comicActions?.invoke()
             BrightnessSliderRow(brightnessPct = brightnessPct, onBrightnessChange = onBrightnessChange)
             CommitSlider(
                 value = (currentPage + 1).toFloat(),

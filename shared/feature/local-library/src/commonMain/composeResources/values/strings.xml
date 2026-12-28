@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">Indexed %1$d min ago</string>
     <string name="local_library_last_indexed_never">Not indexed yet</string>
     <string name="local_library_layout_auto">Auto-detect</string>
-    <string name="local_library_layout_auto_desc">Detects Mihon downloads, Mihon local, or generic series folders automatically.</string>
+    <string name="local_library_layout_auto_desc">Detects downloads grouped by source, series folders, or generic folders automatically.</string>
     <string name="local_library_layout_generic">Generic</string>
     <string name="local_library_layout_generic_desc">Series folders containing CBZ, CBR, PDF, EPUB, or image files.</string>
-    <string name="local_library_layout_guide_title">Supported layouts: Mihon downloads (downloads/Source/Series/Chapter), Mihon local (local/Series/Chapter), or generic series folders.</string>
-    <string name="local_library_layout_mihon_downloads">Mihon downloads</string>
-    <string name="local_library_layout_mihon_downloads_desc">downloads/Source/Series/Chapter files with source names.</string>
-    <string name="local_library_layout_mihon_local">Mihon local</string>
-    <string name="local_library_layout_mihon_local_desc">local/Series/Chapter folders without source grouping.</string>
+    <string name="local_library_layout_guide_title">Use downloads/Source/Series/Chapter for downloads grouped by source, local/Series/Chapter for series folders, or a generic folder structure.</string>
+    <string name="local_library_layout_source_downloads">Downloads by source</string>
+    <string name="local_library_layout_source_downloads_desc">downloads/Source/Series/Chapter files with source names.</string>
+    <string name="local_library_layout_series_folders">Series folders</string>
+    <string name="local_library_layout_series_folders_desc">local/Series/Chapter folders without source grouping.</string>
     <string name="local_library_layout_picker_label">Folder layout</string>
     <string name="local_library_mark_all_read">Mark all read</string>
     <string name="local_library_mark_all_unread">Mark all unread</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">Chapters: %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
+    <string name="local_library_reading_mode_vertical">Vertical pages</string>
+    <string name="local_library_reading_mode_gaps">Webtoon with page gaps</string>
 </resources>

@@ -77,6 +77,7 @@ class PreferenceSyncPolicyTest {
                 "home_ns_migrated",
                 "home_v3_upgrade_baseline_done",
                 "session_restore_dismissed",
+                "reader_comic_options",
                 "reader_series_profiles",
                 "reader_chapter_overrides",
                 "reader_custom_epub_fonts",

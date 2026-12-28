@@ -415,6 +415,19 @@ object ReaderPreferenceSpecs {
             default = true,
             resetCategory = null,
         ),
+        PreferenceSpec.derived(
+            keyName = "reader_comic_options",
+            default = ComicOptions(),
+            encode = { PreferenceCodec.json.encodeToString(ComicOptions.serializer(), it.bounded()) },
+            resetCategory = null,
+            read = { _, raw ->
+                try {
+                    raw?.let { PreferenceCodec.json.decodeFromString<ComicOptions>(it).bounded() } ?: ComicOptions()
+                } catch (_: IllegalArgumentException) {
+                    ComicOptions()
+                }
+            },
+        ),
     )
 
     /**
@@ -494,6 +507,7 @@ object ReaderPreferenceSpecs {
      */
     val perDeviceRowNames: Set<String> by lazy {
         setOf(
+            READER_COMIC_OPTIONS.keyName,
             READER_SERIES_PROFILES.keyName,
             READER_CHAPTER_OVERRIDES.keyName,
             // Font descriptors point at files inside this install's filesDir —
@@ -549,6 +563,8 @@ object ReaderPreferenceSpecs {
     val READER_READING_SPEED_WPM: PreferenceSpec<Int> get() = row("reader_reading_speed_wpm")
 
     val READER_AUTO_SCROLL_SPEED_PX: PreferenceSpec<Int> get() = row("reader_auto_scroll_speed_px")
+
+    val READER_COMIC_OPTIONS: PreferenceSpec<ComicOptions> get() = row("reader_comic_options")
 
     val READER_COMIC_MODE: PreferenceSpec<ComicReadingMode> get() = row("reader_comic_mode")
 

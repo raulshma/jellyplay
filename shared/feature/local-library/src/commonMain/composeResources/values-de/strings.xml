@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">Vor %1$d Min. indiziert</string>
     <string name="local_library_last_indexed_never">Noch nicht indiziert</string>
     <string name="local_library_layout_auto">Automatisch erkennen</string>
-    <string name="local_library_layout_auto_desc">Erkennt Mihon-Downloads-, Mihon-Local- oder allgemeine Serienordner automatisch.</string>
+    <string name="local_library_layout_auto_desc">Erkennt Downloadordner, lokale Ordner oder allgemeine Serienordner automatisch.</string>
     <string name="local_library_layout_generic">Allgemein</string>
     <string name="local_library_layout_generic_desc">Serienordner mit CBZ-, CBR-, PDF-, EPUB- oder Bilddateien.</string>
-    <string name="local_library_layout_guide_title">Unterstützte Strukturen: Mihon-Downloads (downloads/Source/Series/Chapter), Mihon-Local (local/Series/Chapter) oder allgemeine Serienordner.</string>
-    <string name="local_library_layout_mihon_downloads">Mihon-Downloads</string>
-    <string name="local_library_layout_mihon_downloads_desc">Dateien unter downloads/Source/Series/Chapter mit Quellennamen.</string>
-    <string name="local_library_layout_mihon_local">Mihon-Local</string>
-    <string name="local_library_layout_mihon_local_desc">Ordner unter local/Series/Chapter ohne Quellgruppierung.</string>
+    <string name="local_library_layout_guide_title">Unterstützte Strukturen: Downloads (downloads/Source/Series/Chapter), Lokale Ordner (local/Series/Chapter) oder allgemeine Serienordner.</string>
+    <string name="local_library_layout_source_downloads">Downloads</string>
+    <string name="local_library_layout_source_downloads_desc">Dateien unter downloads/Source/Series/Chapter mit Quellennamen.</string>
+    <string name="local_library_layout_series_folders">Lokale Ordner</string>
+    <string name="local_library_layout_series_folders_desc">Ordner unter local/Series/Chapter ohne Quellgruppierung.</string>
     <string name="local_library_layout_picker_label">Ordnerstruktur</string>
     <string name="local_library_mark_all_read">Alle als gelesen markieren</string>
     <string name="local_library_mark_all_unread">Alle als ungelesen markieren</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">Kapitel: %1$d</string>
     <string name="local_library_duration_hm">%1$dh %2$dm</string>
     <string name="local_library_duration_m">%1$dm</string>
+    <string name="local_library_reading_mode_vertical">Vertikale Seiten</string>
+    <string name="local_library_reading_mode_gaps">Webtoon mit Seitenabständen</string>
 </resources>

@@ -44,10 +44,10 @@ import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_lib
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_auto_desc
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_generic
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_generic_desc
-import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_mihon_downloads
-import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_mihon_downloads_desc
-import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_mihon_local
-import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_mihon_local_desc
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_source_downloads
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_source_downloads_desc
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_series_folders
+import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_layout_series_folders_desc
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_status_available
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_status_permission_revoked
 import com.raulshma.jellyplay.feature.locallibrary.generated.resources.local_library_scan_failed
@@ -64,16 +64,16 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun layoutModeLabel(mode: RootLayoutMode): String = when (mode) {
     RootLayoutMode.AUTO -> stringResource(Res.string.local_library_layout_auto)
-    RootLayoutMode.MIHON_DOWNLOADS -> stringResource(Res.string.local_library_layout_mihon_downloads)
-    RootLayoutMode.MIHON_LOCAL -> stringResource(Res.string.local_library_layout_mihon_local)
+    RootLayoutMode.SOURCE_DOWNLOADS -> stringResource(Res.string.local_library_layout_source_downloads)
+    RootLayoutMode.SERIES_FOLDERS -> stringResource(Res.string.local_library_layout_series_folders)
     RootLayoutMode.GENERIC -> stringResource(Res.string.local_library_layout_generic)
 }
 
 @Composable
 internal fun layoutModeDescription(mode: RootLayoutMode): String = when (mode) {
     RootLayoutMode.AUTO -> stringResource(Res.string.local_library_layout_auto_desc)
-    RootLayoutMode.MIHON_DOWNLOADS -> stringResource(Res.string.local_library_layout_mihon_downloads_desc)
-    RootLayoutMode.MIHON_LOCAL -> stringResource(Res.string.local_library_layout_mihon_local_desc)
+    RootLayoutMode.SOURCE_DOWNLOADS -> stringResource(Res.string.local_library_layout_source_downloads_desc)
+    RootLayoutMode.SERIES_FOLDERS -> stringResource(Res.string.local_library_layout_series_folders_desc)
     RootLayoutMode.GENERIC -> stringResource(Res.string.local_library_layout_generic_desc)
 }
 

@@ -18,16 +18,16 @@ import kotlinx.coroutines.launch
  * the real [PagerState] adapts through [rememberPagedPagerCoordinator]'s
  * private adapter; tests fake it directly. [settles] is the current-page
  * flow — a collect emits the seed once, then one emission per settle (the
- * same shape a `snapshotFlow { state.currentPage }` collect has).
+ * same shape a `snapshotFlow { state.settledPage }` collect has).
  */
 internal interface PagerHandle {
-    /** The settled page ([PagerState.currentPage]). */
+    /** The closest page ([PagerState.currentPage]). */
     val currentPage: Int
 
     /** The page an in-flight scroll is already heading to ([PagerState.targetPage]). */
     val targetPage: Int
 
-    /** Cold flow of [currentPage]: seed emission on collect, then every settle. */
+    /** Cold flow of settled pages: seed emission on collect, then every settle. */
     val settles: Flow<Int>
 
     suspend fun animateTo(page: Int)
@@ -142,7 +142,7 @@ internal fun rememberPagedPagerCoordinator(
             pager = object : PagerHandle {
                 override val currentPage: Int get() = pagerState.currentPage
                 override val targetPage: Int get() = pagerState.targetPage
-                override val settles: Flow<Int> = snapshotFlow { pagerState.currentPage }
+                override val settles: Flow<Int> = snapshotFlow { pagerState.settledPage }
                 override suspend fun animateTo(page: Int) {
                     pagerState.animateScrollToPage(page)
                 }

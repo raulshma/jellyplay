@@ -2,7 +2,7 @@ package com.raulshma.jellyplay.core.model
 
 /** Pure chapter-name parsing + natural comparison (ADR-0027 D6, §3.3 rule 7). */
 object LocalChapterNameParser {
-    private val MIHON_HASH_REGEX = Regex("""_([a-zA-Z0-9]{6,})$""")
+    private val DOWNLOAD_HASH_REGEX = Regex("""_([a-zA-Z0-9]{6,})$""")
     private val EXTENSION_REGEX = Regex("""\.[a-zA-Z]{2,4}$""")
     private val VOLUME_REGEX = Regex("""(?:vol\.?|volume|v)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
     private val CHAPTER_REGEX = Regex("""(?:ch\.?|chapter|ep\.?|c|#)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
@@ -12,11 +12,11 @@ object LocalChapterNameParser {
      * Strips a trailing `_<hash>` suffix (`Vol.02 Ch.0014_a1b2c3` → `Vol.02 Ch.0014`).
      * The suffix must be ≥ 6 alphanumerics and carry at least one letter so
      * ordinary numeric suffixes (`_01`, `_0001`) and pure-digit tails are never
-     * mistaken for Mihon URL hashes.
+     * mistaken for URL hashes.
      */
-    fun stripMihonHash(baseName: String): String {
+    fun stripDownloadHash(baseName: String): String {
         val trimmed = baseName.trimEnd()
-        val match = MIHON_HASH_REGEX.find(trimmed) ?: return trimmed
+        val match = DOWNLOAD_HASH_REGEX.find(trimmed) ?: return trimmed
         val suffix = match.groupValues[1]
         if (!suffix.any { it.isLetter() }) return trimmed
         return trimmed.removeRange(match.range).trimEnd()
@@ -39,7 +39,7 @@ object LocalChapterNameParser {
         seriesTitle: String? = null,
     ): ParsedChapterMeta {
         val withoutExt = rawFileName.replace(EXTENSION_REGEX, "")
-        val cleaned = (if (stripHash) stripMihonHash(withoutExt) else withoutExt).ifBlank { rawFileName }
+        val cleaned = (if (stripHash) stripDownloadHash(withoutExt) else withoutExt).ifBlank { rawFileName }
 
         val volumeNumber = parseDecimal(comicInfo?.volume)
             ?: VOLUME_REGEX.find(cleaned)?.groupValues?.get(1)?.toDoubleOrNull()

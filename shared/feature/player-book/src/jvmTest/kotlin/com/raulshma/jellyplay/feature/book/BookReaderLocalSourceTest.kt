@@ -158,6 +158,31 @@ class BookReaderLocalSourceTest {
     }
 
     @Test
+    fun `chapter bookmark stays independent of the first page and never syncs`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { localLibraryRepository.getChapter("ch-local") } returns localChapter()
+        val vm = viewModel(pageCount = 5)
+        vm.load(itemId = "", localChapterId = "ch-local")
+        advanceUntilIdle()
+        vm.onPageChanged(0)
+        vm.toggleBookmarkAtCurrentPosition()
+        advanceUntilIdle()
+        vm.onPageChanged(3)
+        vm.toggleBookmarkAtCurrentPosition(wholeChapter = true)
+        advanceUntilIdle()
+        assertEquals(2, vm.bookmarks.value.size)
+        val chapter = vm.bookmarks.value.single(ReaderBookmarkCodec::isChapter)
+        vm.jumpToBookmark(chapter)
+        advanceUntilIdle()
+        assertTrue(vm.hasBookmarkAtCurrentPosition())
+        vm.toggleBookmarkAtCurrentPosition(wholeChapter = true)
+        advanceUntilIdle()
+        assertEquals(1, vm.bookmarks.value.size)
+        assertTrue(vm.hasBookmarkAtCurrentPosition())
+        coVerify(exactly = 0) { bookmarksSyncRepository.pushBookmark(any(), any(), any()) }
+        coVerify(exactly = 0) { bookmarksSyncRepository.pushBookmarkDeleted(any(), any()) }
+    }
+
+    @Test
     fun `local page turn and bookmark write local namespace and never playback or sync`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { localLibraryRepository.getChapter("ch-local") } returns localChapter()
 

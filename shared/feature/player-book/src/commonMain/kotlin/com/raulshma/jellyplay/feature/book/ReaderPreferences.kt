@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.datastore.reader.AutoSpreadMode
 import com.raulshma.jellyplay.core.datastore.reader.ColorFilterPreset
+import com.raulshma.jellyplay.core.datastore.reader.ComicOptions
 import com.raulshma.jellyplay.core.datastore.reader.ComicReadingMode
 import com.raulshma.jellyplay.core.datastore.reader.CustomEpubFont
 import com.raulshma.jellyplay.core.datastore.reader.OrientationLock
@@ -408,6 +409,13 @@ class ReaderPreferences(
         }
     }
 
+    fun setComicOptions(options: ComicOptions) {
+        val bounded = options.bounded()
+        write(persist = { store.setComicOptions(bounded) }) {
+            it.copy(global = it.global.copy(comicOptions = bounded))
+        }
+    }
+
     fun setComicMode(mode: ComicReadingMode) {
         write(persist = { store.setComicMode(mode) }) {
             it.copy(global = it.global.copy(comicMode = mode))
@@ -438,9 +446,13 @@ class ReaderPreferences(
         }
     }
 
+    private fun ReaderSlice.withSeparateStripSettings() = copy(
+        comicOptions = comicOptions.separateStripSettings(autoCropBorders, tapZonePreset, invertTapZones),
+    )
+
     fun setAutoCropBorders(enabled: Boolean) {
         write(persist = { store.setAutoCropBorders(enabled) }) {
-            it.copy(global = it.global.copy(autoCropBorders = enabled))
+            it.copy(global = it.global.withSeparateStripSettings().copy(autoCropBorders = enabled))
         }
     }
 
@@ -472,13 +484,13 @@ class ReaderPreferences(
 
     fun setTapZonePreset(preset: TapZonePreset) {
         write(persist = { store.setTapZonePreset(preset) }) {
-            it.copy(global = it.global.copy(tapZonePreset = preset))
+            it.copy(global = it.global.withSeparateStripSettings().copy(tapZonePreset = preset))
         }
     }
 
     fun setInvertTapZones(enabled: Boolean) {
         write(persist = { store.setInvertTapZones(enabled) }) {
-            it.copy(global = it.global.copy(invertTapZones = enabled))
+            it.copy(global = it.global.withSeparateStripSettings().copy(invertTapZones = enabled))
         }
     }
 

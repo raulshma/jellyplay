@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">%1$d분 전에 인덱싱됨</string>
     <string name="local_library_last_indexed_never">아직 인덱싱되지 않음</string>
     <string name="local_library_layout_auto">자동 감지</string>
-    <string name="local_library_layout_auto_desc">Mihon 다운로드, Mihon 로컬 또는 일반 시리즈 폴더를 자동으로 감지합니다.</string>
+    <string name="local_library_layout_auto_desc">다운로드, 로컬 또는 일반 시리즈 폴더를 자동으로 감지합니다.</string>
     <string name="local_library_layout_generic">일반</string>
     <string name="local_library_layout_generic_desc">CBZ, CBR, PDF, EPUB 또는 이미지 파일이 들어 있는 시리즈 폴더입니다.</string>
-    <string name="local_library_layout_guide_title">지원 레이아웃: Mihon 다운로드(downloads/Source/Series/Chapter), Mihon 로컬(local/Series/Chapter) 또는 일반 시리즈 폴더.</string>
-    <string name="local_library_layout_mihon_downloads">Mihon 다운로드</string>
-    <string name="local_library_layout_mihon_downloads_desc">소스 이름이 있는 downloads/Source/Series/Chapter 경로의 파일입니다.</string>
-    <string name="local_library_layout_mihon_local">Mihon 로컬</string>
-    <string name="local_library_layout_mihon_local_desc">소스별 그룹이 없는 local/Series/Chapter 폴더입니다.</string>
+    <string name="local_library_layout_guide_title">지원 레이아웃: 다운로드(downloads/Source/Series/Chapter), 로컬(local/Series/Chapter) 또는 일반 시리즈 폴더.</string>
+    <string name="local_library_layout_source_downloads">다운로드</string>
+    <string name="local_library_layout_source_downloads_desc">소스 이름이 있는 downloads/Source/Series/Chapter 경로의 파일입니다.</string>
+    <string name="local_library_layout_series_folders">로컬</string>
+    <string name="local_library_layout_series_folders_desc">소스별 그룹이 없는 local/Series/Chapter 폴더입니다.</string>
     <string name="local_library_layout_picker_label">폴더 레이아웃</string>
     <string name="local_library_mark_all_read">모두 읽음 표시</string>
     <string name="local_library_mark_all_unread">모두 읽지 않음 표시</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">챕터: %1$d</string>
     <string name="local_library_duration_hm">%1$d시간 %2$d분</string>
     <string name="local_library_duration_m">%1$d분</string>
+    <string name="local_library_reading_mode_vertical">세로 페이지</string>
+    <string name="local_library_reading_mode_gaps">웹툰 (페이지 간격 있음)</string>
 </resources>

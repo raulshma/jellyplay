@@ -39,14 +39,14 @@
     <string name="local_library_last_indexed_minutes">%1$d 分前にインデックス作成</string>
     <string name="local_library_last_indexed_never">まだインデックス未作成</string>
     <string name="local_library_layout_auto">自動検出</string>
-    <string name="local_library_layout_auto_desc">Mihon のダウンロード、ローカル、汎用シリーズフォルダーを自動で判別します。</string>
+    <string name="local_library_layout_auto_desc">ダウンロード、ローカル、汎用シリーズフォルダーを自動で判別します。</string>
     <string name="local_library_layout_generic">汎用</string>
     <string name="local_library_layout_generic_desc">CBZ・CBR・PDF・EPUB や画像ファイルを含むシリーズフォルダーです。</string>
-    <string name="local_library_layout_guide_title">対応レイアウト: Mihon ダウンロード (downloads/Source/Series/Chapter)、Mihon ローカル (local/Series/Chapter)、または汎用シリーズフォルダー。</string>
-    <string name="local_library_layout_mihon_downloads">Mihon ダウンロード</string>
-    <string name="local_library_layout_mihon_downloads_desc">ソース名を含む downloads/Source/Series/Chapter 配下のファイルです。</string>
-    <string name="local_library_layout_mihon_local">Mihon ローカル</string>
-    <string name="local_library_layout_mihon_local_desc">ソース別のまとまりがない local/Series/Chapter のフォルダーです。</string>
+    <string name="local_library_layout_guide_title">対応レイアウト: ダウンロード (downloads/Source/Series/Chapter)、ローカル (local/Series/Chapter)、または汎用シリーズフォルダー。</string>
+    <string name="local_library_layout_source_downloads">ダウンロード</string>
+    <string name="local_library_layout_source_downloads_desc">ソース名を含む downloads/Source/Series/Chapter 配下のファイルです。</string>
+    <string name="local_library_layout_series_folders">ローカル</string>
+    <string name="local_library_layout_series_folders_desc">ソース別のまとまりがない local/Series/Chapter のフォルダーです。</string>
     <string name="local_library_layout_picker_label">フォルダーのレイアウト</string>
     <string name="local_library_mark_all_read">すべて既読にする</string>
     <string name="local_library_mark_all_unread">すべて未読にする</string>
@@ -104,4 +104,6 @@
     <string name="local_library_reading_stats_chapters">チャプター: %1$d</string>
     <string name="local_library_duration_hm">%1$d時間 %2$d分</string>
     <string name="local_library_duration_m">%1$d分</string>
+    <string name="local_library_reading_mode_vertical">縦めくり</string>
+    <string name="local_library_reading_mode_gaps">ウェブトゥーン（ページ間余白あり）</string>
 </resources>

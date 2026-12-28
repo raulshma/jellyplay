@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 enum class ComicReadingMode {
     PAGED_LTR,
     PAGED_RTL,
+    PAGED_VERTICAL,
     WEBTOON,
     WEBTOON_GAPS,
 }
@@ -36,6 +37,10 @@ enum class TapZonePreset {
     EDGE,
     KINDLISH,
     LEFT_HANDED,
+    SIDES,
+    FRAME,
+    CORNER,
+    BOOK,
     DISABLED,
 }
 
@@ -45,6 +50,9 @@ enum class OrientationLock {
     FREE,
     PORTRAIT,
     LANDSCAPE,
+    LOCKED_PORTRAIT,
+    LOCKED_LANDSCAPE,
+    REVERSE_PORTRAIT,
 }
 
 /** Reader canvas background (`BLACK` is AMOLED pure black). */
@@ -82,6 +90,23 @@ data class SeriesReaderProfile(
     val webtoonGapDp: Int? = null,
     val webtoonDisableZoomOut: Boolean? = null,
     val autoMarkRead: Boolean? = null,
+    val orientation: OrientationLock? = null,
+    val fit: ComicFit? = null,
+    val zoomStart: ZoomStart? = null,
+    val reverseSplit: Boolean? = null,
+    val rotateWide: WideRotation? = null,
+    val stripSplit: Boolean? = null,
+    val stripReverse: Boolean? = null,
+    val stripRotation: WideRotation? = null,
+    // Legacy rows omit these fields. Seed them once on decode. Subsequent copy()
+    // edits preserve null (inherit the strip setting) independently of the pager.
+    val stripCrop: Boolean? = autoCropBorders,
+    val stripZones: TapZonePreset? = tapZonePreset,
+    val stripInvert: Boolean? = invertTapZones,
+    val mirrorX: Boolean? = null,
+    val mirrorY: Boolean? = null,
+    val stripMirrorX: Boolean? = null,
+    val stripMirrorY: Boolean? = null,
 ) {
     /** True when every axis inherits from a lower tier. */
     val isEmpty: Boolean
