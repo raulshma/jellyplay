@@ -81,9 +81,9 @@ Builds:
   # len(VercodeOperation) Builds entries and zips the SORTED computed codes
   # onto them — the pair must ALWAYS be arm64 (+1) first, x86_64 (+2)
   # second, or the builds silently swap their ABIs.
-  - versionName: 0.12.0
-    versionCode: 120001
-    commit: 42e027ba0093797e5da09b77e6adc038004b654f # v0.12.0 tag commit (git rev-parse v0.12.0)
+  - versionName: 0.12.1
+    versionCode: 120101
+    commit: 8ab8bc39a852d4d5a978b7231fd5127a5a5d367b # v0.12.1 tag commit (git rev-parse v0.12.1)
     # `subdir: app` (added during MR review): fdroidserver builds inside
     # app/, so the task fragment below assembles assemblePhoneFdroidRelease
     # and the prebuild sed reaches the root settings file via ../.
@@ -150,9 +150,9 @@ Builds:
     # used. Verified on the live MR: fdroid build finds the outputs with no
     # explicit output:.
 
-  - versionName: 0.12.0
-    versionCode: 120002
-    commit: 42e027ba0093797e5da09b77e6adc038004b654f # v0.12.0 tag commit (git rev-parse v0.12.0)
+  - versionName: 0.12.1
+    versionCode: 120102
+    commit: 8ab8bc39a852d4d5a978b7231fd5127a5a5d367b # v0.12.1 tag commit (git rev-parse v0.12.1)
     subdir: app
     submodules: true
     gradle:
@@ -189,5 +189,5 @@ UpdateCheckData:
 # Auto-update reads the committed version.properties (code + name) via the
 # expression above, so a release that forgets the version.properties bump is
 # never detected by the bot.
-CurrentVersion: 0.12.0
-CurrentVersionCode: 120002
+CurrentVersion: 0.12.1
+CurrentVersionCode: 120102
