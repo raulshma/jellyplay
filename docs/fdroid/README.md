@@ -49,7 +49,7 @@ variants are not built under a beta name).
    `.agents/skills/release/SKILL.md` step 4.
 2. **Write the F-Droid changelogs** for both ABI codes:
    `fastlane/metadata/android/en-US/changelogs/<code>.txt` — one file per code
-   (`11131.txt`, `11132.txt`), identical content, ≤500 chars, plain text.
+   (`120101.txt`, `120102.txt` for v0.12.1), identical content, ≤500 chars, plain text.
    Until the inclusion MR merges, F-Droid ships exactly ONE version of the
    app, so the tag tree carries ONLY the current pair and its content is the
    INITIAL fdroid description (what the app is + the flavor deltas), not
@@ -99,34 +99,35 @@ variants are not built under a beta name).
 
 ## 3. Reviewer-risk notes (paste into the MR description)
 
-- **TMDB community API key** — hardcoded at
-  `shared/core/network/src/jvmShared/kotlin/com/raulshma/jellyplay/core/network/api/TmdbApiClientImpl.kt:52`,
-  talks to `api.themoviedb.org` (free API) for artwork/info enrichment and
-  builds `youtube.com` trailer links. Triggered only when browsing/enriching
-  library items. Same community key other open-source Jellyfin clients ship;
-  users can override it in settings.
-- **OpenSubtitles shared consumer key** —
-  `OpenSubtitlesSubtitleProvider.kt:519` calls `https://api.opensubtitles.com`
-  with the same registered consumer key the official Jellyfin OpenSubtitles
-  plugin ships (see the in-source comment, lines 526–534). Users authenticate
-  with their own opensubtitles.com username/password.
-- **What's New feed** — `GitHubReleasesApiImpl.fetchReleaseNotes` GETs
-  `https://api.github.com/repos/raulshma/jellyplay/releases`, read-only, in ALL
-  builds. The self-update download/install path is STORE-ONLY: the fdroid build
-  removes `REQUEST_INSTALL_PACKAGES` and the updater (`verify-apk.sh` output
-  attached proves both).
-- **Cleartext HTTP for LAN** — `android:usesCleartextTraffic="true"`
-  (`app/src/main/AndroidManifest.xml:56`) so self-hosted Jellyfin servers over
-  plain HTTP on the LAN work. No other cleartext traffic is intended.
-- **PCAPdroid first-run expectations** — on a clean install with a packet
-  logger you should see: SSDP multicast discovery (DLNA/UPnP "play on device",
-  `ACCESS_LOCAL_NETWORK`/`CHANGE_WIFI_MULTICAST_STATE`, manifest comments at
-  lines 6–13) and TMDB/GitHub calls only when the matching feature is used.
-  UnifiedPush has no hardcoded endpoint — it talks to whichever distributor app
-  the user installed (e.g. ntfy, `AndroidJellyPushDistributor`). LRCLIB
-  (`lrclib.net`, `LrcLibApi.kt:111`, synced lyrics) and Wyzie
-  (`sub.wyzie.io`, `WyzieSubtitleProvider.kt:234`, subtitle search) fire only
-  on feature use.
+For v0.12.1 onward, keep the MR description in sync with the
+[Fastlane listing](../../fastlane/metadata/android/en-US/full_description.txt).
+The v0.12.0 APK reviewed in [!56862](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56862#note_4577787401)
+had different defaults. Update the live recipe and description together once
+both new reference binaries have been verified.
+
+- **External metadata** and **Automatic lyrics** are separate device preferences
+  under Settings → Security → Privacy and external services. Both default to off.
+  The recipe declares `NonFreeNet` for TMDB and YouTube.
+- **TMDB** can receive media IDs and search terms with a built-in key after
+  metadata opt-in. The same switch gates `image.tmdb.org` artwork and
+  `img.youtube.com` thumbnails. Playing an embedded trailer opens YouTube in
+  an Android WebView.
+- **LRCLIB** can receive artist, title and duration after automatic lyrics
+  opt-in when the cache and Jellyfin have no lyrics. Starting a track or
+  advancing the queue can trigger it even with lyrics hidden. Manual searches
+  send the query independently.
+- **GitHub** serves release notes when the user opens the What's New archive.
+  The Android launch prompt uses only cached notes. F-Droid has no self-updater
+  or `REQUEST_INSTALL_PACKAGES` permission.
+- **Other requests** include `speed.cloudflare.com` for a user-started speed
+  test, `sub.wyzie.io` and `api.opensubtitles.com` for subtitle searches,
+  configured Seerr and Radarr/Sonarr servers, and the installed UnifiedPush
+  distributor. OpenSubtitles uses the registered consumer key shared with
+  the Jellyfin plugin and the user's own account.
+- **Packet capture** on a fresh install can show local discovery broadcasts
+  and SSDP multicast. Check for no GitHub release feed at launch, no TMDB
+  requests on movie details and no automatic LRCLIB requests on track changes
+  with default settings. Plain HTTP is allowed for local Jellyfin servers.
 - **junrar absent** — the fdroid APK must not contain `com.github.junrar`
   classes (UnRAR license is non-free by F-Droid standards); CBZ is unaffected.
   `verify-apk.sh` dex-scan output attached.

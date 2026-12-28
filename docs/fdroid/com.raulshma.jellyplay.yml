@@ -24,8 +24,12 @@
 #
 # Author info updated during MR review (2026-11-13): Rahul Sharma
 # <me@raulshma.xyz>.
+AntiFeatures:
+  NonFreeNet:
+    en-US: Optional metadata uses TMDB and trailers use YouTube.
 Categories:
   - Multimedia
+  - Online Media Player
 License: GPL-3.0-only
 # LICENSE is plain GNU GPL v3 with zero occurrences of "or later"
 # (verified by grep against the repo LICENSE file) → GPL-3.0-only, NOT GPL-3.0+.
