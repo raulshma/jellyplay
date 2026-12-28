@@ -78,6 +78,10 @@ class ServerDiscoveryServiceJvmTest {
 
         override fun close() {
             socket.close()
+            // The next test binds the same port. A blocked receive can keep
+            // the native socket open until the responder thread unwinds.
+            thread.join(5_000)
+            check(!thread.isAlive) { "Discovery responder did not stop after socket close" }
         }
     }
 
