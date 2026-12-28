@@ -2,13 +2,13 @@ package com.raulshma.jellyplay.feature.book
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.feature.book.generated.resources.*
 import kotlinx.coroutines.launch
@@ -54,7 +54,7 @@ internal fun ComicPageActions(
     TvSafeSheet(onDismissRequest = { if (!busy) onDismiss() }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             SheetTitle(stringResource(Res.string.book_reader_bookmark_page, page + 1))
-            if (busy) CircularProgressIndicator()
+            if (busy) JellyPlayCircularProgressIndicator()
             if (phase == ExportPhase.FAILED) Text(stringResource(Res.string.comic_failed))
             PageAction.entries.forEach { action ->
                 if (action == PageAction.COVER && !controller.canSetCover) return@forEach
